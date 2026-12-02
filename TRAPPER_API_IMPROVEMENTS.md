@@ -5747,7 +5747,7 @@ upload, then the tus upload, then `collections/process/`.
 
 ### Issues on the new API
 
-Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026; entries marked 1 or 2 Dec were rechecked on the image of 1 Dec): 42 open, 22 partly, 1 worse, 14
+Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026; entries marked 1 or 2 Dec were rechecked on the image of 1 Dec): 41 open, 22 partly, 1 worse, 15
 solved, 5 not checked, 5 dropped. Each entry is complete on its own, with an example taken from a live server (the test
 instances with dataset 1; the token header is left out).
 
@@ -5780,7 +5780,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 20 | Return the primary keys of the owner and the members of a research project | research | partly | partly | partly |
 | 21 | Use one URL convention, and answer API paths with JSON | cross-cutting | partly | yes | yes |
 | 22 | Create, update and delete locations through the API | geomap | yes | partly | partly |
-| 23 | Return every field of a location, and its related objects as keys | geomap | yes | yes | no |
+| 23 | Return every field of a location, and its related objects as keys | geomap | **solved** | yes | no |
 | 24 | Return the coordinates of a location as numbers | geomap | yes | yes | yes |
 | 25 | Filter the list of locations by area | geomap | solved | yes | yes |
 | 26 | Reject the filters and the ordering the list does not apply | cross-cutting | partly | partly | partly |
@@ -6766,74 +6766,51 @@ the 27 Nov image it does not detect the new API yet and calls the old routes, wh
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** no (it could do it fully)  
-**On the new API:** **Open**
+**On the new API:** **Solved** (checked on 2 Dec 2026, image of 1 Dec)
 
-**Problem (new API).** The JSON row does not carry every field of the model, and the export gives some of the same data
-in another form. On the new API the model no longer has `city`, `county`, `state` or `country`; its fields, against the
-JSON row (checked on 1 Dec 2026):
+**Problem (new API, 27 Nov build).** The JSON row did not carry every field of the model (`ignore_DST`,
+`coordinate_uncertainty`, `managers` and `research_projects_member` were missing), gave the owner as a display name and
+the research project as its acronym, and the export gave some of the same data in another form. Worse, the value the
+row gave for the research project, its acronym, broke the server when used as the filter: `GET
+/api/v2/locations/?research_project=SDKT` answered `500 text/html`.
 
-| Field of the model | In the JSON row |
-|---|---|
-| `location_id`, `name`, `description`, `is_public`, `timezone`, `date_created` | yes |
-| `coordinates` | yes, as one string (#24) |
-| `owner` | as the owner's display name (#14) |
-| `research_project` | as the research project's **acronym** (`"SDKT"`, #14) |
-| `ignore_DST` | **no** |
-| `coordinate_uncertainty` | **no** |
-| `managers` | **no** |
-| `research_projects_member` (the research projects the location is shared with) | **no** |
+**Now (1 Dec 2026 image).** `GET /api/v2/locations/<pk>/` and the list rows have 18 keys, every field of the model:
 
-The export (`/api/v2/locations/export/`) has `ignoreDST`, the research project as its pk (`researchProject: 1`) and the
-coordinates as two numbers, `comments` is the `description` under its Camtrap DP name, and `habitat` is **always
-empty**: the model has no such field any more.
-
-**The filters do not take what the row returns.** The list also reads `research_project`, `owners`, `managers` and
-`research_projects_member`, as primary keys, but none of them is in the OpenAPI schema: only a description in the
-source mentions them (`LOCATION_LISTING_PARAMS_DOC`). And the value the row gives for the research project, its
-acronym, breaks the server when it is used as the filter:
-
-| Request | Answer |
-|---|---|
-| `GET /api/v2/locations/?research_project=1` | `200`, count 6 |
-| `GET /api/v2/locations/?research_project=SDKT` (the value of the row) | **`500` text/html** (Server Error) |
-| `GET /api/v2/locations/?owners=1` | `200`, count 6 |
-
-So a client that filters by the research project it read from a location gets a `500`. It should be a `400` (#5), and
-with the rule of #14 the row would give the pk the filter takes.
-
-**Example (ninja, 27 Nov build).**
+- `ignore_DST`, `coordinate_uncertainty`, `managers` and `research_projects_member` (lists of pks), and `longitude` and
+  `latitude` as numbers next to `coordinates` (#24).
+- The relations follow #14: `owner` is the pk and `owner_name` the display name; `research_project` is the pk and
+  `research_project_acronym` the acronym.
+- The web-page keys (`update_data`, `delete_data`) are gone.
+- The filters `research_project`, `owners`, `managers` and `research_projects_member` are declared in the OpenAPI
+  schema, take primary keys (repeated or comma-separated), and answer `400` for a value that is not one:
+  `?research_project=SDKT` gives `field: research_project.0`, "A valid integer is required." And the pk is what the row
+  returns now.
+- The export (`/api/v2/locations/export/`) agrees with the row: `researchProject` is the pk and `ignoreDST` the same
+  value.
 
 ```text
 GET /api/v2/locations/6/
 → 200 application/json
-{"pk":6,"name":"Sierra Morena - Arroyo Hondo","date_created":"2026-11-25T17:30:01.346124Z","description":null,"location_id":"sm-02","is_public":false,"coordinates":"-6.1995, 38.221","owner":"sdktest","owner_profile":null,"research_project":"SDKT","timezone":"Europe/Madrid","update_data":null,"delete_data":null}
-
-GET /api/v2/locations/export/?pk=6
-→ 200 text/csv
-locationID,longitude,latitude,timezone,ignoreDST,habitat,comments,_id,researchProject
-sm-02,-6.1995,38.221,Europe/Madrid,False,,,6,1
+{"pk": 6, "name": "Sierra Morena - Arroyo Hondo", "date_created": "2026-11-25T17:30:01.346124Z", "description": null,
+ "location_id": "sm-02", "is_public": false, "coordinates": "-6.1995, 38.221", "longitude": -6.1995, "latitude": 38.221,
+ "coordinate_uncertainty": 10, "owner": 1, "owner_name": "sdktest", "managers": [], "research_project": 1,
+ "research_project_acronym": "SDKT", "research_projects_member": [], "timezone": "Europe/Madrid", "ignore_DST": false}
 
 GET /api/v2/locations/?research_project=SDKT
-→ 500 text/html  (HTML page: Server Error (500))
+→ 400 application/problem+json  {"field": "research_project.0", "location": "query", "message": "A valid integer is required."}
 ```
 
-**Proposal.**
+**Proposals left over.**
 
-- Return the missing fields: `ignore_DST`, `coordinate_uncertainty`, `managers` and `research_projects_member`, the
-  relations with the rule of #14 (`"managers": [{"pk": 3, "username": "luis"}]`, `"research_projects_member": [{"pk":
-  2, "acronym": "WILD"}]`), and the owner and the research project as primary keys with their readable identifier
-  next to them (#14).
-- Make the JSON detail the complete representation of a location, and build the export from it (or from one shared
-  field list) so that the same piece of data cannot change value with the format. Drop `habitat` from the export, or
-  say in its description that it is always empty.
-- Declare `research_project`, `owners`, `managers` and `research_projects_member` in the OpenAPI schema like the other
-  filters (#89), and answer `400` (#5), not `500`, for a value that is not a primary key (#26).
+- **Remove the `research_projects_member` filter** (the field stays in the row).
+- **Drop the `habitat` column from the export.** The model of a location has no such field, so the column is always
+  empty; it is not needed by the import either.
+- `owner` is a boolean in the filters of the list ("the rows the caller owns or manages"), next to `owners`, which
+  takes pks: the same naming problem as in #18.
 
-**In the SDK.** `locations.export(file=None)` returns `ignore_dst`, `habitat` and `research_project_id`, so those can be
-read from there; the SDK does not join the two shapes. `Location` gets `longitude` and `latitude` from the coordinates
-string. `coordinate_uncertainty` and `managers` are in neither, and cannot be read. *(On the new API: the SDK reads
-`/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API
-yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `locations.export(file=None)` returns `ignore_dst`, `habitat` and `research_project_id`; with the full
+row the SDK can read `coordinate_uncertainty`, `managers` and the rest from the JSON. *(SDK issue #134.)*
+
 
 #### 24. Return the coordinates of a location as numbers
 
@@ -8917,7 +8894,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 20 | Return the primary keys of the owner and the members of a research project | research | yes | yes | partly | partly | partly |
 | 21 | Use one URL convention, and answer API paths with JSON | cross-cutting | yes | yes | partly | yes | yes |
 | 22 | Create, update and delete locations through the API | geomap | yes | yes | yes | partly | partly |
-| 23 | Return every field of a location, and its related objects as keys | geomap | yes | yes | yes | yes | no |
+| 23 | Return every field of a location, and its related objects as keys | geomap | yes | yes | **solved** | yes | no |
 | 24 | Return the coordinates of a location as numbers | geomap | yes | yes | yes | yes | yes |
 | 25 | Filter the list of locations by area | geomap | yes | partly | solved | yes | yes |
 | 26 | Reject the filters and the ordering the list does not apply | cross-cutting | yes | yes | partly | partly | partly |
