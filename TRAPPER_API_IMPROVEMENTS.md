@@ -5747,7 +5747,7 @@ upload, then the tus upload, then `collections/process/`.
 
 ### Issues on the new API
 
-Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026; entries marked 1 or 2 Dec were rechecked on the image of 1 Dec): 45 open, 20 partly, 1 worse, 13
+Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026; entries marked 1 or 2 Dec were rechecked on the image of 1 Dec): 44 open, 20 partly, 1 worse, 14
 solved, 5 not checked, 5 dropped. Each entry is complete on its own, with an example taken from a live server (the test
 instances with dataset 1; the token header is left out).
 
@@ -5772,7 +5772,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 12 | Accept token authentication for every write operation | cross-cutting | partly | yes | yes |
 | 13 | Do not delete on a `GET` request | media_classification | solved | partly | partly |
 | 14 | Return primary keys, not names, for the related objects of a classification project | media_classification | yes | yes | yes |
-| 15 | Return the species and standard attributes of a classificator | media_classification | yes | partly | no |
+| 15 | Return the species and standard attributes of a classificator | media_classification | **solved** | partly | no |
 | 16 | Reject unknown species when saving a classificator | media_classification | solved | yes | no |
 | 17 | ~~Approve or reject a pending research project through the API~~ | research | ~~yes~~ **dropped** | ~~partly~~ | ~~no~~ |
 | 18 | Filter research projects by name, status and keyword, and reject unknown filters | research | partly | yes | partly |
@@ -6427,34 +6427,35 @@ new API yet and calls the old routes, which are gone: SDK issue #134.)*
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** no (it could do it partly)  
-**On the new API:** **Open**
+**On the new API:** **Solved** (checked on the 1 Dec 2026 image)
 
-**Problem (new API).** The classificator row has the name, the owner, `static_attrs_order`, `dynamic_attrs_order`
-(`"observation_type,species,count,sex,age"`), `group_level_annotations` and links to the admin; not its species, tracked
-species or template. Nor can the species be read the other way: `GET /api/v2/species/` filters only by
-`english_name`, `latin_name`, `search` and `pk`, not by classificator. So a client cannot know which species an import
-into a project will accept (#85).
+**Problem (new API, 27 Nov build).** The classificator row had the name, the owner, `static_attrs_order`,
+`dynamic_attrs_order` and links to the admin, but not its species, tracked species or standard attributes, so a client
+could not know which species an import into a project accepts (#85).
 
-**Example (ninja, 27 Nov build).**
+**Now (1 Dec 2026 image).** `GET /api/v2/classificators/<pk>/` and the list rows have 22 keys:
+
+- `species` and `tracked_species` as lists of objects `{pk, taxon_id, latin_name, english_name, taxon_rank}` (the
+  `SpeciesRef` schema, shared with the species of the observations). The OpenAPI says that an empty `species` means
+  that every species is offered.
+- One boolean per standard attribute (`observation_type`, `is_setup`, `sex`, `age`, `count`, `count_new`, `behaviour`,
+  `individual_id`, `classification_confidence`), `custom_attributes`, `description`, `created_date` and
+  `group_level_annotations`, next to the attribute orders.
+- `owner` is the pk and `owner_name` the display name (#14); the web-page keys are gone.
 
 ```text
 GET /api/v2/classificators/1/
-→ 200 application/json
-{"pk":1,"name":"Mamíferos ibéricos","owner":"sdktest","owner_profile":null,"updated_date":"2026-11-25T17:30:09.997240Z","static_attrs_order":"is_setup","dynamic_attrs_order":"observation_type,species,count,sex,age","description":"","group_level_annotations":false,"update_data":"/admin/media_classification/classificator/1/change/","detail_data":"/admin/media_classification/classificator/1/change/","delete_data":"/admin/media_classification/classificator/1/delete/"}
+→ 200 application/json  keys: age, behaviour, classification_confidence, count, count_new, created_date, custom_attributes,
+  description, dynamic_attrs_order, group_level_annotations, individual_id, is_setup, name, observation_type, owner,
+  owner_name, pk, sex, species (9 items), static_attrs_order, tracked_species (0 items), updated_date
 ```
 
-**Proposal.** Return them. The attribute order only lists the enabled optional attributes, so the flags can be guessed
-from it, but the species and the template cannot. In particular:
+**Left over, not a defect.** The model's `template` (`inline` or `tab`, how the web form is drawn) is not returned.
+A `classificator` filter on `GET /api/v2/species/` (today `400 Unknown parameter`) would only repeat the `species` list
+in pages; it is worth it only for classificators with very many species.
 
-- `species` and `tracked_species` as lists that follow the rule of #14: each species with its pk and a readable
-  identifier, e.g. `"species": [{"pk": 12, "latin_name": "Sus scrofa"}, ...]`. An empty `species` means that every
-  species is accepted (that is what the model says), so say it in the schema.
-- A `classificator` filter on the species list, `GET /api/v2/species/?classificator=<pk>`, which gives the same species
-  in pages and with every field of the species, for the classificators with many of them.
+**In the SDK.** None needed once the SDK reads the new routes. *(SDK issue #134.)*
 
-**In the SDK.** None. *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov
-image; on the 27 Nov image it does not detect the new API yet and calls the old routes, which are gone: SDK issue
-#134.)*
 
 #### 16. Reject unknown species when saving a classificator
 
@@ -8941,7 +8942,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 12 | Accept token authentication for every write operation | cross-cutting | yes | yes | partly | yes | yes |
 | 13 | Do not delete on a `GET` request | media_classification | yes | ? | solved | partly | partly |
 | 14 | Return primary keys, not names, for the related objects of a classification project | media_classification | yes | yes | yes | yes | yes |
-| 15 | Return the species and standard attributes of a classificator | media_classification | yes | yes | yes | partly | no |
+| 15 | Return the species and standard attributes of a classificator | media_classification | yes | yes | **solved** | partly | no |
 | 16 | Reject unknown species when saving a classificator | media_classification | yes | ? | solved | yes | no |
 | 17 | Approve or reject a pending research project through the API | research | yes | yes | **dropped** | partly | no |
 | 18 | Filter research projects by name, status and keyword, and reject unknown filters | research | yes | yes | partly | yes | partly |
