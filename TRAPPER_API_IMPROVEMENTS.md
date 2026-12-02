@@ -5747,8 +5747,8 @@ upload, then the tus upload, then `collections/process/`.
 
 ### Issues on the new API
 
-Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026): 47 open, 20 partly, 1 worse, 12
-solved, 5 not checked, 4 dropped. Each entry is complete on its own, with an example taken from a live server (the test
+Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026; entries marked 1 or 2 Dec were rechecked on the image of 1 Dec): 45 open, 20 partly, 1 worse, 13
+solved, 5 not checked, 5 dropped. Each entry is complete on its own, with an example taken from a live server (the test
 instances with dataset 1; the token header is left out).
 
 *On <version>*: **yes**, the problem is there; **partly**; **no**, it does not happen on this version; **solved**, fixed
@@ -5759,8 +5759,8 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 |---|---|---|---|---|---|
 | 1 | ~~Add an endpoint to create research projects~~ | research | ~~yes~~ **dropped** | ~~yes~~ | ~~yes~~ |
 | 2 | ~~Add update and delete endpoints for research projects~~ | research | ~~yes~~ **dropped** | ~~yes~~ | ~~no~~ |
-| 3 | Return every research project field from the API | research | yes | partly | no |
-| 4 | Let owners see their own pending research projects | research | yes | partly | partly |
+| 3 | Return every research project field from the API | research | **solved** | partly | no |
+| 4 | ~~Let owners see their own pending research projects~~ | research | ~~yes~~ **dropped** | ~~partly~~ | ~~partly~~ |
 | 5 | Answer rejected create/update requests with a JSON `400` | cross-cutting | partly | partly | partly |
 | 6 | Manage research project roles through the API | research | yes | yes | no |
 | 6bis | Link and unlink collections of a research project through the API | research | yes | yes | no |
@@ -5909,32 +5909,42 @@ calls the old routes, which are gone: SDK issue #134.)*
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** no (it could do it partly)  
-**On the new API:** **Open**
+**On the new API:** **Solved** (checked on the 1 Dec 2026 image)
 
-**Problem (new API).** The row has the same twelve keys as on v1 and v2 (`pk`, `name`, `acronym`, `owner`,
+**Problem (new API, 27 Nov build).** The row had the same twelve keys as on v1 and v2 (`pk`, `name`, `acronym`, `owner`,
 `owner_profile`, `keywords`, `date_created`, `project_roles`, `status` and the three web-page keys): the description,
-abstract, methods, sampling design, sensor method, animal types, bait use, event interval and `is_citizen_science` are
-still not returned. The Pydantic schema (`ResearchProject...Out`) was ported from the old serializer's field list.
+abstract, methods, sampling design, sensor method, animal types, bait use, event interval and `is_citizen_science` were
+not returned.
 
-**Example (ninja, 27 Nov build).**
+**Now (1 Dec 2026 image).** `GET /api/v2/research-projects/<pk>/` and the list rows have the same 24 keys, every field
+of the model: `description`, `abstract`, `methods`, `event_interval`, `is_citizen_science`, `status_date`, and each
+choice field as its stored code plus a `<field>_label` with the text in the request's language (`sampling_design: 1`,
+`sampling_design_label: "simpleRandom"`; `status: true`, `status_label: "Approved"`). The codes are documented in the
+OpenAPI schema (see #19). The web-page keys are gone, the relations follow the pattern of #14 (`owner` is the pk,
+`owner_name` the display name, each `project_roles` item has `user` and `user_name`) and the collections are served by
+`/research-projects/<pk>/collections/`.
 
 ```text
-GET /api/v2/research/projects/1/
-→ 200 application/json  keys: ['acronym', 'date_created', 'delete_data', 'detail_data', 'keywords', 'name', 'owner', 'owner_profile', 'pk', 'project_roles', 'status', 'update_data']
+GET /api/v2/research-projects/1/
+→ 200 application/json  keys: abstract, acronym, animal_types, animal_types_label, bait_use, bait_use_label,
+  date_created, description, event_interval, is_citizen_science, keywords, methods, name, owner, owner_name, pk,
+  project_roles, sampling_design, sampling_design_label, sensor_method, sensor_method_label, status, status_date,
+  status_label
 ```
 
-**Proposal.** Return them, with each choice field as its value and its label. Keep the grid-oriented fields
-(`update_data`, ...) so nothing existing breaks.
+**Remaining.** `owner_name` is the full name when set and the username otherwise; #14 proposes an `owner_username` next
+to the pk. The route moved from `research/projects/` to `research-projects/` (SDK issue #134).
 
-**In the SDK.** None. A project created with those values cannot be read back through the API (only on the web page of
-the project). *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on
-the 27 Nov image it does not detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** None needed on the client once the SDK reads the new routes. *(SDK issue #134.)*
 
-#### 4. Let owners see their own pending research projects
+
+#### 4. ~~Let owners see their own pending research projects~~ (dropped)
 
 **Labels:** bug, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open**. A pending project (`PEND`, owner `rp_user`) made for the example
+**On the new API:** ~~**Open**~~ **Dropped**  
+**Decision (2 Dec 2026):** dropped on the new API: research projects are created and approved in the admin (see #1, #2
+and #17), so a pending project is not something the API has to show to its owner. The entry is kept for the record.  
 
 **Problem (new API).** A project that is not approved is still hidden from its owner. Checked with a pending project
 (`PEND`, owner `rp_user`, `status` null): `rp_user` gets an empty list, while the superuser `sdktest` sees it.
@@ -5949,92 +5959,64 @@ GET /api/v2/research/projects/?search=Pending  (as rp_user)
 **Proposal.** Include, for the owner and the project's administrators, the projects that are not yet approved, and
 return their `status` so a client can tell them apart.
 
-**In the SDK.** `research_projects.create()` returns `None` when the new project cannot be read back. *(On the new API:
-the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not
-detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `research_projects.create()` returns `None` when the new project cannot be read back.
+
 
 #### 5. Answer rejected create/update requests with a JSON `400`
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Partly**
+**On the new API:** **Partly** (checked on the 1 Dec 2026 image)
 
-**Problem (new API).** The API answers JSON errors now, but in **three shapes**: validation errors keyed by field
-(`{"is_public": ["Must be a valid boolean."]}`), the `{"data": {"message", "errors", ...}}` envelope of the import, the
-package and the collection processing (the source calls it "the second of the API's three error shapes"), and
-`{"detail": "..."}` for authentication and missing objects. Some `400`s carry Python exception texts. The web forms of
-v1 are gone (the admin replaces them), so the HTML-error half of the problem is now the admin's.
+**Problem (new API, 27 Nov build).** The API answered JSON errors in **three shapes**: validation errors keyed by field,
+the `{"data": {"message", "errors", ...}}` envelope of the import, the package and the collection processing, and
+`{"detail": "..."}` for authentication and missing objects. Some `400`s carried Python exception texts.
 
-**Example (ninja, 27 Nov build).**
-
-```text
-GET /api/v2/locations/?is_public=maybe
-→ 400 {"is_public": ["Must be a valid boolean."]}
-
-POST /api/v2/classifications/import/   (as an expert)
-→ 400 {"data": {"message": "Bad request", "errors": {"project": []}, "task_id": null}}
-
-GET /api/v2/probe/auth/   (no credentials)
-→ 401 {"detail": "Authentication credentials were not provided."}
-
-GET /api/v2/classifications/package/1/   (a project with nothing approved)
-→ 400 {"data": {"message": "Bad request", "errors": "'NoneType' object has no attribute 'get_download_url'", "package": null}}
-```
-
-**Proposal.** One error format for every error of `/api/v2/`: **RFC 9457** (*Problem Details for HTTP APIs*, which
-replaces RFC 7807), served as `Content-Type: application/problem+json`.
-
-```json
-{
-  "type": "https://trapper-project.readthedocs.io/errors/validation",
-  "title": "Invalid request",
-  "status": 400,
-  "detail": "One or more parameters are not valid.",
-  "code": "validation_error",
-  "errors": [
-    {"field": "is_public", "location": "query", "code": "invalid_boolean", "message": "Must be a valid boolean."}
-  ]
-}
-```
-
-- `status`, `title` and `detail` are always there; `detail` is a text for people and never carries a Python
-  exception.
-- `code` is a stable identifier for programs (`validation_error`, `not_authenticated`, `permission_denied`,
-  `not_found`, `conflict`, ...): clients branch on it, not on the text.
-- `errors` is always a **list** (empty when no field is at fault). Each item has `field` (`null` when the error is
-  about the whole request), `location` (`query`, `path`, `body` or `file`), `code` and `message`. An error in an
-  uploaded table (`location` `file`) also carries `row`, the row of the table it is in (see #10).
-- The data an operation adds (`task_id`, `package`, ...) goes as top-level extension members, not inside a `data`
-  envelope.
-- The status says what went wrong: `400` for a malformed request, `401`/`403` for credentials and permissions, `404`
-  for a missing object, `409` when the object's state does not allow the operation, and a `500` without a traceback.
-
-The examples above would become:
+**Now (1 Dec 2026 image).** Most of the proposal is done. Every JSON error of `/api/v2/` is one **RFC 9457** problem
+(`Content-Type: application/problem+json`, schema `Problem` declared in the OpenAPI of every operation) with `status`,
+`title`, `detail`, `code` and an `errors` list whose items have `field`, `location` (`query`, `body`, `file`) and
+`message`. Checked with `400` (invalid value, unknown parameter, `page=0`), `401`, `403`, `404`, `405` and `500`; the
+`{"data": ...}` envelope is gone from the errors, the package no longer shows Python text, and the errors of an
+uploaded table are one item per cell with `location: file` and its `row` (see #10). A path without the trailing slash
+answers `308`.
 
 ```text
-GET /api/v2/locations/?is_public=maybe
-→ 400 {"status": 400, "code": "validation_error", "detail": "One or more parameters are not valid.",
-       "errors": [{"field": "is_public", "location": "query", "code": "invalid_boolean", "message": "Must be a valid boolean."}]}
+GET /api/v2/locations/?foo=1
+→ 400 application/problem+json
+  {"status": 400, "title": "Bad Request", "detail": "One or more values are not valid.", "code": "validation_error",
+   "errors": [{"field": "foo", "location": "query", "message": "Unknown parameter."}]}
 
-POST /api/v2/classifications/import/   (as an expert)
-→ 403 {"status": 403, "code": "permission_denied", "detail": "Only the project's admins can import classifications.",
-       "errors": [{"field": "project", "location": "body", "code": "not_allowed", "message": "..."}]}
-
-GET /api/v2/probe/auth/   (no credentials)
-→ 401 {"status": 401, "code": "not_authenticated", "detail": "Authentication credentials were not provided.", "errors": []}
-
-GET /api/v2/classifications/package/1/   (a project with nothing approved)
-→ 409 {"status": 409, "code": "no_package", "detail": "The project has no approved classifications to package.", "errors": []}
+POST /api/v2/classifications/import/   (project_id=1, two bad cells)
+→ 400 {"status": 400, "code": "validation_error", "detail": "Your table could not be imported; ...",
+       "errors": [{"field": "scientificName", "location": "file", "row": 3, "message": "..."},
+                  {"field": "count", "location": "file", "row": 3, "message": "..."}]}
 ```
 
-(The `403` of the import assumes the expert is rejected for lack of permission, as the empty `"project": []` suggests;
-to be confirmed in the server code.) Django Ninja does this in one place: global handlers registered with
-`api.exception_handler(...)` for `ValidationError`, `HttpError`, `AuthenticationError`, `Http404` and `Exception`,
-without touching each controller; the error schema is then declared once and referenced by every operation (see #89).
+**What is still wrong.**
 
-**In the SDK.** `APIClientBase._extract_html_error_text()` scrapes the `help-block` markup. It breaks when the template
-changes. *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27
-Nov image it does not detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+1. **A table without a required column is a `500`.** `POST /api/v2/classifications/import/` with a CSV that has no
+   `scientificName` column raises `KeyError: 'scientificName'` in `ClassificationImporter.get_species()`; the client gets
+   `500 server_error` and nothing is logged. It should be a `400` with an item of `location: file` naming the column.
+2. **A caller without permission gets a misleading `400`.** The import as an expert (`ana`) answers `400` with
+   `{"field": "project_id", "message": "Select a valid choice. That choice is not one of the available choices."}`,
+   because the admin form is reused to check the permission. It should be `403 permission_denied`.
+3. **An invalid token says that no credentials were sent.** `Authorization: Token bad` answers the same `401`
+   (`not_authenticated`, "Authentication credentials were not provided.") as no header at all; it should be a different
+   `code` (for example `authentication_failed`).
+4. **The data package fails with a generic `400`.** `GET /classification-projects/1/packages/` answers
+   `400 bad_request` ("The data package could not be built with these options.", empty `errors`). The log shows the real
+   cause: `UserDataPackage.objects.get(...)` finds three rows for the same user and project
+   (`MultipleObjectsReturned`), so the lookup should be a `filter().first()` or the table needs a unique constraint; an
+   unexpected failure is a `500`, not a `400`. The original case (a project with nothing approved) could not be
+   retested because this one fails first.
+
+Smaller points: the `errors` items have no `code` of their own (the proposal had one); the `308` has an HTML body; the
+import does not declare its multipart fields in the OpenAPI (no `requestBody`: `project_id`, `file` and the flags are
+only in the description), and calls the project `project_id` where the lists call it `project`.
+
+**In the SDK.** `APIClientBase._extract_html_error_text()` scrapes the `help-block` markup of the old web forms; the new
+API does not need it. The SDK can read `code` and `errors[]` as soon as it reads the new routes (SDK issue #134).
+
 
 #### 6. Manage research project roles through the API
 
@@ -7259,7 +7241,17 @@ detect the new API yet and calls the old routes, which are gone: SDK issue #134.
 **On the new API:** **Open**
 
 **Problem (new API).** Unchanged: an export with no rows answers `400 {"non_field_errors": ["Empty queryset or you have
-no permission to access the requested objects."]}` while the list with the same filter answers `count 0`.
+no permission to access the requested objects."]}` while the list with the same filter answers `count 0`. Checked
+again on 1 Dec 2026, it is the same on both exports of the new API, deployments and locations:
+
+| Request | Answer |
+|---|---|
+| `GET /api/v2/deployments/export/?pk=99999` | `400 {"non_field_errors": ["Empty queryset or you have no permission ..."]}` |
+| `GET /api/v2/locations/export/?pk=99999` | `400`, the same message |
+| `GET /api/v2/locations/export/?pk=1` | `200 text/csv` |
+| `GET /api/v2/locations/?pk=99999` | `200`, count 0 |
+
+The message also joins two different cases, "empty" and "no permission", so a client cannot tell which one it is.
 
 **Example (ninja, 27 Nov build).**
 
@@ -7272,7 +7264,13 @@ GET /api/v2/deployments/export/?deployment_code=nothing
 {"non_field_errors":["Empty queryset or you have no permission to access the requested objects."]}
 ```
 
-**Proposal.** Answer `200` with the header row only, and `403` for a missing permission.
+**Proposal.** Answer `200` with the header row only when there are no rows, on both exports and on any other that is
+added (the one of resources, #40). **No `403` for a missing permission:** the list already hides, without a word, what
+the user may not see (it answers `count 0`), so an export that answered `403` for a pk the user cannot see would tell
+that the object exists. What the user may not see is simply not in the export, as it is not in the list, and the
+export and the list then give the same result for the same filter. The citizen-science routes follow the same policy:
+a deployment that the listing does not show to the caller is a `404`, even when it exists. A missing or invalid
+authentication is already a `401`.
 
 **In the SDK.** The guide warns about the `BadRequestError`, and `deployments.wait_for_update()` counts it as "not there
 yet". *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27
@@ -7297,7 +7295,27 @@ GET /api/v2/deployments/
 → 200 application/json  count 7
 ```
 
-**Proposal.** Ship that filter and apply it to the list and to the export.
+Checked again on 1 Dec 2026. The list documents 25 filters, most of them fields of the model (`deployment_code`,
+`camera_model`, `habitat`, `bait_type`, ...), `in_bbox` and `classification_project`, but none for the collection, and
+whatever is passed as one is ignored, with any value (all seven deployments come back every time):
+
+| Request | Answer |
+|---|---|
+| `?collection=1` (Doñana) | `200`, count 7 |
+| `?collection=2` (Sierra Morena) | `200`, count 7 |
+| `?collection=99999`, `?collection=abc` | `200`, count 7 |
+| `?collections=1`, `?colls=1` | `200`, count 7 |
+
+A deployment is linked to a collection only through its resources (`resource.deployment`, and a resource belongs to
+collections), so a client cannot get "the deployments of this collection" from the deployments API; the only route
+that knows the collection is `GET /api/v2/resources/collection/<pk>/`, which lists resources, 18 for the Doñana one,
+and each of them has to be mapped to its deployment.
+
+**Proposal.** Ship a `collection` filter (the collection's pk, which can be given more than once) and apply it to the
+list and to the export (`deployments/export/`), which already share their other filters. The GeoJSON feed documents
+that "the listing's filters do not apply here" and has its own (`classification_project`, `observation_type`,
+`species`); it should get the `collection` filter too, so that the three give the same deployments for the same
+collection. A collection that does not exist, or a value that is not a pk, is a `400` (#26), not the whole list.
 
 **In the SDK.** `deployments.by_collection()`, `by_collection_with_counts()` and `export_by_collection()` ask the
 resources API, one request per candidate deployment. *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1,
@@ -7323,7 +7341,15 @@ GET /api/v2/deployments/
 → 200 application/json  count 7
 ```
 
-**Proposal.** Keep it; add `radius` if wanted.
+Checked again on 1 Dec 2026: the list answers `-6.3,38.1,-6.1,38.3` with the 2 `sm-*` deployments and
+`-6.6,36.9,-6.3,37.2` with the 5 `don-*` ones; `abc` is a `400`; and the export (`deployments/export/`) applies the
+same box (2 and 5 rows). The GeoJSON feed (`deployments/geojson/`) does **not**: it answers all 7 features for any
+box, because its description says that "the listing's filters do not apply here", and its own filters are
+`classification_project`, `observation_type` and `species`. So a map client cannot ask the feed for the deployments of
+an area.
+
+**Proposal.** Keep it; add `radius` if wanted; and accept `in_bbox` on the GeoJSON feed too, so that the list, the
+export and the feed give the same deployments for the same area.
 
 **In the SDK.** `deployments.in_area()` finds the locations in the area and asks for their deployments; the SDK warns
 when a filter the list does not apply is passed (see entry 26). *(On the new API: the SDK reads `/api/v2/` since its
@@ -7986,7 +8012,25 @@ GET /api/v2/classifications/package/1/
 server log: https://raw.githubusercontent.com/tdwg/camtrap-dp/1.0.2/camtrap-dp-profile.json
 ```
 
-**Proposal.** Ship the schema with Trapper (or cache it), and answer the failure through the task state (#9).
+**It is not only the import and the package** (checked on 1 Dec 2026, with the container unable to resolve DNS after a
+change of network): every operation that touches a Camtrap DP table reads its schema from GitHub on each request, and
+fails with a bare `500` when it cannot. The server log shows
+`requests.exceptions.ConnectionError: HTTPSConnectionPool(host='raw.githubusercontent.com' ...
+/tdwg/camtrap-dp/1.0.2/deployments-table-schema.json`, after the 8 s the connection takes to give up.
+
+| Request (server with no DNS) | Answer |
+|---|---|
+| `GET /api/v2/deployments/export/` (any filter) | `500`, after 8 s |
+| `GET /api/v2/deployments/geojson/` (any filter) | `500`, after 8 s |
+| `POST /api/v2/classifications/import/` | `500`, after 16 s |
+| `GET /api/v2/locations/export/`, the lists, the detail routes | `200` (they do not use the schema) |
+
+With the DNS restored, the same requests answer `200`. So a deployment of Trapper without internet access, or with
+GitHub down, loses its exports, its map feed, its imports and its packages, and the clients only see a `500` with no
+explanation. The settings that hold the URLs (`CAMTRAP_PACKAGE_SCHEMAS`, `..._DEPLOYMENTS`, `..._OBSERVATIONS`,
+`..._VERSION`) point to `raw.githubusercontent.com`.
+
+**Proposal.** Ship the schemas with Trapper (they are small JSON files, pinned to a version), or at least cache them, and read them from disk; answer a failure through the task state (#9) or as a `503` in the format of #5, not a bare `500`.
 
 **In the SDK.** None: the import returns the message and the `task_id`, and the failure can only be seen in the task
 result, or because the classifications did not change. *(On the new API: the SDK reads `/api/v2/` since its ninja phase
@@ -8885,8 +8929,8 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 |---|---|---|---|---|---|---|---|
 | 1 | Add an endpoint to create research projects | research | yes | yes | **dropped** | yes | yes |
 | 2 | Add update and delete endpoints for research projects | research | yes | yes | **dropped** | yes | no |
-| 3 | Return every research project field from the API | research | yes | yes | yes | partly | no |
-| 4 | Let owners see their own pending research projects | research | yes | yes | yes | partly | partly |
+| 3 | Return every research project field from the API | research | yes | yes | **solved** | partly | no |
+| 4 | Let owners see their own pending research projects | research | yes | yes | **dropped** | partly | partly |
 | 5 | Answer rejected create/update requests with a JSON `400` | cross-cutting | yes | ? | partly | partly | partly |
 | 6 | Manage research project roles and collections through the API | research | yes | yes | yes | yes | no |
 | 7 | Add create endpoints for classification projects and classificators | media_classification | yes | yes | **dropped** | yes | yes |
