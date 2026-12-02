@@ -6514,61 +6514,45 @@ detect the new API yet and calls the old routes, which are gone: SDK issue #134.
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** partly (it could do it fully)  
-**On the new API:** **Partly**
+**On the new API:** **Partly** (checked on the 1 Dec 2026 image)
 
-**Problem (new API).** Better: the list documents and applies `acronym`, `keywords`, `search`, `owner` and `pk`, and a
-malformed value is a `400`. Still: `name` and `status` are not filters and are **ignored silently** (`?name=zzz` returns
-every project), and `keywords` still takes a tag pk that no route lists.
+**Problem (new API, 27 Nov build).** The list documented and applied `acronym`, `keywords`, `search`, `owner` and `pk`,
+and a malformed value was a `400`; but `name` and `status` were not filters and were **ignored silently** (`?name=zzz`
+returned every project), and `keywords` took a tag pk that no route lists.
 
-**Example (ninja, 27 Nov build).**
-
-```text
-GET /api/v2/research/projects/?name=zzz
-→ 200 application/json  count 2
-
-GET /api/v2/research/projects/?acronym=zzz
-→ 200 application/json  count 0
-
-GET /api/v2/research/projects/
-→ 200 application/json  count 2
-```
-
-Checked again on 1 Dec 2026, with more parameters:
+**Now (1 Dec 2026 image).** Most of it is fixed:
 
 | Request | Answer | |
 |---|---|---|
-| `?acronym=SDKT` | `200`, count 1 | works (exact) |
-| `?search=SDK` | `200`, count 1 | works (name, acronym, abstract or the owner's username) |
-| `?name=zzz` | `200`, count **2** | not a filter: ignored |
-| `?status=zzz` | `200`, count **2** | not a filter: ignored |
-| `?foo=bar` | `200`, count **2** | any made-up parameter is ignored |
-| `?keywords=mammals` | `400` `{"keywords": {"0": ["A valid integer is required."]}}` | only a keyword pk, and no route lists them |
-| `?keywords=1` | `200`, count 0 | |
-| `?owner=sdktest` | `400` `{"owner": ["Must be a valid boolean."]}` | `owner` is a boolean, see below |
-| `?owner=1` | `200`, count **2** | read as `true` |
+| `?name=zzz` | `200`, count 0 | works: exact and case-sensitive (before: every project) |
+| `?status=true` / `?status=false` | `200`, count 1 / 0 | works; projects not yet reviewed match neither |
+| `?status=zzz` | `400` "Must be a valid boolean." | |
+| `?foo=bar` | `400` "Unknown parameter." | (#26) |
+| `?pk=abc` | `400`, `field: pk.0` | before: ignored |
+| `?keyword=mammals` | `200`, count 1 | new filter by keyword name: exact, case-sensitive, repeatable |
+| `?keywords=mammals` | `400`, `field: keywords.0` "A valid integer is required." | the old filter takes a keyword pk |
+| `?owner=sdktest` | `400` "Must be a valid boolean." | `owner` is still a boolean |
+| `?owner=1` | `200`, count 2 | read as `true` |
 
-Ignoring a filter is the dangerous part: a client that asks for `?name=X` gets **every** project back and takes it as
-filtered. Three more things:
+All the errors are in the format of #5 (the position of a bad `keywords` value is now `field: keywords.0`).
+
+**What is still open.**
 
 - **`owner` does not filter by owner.** It is a boolean: "`true`: only the projects the caller owns or holds a role
   in", which does not narrow a superuser's listing. So `?owner=1` is read as `true` and returns every project, where
   anyone would expect, with the rule of #14, the projects of the user with pk 1.
-- **`pk` ignores the values that are not integers** (its description says so): the same silent failure as an unknown
-  filter.
-- The error of `keywords` is keyed by the position of the value (`{"keywords": {"0": [...]}}`), one more shape for #5.
+- **`keywords` (by keyword pk) is redundant.** No route lists the keywords, so nobody can know a pk, and `keyword`
+  (by name) does the job.
 
 **Proposal.**
 
-- Add `name` (exact) and `status` filters.
-- Accept keywords by name (`?keywords=mammals`), or add a route that lists the keywords with their pks.
-- Answer `400` (in the format of #5) for a query parameter the endpoint does not know, and for a `pk` value that is
-  not an integer, as it already does for a bad `keywords` value (#26 asks the same for every list).
+- Remove the `keywords` filter; keep `keyword`.
 - Make `owner` filter by owner, taking the user's pk (`?owner=1`, as #14 returns it), and rename today's boolean to
   `mine` (`?mine=true`: the projects the caller owns or holds a role in).
 
-**In the SDK.** `search=` and a comparison of the name in the client. *(On the new API: the SDK reads `/api/v2/` since
-its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls
-the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `search=` and a comparison of the name in the client; it can use the `name`, `status` and `keyword`
+filters once it reads the new routes. *(SDK issue #134.)*
+
 
 #### 19. Expose the valid values of the research project choice fields
 
