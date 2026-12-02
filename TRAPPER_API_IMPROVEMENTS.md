@@ -5747,7 +5747,7 @@ upload, then the tus upload, then `collections/process/`.
 
 ### Issues on the new API
 
-Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026; entries marked 1 or 2 Dec were rechecked on the image of 1 Dec): 44 open, 20 partly, 1 worse, 14
+Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026; entries marked 1 or 2 Dec were rechecked on the image of 1 Dec): 42 open, 22 partly, 1 worse, 14
 solved, 5 not checked, 5 dropped. Each entry is complete on its own, with an example taken from a live server (the test
 instances with dataset 1; the token header is left out).
 
@@ -5776,8 +5776,8 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 16 | Reject unknown species when saving a classificator | media_classification | solved | yes | no |
 | 17 | ~~Approve or reject a pending research project through the API~~ | research | ~~yes~~ **dropped** | ~~partly~~ | ~~no~~ |
 | 18 | Filter research projects by name, status and keyword, and reject unknown filters | research | partly | yes | partly |
-| 19 | Expose the valid values of the research project choice fields | research | yes | yes | yes |
-| 20 | Return the primary keys of the owner and the members of a research project | research | yes | partly | partly |
+| 19 | Expose the valid values of the research project choice fields | research | partly | yes | yes |
+| 20 | Return the primary keys of the owner and the members of a research project | research | partly | partly | partly |
 | 21 | Use one URL convention, and answer API paths with JSON | cross-cutting | partly | yes | yes |
 | 22 | Create, update and delete locations through the API | geomap | yes | partly | partly |
 | 23 | Return every field of a location, and its related objects as keys | geomap | yes | yes | no |
@@ -6558,165 +6558,148 @@ filters once it reads the new routes. *(SDK issue #134.)*
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Open**
+**On the new API:** **Partly** (checked on the 1 Dec 2026 image)
 
 *(Reworded on 1 Dec 2026: the v1 proposal hung on the create endpoint of #1, which is dropped on the new API. The
 valid values are still needed to read (#3), to grant roles (#6) and to filter (#18).)*
 
-**Problem (new API).** The API does not say which values a field with a fixed set of choices can take, its **valid
-domain**, so clients copy the lists from Trapper's source and fall behind when a value is added. The whole OpenAPI
-schema has **one** enum, the `status` of a team invitation (`["approved", "rejected"]`); none of Trapper's own choice
-fields is declared as one (checked on 1 Dec 2026):
+**Problem (new API, 27 Nov build).** The API did not say which values a field with a fixed set of choices can take, its
+**valid domain**, so clients copied the lists from Trapper's source and fell behind when a value was added. The whole
+OpenAPI schema had **one** enum, the `status` of a team invitation; none of Trapper's own choice fields was declared as
+one.
 
-| Field | Valid values (from the source) | In the schema today |
-|---|---|---|
-| `sampling_design` | 1 simpleRandom, 2 systematicRandom, 3 clusteredRandom, 4 experimental, 5 targeted, 6 opportunistic | not returned (#3) |
-| `sensor_method` | 1 activityDetection, 2 timeLapse, 3 both | not returned (#3) |
-| `animal_types` | 1 unmarked, 2 marked, 3 both | not returned (#3) |
-| `bait_use` | 1 none, 2 scent, 3 food, 4 visual, 5 acoustic, 6 other | not returned (#3) |
-| roles in `project_roles` | 1 Admin, 2 Expert, 3 Collaborator | `List[str]` of labels, no enum |
-| `status` | `null` not yet processed, `false` rejected, `true` approved | `Optional[bool]`, the meaning only in the description |
+**Now (1 Dec 2026 image).** The schema has **22 enums**. The choice fields of the research project are declared and
+documented, and each is returned with its stored code and a `<field>_label` (#3):
 
-**Proposal.** Declare every field with a fixed set of choices as an **enumeration in its Pydantic schema** (`Literal[...]`
-or an `Enum`). Django Ninja then publishes its valid domain as `enum` in the OpenAPI schema, with no extra endpoint, and
-validates it on input:
+| Field | In the schema today |
+|---|---|
+| `sampling_design` | enum `ResearchProjectSamplingDesign` (1–6), with the meaning of each value in the description |
+| `sensor_method` | enum `ResearchProjectSensorMethod` (1–3) |
+| `animal_types` | enum `ResearchProjectAnimalTypes` (1–3) |
+| `bait_use` | enum `BaitUse` (1–6) |
+| roles in `project_roles` | enum `ResearchProjectRoleType` (1–3), plus `roles_labels` |
+| `status` | `boolean` or `null`, the meaning in the description, plus `status_label` |
 
-```json
-"sampling_design": {
-  "type": "integer",
-  "enum": [1, 2, 3, 4, 5, 6],
-  "description": "1 simpleRandom, 2 systematicRandom, 3 clusteredRandom, 4 experimental, 5 targeted, 6 opportunistic."
-}
-```
+The other apps have their enums too: `CollectionStatus`, `ResourceStatus`, `ResourceType`, `DeploymentStatus`,
+`ClassificationType`, `ObservationType`, `ObservationLevel`, `SpeciesSex`, `SpeciesAge`, `SpeciesBehaviour`,
+`DeploymentCaptureMethod`, `DeploymentFeatureType`, `DeploymentViewQuality`, `CustomAttributeFieldType`,
+`CustomAttributeTarget`, `ClassificationProjectStatus` and `ClassificationProjectRoleLevel`.
 
-It applies to the choice fields that #3 returns (each with its value and its label), to the roles of `project_roles`
-and of the routes of #6, and to `status` and its filter (#18). This entry covers only the **fixed** domains, the ones
+**What is still open.**
+
+1. **The enums are not closed.** Every choice field is `anyOf: [<enum>, integer]`, so the schema accepts any integer.
+   It tolerates a value added later, but a client generator treats the field as open and does not validate it. Decide
+   whether the schema should be the closed enum (a new value then comes with a new release of the schema) or stay open
+   and say so in the description.
+2. **`status` is not an enum.** It is `boolean | null` with three states (approved, rejected, not yet decided); only
+   the description and `status_label` say what each means.
+3. **`DeploymentFeatureType` has inconsistent values.** Its enum mixes `road paved`, `trail hiking` and `nest site` (a
+   space) with `road_dirt` (an underscore). It was not investigated whether the stored data has the same mix; the
+   values should follow one convention before clients start depending on them.
+
+**Proposal.** Keep declaring every field with a fixed set of choices as an enumeration in its Pydantic schema (`Literal[...]`
+or an `Enum`): Django Ninja publishes the valid domain as `enum` in the OpenAPI schema, with no extra endpoint. On top
+of it, close the enums (point 1), give `status` a named three-state type or document it as such in the schema (point
+2) and fix the values of `DeploymentFeatureType` (point 3). This entry covers only the **fixed** domains, the ones
 defined in Trapper's code, which change only with a new release. The domains that depend on the data (the species of a
-classificator, the keywords, the custom attributes) cannot go in the schema; they need a route that lists them, and
-are in the entry of each (#15, #18).
+classificator, the keywords, the custom attributes) cannot go in the schema; they are in the entry of each (#15, #18).
 
-**In the SDK.** The values are copied into `trapper_client.enums`. With the enums in the schema, the SDK could check
-them against `/api/v2/openapi.json` instead of trusting its copy. *(On the new API: the SDK reads `/api/v2/` since its
-ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the
-old routes, which are gone: SDK issue #134.)*
+**In the SDK.** The values are copied into `trapper_client.enums`. With the enums in the schema, the SDK can check them
+against `/api/v2/openapi.json` instead of trusting its copy. *(SDK issue #134.)*
+
 
 #### 20. Return the primary keys of the owner and the members of a research project
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open**
+**On the new API:** **Partly** (checked on 2 Dec 2026, image of 1 Dec)
 
 *(On the new API this entry is about `project_roles`, of research projects and of classification projects alike; the
-`owner` is covered by #14. Checked on 1 Dec 2026.)*
+`owner` is covered by #14.)*
 
-**Problem (new API).** Each member of `project_roles` comes with no primary key at all. According to the Pydantic
-schemas (`ResearchProjectRole`, and `ClassificationProjectRole`, which has the same shape plus `is_superuser`):
+**Problem (new API, 27 Nov build).** Each member of `project_roles` came with no primary key at all: `user` was the
+member's **display name** and `username` the username, so the member could not be fetched, filtered by or matched with
+other lists except by username; `roles` was a **list of labels** (`["Expert"]`), not the role's value; `profile` was
+always `null`.
 
-- `user` is the member's **display name** (first and last name, or the username), and `username` the username: no user
-  pk, so the member cannot be fetched, filtered by or matched with other lists except by username.
-- `roles` is a **list of labels** (`["Expert"]`): not the role's value, which is what the role routes of #6 would take.
-- There is no pk of the **role assignment** (the `ResearchProjectRole` / `ClassificationProjectRole` row), which the
-  `PATCH`/`DELETE .../roles/<pk>/` of #6 needs to say which assignment to change or remove.
-- `roles` being a list suggests that a user can hold several roles in a project, but both models have
-  `unique_together = (project, user)`: **one role per user and project**.
-- `profile` is always `null`.
+**Now (1 Dec 2026 image).** A member is `{"user": 4, "user_name": "ana", "roles": [2], "roles_labels": ["Expert"]}`
+(classification projects add `is_superuser`):
 
-**Example (ninja, 27 Nov build).**
+- `user` is the user's **pk** and `user_name` the display name (#14); `username` and `profile` are gone.
+- `roles` holds the **stored value** (`[2]`) and `roles_labels` the text in the request's language.
+- The roles are enums in the schema (#19): `ResearchProjectRoleType` (1 Admin, 2 Expert, 3 Collaborator) and
+  `ClassificationProjectRoleLevel` (1, 2, 3 and 5, citizen science).
 
 ```text
-GET /api/v2/research/projects/1/
-→ 200 application/json
-{"owner": "sdktest", "owner_profile": null, "project_roles": [{"user": "ana", "username": "ana", "profile": null, "roles": ["Expert"]}, {"user": "luis", "username": "luis", "profile": null, "roles": ["Collaborator"]}, {"user": "rp_staff", "username": "rp_staff", "profile": null, "roles": ["Admin"]}, {"user": "rp_user", "username": "rp_user", "profile": null, "roles": ["Collaborator"]}, {"user": "sdktest", "username": "sdktest", "profile": null, "roles": ["Admin"]}]}
-
 GET /api/v2/classification-projects/1/
 → 200 application/json
-{..., "project_roles": [{"user": "ana", "username": "ana", "profile": null, "is_superuser": false, "roles": ["Expert"]}, {"user": "luis", "username": "luis", "profile": null, "is_superuser": false, "roles": ["Collaborator"]}, {"user": "sdktest", "username": "sdktest", "profile": null, "is_superuser": true, "roles": ["Admin"]}]}
+{..., "project_roles": [{"user": 4, "user_name": "ana", "is_superuser": false, "roles": [2], "roles_labels": ["Expert"]},
+                        {"user": 1, "user_name": "sdktest", "is_superuser": true, "roles": [1], "roles_labels": ["Admin"]}]}
 ```
 
-**Proposal.** One object per role assignment, with the rule of #14 for the user and the enum of #19 for the role:
+**What is still open.**
 
-```json
-"project_roles": [
-  {"pk": 17, "user": 5, "user_username": "ana", "user_name": "Ana García",
-   "role": 2, "role_label": "Expert"}
-]
-```
+- **`roles` is a list, but a user has one role per project.** Both models have `unique_together = (project, user)`, so
+  the list always has one item. It should be a single `role` (the stored value) and `role_label`.
+- **`is_error_proof` is not returned.** On the new API "Error proof" is no longer a role (the value 4 is reserved): it
+  is the flag `is_error_proof` of the classification project's role assignment, which auto-approves the user's
+  classifications. It is in the model but not in the row; return it next to `role` for classification projects.
 
-- `pk` is the role assignment's own primary key (the `ResearchProjectRole` or `ClassificationProjectRole` row), the one
-  the routes of #6 take.
-- `user` is the user's pk, `user_username` its readable identifier and `user_name` the display name, for showing only
-  (#14).
-- `role` is the value of the choice and `role_label` its label. The role is not a foreign key to a table of roles but a
-  fixed set of choices in the code (`ResearchProjectRoleType`: 1 Admin, 2 Expert, 3 Collaborator; for classification
-  projects `ClassificationProjectRoleLevels`: 1 Admin, 2 Expert, 3 Collaborator, 5 citizen-science user), so its schema
-  declares it as an `enum` (#19). On the new API "Error proof" is no longer a role (the value 4 is reserved): it is the
-  flag `is_error_proof` of the classification project's role assignment, which auto-approves the user's
-  classifications, and is not returned today; return it next to `role` for classification projects.
-- One role, not a list, since a user holds one role per project.
-- `profile`, always `null`, goes.
+*(Decided on 2 Dec 2026: the pk of the role assignment and a separate `user_username` are not asked for; they would be
+needed only by the role routes of #6, which are not decided yet.)*
 
-**In the SDK.** Members are matched by user name. *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1,
-written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the old routes, which
-are gone: SDK issue #134.)*
+**In the SDK.** Members are matched by user name today; with the pk in `user` the SDK can match them by pk once it reads
+the new routes. *(SDK issue #134.)*
+
 
 #### 21. Use one URL convention, and answer API paths with JSON
 
 **Labels:** bug, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Partly**
+**On the new API:** **Partly** (checked on 2 Dec 2026, image of 1 Dec)
 
-**Problem (new API).** One prefix and one convention: every path is under `/api/v2/` and ends with a slash; without it
-the answer is a `301` to the slashed URL, which works for a `GET` but loses the body of a `POST` (a client must write
-the slash). A missing object answers JSON (`404 {"detail": "Location with pk = 99999  was not found"}`), but a path that
-does not exist (`/api/v2/zzz/`) still answers the **HTML** 404 page of the admin, and so do the `405`s.
+**Problem (new API, 27 Nov build).** One prefix and one convention: every path is under `/api/v2/` and ends with a slash;
+without it the answer was a `301` to the slashed URL, which works for a `GET` but loses the body of a `POST`. A missing
+object answered JSON, but a path that does not exist (`/api/v2/zzz/`), a pk that is not a number and the `405`s answered
+the **HTML** 404 and 405 pages of the admin.
 
-**Example (ninja, 27 Nov build).**
+**Now (1 Dec 2026 image).** The convention is one: the 94 paths of the OpenAPI schema are all under `/api/v2/` and all
+end with a slash. And the wrong requests are answered in JSON, in the format of #5:
 
-```text
-GET /api/v2/locations/
-→ 200 application/json  {"pagination":{"page":1,"page_size":10,"pages":1,"count":6},"results":[{"pk":6,"name":"Sierra Morena - Arroyo Hondo","date_created":"2026-11-25T17:30:01.346124Z","description":null,"location_id":"sm-0…
+| Request | Answer |
+|---|---|
+| `GET /api/v2/zzz/` | `404 application/problem+json`, `code: not_found` |
+| `GET /api/v2/locations/abc/` | `404 application/problem+json` |
+| `GET /api/v2/` | `404 application/problem+json` (there is still no root of the API) |
+| `POST /api/v2/locations/`, `DELETE /api/v2/collections/1/` | `405 application/problem+json`, `code: method_not_allowed` |
 
-GET /api/v2/locations
-→ 301 → /api/v2/locations/
+**What is still open: the path without the final slash.** It is still redirected, and the redirect is not JSON:
 
-GET /api/v2/locations/99999/
-→ 404 application/json
-{"detail":"Location with pk = 99999  was not found"}
+| Request | Answer |
+|---|---|
+| `GET /api/v2/locations` | `308` → `/api/v2/locations/`, `text/html`, empty body |
+| `GET /api/v2/locations?page=1` | `308` → `/api/v2/locations/?page=1` |
+| `POST /api/v2/classifications/import` | `308` → `.../import/` |
+| `GET /api/v2` | `301` → `/api/v2/`, `text/html` |
 
-GET /api/v2/zzz/
-→ 404 text/html  (HTML page: Page not found (404))
-```
+The `308` (it was a `301` on the 27 Nov build) keeps the method and the body, so a `POST` is no longer turned into a
+`GET`. But it is still a redirect that a client has to follow, it answers the same before checking the credentials, and
+it makes two spellings of every path work.
 
-Checked again on 1 Dec 2026. The convention is now one: the 108 paths of the OpenAPI schema are all under `/api/v2/`
-and all end with a slash. What is left is how a wrong request is answered:
-
-| Request | Answer | |
-|---|---|---|
-| `GET /api/v2/locations` (no slash) | `301` → `/api/v2/locations/` | fine for a `GET` |
-| `POST /api/v2/classifications/import` (no slash) | `301` → `.../import/` | a client follows a `301` as a **`GET` with no body**: the CSV is lost |
-| `GET /api/v2/zzz/` | `404 text/html`, the admin's page | a path that does not exist |
-| `GET /api/v2/locations/abc/` | `404 text/html`, the admin's page | a pk that is not a number: the route does not match |
-| `GET /api/v2/` | `404 text/html`, the admin's page | there is no root of the API |
-| `POST /api/v2/locations/`, `DELETE /api/v2/collections/1/` | `405 text/html` "Method not allowed" | a method the route does not have |
-
-A client that reads every answer of the API as JSON fails on any of these instead of reading the error.
+**Decision (2 Dec 2026).** **No redirect:** a path without the final slash is not accepted.
 
 **Proposal.**
 
-1. **Redirect with `308`, not `301`,** the paths under `/api/v2/` that lack the slash. A `308` is the permanent
-   redirect that must be followed with the same method and the same body, so a `POST` without the slash still works.
-   The `301` comes from Django's `APPEND_SLASH` (`CommonMiddleware`); a small middleware for `/api/` that answers
-   `308` instead is enough. (The other way, a JSON `404` saying that the slash is missing, works too, but is less
-   convenient.)
-2. **Every error under `/api/v2/` in JSON,** in the format of #5: unknown paths, a pk that does not match, the `405`s
-   and the root. In Django, a `handler404` that answers JSON when the path starts with `/api/`, and Ninja's exception
-   handlers for the `405`.
+1. Answer a path under `/api/v2/` that lacks the slash with a JSON `404` (format of #5, `code: not_found`), whose
+   `detail` says what to write, for example `"Paths of this API end with a slash: /api/v2/locations/."`. In Django this
+   means removing `APPEND_SLASH` for `/api/` (the redirect comes from `CommonMiddleware`), so the request reaches the
+   same JSON handler as any other unknown path. The same for `/api/v2`.
+2. Keep the JSON answers of the table above.
 3. **Optional:** `GET /api/v2/` answers something useful, such as the version of the API and the link to its OpenAPI
    schema, instead of a `404` (see #80).
 
-**In the SDK.** Each component spells its endpoint the way the server expects it. *(On the new API: the SDK reads
-`/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API
-yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** Each component spells its endpoint with the final slash, so it is not affected. *(SDK issue #134.)*
+
 
 #### 22. Create, update and delete locations through the API
 
@@ -8930,8 +8913,8 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 16 | Reject unknown species when saving a classificator | media_classification | yes | ? | solved | yes | no |
 | 17 | Approve or reject a pending research project through the API | research | yes | yes | **dropped** | partly | no |
 | 18 | Filter research projects by name, status and keyword, and reject unknown filters | research | yes | yes | partly | yes | partly |
-| 19 | Expose the valid values of the research project choice fields | research | yes | yes | yes | yes | yes |
-| 20 | Return the primary keys of the owner and the members of a research project | research | yes | yes | yes | partly | partly |
+| 19 | Expose the valid values of the research project choice fields | research | yes | yes | partly | yes | yes |
+| 20 | Return the primary keys of the owner and the members of a research project | research | yes | yes | partly | partly | partly |
 | 21 | Use one URL convention, and answer API paths with JSON | cross-cutting | yes | yes | partly | yes | yes |
 | 22 | Create, update and delete locations through the API | geomap | yes | yes | yes | partly | partly |
 | 23 | Return every field of a location, and its related objects as keys | geomap | yes | yes | yes | yes | no |
