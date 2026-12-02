@@ -5747,7 +5747,7 @@ upload, then the tus upload, then `collections/process/`.
 
 ### Issues on the new API
 
-Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026; entries marked 1 or 2 Dec were rechecked on the image of 1 Dec): 41 open, 22 partly, 1 worse, 15
+Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026; entries marked 1 or 2 Dec were rechecked on the image of 1 Dec): 40 open, 23 partly, 1 worse, 15
 solved, 5 not checked, 5 dropped. Each entry is complete on its own, with an example taken from a live server (the test
 instances with dataset 1; the token header is left out).
 
@@ -5781,7 +5781,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 21 | Use one URL convention, and answer API paths with JSON | cross-cutting | partly | yes | yes |
 | 22 | Create, update and delete locations through the API | geomap | yes | partly | partly |
 | 23 | Return every field of a location, and its related objects as keys | geomap | **solved** | yes | no |
-| 24 | Return the coordinates of a location as numbers | geomap | yes | yes | yes |
+| 24 | Return the coordinates of a location as numbers | geomap | partly | yes | yes |
 | 25 | Filter the list of locations by area | geomap | solved | yes | yes |
 | 26 | Reject the filters and the ordering the list does not apply | cross-cutting | partly | partly | partly |
 | 27 | Create, update and delete deployments through the API | geomap | yes | partly | partly |
@@ -6816,48 +6816,51 @@ row the SDK can read `coordinate_uncertainty`, `managers` and the rest from the 
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Open**
+**On the new API:** **Partly** (checked on 2 Dec 2026, image of 1 Dec)
 
-**Problem (new API).** `coordinates` is still one string, longitude first: `"-6.1995, 38.221"`. A client has to split
-it, convert each half and know that the longitude comes first, the opposite of the usual "lat, lon". And the same point
-comes in **three shapes**, as the source itself says (`geomap/schemas.py`: "Two other endpoints in this app expose the
-same point as two floats. All three shapes exist today and all three are reproduced"; checked on 1 Dec 2026):
+**Problem (new API, 27 Nov build).** `coordinates` was one string, longitude first (`"-6.1995, 38.221"`), each half
+rounded to five decimals, so a client had to split it, convert each half and know the order. And the same point came in
+**three shapes** (the source says so in `geomap/schemas.py`): the string in the list and the detail, two numeric columns
+in the export, and GeoJSON in `deployments/geojson/`, so the JSON and the export could disagree on the same location.
 
-| Endpoint | Shape of the point |
+**Now (1 Dec 2026 image).** The list and the detail have `longitude` and `latitude` as **numbers**, "WGS 84 degrees, as
+stored" according to the OpenAPI schema, not rounded. The string `coordinates` stays next to them, rounded to five
+decimals. Checked with the six locations of the test instance (four decimals at most): `longitude` and `latitude` of
+the row are the same values as the columns of the export. Checked also with a temporary location of nine decimals
+(`-6.123456789, 38.987654321`):
+
+| Where | Value |
 |---|---|
-| `GET /api/v2/locations/` and `.../<pk>/` | one string, `"-6.4412, 37.0521"`, each half **rounded to five decimals** |
-| `GET /api/v2/locations/export/` (CSV) | `longitude` and `latitude`, two numeric columns |
-| `GET /api/v2/deployments/geojson/` | GeoJSON, `"coordinates": [-6.4412, 37.0521]` |
+| `coordinates` (list and detail) | `"-6.12346, 38.98765"`, rounded to five decimals |
+| `longitude`, `latitude` (list and detail) | `-6.123456789`, `38.987654321`, **as stored** |
+| export, columns `longitude`, `latitude` | `-6.12346`, `38.98765`, rounded to five decimals |
 
-The rounding (`round(obj.get_x, 5)`, about 1.1 m) is enough for camera traps, but it means that the string is not the
-stored value, and that the JSON and the export can disagree on the same location.
+So the numbers of the row are exact, and the string and the export are rounded: the three agree up to five decimals
+and differ beyond them. The OpenAPI schema documents it (the export says "five decimals", the row says "as stored").
 
-**Example (ninja, 27 Nov build).**
+**Still open: no rounding.** Neither the JSON nor the CSV should round the coordinates: both should give the value as it is
+stored, so that the row, the string `coordinates` and the export are the same number. The rounding to five decimals
+(about 1.1 m) loses information that nothing needs to lose, and it is the only reason why the three shapes of the same
+point can differ. In the code it is `round(..., 5)` in two places: the `coordinates` string
+(`geomap/schemas.py`) and the `longitude` and `latitude` of the export (`geomap/api.py`).
 
 ```text
 GET /api/v2/locations/6/
 → 200 application/json
-{"pk": 6, "location_id": "sm-02", "coordinates": "-6.1995, 38.221"}
-
-GET /api/v2/deployments/geojson/
-→ 200 application/json
-{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"deploymentID":"don01-2024a-don-01","locationID":"don-01",...},"geometry":{"type":"Point","coordinates":[-6.4412,37.0521]}}, ...]}
+{"pk": 6, "location_id": "sm-02", "coordinates": "-6.1995, 38.221", "longitude": -6.1995, "latitude": 38.221, ...}
 ```
 
-**Proposal.**
+**Left over, minor.**
 
-- `longitude` and `latitude` as **numbers** in the list and the detail of `/api/v2/locations/`, not rounded (or with
-  the precision stated in the schema), the same values as the export.
-- Optionally, a `geometry` in GeoJSON (`{"type": "Point", "coordinates": [lon, lat]}`), the shape of
-  `deployments/geojson/`, so that the three shapes give the same point.
-- Keep `coordinates` as a string during the transition of #80 (the source notes that dropping a key is a contract
-  change), marked as deprecated in the OpenAPI schema.
+- `coordinates` is not marked as `deprecated` in the OpenAPI schema; it was proposed to keep it during the transition
+  of #80 and mark it.
+- There is no GeoJSON `geometry` in the row (optional in the proposal), and the GeoJSON route exists only for
+  deployments (`/api/v2/deployments/geojson/`, `[lon, lat]`), not for locations.
 
-**In the SDK.** `Location.coordinates` is the raw string; the SDK's `Location` gets `longitude` and `latitude` from it.
-The GeoJSON endpoint of locations is wrapped by `client.locations_geojson`, which works on Trapper v1 only: the new API
-has no GeoJSON route for locations, only `deployments/geojson/`. *(On the new API: the SDK reads `/api/v2/` since its
-ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the
-old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `Location.coordinates` is the raw string; the SDK's `Location` gets `longitude` and `latitude` from it,
+and can read them from the row once it reads the new routes. The GeoJSON endpoint of locations (`client.locations_geojson`)
+works on Trapper v1 only. *(SDK issue #134.)*
+
 
 #### 25. Filter the list of locations by area
 
@@ -8895,7 +8898,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 21 | Use one URL convention, and answer API paths with JSON | cross-cutting | yes | yes | partly | yes | yes |
 | 22 | Create, update and delete locations through the API | geomap | yes | yes | yes | partly | partly |
 | 23 | Return every field of a location, and its related objects as keys | geomap | yes | yes | **solved** | yes | no |
-| 24 | Return the coordinates of a location as numbers | geomap | yes | yes | yes | yes | yes |
+| 24 | Return the coordinates of a location as numbers | geomap | yes | yes | partly | yes | yes |
 | 25 | Filter the list of locations by area | geomap | yes | partly | solved | yes | yes |
 | 26 | Reject the filters and the ordering the list does not apply | cross-cutting | yes | yes | partly | partly | partly |
 | 27 | Create, update and delete deployments through the API | geomap | yes | yes | yes | partly | partly |
