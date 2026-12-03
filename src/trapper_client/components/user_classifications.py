@@ -1,6 +1,4 @@
-"""
-Component for the user classifications of Trapper.
-"""
+"""Component for the user classifications of Trapper."""
 
 from __future__ import annotations
 
@@ -22,8 +20,7 @@ USER_CLASSIFICATION_FILTERS = {
 
 
 class UserClassificationsComponent(RequireProjectMixin, TrapperComponent[UserClassification]):
-    """
-    The classifications people made (``client.user_classifications``), before one is approved as the final one.
+    """The classifications people made (``client.user_classifications``), before one is approved as the final one.
 
     - ``GET /media_classification/api/user-classifications`` (and ``/{pk}``): every user classification the user
       can see, one row per classification (a resource can have several, one per person). Read-only.

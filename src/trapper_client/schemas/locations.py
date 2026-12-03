@@ -89,15 +89,21 @@ class Location(TrapperSchema):
 
     @property
     def longitude(self) -> float | None:
-        """Longitude in degrees: the row's own number on the new API (as stored), else read from ``coordinates``
-        (rounded to five decimals on v1 and v2); ``None`` if it cannot be read."""
+        """Longitude in degrees, or ``None`` if it cannot be read.
+
+        It is the row's own number on the new API (as stored), else read from ``coordinates``
+        (rounded to five decimals on v1 and v2).
+        """
         point = parse_lon_lat(self.coordinates)
         return self._exact("longitude", point[0] if point else None)
 
     @property
     def latitude(self) -> float | None:
-        """Latitude in degrees: the row's own number on the new API (as stored), else read from ``coordinates``
-        (rounded to five decimals on v1 and v2); ``None`` if it cannot be read."""
+        """Latitude in degrees, or ``None`` if it cannot be read.
+
+        It is the row's own number on the new API (as stored), else read from ``coordinates``
+        (rounded to five decimals on v1 and v2).
+        """
         point = parse_lon_lat(self.coordinates)
         return self._exact("latitude", point[1] if point else None)
 
@@ -121,6 +127,14 @@ class LocationExport(BaseModel):
     @field_validator("research_project_id", mode="before")
     @classmethod
     def parse_research_project(cls, v):
+        """Read ``researchProject`` of an import row as an int.
+
+        Args:
+            v: Raw value (a number, a number as text, or empty).
+
+        Returns:
+            The pk, or ``None`` if the cell is empty or is not a number.
+        """
         if v == "" or v is None:
             return None
         try:

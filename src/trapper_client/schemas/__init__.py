@@ -1,5 +1,4 @@
-"""
-Pydantic schemas used by Trapper components.
+"""Pydantic schemas used by Trapper components.
 
 These models keep a permissive ``extra='allow'`` config so they can parse
 API payloads even when fields vary across Trapper deployments.

@@ -44,6 +44,9 @@ def retrying_for_download(attempts: int, min_wait: float, max_wait: float) -> Re
     Retries on network-level transport errors and on ``502``/``503``/``504`` answers
     (:class:`~trapper_client.err.TransientDownloadError`): a proxy or a server that is busy. A ``404``, a
     permission error or any other answer is not retried, since another attempt cannot fix it.
+
+    Returns:
+        The configured ``Retrying``; it re-raises the last error when the attempts are over.
     """
     return Retrying(
         reraise=True,

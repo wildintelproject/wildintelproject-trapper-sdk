@@ -1,3 +1,5 @@
+"""Lazy, paged iteration over a list endpoint of Trapper (:class:`APIQuery`)."""
+
 from __future__ import annotations
 
 import re
@@ -74,6 +76,7 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
         schema: Optional Pydantic schema used to parse each page response.
         filter_fn: Optional client-side item predicate.
         page_size: Number of items requested per API page.
+        validate: Whether to validate each row with ``schema`` (``False`` builds the model without validation).
         empty_if: Optional predicate on the error of a page request: when it is true the endpoint is taken to have
             no rows (an endpoint that answers ``400`` for an empty result) and the iteration just ends.
         unique_by: For an endpoint without a stable order, whose pages may repeat and skip rows: the field of a row
@@ -93,6 +96,10 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
         empty_if: Callable[[Exception], bool] | None = None,
         unique_by: str | None = None,
     ):
+        """Prepare a lazy query over one list endpoint.
+
+        Nothing is requested until the query is iterated. The arguments are described in the class docstring.
+        """
         self.client = client
         self.endpoint = endpoint
         self.query = {} if query is None else query.copy()

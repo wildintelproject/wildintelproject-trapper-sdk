@@ -1,6 +1,4 @@
-"""
-Component for the /storage/api/resources/ resource.
-"""
+"""Component for the /storage/api/resources/ resource."""
 
 from __future__ import annotations
 
@@ -48,6 +46,11 @@ class DownloadReport:
         return not self.failed
 
     def __str__(self) -> str:
+        """Summarize the download in a sentence.
+
+        Returns:
+            How many files were downloaded, were already there and failed, and where.
+        """
         return (f"{len(self.downloaded)} downloaded, {len(self.skipped)} already there, "
                 f"{len(self.failed)} failed, in {self.directory}")
 
@@ -56,14 +59,17 @@ _UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
 
 
 def safe_filename(name: str, fallback: str = "resource") -> str:
-    """A name that is safe as a file name: no path separators or characters Windows refuses, no dot-only names."""
+    """A name that is safe as a file name: no path separators or characters Windows refuses, no dot-only names.
+
+    Returns:
+        ``name`` cleaned, or ``fallback`` if nothing is left of it.
+    """
     cleaned = _UNSAFE.sub("_", str(name or "")).strip(" .")
     return cleaned or fallback
 
 
 class ResourcesComponent(TrapperComponent[Resource]):
-    """
-    Component for the ``/storage/api/resources`` endpoint.
+    """Component for the ``/storage/api/resources`` endpoint.
 
     Retrieve, filter, and export resource data from Trapper.
 
@@ -448,6 +454,9 @@ class ResourcesComponent(TrapperComponent[Resource]):
 
             res = client.resources.find_by_collection(collection_pk=5, resource_pk=123)
             print(res.pk, res.name)
+
+        Raises:
+            err.NotFoundError: The resource is not in the collection.
         """
         if is_ninja(self.client):
             resource = self.find(pk=resource_pk, validate=validate)
@@ -545,7 +554,6 @@ class ResourcesComponent(TrapperComponent[Resource]):
             page = client.resources.get_by_location(42, page_size=10)
             print(len(page.results))
         """
-
         endpoint, query = self._in_location(location_pk, query)
 
         return self.get(
@@ -583,7 +591,6 @@ class ResourcesComponent(TrapperComponent[Resource]):
             page = client.resources.get_all_by_location(42)
             print(page.pagination.count)
         """
-
         endpoint, query = self._in_location(location_pk, query)
         return self.get_all(
             query=query,
@@ -616,6 +623,9 @@ class ResourcesComponent(TrapperComponent[Resource]):
 
             res = client.resources.find_by_location(location_pk=42, resource_pk=99)
             print(res.pk, res.name)
+
+        Raises:
+            err.NotFoundError: The resource is not at the location.
         """
         if is_ninja(self.client):
             resource = self.find(pk=resource_pk, validate=validate)

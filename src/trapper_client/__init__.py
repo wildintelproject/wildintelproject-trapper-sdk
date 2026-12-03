@@ -1,6 +1,4 @@
-"""
-trapper_api_client — Python client for the Trapper API.
-"""
+"""trapper_api_client — Python client for the Trapper API."""
 
 from trapper_client.api_client_base import APIClientBase
 from trapper_client.api_query import APIQuery

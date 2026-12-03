@@ -1,6 +1,4 @@
-"""
-Component for the /api/deployments/ resource.
-"""
+"""Component for the /api/deployments/ resource."""
 
 from __future__ import annotations
 
@@ -26,8 +24,7 @@ from trapper_client.schemas import Deployment  # noqa: F401  (pk parameters)
 
 
 class DeploymentsComponent(TrapperComponent[Deployment]):
-    """
-    Component for the ``/geomap/api/deployments`` resource.
+    """Component for the ``/geomap/api/deployments`` resource.
 
     **Available endpoints:**
 
@@ -126,6 +123,9 @@ class DeploymentsComponent(TrapperComponent[Deployment]):
 
         Example:
             ``client.deployments.in_area(center=(-6.44, 37.05), radius=5000, research_project=3)``
+
+        Returns:
+            A lazy iterator over the matching :class:`Deployment` rows.
         """
         if "location" in filters:
             raise ValueError("in_area() chooses the locations itself: do not pass `location`")
@@ -380,6 +380,7 @@ class DeploymentsComponent(TrapperComponent[Deployment]):
             end_date_lte: Deployments that end on or before this date.
             refresh: Bypass the server's one-hour cache for this query and rebuild it.
             query: Extra query parameters.
+            **kwargs: Extra query parameters merged into ``query``.
 
         Returns:
             The GeoJSON payload as a ``dict``.
@@ -422,8 +423,9 @@ class DeploymentsComponent(TrapperComponent[Deployment]):
         max_workers: int = 8,
         **kwargs: Any,
     ) -> list[tuple[Deployment, int]]:
-        """Deployments with at least one resource in a collection, each with
-        how many resources it has there.
+        """Deployments with at least one resource in a collection, with their counts.
+
+        Each deployment comes with how many resources it has there.
 
         Trapper v1 and v2's deployment API can't filter by collection, but their
         resource API can filter by collection AND deployment at once — so
@@ -473,8 +475,9 @@ class DeploymentsComponent(TrapperComponent[Deployment]):
         max_workers: int = 8,
         **kwargs: Any,
     ) -> list[Deployment]:
-        """Deployments with at least one resource in a collection — see
-        :meth:`by_collection_with_counts`, which this wraps (and whose
+        """Deployments with at least one resource in a collection.
+
+        See :meth:`by_collection_with_counts`, which this wraps (and whose
         advice about narrowing the candidates applies here too).
 
         Returns:
@@ -574,6 +577,9 @@ class DeploymentsComponent(TrapperComponent[Deployment]):
                 12, "downloads/", rdate_from="2024-03-01", rdate_to="2024-03-31", resource_type="I",
             )
             print(report)                     # 40 downloaded, 0 already there, 0 failed, in downloads/don01-2024a
+
+        Raises:
+            ValueError: ``deployments`` is in the filters (the method chooses the deployment itself).
         """
         if "deployments" in filters:
             raise ValueError("download_resources() chooses the deployment itself: do not pass `deployments`")

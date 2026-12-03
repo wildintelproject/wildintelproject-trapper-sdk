@@ -1,6 +1,4 @@
-"""
-Base class for all Trapper API components.
-"""
+"""Base class for all Trapper API components."""
 
 from __future__ import annotations
 
@@ -27,7 +25,11 @@ TModel = TypeVar("TModel", bound=BaseModel)
 
 
 def selected_option(html: str, select_name: str) -> str | None:
-    """The value of the ``selected`` option of ``<select name=select_name>`` in a rendered form."""
+    """The value of the ``selected`` option of ``<select name=select_name>`` in a rendered form.
+
+    Returns:
+        The selected value, or ``None`` if there is none.
+    """
     block = re.search(
         rf'<select[^>]*name="{re.escape(select_name)}"[^>]*>(.*?)</select>', html, re.DOTALL
     )
@@ -46,13 +48,29 @@ class versioned:
     """
 
     def __init__(self, legacy: str, ninja: str | None = None):
+        """Describe a route that differs between Trapper v1 and the new API.
+
+        Args:
+            legacy: The route of Trapper v1.
+            ninja: The route of the new API (v2); ``None`` if it is the same.
+        """
         self.legacy = legacy
         self.ninja = ninja
 
     def __set_name__(self, owner: type, name: str) -> None:
+        """Remember the name of the attribute the route is assigned to."""
         self.name = name
 
     def __get__(self, obj: Any, owner: type | None = None) -> str:
+        """Return the route that fits the server of the component's client.
+
+        Args:
+            obj: The component, or ``None`` when read from the class.
+            owner: The component class.
+
+        Returns:
+            The legacy route when read from the class or on Trapper v1; the new one on the new API.
+        """
         if obj is None or self.ninja is None:
             return self.legacy
         client = getattr(obj, "client", None)
@@ -62,13 +80,16 @@ class versioned:
 
 
 def is_ninja(client: Any) -> bool:
-    """Whether ``client`` talks to the new API (a mock client is not)."""
+    """Whether ``client`` talks to the new API (a mock client is not).
+
+    Returns:
+        ``True`` if the client reads the new API (``api_flavor == "ninja"``).
+    """
     return getattr(client, "api_flavor", None) == "ninja"
 
 
 class TrapperComponent(Generic[TModel]):
-    """
-    Base component for a Trapper API resource.
+    """Base component for a Trapper API resource.
 
     Subclasses define:
     - ``endpoint``: relative API endpoint for the resource.
@@ -95,6 +116,11 @@ class TrapperComponent(Generic[TModel]):
     supported_versions: tuple[str, ...] = ("v1", "v2")
 
     def __init__(self, client: "APIClientBase"):
+        """Create the component.
+
+        Args:
+            client: Client that makes the requests.
+        """
         self.client = client
 
     def _require_version(self, *versions: str, feature: str | None = None) -> None:
@@ -135,8 +161,9 @@ class TrapperComponent(Generic[TModel]):
         label: str,
         members: Iterable[tuple[int, int]] = (),
     ) -> Dict[str, Any]:
-        """The role formset a create form always posts: the logged-in user as administrator, and
-        after them the ``members`` (``(user pk, role)`` pairs).
+        """The role formset a create form always posts.
+
+        It has the logged-in user as administrator and, after them, the ``members`` (``(user pk, role)`` pairs).
 
         The form page already says who the creator is (the owner is pre-selected in the first row
         of the formset ``prefix``), so read it from there instead of looking the user up through the
@@ -521,8 +548,7 @@ class TrapperComponent(Generic[TModel]):
         return q
 
     def _to_model(self, row: Any, validate: bool, schema: type[TModel] | None = None) -> TModel:
-        """
-        Convert one raw row into the configured schema type.
+        """Convert one raw row into the configured schema type.
 
         Args:
             row: Raw row payload from API.
@@ -535,8 +561,7 @@ class TrapperComponent(Generic[TModel]):
         return parse_row(row, schema or self.schema, validate)
 
     def _to_paginated(self, data: Dict[str, Any], validate: bool, schema: type[TModel] | None = None) -> PaginatedResult[TModel]:
-        """
-        Convert an API payload into ``PaginatedResult[TModel]``.
+        """Convert an API payload into ``PaginatedResult[TModel]``.
 
         Missing pagination fields are filled with sensible defaults.
 
@@ -574,12 +599,11 @@ class TrapperComponent(Generic[TModel]):
         overwrite_schema: type[TModel] | None = None,
         **kwargs: Any,
     ) -> PaginatedResult[TModel]:
-        """
-        Fetch one specific page for this resource.
+        """Fetch one specific page for this resource.
 
         Args:
             overwrite_schema: Schema to use for parsing. Defaults to ``self.schema``.
-            overwrite_endpoint:
+            overwrite_endpoint: Endpoint to read instead of ``self.endpoint`` (a sub-route such as an export).
             query: Base query parameters.
             page: Page number to request. Defaults to ``1``.
             page_size: Number of items per page.
@@ -609,11 +633,13 @@ class TrapperComponent(Generic[TModel]):
         overwrite_schema: type[TModel] | None = None,
         **kwargs: Any,
     ) -> APIQuery[TModel]:
-        """
-        Return a lazy iterator over this endpoint.
+        """Return a lazy iterator over this endpoint.
 
         The iterator fetches data page by page on demand. ``filter_fn`` is applied
         client-side to each yielded item.
+
+        Returns:
+            A lazy :class:`~trapper_client.api_query.APIQuery` over the rows; nothing is requested until it is iterated.
         """
         self._ensure_supported()
         q = dict(query or {})
@@ -647,11 +673,13 @@ class TrapperComponent(Generic[TModel]):
         overwrite_schema: type[TModel] | None = None,
         **kwargs: Any,
     ) -> APIQuery[TModel]:
-        """
-        Alias for :meth:`where` — lazy iteration over every item on this endpoint.
+        """Alias for :meth:`where` — lazy iteration over every item on this endpoint.
 
         Several docstrings across the SDK already document ``client.<resource>.all()``
         as the idiomatic way to iterate all items; this method makes those examples work.
+
+        Returns:
+            The same lazy query as :meth:`where` with no extra filters.
         """
         return self.where(
             query=query,
@@ -672,12 +700,11 @@ class TrapperComponent(Generic[TModel]):
         overwrite_schema: type[TModel] | None = None,
         **kwargs: Any,
     ) -> PaginatedResult[TModel]:
-        """
-        Fetch all available pages for this resource.
+        """Fetch all available pages for this resource.
 
         Args:
             overwrite_schema: Schema to use for parsing. Defaults to ``self.schema``.
-            overwrite_endpoint:
+            overwrite_endpoint: Endpoint to read instead of ``self.endpoint`` (a sub-route such as an export).
             query: Base query parameters.
             page_size: Number of items per page requested from the API.
             validate: Whether to run Pydantic validation for each item.
@@ -727,8 +754,7 @@ class TrapperComponent(Generic[TModel]):
             raw: bool = False,
             **kwargs: Any,
     ) -> Path | list[BaseModel]:
-        """
-        Export resource data as CSV or as a list of parsed models.
+        """Export resource data as CSV or as a list of parsed models.
 
         If ``export_endpoint`` is defined on the component, it is used instead of
         ``endpoint``. If ``export_schema`` is defined, it is used for parsing;
@@ -805,12 +831,11 @@ class TrapperComponent(Generic[TModel]):
 
             **kwargs: Any,
     ) -> TModel:
-        """
-        Retrieve one item by primary key.
+        """Retrieve one item by primary key.
 
         Args:
             overwrite_schema: Schema to use for parsing. Defaults to ``self.schema``.
-            overwrite_endpoint:
+            overwrite_endpoint: Endpoint to read instead of ``self.endpoint`` (a sub-route such as an export).
             pk: Resource primary key.
             query: Base query parameters.
             validate: Whether to run full Pydantic validation.
@@ -821,6 +846,9 @@ class TrapperComponent(Generic[TModel]):
             A typed model instance. If ``validate=True``, fields are fully
             validated. If ``validate=False``, the model is built directly
             from the raw payload without running Pydantic validators.
+
+        Raises:
+            KeyError: The server answers with no row for ``pk``.
         """
         self._ensure_supported()
         if isinstance(self.schema, type):

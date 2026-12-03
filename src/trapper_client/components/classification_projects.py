@@ -1,6 +1,4 @@
-"""
-Component for the /api/cs/projects/ (classification projects) resource.
-"""
+"""Component for the /api/cs/projects/ (classification projects) resource."""
 from typing import Dict, Any, Iterable
 
 from trapper_client import APIQuery, err
@@ -17,8 +15,7 @@ from trapper_client.schemas import ClassificationProject, ClassificationProjectC
 
 
 class ClassificationProjectsComponent(TrapperComponent[ClassificationProject]):
-    """
-    Component for the ``/media_classification/api/projects`` resource.
+    """Component for the ``/media_classification/api/projects`` resource.
 
     Retrieve, filter, and export classification project data from Trapper.
 
@@ -87,7 +84,6 @@ class ClassificationProjectsComponent(TrapperComponent[ClassificationProject]):
         Returns:
             Paginated result containing ``ClassificationProjectCollection`` items.
         """
-
         return self.get(
             query=query,
             page=page,
@@ -113,6 +109,7 @@ class ClassificationProjectsComponent(TrapperComponent[ClassificationProject]):
             project_pk: Classification project primary key.
             query: Base query parameters.
             page_size: Number of items requested per API page.
+            validate: Whether to validate each row with Pydantic.
             **kwargs: Extra query parameters merged into ``query``.
 
         Returns:
@@ -141,6 +138,10 @@ class ClassificationProjectsComponent(TrapperComponent[ClassificationProject]):
         Args:
             project_pk: Classification project primary key.
             pk: Project-collection link primary key. NOT collection pk
+            query: Base query parameters.
+            validate: Whether to validate the row with Pydantic.
+            **kwargs: Extra query parameters merged into ``query``.
+
         Returns:
             ``ClassificationProjectCollection``
         """

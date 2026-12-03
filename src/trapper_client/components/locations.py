@@ -1,6 +1,4 @@
-"""
-Component for the /api/locations/ resource.
-"""
+"""Component for the /api/locations/ resource."""
 
 from __future__ import annotations
 
@@ -19,8 +17,7 @@ from trapper_client.schemas import Location, LocationExport
 
 
 class LocationsComponent(TrapperComponent[Location]):
-    """
-    Component for the ``/geomap/api/locations/`` resource.
+    """Component for the ``/geomap/api/locations/`` resource.
 
     Retrieve, filter, and export location data from Trapper.
 
@@ -124,6 +121,9 @@ class LocationsComponent(TrapperComponent[Location]):
 
         Example:
             ``client.locations.in_area(center=(-6.44, 37.05), radius=5000, research_project=3)``
+
+        Returns:
+            A lazy iterator over the matching :class:`Location` rows.
         """
         if bbox is None and center is None and radius is None:
             raise ValueError("give an area: bbox, or center and radius")

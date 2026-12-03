@@ -1,5 +1,4 @@
-"""
-Component for the deployments of a classification project (Trapper v2 only).
+"""Component for the deployments of a classification project (Trapper v2 only).
 
 Trapper v2 serves ``/api/deployments/<slug>/...``: the deployments a user can see in one
 classification project, plus the actions on them (edit, delete, shift timestamps, AI progress and
@@ -25,8 +24,7 @@ from trapper_client.schemas import Deployment, ProjectDeployment, ProjectDeploym
 
 
 class ProjectDeploymentsComponent(TrapperComponent[ProjectDeployment]):
-    """
-    Deployments of a classification project, and the actions on each of them (Trapper v2).
+    """Deployments of a classification project, and the actions on each of them (Trapper v2).
 
     Every method takes the project's ``slug`` first. On a v1 server they raise
     :class:`~trapper_client.err.UnsupportedVersionError`.

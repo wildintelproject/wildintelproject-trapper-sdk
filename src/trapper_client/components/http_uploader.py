@@ -1,3 +1,5 @@
+"""Resumable chunked file uploader of Trapper v1 (the custom ``uploader/`` protocol)."""
+
 import asyncio
 import json
 import os
@@ -25,8 +27,7 @@ class HTTPUploaderError(Exception):
 
 @attr.s
 class HTTPUploader:
-    """
-    Resumable chunked file uploader for the Trapper upload API.
+    """Resumable chunked file uploader for the Trapper upload API.
 
     - Uploads files in 64 MB chunks using async I/O.
     - BLAKE3 hashes verify both per-chunk and full-file integrity.
@@ -250,6 +251,9 @@ class HTTPUploader:
         present on the server, ``_init_upload`` is skipped and those chunks are
         reused. If the server session expired between calls, missing chunks will
         fail on the server and must be re-uploaded.
+
+        Raises:
+            HTTPUploaderError: ``file_path`` does not exist.
         """
         if not file_path.exists():
             raise HTTPUploaderError(f"File not found: {file_path}")

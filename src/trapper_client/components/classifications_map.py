@@ -1,6 +1,4 @@
-"""
-Component for the light, unpaginated list of the final classifications (the map of the classification UI).
-"""
+"""Component for the light, unpaginated list of the final classifications (the map of the classification UI)."""
 
 from __future__ import annotations
 
@@ -11,9 +9,9 @@ from trapper_client.schemas import ClassificationMap
 
 
 class ClassificationsMapComponent(RequireProjectMixin, ClassificationFiltersMixin, TrapperComponent[ClassificationMap]):
-    """
-    The final classifications in a light form (``client.classifications_map``), as the map of the classification
-    UI uses them.
+    """The final classifications in a light form (``client.classifications_map``).
+
+    They are the ones the map of the classification UI uses.
 
     - ``GET /media_classification/api/classifications_map`` (and ``/{pk}``): the same rows and filters as the list of
       ``client.classification_results`` (every final classification the user can see), but **not paginated** — one

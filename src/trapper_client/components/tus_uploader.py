@@ -1,5 +1,4 @@
-"""
-Resumable file uploader for Trapper v2 (tus 1.0 protocol, served by tusd).
+"""Resumable file uploader for Trapper v2 (tus 1.0 protocol, served by tusd).
 
 Trapper v2 replaced the v1 chunked uploader (``uploader/upload/*``) with
 `tusd <https://github.com/tus/tusd>`_. Every authorization decision stays in Django
@@ -55,8 +54,7 @@ def _encode_metadata(metadata: Dict[str, str]) -> str:
 
 @attr.s
 class TusUploader:
-    """
-    Resumable uploader for Trapper v2 (tus 1.0).
+    """Resumable uploader for Trapper v2 (tus 1.0).
 
     - Uploads in ``chunk_size`` PATCH requests; an interrupted upload continues from the
       last byte the server holds (asked with ``HEAD``).
@@ -202,7 +200,11 @@ class TusUploader:
     # ── public API ────────────────────────────────────────────────────────────
 
     async def upload_file(self, file_path: Path, remote_path: str) -> None:
-        """Upload ``file_path`` to ``remote_path`` (relative to the user's directory), resuming if possible."""
+        """Upload ``file_path`` to ``remote_path`` (relative to the user's directory), resuming if possible.
+
+        Raises:
+            TusUploaderError: ``file_path`` does not exist.
+        """
         file_path = Path(file_path)
         if not file_path.exists():
             raise TusUploaderError(f"File not found: {file_path}")

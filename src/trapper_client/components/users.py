@@ -1,6 +1,4 @@
-"""
-Component for the user accounts of Trapper.
-"""
+"""Component for the user accounts of Trapper."""
 
 from __future__ import annotations
 
@@ -9,9 +7,9 @@ from trapper_client.schemas import User
 
 
 class UsersComponent(TrapperComponent[User]):
-    """
-    The user accounts of Trapper (``client.users``), to turn the user PKs of other components (``owner``, ``user``)
-    into a username or a name.
+    """The user accounts of Trapper (``client.users``).
+
+    They turn the user PKs of other components (``owner``, ``user``) into a username or a name.
 
     - ``GET /accounts/api/users`` (and ``/{pk}``): every account of the server, paginated, for any user with a token.
       A row has ``username``, ``first_name``, ``last_name``, ``email`` and ``name`` (the full name, or the username).
