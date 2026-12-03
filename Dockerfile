@@ -12,7 +12,8 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-install-project --no-dev
 
-# Copy source and install the project
+# Copy source and install the project (the build reads the readme and the license)
+COPY README.md LICENSE ./
 COPY src ./src
 RUN uv sync --frozen --no-dev
 

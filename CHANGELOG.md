@@ -173,6 +173,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   nothing changes; it needs `file`.
 
 ### Changed
+- Internal: the web session, the reading of Django's error pages and of CSV payloads, and the form helpers of the
+  components are in their own modules; the methods of the client are the same.
 - `base_url` is required (**breaking**): there was a default address, and a client made without one sent the
   credentials to it.
 - Installing the SDK no longer installs `mkdocstrings` (with `mkdocs` and the rest it brings): it is in the `docs`
@@ -233,6 +235,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`ClassificationRecordExport`, ...) keep their names.
 
 ### Fixed
+- The `Dockerfile` builds again: the build needs `README.md` and `LICENSE`, which it did not copy.
 - `export_all()` (the `raw=True` export of a paginated list) stopped at the cached number of pages of v1 and wrote
   a file with rows missing; it reads the pages like `get_all_pages()`.
 - `upload()` of both uploaders works where an event loop is already running (Jupyter).
