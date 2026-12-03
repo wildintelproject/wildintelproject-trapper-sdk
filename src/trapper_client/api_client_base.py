@@ -9,7 +9,7 @@ import tempfile
 import zipfile
 
 from pathlib import Path
-from typing import Dict, Any
+from typing import Any, Dict, Iterator
 import httpx
 import attr
 from typing_extensions import Literal
@@ -471,12 +471,43 @@ class APIClientBase:
         query.pop("page", None)
 
         data = self.get(endpoint, query=query, raise_on_error=raise_on_error)
+        results = {k: (v[:] if isinstance(v, list) else v) for k, v in data.items()}
         pagination = data.get("pagination", {"page": 1, "pages": 1})
+        for next_page in self._next_pages(endpoint, query, raise_on_error, data):
+            for k, v in next_page.items():
+                if isinstance(v, list) and k in results:
+                    results[k].extend(v)
+                elif k not in results:
+                    results[k] = v
+            pagination = next_page.get("pagination", pagination)
+
+        results["pagination"] = pagination
+        return results
+
+    def _next_pages(
+        self,
+        endpoint: str,
+        query: Dict[str, Any],
+        raise_on_error: bool,
+        first: Dict[str, Any],
+    ) -> Iterator[Dict[str, Any]]:
+        """Request the pages that follow ``first``.
+
+        The ``pages`` of ``first`` are not trusted as the end: see :func:`_maybe_more`.
+
+        Args:
+            endpoint: API endpoint relative to ``base_url``.
+            query: Query parameters of the request that gave ``first``; its ``page`` is overwritten.
+            raise_on_error: Whether to raise mapped API exceptions.
+            first: The page already read.
+
+        Yields:
+            Each following page, as :meth:`get` returns it.
+        """
+        pagination = first.get("pagination", {"page": 1, "pages": 1})
         page = pagination.get("page", 1)
         pages = pagination.get("pages", 1)
-
-        results = {k: (v[:] if isinstance(v, list) else v) for k, v in data.items()}
-        last_rows = len(data.get("results") or [])
+        last_rows = len(first.get("results") or [])
 
         asked = query.get("page_size")
         while page < pages or _maybe_more(pagination, page, last_rows, asked):
@@ -487,23 +518,14 @@ class APIClientBase:
                 next_page = self.get(endpoint, query=query, raise_on_error=raise_on_error or beyond)
             except err.NotFoundError:
                 if beyond:          # v1 answers a page past the last one with 404
-                    break
+                    return
                 raise
             rows = next_page.get("results") if isinstance(next_page, dict) else None
             if beyond and (not rows or int((next_page.get("pagination") or {}).get("page", page)) != page):
-                break
+                return
             last_rows = len(rows or [])
-
-            for k, v in next_page.items():
-                if isinstance(v, list) and k in results:
-                    results[k].extend(v)
-                elif k not in results:
-                    results[k] = v
-
+            yield next_page
             pagination = next_page.get("pagination", pagination)
-
-        results["pagination"] = pagination
-        return results
 
     def export_all(
         self,
@@ -530,17 +552,9 @@ class APIClientBase:
             data = self._handle_json_response(response)
             rows = data.get("results", [])
 
-            pagination = data.get("pagination", {"page": 1, "pages": 1})
-            page = pagination.get("page", 1)
-            pages = pagination.get("pages", 1)
-
             query = {} if query is None else query.copy()
-            while page < pages:
-                page += 1
-                query["page"] = page
-                next_resp = self.make_request(endpoint, method="GET", query=query, raise_on_error=raise_on_error)
-                next_data = self._handle_json_response(next_resp)
-                rows.extend(next_data.get("results", []))
+            for next_page in self._next_pages(endpoint, query, raise_on_error, data):
+                rows.extend(next_page.get("results") or [])
 
             self._write_csv(rows, output_path)
             return output_path
