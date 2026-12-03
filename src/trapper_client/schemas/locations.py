@@ -1,6 +1,7 @@
 """Schemas for location-related Trapper endpoints."""
 import re
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -126,7 +127,7 @@ class LocationExport(BaseModel):
 
     @field_validator("research_project_id", mode="before")
     @classmethod
-    def parse_research_project(cls, v):
+    def parse_research_project(cls, v: Any) -> Any:
         """Read ``researchProject`` of an import row as an int.
 
         Args:
