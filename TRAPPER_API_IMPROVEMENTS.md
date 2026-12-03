@@ -5233,6 +5233,8 @@ second classification project, `tmp51`, linked to collection 2: the link has pk 
 So `collection` is the storage collection's pk everywhere, as in the rest of the API, and `project_collection` is the link's; the sub-route's `pk` is
 the link's and the row names the collection in `collection` (the `collection_pk` of the old API).
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): `classifications/?collection=1` gives 18 rows, `?collection=999` gives 0, and `?project_collection=1` (the link) also 18; both filters work with and without `project`.
+
 **Proposal.** Nothing more on this issue.
 
 **In the SDK.** `where_collection_media()` and `get_collection_media()` take the collection's pk and, on the new API, send it as `collection` without
@@ -5264,6 +5266,8 @@ lynx, `Lynx pardinus`, pk 632):
 | `private_species=999999` | `400`, `field: private_species`, "Invalid pk "999999" - object does not exist." |
 | `private_species=abc` | `400`, `field: private_species.0`, "A valid integer is required." |
 
+**Checked again on 3 Dec 2026** (image of `107a948d`, as the admin `sdktest` and as `luis`, a collaborator of the classification project; same answers): `private_species` does not remove rows, it **withholds the token** of the media of those species: with `private_species=3136` (rabbit) the table keeps its 26 rows and `filePublic` is `false`, with no `?rt=` in `filePath`, for media 1, 3 and 9, the ones that have a rabbit (`species=3136` lists the same three), while media 2 (a lynx) keeps `filePublic` `true` and its token. `zzz` or `true` is a `400` with `field: private_species.0` and a pk that names no species is a `400`. The result does not depend on the role of the caller.
+
 **Proposal.** Nothing more on this issue.
 
 **In the SDK.** `private_species` takes a list or a comma-separated string of pks (checked against ninja on 2 Dec 2026: `[632]` leaves 2, 7, 8, 17, 20 and
@@ -5292,6 +5296,8 @@ OPTIONS /api/v2/classifications/                  → Allow: GET, HEAD
 
 The writes of the schema about classifications are the citizen-science ones (`cs-classifications/<slug>/classify/`, `feedback/`, `.../approve/`,
 `group-annotations/`, and their `DELETE`s) and `POST /api/v2/classifications/import/`.
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): `POST` and `PATCH`/`PUT`/`DELETE` on `classifications/` and `user-classifications/` are `405 application/problem+json`, and `POST classifications/1/approve/` is a `404`.
 
 **Proposal.** `POST`/`PATCH /api/v2/classifications/<pk>/` (observations and approval) for every project, with the
 permissions of the admin, and bulk approval by ids or filters.
@@ -5329,6 +5335,8 @@ GET /api/v2/classifications/?project=1&page_size=1
                           "count": 1, "sex": "female", "age": "adult", "bbox": null, "confidence": null, ...}], ...}
 ```
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): a row of `classifications/?project=1` has **14 keys**: `id`, `resource` (an object with the deployment and the URLs), `collection`, `project_collection`, `project` and `project_name`, `is_setup`, `static_attrs`, `dynamic_attrs` (the observations, each with `species`, `count`, `sex`, `age`, `behaviour`, `bbox`, `confidence`...), `is_approved`, `is_classified`, `is_classified_ai`, `has_bboxes` and `updated_at`.
+
 **Proposal.** Nothing more on this issue.
 
 **In the SDK.** The three lists (`classification_results`, `user_classifications`, `ai_classifications`) read the new API since 2 Dec 2026 (checked against ninja:
@@ -5360,6 +5368,8 @@ had two formats (28 columns by default, 32 with `camtrapdp=False`), nothing said
 **The cycle works** (checked on 2 Dec 2026): `export?format=trapper&file_type=csv` (26 rows), the same file posted to `classifications/import/` with
 `overwrite=true` (`201`, a task), and the table afterwards has the same 26 observations (same media, species, counts and sexes). One thing to know: the import
 with `overwrite` creates the observations again, so their `observationID`s change (6, 7, 11 became 30, 31, 32...): the id is stable between two exports, not across an import.
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): the cycle still works: the table of the project in Trapper's format (26 rows, 32 columns) is accepted by `POST classifications/import/` (`201`, a task).
 
 **Proposal.** Nothing more on this issue.
 
@@ -5393,6 +5403,8 @@ with `_id`), and `import_classifications(overwrite=True)` sends the new API's `o
   (`format=camtrapdp` and `trapper`, 26 rows), the media (26), the user observations (27), the AI observations (2) and the trap rates; the observation was restored afterwards.
 
 **Left over (see #75).** The range of the box (0 to 1) is not checked, neither in the database nor in the import.
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): a table of three rows with a bad box in the first one (`[[0.1, 0.2]]`) is refused whole with one item (`field: bboxes`, `row: 2`, "A bounding box must be empty or [x, y, w, h]: four numbers."), in the format of #5.
 
 **Proposal.** Nothing more on this issue.
 
@@ -5447,6 +5459,8 @@ GitHub down, loses its exports, its map feed, its imports and its packages, and 
 explanation. The settings that hold the URLs (`CAMTRAP_PACKAGE_SCHEMAS`, `..._DEPLOYMENTS`, `..._OBSERVATIONS`,
 `..._VERSION`) point to `raw.githubusercontent.com`.
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): with `raw.githubusercontent.com` and `github.com` pointed to `127.0.0.1` in the container (removed afterwards), `deployments/export/` and `classifications/export/media/` answer `500` and `classification-projects/1/packages/?clear_cache=true` a `400`; with the access back the exports answer `200`. Unchanged.
+
 **Proposal.** Ship the schemas with Trapper (they are small JSON files, pinned to a version), or at least cache them, and read them from disk; answer a failure through the task state (#9) or as a `503` in the format of #5, not a bare `500`.
 
 **In the SDK.** None: the import returns the message and the `task_id`, and the failure can only be seen in the task
@@ -5470,6 +5484,8 @@ Checked on 2 Dec 2026 with the 26 media of the test project (`project=1`, the ta
 | `classified=maybe` | `400` | `400` | `400` | `400` |
 
 The list and the tables agree on the same filter, and the error is "Must be a valid boolean." (`field: classified`).
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): `is_classified` (25 rows) and `is_classified_ai` (2) filter the list and the tables; the old `classified` and `classified_ai` are a `400 Unknown parameter.`.
 
 **Proposal.** Keep it.
 
@@ -5501,6 +5517,8 @@ GET /api/v2/classifications/?status=true
 → 200 application/json  count 26
 ```
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): the filter is `is_approved` (`true` gives 22 rows, `maybe` a `400` "Must be a valid boolean."); `approved` and `status` are a `400 Unknown parameter.`.
+
 **Proposal.** Keep it.
 
 **In the SDK.** `approved=True` is sent as `status` on v1, so the one name works on both; `status` on v2 and any other
@@ -5519,6 +5537,8 @@ name the server version ignores are warned about (`UnknownFilterWarning`).
 | (none), `approved=false` | 2 rows | 2 |
 | `approved=true` | 0 rows | 0 |
 | `approved=maybe` | `400`, "Must be a valid boolean." | `400`, the same |
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): `ai-classifications/export/observations/?project=1&is_approved=true` gives 0 rows and `is_approved=false` the 2 AI rows; `approved=true` is a `400 Unknown parameter.`.
 
 **Proposal.** Keep it.
 
