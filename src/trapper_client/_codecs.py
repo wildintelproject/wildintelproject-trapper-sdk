@@ -118,6 +118,7 @@ def extract_csv_text(response: httpx.Response) -> str:
     content_type = response.headers.get("Content-Type", "").lower()
     logger.debug(f"Extracting CSV from content type: {content_type}")
 
+    # Before is_csv(): a gzip may come labelled text/csv. The is_gzip() below is for the Content-Type.
     if response.content[:2] == b"\x1f\x8b":
         logger.debug("Reading CSV from gzip content (detected by magic bytes)")
         return gzip.decompress(response.content).decode("utf-8")

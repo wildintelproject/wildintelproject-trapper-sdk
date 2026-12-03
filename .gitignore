@@ -96,3 +96,6 @@ dist/
 
 # Trapper test instances (uv run python cli.py trapper up): secrets, ports and credentials
 /dev/trapper/.state/
+
+# Coverage data
+.coverage
