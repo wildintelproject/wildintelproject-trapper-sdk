@@ -121,6 +121,35 @@ class APIClientBase:
         self._server_release: str | None = None
         self._release_probed = False
 
+    def close(self) -> None:
+        """Close the HTTP connections of the client (the token one and the web-session one).
+
+        The client can be used as a context manager, which calls this on exit::
+
+            with TrapperClient(base_url=..., access_token=...) as client:
+                ...
+        """
+        self._client.close()
+        self._web_client.close()
+
+    def __enter__(self):
+        """Enter the context manager.
+
+        Returns:
+            The client itself.
+        """
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback) -> None:
+        """Close the connections on leaving the ``with`` block.
+
+        Args:
+            exc_type: Exception type, if one was raised in the block.
+            exc_value: The exception, if one was raised.
+            traceback: Its traceback.
+        """
+        self.close()
+
     @property
     def server_release(self) -> str | None:
         """Exact release string reported by the server (e.g. ``"v1.7.4-2-g7540e9ed"``, ``"2.0.0a"``).
