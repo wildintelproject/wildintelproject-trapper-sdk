@@ -4864,6 +4864,8 @@ POST /api/v2/resources/download/
  package route of the schema is `classification-projects/<pk>/packages/`)
 ```
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): `POST /api/v2/resources/download/` and `resources/1/download/` are `404 application/problem+json`; the only package the API builds is `GET classification-projects/<id>/packages/`.
+
 **Proposal.** `POST /api/v2/resources/download/` taking the list's filters (or pks), answering a task id; the ZIP
 downloadable with the token when ready.
 
@@ -4902,6 +4904,8 @@ The API is lopsided: it **creates** collections (`POST /api/v2/collections/proce
 mistake, or a test that creates one, has to ask someone with admin access to remove it. The same goes for the links of
 a collection with its projects: if they can be made through the API (#6bis), the collection itself should be deletable
 through the API too.
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): `POST /api/v2/collections/` and `PATCH`, `PUT` and `DELETE` on `collections/1/` are `405 application/problem+json`; `POST collections/1/resources/`, `DELETE collections/1/resources/1/` and `POST collections/1/append/` are `404`.
 
 **Proposal.** `POST /api/v2/collections/`, `PATCH`/`PUT`/`DELETE /api/v2/collections/<pk>/` and `POST`/`DELETE
 /api/v2/collections/<pk>/resources/`. **`DELETE /api/v2/collections/<pk>/` is the one most needed**, as the counterpart
@@ -4955,6 +4959,8 @@ none).
 **Left over, minor.** There is no bounding box of the collection's resources (the first entry asked for one with the dates). A
 collection could have `period_begin`/`period_end` as dates in the cameras' local time; they are UTC.
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): `GET /api/v2/collections/1/` has **20 keys**: `id`, `name`, `description`, `status` and `status_label`, `owner` and `owner_name`, `managers`, `resources_count`, `total_size`, `period_begin`, `period_end`, `research_projects`, `created_at`, `is_derived`, `derived_from_project`, `is_complete_cs_collection`, `cs_deployment`, `cs_upload_started_at` and `cs_upload_completed_at`.
+
 **Proposal.** Nothing more on this issue.
 
 **In the SDK.** `Collection` reads the full row on the new API since 2 Dec 2026: `resources_count`, `total_size`, `date_created`,
@@ -4984,6 +4990,8 @@ GET /api/v2/collections/ondemand/   → 404 application/problem+json
 The collections the user may append to are not a route of their own any more; the list has `owner` ("owned or managed by the caller"),
 `managers` and `owners` to ask for them.
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): `collections/map/`, `collections/append/`, `collections/1/resources/` and `resources/collection/1/` are all `404`; the resources of a collection are `resources/?collections=1`.
+
 **Proposal.** Nothing more on this issue.
 
 **In the SDK.** `collections.where_map()`, `get_map()`, `where_append()`, `get_append()` and the ones of the on-demand list raise
@@ -5009,6 +5017,8 @@ values were not in the schema as an enum.
 | `?status=Public`, `?status=OnDemand` | `200`, count 0 |
 | `?status=Bogus`, `?status=1`, `?status=2` | `400`, `field: status`, "Input should be 'Private', 'OnDemand', 'Public' or 'Archived'" |
 | `?status=` | `200`, count 2 (an empty value is not a filter) |
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): `?status=Bogus` is a `400` ("Input should be 'Private', 'OnDemand', 'Public' or 'Archived'"); `Private` and `private` both give the 2 private collections.
 
 **Proposal.** Nothing more on this issue.
 
@@ -5054,6 +5064,8 @@ and `GET /api/v2/collections/?name=tmp46` found the collection, with its resourc
   files do not exist.
 - **The schema of the YAML** is not served by the API.
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): `POST /api/v2/collections/process/` takes `yaml_file` and `zip_file` (the names of two files already uploaded to the `collections/` directory of the caller's area) and the flags `remove_zip`, `extract_metadata` and `trigger_ai_pipeline`; with nothing it answers `400` with one item per missing field (`yaml_file`, `zip_file`, `location: body`). The schema declares `200`, `400`, `401`, `403` and `404`. There is still no route for the state of the task (`tasks/` is a `404`, #9).
+
 **Proposal.** `GET .../tasks/<id>/` with the state and the per-file errors, the request declared in the schema (with the flags as booleans),
 and the schema of the YAML served by the API.
 
@@ -5085,6 +5097,8 @@ table is `GET /api/v2/classifications/export/media/?project=1&file_type=csv`, an
 | `trapper_url=false` | `400`, "Unknown parameter." (the parameter was dropped: the URLs are always absolute) | |
 | `trapper_url_token=false` | 26 | all, as the URL has no `rt` token to open the file |
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): the media table is `classifications/export/media/?project=<id>`; its filters are the ones of the classification list, with booleans named `is_*`: `classified` is `is_classified` (`true` gives 25 rows, `false` 1) and `approved` is `is_approved` (22 rows); the old names are a `400 Unknown parameter.`, and a value that is not a boolean (`is_approved=zzz`, `private_human=zzz`) is a `400` "Must be a valid boolean.".
+
 **Proposal.** Nothing more on this issue.
 
 **In the SDK.** `private_human`, `private_vehicle` and `trapper_url_token` take a boolean (or the text `true`/`false`, in any case); on v1 and
@@ -5113,6 +5127,8 @@ as #31 and the proposal asked:
 | `classifications/export/media/?project=999` (a project that does not exist) | `404 problem+json`, "No ClassificationProject matches..." |
 | `classifications/export/media/` and `.../observations/` as `plainuser` (no role in the project) | `403 problem+json`, "You do not have permission to perform this action." |
 | the same as `luis` (a collaborator) | `200`, the table (26 media rows, 26 observations) |
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): `classifications/export/media/` with `collection=999` or `deployment=999` answers `200 text/csv` with the columns only (0 rows); so does the observations table.
 
 **Proposal.** Nothing more on this issue.
 
@@ -5147,6 +5163,8 @@ ranges.
 **What is still open.** The media table cannot be read in pages, and nothing says how big it can get. The `parquet` and `csv.gz` formats make
 the file smaller but not paged.
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): the media table is a file, not a list, and takes **no** `page` or `page_size` (`400 Unknown parameter.`): it is always the whole table of the project's media. Whether a paged read is wanted for a project with many media is still open.
+
 **Proposal.** Paginate the media table like the other lists (with `count`), or add `filePath` to the paged list of the classifications, or
 document a limit and say how to split a project.
 
@@ -5176,6 +5194,8 @@ mediaID,deploymentID,captureMethod,timestamp,filePath,filePublic,fileName,fileMe
 The timestamp has the colon now (#30). What each image shows is in the paged JSON list `GET /api/v2/classifications/?project=1` (the `dynamic_attrs`
 of each row: `observation_type`, `species`, `count`, `sex`, `age`, `bbox`, ...) and in the observations export, which are joined to the media table by the
 resource's pk (`mediaID`), but the media table itself says nothing about it.
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): the media table has the same 11 columns (`mediaID`, `deploymentID`, `captureMethod`, `timestamp`, `filePath`, `filePublic`, `fileName`, `fileMediatype`, `exifData`, `favorite`, `mediaComments`): `exifData` and `mediaComments` are empty in the 26 rows and there is still no column for what the image shows (a row per media, 26 media and 26 rows, whether it was classified or not).
 
 **Proposal.** An option to add `observationType` and `scientificName` to the media rows, or one table with the media and its observations, and either fill
 `exifData` or drop the column.
