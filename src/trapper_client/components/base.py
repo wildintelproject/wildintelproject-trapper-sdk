@@ -342,9 +342,6 @@ class TrapperComponent(Generic[TModel]):
         "date_start_cs_collection_upload": ("cs_upload_started_at", False),
         "date_complete_cs_collection_upload": ("cs_upload_completed_at", False),
     }
-    #: Of those, the ones whose old name the new API still has on some routes (so they are not renamed there).
-    _NINJA_KEEP_ON: Dict[str, tuple] = {}
-
     def _ninja_names(self, query: Dict[str, Any]) -> Dict[str, Any]:
         """Send the filters of the SDK with the names of the new API (``owner`` as ``is_mine``, ``pk`` as ``id``, ...)."""
         if not is_ninja(self.client):
@@ -642,11 +639,7 @@ class TrapperComponent(Generic[TModel]):
             A lazy :class:`~trapper_client.api_query.APIQuery` over the rows; nothing is requested until it is iterated.
         """
         self._ensure_supported()
-        q = dict(query or {})
-        q.update(kwargs)
-        q = self._ninja_names(self._normalize_query(q))
-        self._warn_unknown_filters(q)
-        q = self._ninja_order(q)
+        q = self._ninja_order(self._merge_query(query, kwargs))
         endpoint = overwrite_endpoint or self.endpoint
         schema =  overwrite_schema or self.schema
         unstable = self._unstable(overwrite_endpoint)

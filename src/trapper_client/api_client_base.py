@@ -75,7 +75,7 @@ class APIClientBase:
         user_name: Username for basic authentication.
         user_password: Password for basic authentication.
         verify_ssl: Whether to verify SSL certificates.
-        base_url: Base URL of the Trapper API.
+        base_url: Base URL of the Trapper server (required).
         timeout: Request timeout in seconds.
         trapper_version: Trapper server version: ``"v1"``, ``"v2"`` (the new API; also ``"ninja"``) or ``"auto"``
             (default). ``"ninja"`` is Trapper 2.x through its new API (``/api/v2/...``, the
@@ -87,7 +87,7 @@ class APIClientBase:
     user_name: str = attr.ib(repr=False, default=None)
     user_password: str = attr.ib(repr=False, default=None)
     verify_ssl: bool = attr.ib(repr=False, default=True)
-    base_url: str = attr.ib(repr=False, default="https://trapper_api_client-trap.uhu.es")
+    base_url: str = attr.ib(repr=False, default=None)  # required: checked after init
     logger = attr.ib(repr=False, default=logger)
     timeout: int = attr.ib(default=30)
     trapper_version: str = attr.ib(
@@ -96,7 +96,7 @@ class APIClientBase:
     )
     _client: httpx.Client = attr.ib(init=False, repr=False)
     _web_client: httpx.Client = attr.ib(init=False, repr=False)
-    name = "trapper_api_client"
+    name = "trapper_client"
     user_id: str = "me"
 
     def __attrs_post_init__(self):
@@ -106,8 +106,10 @@ class APIClientBase:
             ``None``.
 
         Raises:
-            ValueError: If neither token nor user/password are configured.
+            ValueError: If ``base_url`` is missing, or neither token nor user/password are configured.
         """
+        if not self.base_url:
+            raise ValueError("base_url is required: the address of your Trapper server")
         if not self.access_token and not (self.user_name and self.user_password):
             raise ValueError("Token or user/password must be provided for authentication")
         # Token-authenticated REST calls. It must never hold the web session's cookies: with a

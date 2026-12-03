@@ -1024,7 +1024,7 @@ class TestServerVersion:
     def _client(self, status=None, release=None, **kwargs):
         """Client whose server answers ``api/cs/version/`` with ``release`` (404 when None)
         and ``storage/api/upload-auth/`` with ``status``."""
-        client = APIClientBase(access_token="tok", **kwargs)
+        client = APIClientBase(base_url="http://trapper.test", access_token="tok", **kwargs)
 
         def send(endpoint, method, query, body):
             if endpoint == "api/cs/version/":
@@ -1037,11 +1037,11 @@ class TestServerVersion:
         return client
 
     def test_default_is_auto(self):
-        assert APIClientBase(access_token="tok").trapper_version == "auto"
+        assert APIClientBase(base_url="http://trapper.test", access_token="tok").trapper_version == "auto"
 
     def test_invalid_trapper_version_is_rejected(self):
         with pytest.raises(ValueError):
-            APIClientBase(access_token="tok", trapper_version="v3")
+            APIClientBase(base_url="http://trapper.test", access_token="tok", trapper_version="v3")
 
     @pytest.mark.parametrize("forced", ["v1", "v2"])
     def test_explicit_version_skips_the_probe(self, forced):
@@ -1103,7 +1103,7 @@ class TestServerVersion:
         assert client.server_release is None
 
     def test_non_json_version_answer_falls_back(self):
-        client = APIClientBase(access_token="tok")
+        client = APIClientBase(base_url="http://trapper.test", access_token="tok")
         html = make_response(status_code=200)
         html.json.side_effect = ValueError("not json")
         client._send_request = MagicMock(side_effect=[html, html, make_response(status_code=404), make_response(status_code=404)])
@@ -1111,14 +1111,14 @@ class TestServerVersion:
         assert client.server_release is None
 
     def test_the_new_api_serves_the_release_on_its_own_route(self):
-        client = APIClientBase(access_token="tok")
+        client = APIClientBase(base_url="http://trapper.test", access_token="tok")
         client._send_request = MagicMock(side_effect=[
             make_response(status_code=404), make_response(status_code=200, json_data={"version": "2.0.0a4"}),
         ])
         assert client.server_version == "v2" and client.server_release == "2.0.0a4"
 
     def test_the_new_api_serves_upload_auth_on_its_own_route(self):
-        client = APIClientBase(access_token="tok")
+        client = APIClientBase(base_url="http://trapper.test", access_token="tok")
         client._send_request = MagicMock(side_effect=[make_response(status_code=404)] * 3 + [make_response(status_code=401)])
         assert client.server_version == "v2"
 
@@ -1264,3 +1264,9 @@ class TestProblemFields:
         text = "400 validation_error: One or more values are not valid. [query] foo: Unknown parameter. [file] row 3, count: Not a number."
         assert ClassificationPackageComponent._error_detail(MagicMock(), response) == text
         assert ClassificationsComponent._import_error_detail(MagicMock(), response) == text
+
+
+def test_base_url_is_required():
+    """There is no default server: the credentials are only sent where the caller says."""
+    with pytest.raises(ValueError, match="base_url"):
+        APIClientBase(access_token="tok")

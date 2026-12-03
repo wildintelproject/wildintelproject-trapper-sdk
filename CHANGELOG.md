@@ -173,6 +173,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   nothing changes; it needs `file`.
 
 ### Changed
+- `base_url` is required (**breaking**): there was a default address, and a client made without one sent the
+  credentials to it.
 - Installing the SDK no longer installs `mkdocstrings` (with `mkdocs` and the rest it brings): it is in the `docs`
   extra. The package no longer ships the development CLI nor its `cli` command, which failed without `typer`; in a
   checkout of the repository it is `uv run python cli.py`.
@@ -231,6 +233,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`ClassificationRecordExport`, ...) keep their names.
 
 ### Fixed
+- `export_all()` (the `raw=True` export of a paginated list) stopped at the cached number of pages of v1 and wrote
+  a file with rows missing; it reads the pages like `get_all_pages()`.
+- `upload()` of both uploaders works where an event loop is already running (Jupyter).
+- One `HTTPUploader` can send several files at once: the resume state is no longer shared by the instance.
 - On the new API, `classification_results.where_project_results()`, `classification_media.where_project_media()` and
   `where_collection_media()` returned a plain `list_iterator` that had already made its request; they return a lazy
   `APIQuery` now (`LazyRows`: nothing is read until it is iterated, it works in a `with` block and `close()` stops it).
