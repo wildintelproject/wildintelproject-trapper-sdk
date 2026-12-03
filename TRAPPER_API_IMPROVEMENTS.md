@@ -5747,7 +5747,15 @@ upload, then the tus upload, then `collections/process/`.
 
 ### Issues on the new API
 
-Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026; entries marked 1 or 2 Dec were rechecked on the image of 1 Dec): 30 open, 16 partly, 0 worse, 38
+**Change of the image of 3 Dec 2026 (`107a948d`, `5221c92e`, `db03280d`).** The new API names the primary key of every row **`id`** (it was `pk`), the path parameters follow (`{id}`, `{project_id}`,
+`{classification_id}`...), and a good number of filters and fields have another name: `owner` (boolean) is `is_mine`, `classified` is `is_classified`, `approved` is `is_approved` (`is_approved_result` in the user and AI
+lists), `bboxes` is `has_bboxes`, `ftype` is `resource_type`, `ignore_DST` is `ignore_dst`, `humans_blurred` is `is_blurred`, `deployment__isnull` is `has_deployment` (the opposite), `correct_setup` and
+`correct_tstamp` are `is_setup_correct` and `is_timestamp_correct`, `keyword` is `keyword_names`, `date_created` is `created_at`, `status_date` is `status_changed_at`, `mime` is `mime_type`; the classification import takes `project` and
+`ai_provider` (not `project_id` and `ai_provider_id`), and the project roles come as one `role` per user. The examples of the entries below that give `pk` or the old names were written before; the entries rechecked on the image of 3 Dec
+say so. The SDK still gives `pk` and sends the old names of the filters, translated.
+
+
+Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026; entries marked 1, 2 or 3 Dec were rechecked on the image of 1 Dec, 2 Dec or 3 Dec, the last one being the one of the branch at `107a948d`): 27 open, 15 partly, 0 worse, 42
 solved, 0 not checked, 5 dropped. Each entry is complete on its own, with an example taken from a live server (the test
 instances with dataset 1; the token header is left out).
 
@@ -5777,7 +5785,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 17 | ~~Approve or reject a pending research project through the API~~ | research | ~~yes~~ **dropped** | ~~partly~~ | **no, by decision** |
 | 18 | Filter research projects by name, status and keyword, and reject unknown filters | research | partly | yes | partly |
 | 19 | Expose the valid values of the research project choice fields | research | partly | yes | yes |
-| 20 | Return the primary keys of the owner and the members of a research project | research | partly | partly | partly |
+| 20 | Return the primary keys of the owner and the members of a research project | research | solved | partly | partly |
 | 21 | Use one URL convention, and answer API paths with JSON | cross-cutting | partly | yes | yes |
 | 22 | Create, update and delete locations through the API | geomap | yes | partly | partly |
 | 23 | Return every field of a location, and its related objects as keys | geomap | **solved** | yes | no |
@@ -5824,7 +5832,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 64 | Apply the same filters to the user and AI lists in v1 and v2 | media_classification | solved | partly | partly |
 | 65 | Read `camtrapdp` (and every boolean) as a boolean, and say "no species" with `null` | cross-cutting | solved | yes | yes |
 | 66 | Read the list parameters of the data package (`keywords`, `licenses`, `private_species`) | media_classification | yes | partly | partly |
-| 67 | Make `release` and `get_released` of the data package work, and never cache two packages for one key | media_classification | yes | partly | partly |
+| 67 | Make `release` and `get_released` of the data package work, and never cache two packages for one key | media_classification | solved | partly | partly |
 | 68 | Do not fail the data package of a project with no admin | media_classification | yes | partly | partly |
 | 69 | Limit the sequences to what the user can see, and fix their `search` | media_classification | solved | partly | partly |
 | 70 | Do not show every account and its email to every user, and let the user list be filtered | accounts | solved | partly | partly |
@@ -5832,13 +5840,13 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 73 | Link each collection of a package to its own classification project | storage | yes | yes | no |
 | 74 | Do not drop rows from a list when its cached count is stale (v1) | media_classification | solved | partly | partly |
 | 75 | Check the shape of `bboxes` on import, so that it cannot break every export of the project (v2) | media_classification | partly | yes | yes |
-| 76 | Let the experts and collaborators of a classification project import their classifications, or say why not | media_classification | yes | partly | partly |
+| 76 | Let the experts and collaborators of a classification project import their classifications, or say why not | media_classification | solved | partly | partly |
 | 77 | Page the lists of sequences, the classifications map and the resources of a location | cross-cutting | partly | partly | partly |
 | 78 | Refresh the cached count of a list when rows are added | cross-cutting | yes | partly | partly |
 | 79 | Page large lists with a cursor | cross-cutting | yes | partly | partly |
 | 80 | Give clients a transition when routes are removed, and version the API | cross-cutting | yes | partly | partly |
 | 81 | Do not put exception texts in error responses | cross-cutting | yes | no | no |
-| 82 | Reject unknown values of the classification import flags | media_classification | yes | yes | yes |
+| 82 | Reject unknown values of the classification import flags | media_classification | solved | yes | yes |
 | 83 | Say when `page_size` is capped | cross-cutting | yes | yes | yes |
 | 84 | Publish the API schema without login | cross-cutting | yes | no | no |
 | 85 | Check the species of an import against the project's classificator | media_classification | yes | partly | no |
@@ -5966,7 +5974,7 @@ return their `status` so a client can tell them apart.
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Partly** (checked on the 1 Dec 2026 image)
+**On the new API:** **Partly** (checked on the 1 Dec 2026 image and, points 1 to 3, on the one of 3 Dec)
 
 **Problem (new API, 27 Nov build).** The API answered JSON errors in **three shapes**: validation errors keyed by field,
 the `{"data": {"message", "errors", ...}}` envelope of the import, the package and the collection processing, and
@@ -5991,6 +5999,19 @@ POST /api/v2/classifications/import/   (project_id=1, two bad cells)
        "errors": [{"field": "scientificName", "location": "file", "row": 3, "message": "..."},
                   {"field": "count", "location": "file", "row": 3, "message": "..."}]}
 ```
+
+**Update (image of 3 Dec 2026, `db03280d`).** Three of the four points are fixed, and the import declares its form:
+
+| Request | Answer on 3 Dec |
+|---|---|
+| import with a CSV without `scientificName` | `400 problem+json`, `code: validation_error`, one item `{"field": "scientificName", "location": "file", "message": "This column is required."}` (it was a `500`) |
+| import as `ana` (expert), `luis` (collaborator) or `plainuser` | `403 permission_denied`, "Only the project's owner or an admin may import classifications." (it was a `400` on `project_id`) |
+| `Authorization: Token bad` | `401`, `code: authentication_failed`, "The credentials sent are invalid, expired, or not accepted on this route."; no header at all is still `not_authenticated` |
+| import with an unknown project, `approve=maybe`, `project_id=1` (the old field name) | `404 not_found`; `400` `approve`: "Must be a valid boolean."; `400` `project_id`: "Unknown parameter." |
+
+The import now declares its multipart fields in the schema (`project`, `file`, `approve`, `import_bboxes`, `import_expert_classifications`, `import_ai_classifications`, `overwrite`, `ai_provider`) and names the project `project`, as the lists do.
+**Point 4 is still there:** the data package of a project with no admin, and every option of the package that the server cannot read, answers `400 bad_request`, "The data package could not be built with these options.", with an empty `errors` (a project
+with no admin: checked again on 3 Dec). Whether it is still a `MultipleObjectsReturned` behind a duplicate package is no longer visible (#67 does not fail any more). The `errors` items still have no `code` of their own.
 
 **What is still wrong.**
 
@@ -6439,6 +6460,8 @@ GET /api/v2/deployments/1/
    locations, deployments, resources, collections and AI classifications take their relations. Whether that list should
    filter by classificator is to be decided.
 
+**Image of 3 Dec 2026.** The rule is kept and the key is now `id` (no longer `pk`) in every row and nested object (`resource.id`, `species.id`, `owner` stays the pk with `owner_name`). The filter `owner` (a boolean, and the point 18 of this list asked to rename it) is `is_mine`, as the entry proposed, in the lists of research projects, locations, deployments, resources, collections, classifications and the user and AI lists; the filters `owners` (pks) are kept where there were. Still no `owner_username`.
+
 **Proposal (kept for what is left).** One rule for every relation of every row, the one the deployment already follows for its location: the
 relation's own name carries the **primary key**, and a field next to it carries a **readable identifier**, named
 `<relation>_<field>` after the field it shows:
@@ -6598,6 +6621,8 @@ All the errors are in the format of #5 (the position of a bad `keywords` value i
 - **`keywords` (by keyword pk) is redundant.** No route lists the keywords, so nobody can know a pk, and `keyword`
   (by name) does the job.
 
+**Image of 3 Dec 2026.** The boolean `owner` is now **`is_mine`** (`true`: the projects the caller owns or holds a role in), as the proposal asked, so the name `owner` is free for the filter by owner; the list has no filter by owner pk (`owners`) yet. `keyword` is `keyword_names` (by name) and `keywords` (by pk) is still there.
+
 **Proposal.**
 
 - Remove the `keywords` filter; keep `keyword`.
@@ -6669,46 +6694,32 @@ against `/api/v2/openapi.json` instead of trusting its copy. *(SDK issue #134.)*
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Partly** (checked on 2 Dec 2026, image of 1 Dec)
+**On the new API:** **Solved** (checked on 3 Dec 2026)
 
-*(On the new API this entry is about `project_roles`, of research projects and of classification projects alike; the
-`owner` is covered by #14.)*
+*(On the new API this entry is about `project_roles`, of research projects and of classification projects alike; the `owner` is covered by #14.)*
 
-**Problem (new API, 27 Nov build).** Each member of `project_roles` came with no primary key at all: `user` was the
-member's **display name** and `username` the username, so the member could not be fetched, filtered by or matched with
-other lists except by username; `roles` was a **list of labels** (`["Expert"]`), not the role's value; `profile` was
-always `null`.
+**Problem (new API, 27 Nov build).** Each member of `project_roles` came with no primary key at all: `user` was the member's **display name** and `username` the username, `roles` a **list of labels** (`["Expert"]`), and `profile` always `null`.
 
-**Now (1 Dec 2026 image).** A member is `{"user": 4, "user_name": "ana", "roles": [2], "roles_labels": ["Expert"]}`
-(classification projects add `is_superuser`):
-
-- `user` is the user's **pk** and `user_name` the display name (#14); `username` and `profile` are gone.
-- `roles` holds the **stored value** (`[2]`) and `roles_labels` the text in the request's language.
-- The roles are enums in the schema (#19): `ResearchProjectRoleType` (1 Admin, 2 Expert, 3 Collaborator) and
-  `ClassificationProjectRoleLevel` (1, 2, 3 and 5, citizen science).
+**Now (image of 3 Dec 2026).** A member is **one object per role assignment**, as the entry proposed (`5221c92e`), in research projects and in classification projects:
 
 ```text
+GET /api/v2/research-projects/1/
+→ "project_roles": [{"id": 4, "user": 4, "user_name": "ana", "role": 2, "role_label": "Expert"}, ...]
+
 GET /api/v2/classification-projects/1/
-→ 200 application/json
-{..., "project_roles": [{"user": 4, "user_name": "ana", "is_superuser": false, "roles": [2], "roles_labels": ["Expert"]},
-                        {"user": 1, "user_name": "sdktest", "is_superuser": true, "roles": [1], "roles_labels": ["Admin"]}]}
+→ "project_roles": [{"id": 2, "user": 4, "user_name": "ana", "is_superuser": false, "role": 2, "role_label": "Expert", "is_error_proof": false},
+                    {"id": 1, "user": 1, "user_name": "sdktest", "is_superuser": true, "role": 1, "role_label": "Admin", "is_error_proof": false}]
 ```
 
-**What is still open.**
+- `id` is the pk of the role assignment and `user` the pk of the user (`user_name`: its display name, #14); `username` and `profile` are gone.
+- `role` is **one** stored value (`1` admin, `2` expert, `3` collaborator; classification projects also `5`, citizen science) with `role_label` (the text in the request's language): a user has one role per project, so there is no list.
+- `is_error_proof` (classification projects) is returned: the user's classifications are approved at once. "Error proof" is not a role.
+- The schema declares them (`ResearchProjectRole`, `ClassificationProjectRole`) with the enums of #19.
 
-- **`roles` is a list, but a user has one role per project.** Both models have `unique_together = (project, user)`, so
-  the list always has one item. It should be a single `role` (the stored value) and `role_label`.
-- **`is_error_proof` is not returned.** On the new API "Error proof" is no longer a role (the value 4 is reserved): it
-  is the flag `is_error_proof` of the classification project's role assignment, which auto-approves the user's
-  classifications. It is in the model but not in the row; return it next to `role` for classification projects.
+**Proposal.** Nothing more on this issue (a separate `user_username` was not asked for; it would be needed only by the role routes of #6).
 
-*(Decided on 2 Dec 2026: the pk of the role assignment and a separate `user_username` are not asked for; they would be
-needed only by the role routes of #6, which are not decided yet.)*
-
-**In the SDK.** Works on the new API since 2 Dec 2026, for research projects and for classification projects: a member reads as
-`user` (the pk), `user_name`, `roles` (the stored values), `roles_labels` and, for classification projects, `is_superuser`;
-on v1 and v2 they stay the names and labels of the old API. Members are matched by user name today; with the pk in `user`
-the SDK can match them by pk.
+**In the SDK.** Members read on the new API since 3 Dec 2026: `user` (the pk), `user_name`, `role`, `role_label`, `is_error_proof` and `is_superuser` are typed, and `roles` and `roles_labels` are filled from `role` and `role_label`, so that code written for v1 and v2 keeps working. On v1 and v2 the members stay the names
+and labels of the old API.
 
 #### 21. Use one URL convention, and answer API paths with JSON
 
@@ -6860,6 +6871,8 @@ GET /api/v2/locations/6/
 GET /api/v2/locations/?research_project=SDKT
 → 400 application/problem+json  {"field": "research_project.0", "location": "query", "message": "A valid integer is required."}
 ```
+
+**Image of 3 Dec 2026.** The boolean `owner` of the filters is `is_mine`, and `owners` takes pks (the naming problem is solved); `ignore_DST` is `ignore_dst`, `date_created` is `created_at`, and the key of the row is `id`. `research_projects_member` is still a filter.
 
 **Proposals left over.**
 
@@ -8340,7 +8353,7 @@ in the JSON (the observations of a blank or a human classification have `species
 
 **Labels:** bug, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open** (checked on 2 Dec 2026)
+**On the new API:** **Open** (checked on 2 and 3 Dec 2026)
 
 **Problem (new API).** Unchanged: a list of keywords fails (`keywords=a&keywords=b` → the package is rejected with `'b'
 is not of type 'array'`: only the last value is read, as a string), and `private_species=3` answers a polars error text
@@ -8350,6 +8363,11 @@ is not of type 'array'`: only the last value is read, as a string), and `private
 package is undeclared (`keywords`, `licenses`, `private_species`, `format`...). A package with no option is built (`200`, `clear_cache=true` rebuilds it) and every option I tried answers the same bare `400`
 "The data package could not be built with these options." with an empty `errors`: `keywords=a&keywords=b`, `keywords=a,b`, `licenses=CC0-1.0`, `licenses=zzz`, `private_species=632`, `private_species=632,3136`, `private_species=abc`,
 `private_species=999999`. Only `format=camtrapdp` answers (`200`, "Package available in the cache"). So the list parameters still do not work, and a bad value, an undeclared one and a valid one cannot be told apart (#5).
+
+**Image of 3 Dec 2026.** The description of `GET /api/v2/classification-projects/<id>/packages/` now lists the options of the package: `export_format` (`camtrapdp` or `trapper`), `export_filetype` (`csv.gz` or `parquet`), `approved_only`, `exclude_blank`,
+`all_deployments`, `filter_deployments`, `include_events`, `events_count_var`, `trapper_url_token`, `private_human`, `private_vehicle`, `clear_cache`, `get_released` and the metadata (`name`, `version`, `title`...), with "a flag is on for `true`, `1` or `yes`".
+`keywords`, `licenses` and `private_species` are not among them, and they still answer the same bare `400 bad_request` ("The data package could not be built with these options.", empty `errors`): an option the package does not take is not told
+apart from one with a bad value. The options are only in the description: the schema declares the project and nothing else (no query parameters).
 
 **Example (ninja, 27 Nov build).**
 
@@ -8374,42 +8392,32 @@ old routes, which are gone: SDK issue #134.)*
 
 **Labels:** bug, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open** (checked on 2 Dec 2026)
+**On the new API:** **Solved** (checked on 3 Dec 2026)
 
-**Problem (new API).** Unchanged, reproduced on 29 Nov: two requests with `get_released=true` built packages 2 and 3
-next to the cached package 1, with the same cache key, and from then on **every** request for the package answers `400
-"get() returned more than one UserDataPackage -- it returned 3!"`, `clear_cache=true` included. Only deleting rows in
-the admin repairs it.
+**Problem (new API, 27 Nov build, reproduced on 29 Nov and 2 Dec).** Two requests with `get_released=true` built packages 2 and 3 next to the cached package 1, with the same cache key, and from then on **every** request for the package answered `400`
+(`get() returned more than one UserDataPackage -- it returned 3!`), `clear_cache=true` included. Only deleting rows in the admin repaired it.
 
-**Checked again on 2 Dec 2026** (`classification-projects/1/packages/`, a project with no package): `clear_cache=true` builds the first one (`200`); two requests with `get_released=true` build two more (`200` both: three `UserDataPackage` rows for the
-same user and project); and from then on the plain request answers `400` "The data package could not be built with these options.", `clear_cache=true` included. Only deleting the rows (here with the ORM) repairs it, which I did
-at the end. The log of the earlier build says `get() returned more than one UserDataPackage`; the answer no longer says it (a server failure answered as a `400`, #5).
+**Now (image of 3 Dec 2026, `db03280d`: "survive duplicates").** The same sequence on `GET /api/v2/classification-projects/1/packages/` of a project with no package:
 
-**Example (ninja, 27 Nov build).**
+| Request, in this order | Answer |
+|---|---|
+| `clear_cache=true` | `200`, "Package successfully generated and saved to cache." |
+| `get_released=true` | `200`, generated (a package of its own: it asks for the latest released one, and there is none) |
+| `get_released=true` again | `200` |
+| (no option) | `200`, **"Package available in the cache. Set clear_cache=True to rebuild it."** (before: `400`) |
+| `clear_cache=true` | `200`, rebuilt |
 
-```text
-GET /api/v2/classifications/package/1/
-→ 200 {"data": {"message": "Package successfully generated and saved to cache. ...", "package": ".../data-package/1/?rt=..."}}
-GET /api/v2/classifications/package/1/?get_released=true
-→ 200 {"data": {"message": "Package successfully generated and saved to cache. ...", "package": ".../data-package/2/?rt=..."}}
-GET /api/v2/classifications/package/1/?get_released=true
-→ 200 {"data": {"message": "Package successfully generated and saved to cache. ...", "package": ".../data-package/3/?rt=..."}}
-GET /api/v2/classifications/package/1/
-→ 400 {"data": {"message": "Bad request", "errors": "get() returned more than one UserDataPackage -- it returned 3!", "package": null}}
-```
+At the end the table of packages (`accounts.UserDataPackage`) held 2 rows, one per option set, not three for one key: the duplicates do not make the next requests fail any more. (The package of the release itself, `release`, is not an option of the schema's list.)
 
-**Proposal.** `get_released` with no release: say so (`404`) instead of building one; use `filter(...).first()` (or a
-unique constraint) for the cache; let the API release a package as `CLASSIFICATION_RESULTS`.
+**Proposal.** Nothing more on this issue; a unique constraint on the key would stop a duplicate from being written.
 
-**In the SDK.** The error says what happened and that an admin has to delete one; the docs warn. *(On the new API: the
-SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect
-the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `classification_package.get_project_package()` reads the answer on the new API (checked on 3 Dec 2026: the package is built, then served from the cache, and its ZIP downloaded). On v1 and v2 a duplicate still makes every request fail: delete the rows in the admin.
 
 #### 68. Do not fail the data package of a project with no admin
 
 **Labels:** bug, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open** (checked on 2 Dec 2026)
+**On the new API:** **Open** (checked on 2 and 3 Dec 2026)
 
 **Problem (new API).** The package lists as contributors the admins of the classification project; a project with no admin has none, and the package cannot be built. Not checked on the 1 Dec image: the project of the test data has an admin.
 
@@ -8423,6 +8431,8 @@ GET /api/v2/classification-projects/1/packages/?clear_cache=true
 
 With the admin back, the same request is a `200` ("Package successfully generated and saved to cache."). The answer says nothing about the cause (in the earlier build the log said `FrictionlessException ... [] should be non-empty at property 'contributors'`),
 and "with these options" points to the options, when the request had none: a server-side failure answered as a `400` (#5).
+
+On the image of 3 Dec 2026 the answer is the same (`400 bad_request`, empty `errors`, `clear_cache=true`); the schema now says that a `400` "includes a project with nothing to export", which does not tell this case.
 
 **Proposal.** Fall back to the project's owner (or the research project's) when there is no admin, or answer a `400` that names the cause (the project has no admin), in the format of #5.
 
@@ -8589,27 +8599,26 @@ naming the rows. It does not check the range.
 
 **Labels:** api, permissions, errors  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open**
+**On the new API:** **Solved** (checked on 3 Dec 2026)
 
-**Problem (new API).** Worse message: an expert of the project (`ana`) gets `400 {"data": {"message": "Bad request",
-"errors": {"project": []}}}`: the list of errors is now **empty**, where v1 and v2 at least said "Select a valid
-choice". The schema says that only the owner, an admin or a superuser may import.
+**Problem (new API, 27 Nov build).** An expert of the project (`ana`) got `400 {"data": {"message": "Bad request", "errors": {"project": []}}}`: an empty list of errors, where v1 and v2 at least said "Select a valid choice". The schema says that only the owner, an admin or a superuser may import.
 
-**Example (ninja, 27 Nov build).**
+**Now (image of 3 Dec 2026, `db03280d`).** The refusal says what it is and names the role needed:
 
 ```text
-POST /api/v2/classifications/import/  (as ana)
-→ 400 application/json
-{"data":{"message":"Bad request","errors":{"project":[]},"task_id":null}}
+POST /api/v2/classifications/import/   project=1, a valid table
+  as sdktest (admin)                     → 201, the task
+  as ana (expert), luis (collaborator), plainuser (no role)
+                                         → 403 application/problem+json
+{"status": 403, "title": "Forbidden", "detail": "Only the project's owner or an admin may import classifications.", "code": "permission_denied", "errors": []}
 ```
 
-**Proposal.** Accept the import from experts and collaborators for their own classifications (approval stays with the
-admins), or answer `403` with a message that names the role needed.
+Whether experts and collaborators **should** be able to import their own classifications (the first half of the proposal) is a design decision that was not taken: the answer is now the second half, a `403` that names the role needed.
 
-**In the SDK.** `import_classifications()` adds to that error that Trapper accepts the import only from an admin of the
-project. *(No workaround for the permission itself: an admin has to import, or give the role.)* *(On the new API: the
-SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect
-the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**Proposal.** Nothing more on this issue; an expert import of their own classifications (approval left to the admins) stays an option.
+
+**In the SDK.** `import_classifications()` raises `ForbiddenError` with `status=403`, `code="permission_denied"` and the message above (checked against ninja as the four accounts), and adds that Trapper accepts the import only from an admin of the project. The form of the new API takes `project` and `ai_provider`: the SDK sends them with
+those names there. *(No workaround for the permission itself: an admin has to import, or give the role.)*
 
 #### 77. Page the lists of sequences, the classifications map and the resources of a location
 
@@ -8783,28 +8792,23 @@ routes, which are gone: SDK issue #134.)*
 
 **Labels:** bug, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Open**
+**On the new API:** **Solved** (checked on 3 Dec 2026)
 
-**Problem (new API).** The import documents its flags (`approve`, `import_bboxes`, `import_expert_classifications`,
-`import_ai_classifications`, `overwrite`) as on for `true`, `1`, `yes` or `on`, in any case. Anything else is read as
-off **without an error**: `approve=maybe` is accepted, the import runs, and nothing is approved. A typo in a flag
-silently changes what the import does.
+**Problem (new API, 27 Nov build).** The import documented its flags (`approve`, `import_bboxes`, `import_expert_classifications`, `import_ai_classifications`, `overwrite`) as on for `true`, `1`, `yes` or `on`; anything else was read as off **without an error**: `approve=maybe` was accepted, the import ran and nothing was approved.
 
-**Example (ninja, 27 Nov build).**
+**Now (image of 3 Dec 2026, `db03280d`).** The flags are booleans, declared in the schema of the form ("a flag takes `true` or `false`, or `1`, `0`, `yes`, `no`, `on`, `off`, in any letter case"), and a value that is not one is a `400`:
 
 ```text
-POST /api/v2/classifications/import/   (project_id=1, file=<a valid table>, approve=maybe)
-→ 201 application/json
-{"data":{"message":"You have successfully run a celery task. Classifications are being imported now.","errors":null,"task_id":"9d4f3ff5-..."}}
+POST /api/v2/classifications/import/   (project=1, file=<a valid table>, approve=maybe)
+→ 400 application/problem+json
+{"status": 400, "code": "validation_error", "errors": [{"field": "approve", "location": "body", "message": "Must be a valid boolean."}]}
 ```
 
-**Proposal.** Read the flags with the same boolean parser as the filters and answer `400` naming the field for a value
-that is not a boolean (as `?is_public=maybe` already does on the lists).
+Any other field (`project_id`, the old name) is a `400` "Unknown parameter." too, so a typo cannot change what the import does.
 
-**In the SDK.** `import_classifications()` takes Python booleans and sends them in the form Trapper reads, so a wrong
-value cannot be sent by mistake. *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the
-18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the old routes, which are gone: SDK issue
-#134.)*
+**Proposal.** Nothing more on this issue.
+
+**In the SDK.** `import_classifications()` takes Python booleans and sends them in the form Trapper reads, so a wrong value cannot be sent by mistake; on the new API it sends the fields as `project` and `ai_provider`.
 
 #### 83. Say when `page_size` is capped
 
@@ -9065,7 +9069,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 17 | Approve or reject a pending research project through the API | research | yes | yes | **dropped** | partly | no, by decision |
 | 18 | Filter research projects by name, status and keyword, and reject unknown filters | research | yes | yes | partly | yes | partly |
 | 19 | Expose the valid values of the research project choice fields | research | yes | yes | partly | yes | yes |
-| 20 | Return the primary keys of the owner and the members of a research project | research | yes | yes | partly | partly | partly |
+| 20 | Return the primary keys of the owner and the members of a research project | research | yes | yes | solved | partly | partly |
 | 21 | Use one URL convention, and answer API paths with JSON | cross-cutting | yes | yes | partly | yes | yes |
 | 22 | Create, update and delete locations through the API | geomap | yes | yes | yes | partly | partly |
 | 23 | Return every field of a location, and its related objects as keys | geomap | yes | yes | **solved** | yes | no |
@@ -9112,7 +9116,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 64 | Apply the same filters to the user and AI lists in v1 and v2 | media_classification | yes | yes | solved | partly | partly |
 | 65 | Read `camtrapdp` (and every boolean) as a boolean, and say "no species" with `null` | cross-cutting | yes | yes | solved | yes | yes |
 | 66 | Read the list parameters of the data package (`keywords`, `licenses`, `private_species`) | media_classification | yes | yes | yes | partly | partly |
-| 67 | Make `release` and `get_released` of the data package work, and never cache two packages for one key | media_classification | ? | yes | yes | partly | partly |
+| 67 | Make `release` and `get_released` of the data package work, and never cache two packages for one key | media_classification | ? | yes | solved | partly | partly |
 | 68 | Do not fail the data package of a project with no admin | media_classification | yes | ? | yes | partly | partly |
 | 69 | Limit the sequences to what the user can see, and fix their `search` | media_classification | yes | yes | solved | partly | partly |
 | 70 | Do not show every account and its email to every user, and let the user list be filtered | accounts | yes | yes | solved | partly | partly |
@@ -9120,13 +9124,13 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 73 | Link each collection of a package to its own classification project | storage | yes | yes | yes | yes | no |
 | 74 | Do not drop rows from a list when its cached count is stale (v1) | media_classification | yes | no | solved | partly | partly |
 | 75 | Check the shape of `bboxes` on import, so that it cannot break every export of the project (v2) | media_classification | partly | yes | partly | yes | yes |
-| 76 | Let the experts and collaborators of a classification project import their classifications, or say why not | media_classification | yes | yes | yes | partly | partly |
+| 76 | Let the experts and collaborators of a classification project import their classifications, or say why not | media_classification | yes | yes | solved | partly | partly |
 | 77 | Page the lists of sequences, the classifications map and the resources of a location | cross-cutting | yes | yes | partly | partly | partly |
 | 78 | Refresh the cached count of a list when rows are added | cross-cutting | yes | yes | yes | partly | partly |
 | 79 | Page large lists with a cursor | cross-cutting | yes | yes | yes | partly | partly |
 | 80 | Give clients a transition when routes are removed, and version the API | cross-cutting | yes | yes | yes | partly | partly |
 | 81 | Do not put exception texts in error responses | cross-cutting | yes | yes | yes | no | no |
-| 82 | Reject unknown values of the classification import flags | media_classification | ? | ? | yes | yes | yes |
+| 82 | Reject unknown values of the classification import flags | media_classification | ? | ? | solved | yes | yes |
 | 83 | Say when `page_size` is capped | cross-cutting | yes | yes | yes | yes | yes |
 | 84 | Publish the API schema without login | cross-cutting | yes | yes | yes | no | no |
 | 85 | Check the species of an import against the project's classificator | media_classification | ? | ? | yes | partly | no |
