@@ -5,9 +5,9 @@ by resource type.
 
 Usage::
 
-    from trapper_api_client.trapper_client import TrapperClient
+    from trapper_client import TrapperClient
 
-    client = TrapperClient(access_token="mytoken")
+    client = TrapperClient(base_url="https://trapper.example.org", access_token="mytoken")
 
     # Locations
     for loc in client.locations.all():
@@ -92,56 +92,52 @@ class TrapperClient(APIClientBase):
 
     All resource operations are available through typed component attributes:
 
-    * :attr:`locations` — :class:`~trapper_api_client.components.LocationsComponent`
-    * :attr:`locations_geojson` — :class:`~trapper_api_client.components.LocationsGeoJsonComponent`
-    * :attr:`deployments` — :class:`~trapper_api_client.components.DeploymentsComponent`
-    * :attr:`resources` — :class:`~trapper_api_client.components.ResourcesComponent`
-    * :attr:`collections` — :class:`~trapper_api_client.components.CollectionsComponent`
-    * :attr:`research_projects` — :class:`~trapper_api_client.components.ResearchProjectsComponent`
-    * :attr:`classification_projects` — :class:`~trapper_api_client.components.ClassificationProjectsComponent`
-    * :attr:`classification_media` — :class:`~trapper_api_client.components.ClassificationMediaComponent`
-    * :attr:`classification_results` - :class:`~trapper_api_client.components.ClassificationResultsComponent`
-    * :attr:`classification_results_agg` - :class:`~trapper_api_client.components.ClassificationResultsAggComponent`
-    * :attr:`classification_package` - :class:`~trapper_api_client.components.ClassificationPackageComponent`
-    * :attr:`ai_classifications` - :class:`~trapper_api_client.components.AIClassificationsComponent`
-    * :attr:`user_classifications` — :class:`~trapper_api_client.components.UserClassificationsComponent`
-    * :attr:`classifications_map` — :class:`~trapper_api_client.components.ClassificationsMapComponent`
-    * :attr:`classificators` — :class:`~trapper_api_client.components.ClassificatorsComponent`
-    * :attr:`species` — :class:`~trapper_api_client.components.SpeciesComponent`
-    * :attr:`maps` — :class:`~trapper_api_client.components.MapsComponent`
-    * :attr:`sequences` — :class:`~trapper_api_client.components.SequencesComponent`
-    * :attr:`users` — :class:`~trapper_api_client.components.UsersComponent`
+    * :attr:`locations` — :class:`~trapper_client.components.LocationsComponent`
+    * :attr:`locations_geojson` — :class:`~trapper_client.components.LocationsGeoJsonComponent`
+    * :attr:`deployments` — :class:`~trapper_client.components.DeploymentsComponent`
+    * :attr:`resources` — :class:`~trapper_client.components.ResourcesComponent`
+    * :attr:`collections` — :class:`~trapper_client.components.CollectionsComponent`
+    * :attr:`research_projects` — :class:`~trapper_client.components.ResearchProjectsComponent`
+    * :attr:`classification_projects` — :class:`~trapper_client.components.ClassificationProjectsComponent`
+    * :attr:`classification_media` — :class:`~trapper_client.components.ClassificationMediaComponent`
+    * :attr:`classification_results` - :class:`~trapper_client.components.ClassificationResultsComponent`
+    * :attr:`classification_results_agg` - :class:`~trapper_client.components.ClassificationResultsAggComponent`
+    * :attr:`classification_package` - :class:`~trapper_client.components.ClassificationPackageComponent`
+    * :attr:`ai_classifications` - :class:`~trapper_client.components.AIClassificationsComponent`
+    * :attr:`user_classifications` — :class:`~trapper_client.components.UserClassificationsComponent`
+    * :attr:`classifications_map` — :class:`~trapper_client.components.ClassificationsMapComponent`
+    * :attr:`classificators` — :class:`~trapper_client.components.ClassificatorsComponent`
+    * :attr:`species` — :class:`~trapper_client.components.SpeciesComponent`
+    * :attr:`maps` — :class:`~trapper_client.components.MapsComponent`
+    * :attr:`sequences` — :class:`~trapper_client.components.SequencesComponent`
+    * :attr:`users` — :class:`~trapper_client.components.UsersComponent`
 
-    Also inherits all low-level helpers from :class:`~trapper_api_client.api_client_base.APIClientBase`
+    Also inherits all low-level helpers from :class:`~trapper_client.api_client_base.APIClientBase`
     (``get``, ``post``, ``patch``, ``put``, ``delete``, ``get_all``, ``export_all``, …) and
-    the generic :meth:`where` method that returns a lazy :class:`~trapper_api_client.api_query.APIQuery`.
+    the generic :meth:`where` method that returns a lazy :class:`~trapper_client.api_query.APIQuery`.
 
     Attributes:
         access_token: Authentication token (takes precedence over user/password).
         user_name: Username for basic authentication.
         user_password: Password for basic authentication.
         verify_ssl: Whether to verify SSL certificates.
-        base_url: Base URL of the Trapper instance.
+        base_url: Base URL of the Trapper instance (required).
         timeout: HTTP request timeout in seconds.
 
     Example::
 
-        client = TrapperClient(access_token="abc123")
+        client = TrapperClient(base_url="https://trapper.example.org", access_token="abc123")
 
         # Lazy iteration
-        for loc in client.locations.all():
-            print(loc["location_id"], loc["name"])
+        for loc in client.locations.where():
+            print(loc.pk, loc.name)
 
-        # Filter deployments by collection
-        for dep in client.deployments.by_collection(3, research_project=1):
-            print(dep)
+        # Filter deployments by research project
+        for dep in client.deployments.where(research_project=1):
+            print(dep.pk)
 
         # Export all locations to CSV
         path = client.locations.export(file="/tmp/locations.csv")
-
-        # Generic endpoint with where()
-        for item in client.where("api/deployments/", query={"research_project": 7}):
-            print(item)
     """
 
     name = "trapper_client"
@@ -222,7 +218,7 @@ class TrapperClient(APIClientBase):
         filter_fn: Callable[[Union[BaseModel, dict]], bool] | None = None,
         page_size: int = 50,
     ) -> APIQuery:
-        """Return a lazy :class:`~trapper_api_client.api_query.APIQuery` iterator over any endpoint.
+        """Return a lazy :class:`~trapper_client.api_query.APIQuery` iterator over any endpoint.
 
         Pages are fetched on demand; items are yielded one by one.
 
