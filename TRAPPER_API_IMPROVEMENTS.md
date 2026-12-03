@@ -2963,7 +2963,7 @@ lists), `bboxes` is `has_bboxes`, `ftype` is `resource_type`, `ignore_DST` is `i
 say so. The SDK still gives `pk` and sends the old names of the filters, translated.
 
 
-Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026; entries marked 1, 2 or 3 Dec were rechecked on the image of 1 Dec, 2 Dec or 3 Dec, the last one being the one of the branch at `107a948d`): 22 open, 15 partly, 0 worse, 47
+Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026; entries marked 1, 2 or 3 Dec were rechecked on the image of 1 Dec, 2 Dec or 3 Dec, the last one being the one of the branch at `107a948d`): 22 open, 14 partly, 0 worse, 48
 solved, 0 not checked, 5 dropped. Each entry is complete on its own, with an example taken from a live server (the test
 instances with dataset 1; the token header is left out).
 
@@ -2987,7 +2987,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 11 | Reject a blank `timezone` and `research_project` on import | geomap | solved | yes | yes |
 | 12 | Accept token authentication for every write operation | cross-cutting | partly | yes | yes |
 | 13 | Do not delete on a `GET` request | media_classification | solved | partly | partly |
-| 14 | Return primary keys, not names, for the related objects of a classification project | media_classification | partly | yes | yes |
+| 14 | Return primary keys, not names, for the related objects of a classification project | media_classification | solved | yes | yes |
 | 15 | Return the species and standard attributes of a classificator | media_classification | **solved** | partly | no |
 | 16 | Reject unknown species when saving a classificator | media_classification | solved | yes | no |
 | 17 | ~~Approve or reject a pending research project through the API~~ | research | ~~yes~~ **dropped** | ~~partly~~ | **no, by decision** |
@@ -3606,7 +3606,7 @@ none will be added (#7 is dropped), so the SDK cannot do it there.
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Partly** (checked on 2 Dec 2026)
+**On the new API:** **Solved** (checked on 3 Dec 2026; decided the same day)
 
 *(On the new API this entry covers every relation of every row, not only those of a classification project; decided
 on 1 Dec 2026.)*
@@ -3670,46 +3670,16 @@ GET /api/v2/deployments/1/
        "research_project": 1, "research_project_acronym": "SDKT", "owner": 1, "owner_name": "sdktest", ...}
 ```
 
-**What is still wrong.**
+**Decided on 3 Dec 2026.** The two points that were left are not defects:
 
-1. **There is no `owner_username`.** `owner_name` is the display name (`get_full_name() or username`): not unique, and it
-   changes when the user edits their profile, so it cannot identify the user. The proposal asked for `owner_username`
-   (unique and stable) to identify and `owner_name` only to show; the field is nowhere in the OpenAPI. The same goes for
-   `user_name` of the members of a project (#20).
-2. **`classification-projects/` has no `classificator` or `owners` filter** (`400 Unknown parameter.`), while the lists of
-   locations, deployments, resources, collections and AI classifications take their relations. Whether that list should
-   filter by classificator is to be decided.
+1. **`owner_username` is not needed.** `owner` is the user's primary key, and that is what identifies the user: to fetch, to filter (`?owners=1`) and in writes. `owner_name` is only the name to show, and two people can have the same name, so it is not meant to be unique (it is not the key). The username is not needed next to it.
+2. **`classification-projects/` without the filters `classificator` and `owners`** is left as it is: the list is short (a project per research effort) and `research_project` filters it.
 
 **Image of 3 Dec 2026.** The rule is kept and the key is now `id` (no longer `pk`) in every row and nested object (`resource.id`, `species.id`, `owner` stays the pk with `owner_name`). The filter `owner` (a boolean, and the point 18 of this list asked to rename it) is `is_mine`, as the entry proposed, in the lists of research projects, locations, deployments, resources, collections, classifications and the user and AI lists; the filters `owners` (pks) are kept where there were. Still no `owner_username`.
 
 **Checked again on 3 Dec 2026** (image of `107a948d`): the pk and the readable name next to it are in every row (classification project: `classificator`/`classificator_name`, `research_project`/`research_project_acronym`; location and deployment: `research_project`/`research_project_acronym`; deployment: `location`/`location_id`; resource: `deployment`/`deployment_id`; every row: `owner`/`owner_name`; the members of a project: `user`/`user_name`). Still missing: `owner_username`, and the filters `classificator` and `owners` of `classification-projects/` (`400 Unknown parameter.`; `research_project=1` works there).
 
-**Proposal (kept for what is left).** One rule for every relation of every row, the one the deployment already follows for its location: the
-relation's own name carries the **primary key**, and a field next to it carries a **readable identifier**, named
-`<relation>_<field>` after the field it shows:
-
-```json
-{
-  "pk": 1,
-  "name": "Mamíferos de Doñana y Sierra Morena",
-  "research_project": 1,
-  "research_project_acronym": "SDKT",
-  "classificator": 1,
-  "classificator_name": "Mamíferos ibéricos",
-  "owner": 1,
-  "owner_username": "sdktest",
-  "owner_name": "sdktest"
-}
-```
-
-- The pk is what the client sends back: to fetch the object (`GET /api/v2/research-projects/1/`), to filter
-  (`?research_project=1`) and in writes. The readable field is for people, and for logs.
-- The readable field of an entity is always the same one wherever it appears: `research_project_acronym`,
-  `owner_username`, `location_id` (the Camtrap DP `locationID`, not a pk), `classificator_name`, ...
-- For users, the readable identifier is `owner_username` (unique and stable); the display name, if it is wanted, goes
-  apart as `owner_name` and is never used to identify the user.
-- `owner` changes from a string to an integer, so clients that read it break: do it with the transition of #80. The
-  owner and the members of a research project are the same case (#20).
+**Proposal.** Nothing more on this issue. The rule of the table above (the pk in the relation's own name, a readable value next to it, `<relation>_<field>`) is the one the API follows.
 
 **In the SDK.** On v1 and v2 the research project's primary key is still looked up by its name, which is unique
 (`_research_project_pk()`). On the new API the relation comes as the pk, so that lookup is not needed, but the SDK schemas
@@ -3842,10 +3812,7 @@ All the errors are in the format of #5 (the position of a bad `keywords` value i
 
 **What is still open.**
 
-- **`owner` does not filter by owner.** It is a boolean: "`true`: only the projects the caller owns or holds a role
-  in", which does not narrow a superuser's listing. (On 2 Dec, `luis`, a collaborator, got the one project with `owner=true`
-  and with `owner=false` alike.) So `?owner=1` is read as `true` and returns every project, where
-  anyone would expect, with the rule of #14, the projects of the user with pk 1.
+- **There is no filter by owner.** The boolean that was called `owner` is `is_mine` now, and `?owner=1` is a `400 Unknown parameter.`; the list of research projects has no `owners` either, while the lists of locations, deployments, collections and classificators take it. The projects of a given user (the pk that `owner` returns, #14) cannot be asked for.
 - **`keywords` (by keyword pk) is redundant.** No route lists the keywords, so nobody can know a pk, and `keyword`
   (by name) does the job.
 
@@ -3862,13 +3829,12 @@ All the errors are in the format of #5 (the position of a bad `keywords` value i
 | `?owner=1`, `?owners=1`, `?owner_name=sdktest` | `400` "Unknown parameter." | there is **no filter by owner** at all now |
 | `?search=SDK`, `?acronym=SDKT` | `200`, count 1 | |
 
-So the name `owner` is free, as the entry proposed, but the filter by the owner's pk (`owners`, as locations and deployments have it) was not added to the research projects.
+The boolean is `is_mine`, as proposed; what is missing is `owners`.
 
 **Proposal.**
 
-- Remove the `keywords` filter; keep `keyword`.
-- Make `owner` filter by owner, taking the user's pk (`?owner=1`, as #14 returns it), and rename today's boolean to
-  `mine` (`?mine=true`: the projects the caller owns or holds a role in).
+- Remove the `keywords` filter; keep `keyword_names` (by name).
+- Add **`owners`** (the pks of users, repeated or comma-separated, as the lists of locations, deployments, collections and classificators have it): the projects of those owners. No `owner` filter by pk next to it: `owner` is the pk in the row, and the filter takes the plural.
 
 **In the SDK.** Works on the new API since 2 Dec 2026: `where(name=..., status=..., keyword=..., acronym=..., search=...)`
 return the rows (checked against ninja), and an unknown parameter raises `BadRequestError` with `code="validation_error"` and
@@ -4128,8 +4094,6 @@ GET /api/v2/locations/?research_project=SDKT
 - **Remove the `research_projects_member` filter** (the field stays in the row).
 - **Drop the `habitat` column from the export.** The model of a location has no such field, so the column is always
   empty; it is not needed by the import either.
-- `owner` is a boolean in the filters of the list ("the rows the caller owns or manages"), next to `owners`, which
-  takes pks: the same naming problem as in #18.
 
 **Checked again on 3 Dec 2026** (image of `107a948d`): `GET /api/v2/locations/1/` has **18 keys**: `coordinate_uncertainty`, `coordinates`, `created_at`, `description`, `id`, `ignore_dst`, `is_public`, `latitude`, `location_id`, `longitude`, `managers`, `name`, `owner`, `owner_name`, `research_project`, `research_project_acronym`, `research_projects_member` and `timezone`. Names changed (`pk` is `id`, `ignore_DST` is `ignore_dst`, `date_created` is `created_at`); the SDK reads both.
 
@@ -4987,7 +4951,7 @@ GET /api/v2/collections/map/        → 404 application/problem+json
 GET /api/v2/collections/ondemand/   → 404 application/problem+json
 ```
 
-The collections the user may append to are not a route of their own any more; the list has `owner` ("owned or managed by the caller"),
+The collections the user may append to are not a route of their own any more; the list has `is_mine` ("owned or managed by the caller"),
 `managers` and `owners` to ask for them.
 
 **Checked again on 3 Dec 2026** (image of `107a948d`): `collections/map/`, `collections/append/`, `collections/1/resources/` and `resources/collection/1/` are all `404`; the resources of a collection are `resources/?collections=1`.
@@ -6451,7 +6415,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 11 | Reject a blank `timezone` and `research_project` on import | geomap | yes | solved | yes | yes |
 | 12 | Accept token authentication for every write operation | cross-cutting | yes | partly | yes | yes |
 | 13 | Do not delete on a `GET` request | media_classification | yes | solved | partly | partly |
-| 14 | Return primary keys, not names, for the related objects of a classification project | media_classification | yes | partly | yes | yes |
+| 14 | Return primary keys, not names, for the related objects of a classification project | media_classification | yes | solved | yes | yes |
 | 15 | Return the species and standard attributes of a classificator | media_classification | yes | **solved** | partly | no |
 | 16 | Reject unknown species when saving a classificator | media_classification | yes | solved | yes | no |
 | 17 | Approve or reject a pending research project through the API | research | yes | **dropped** | partly | no, by decision |
