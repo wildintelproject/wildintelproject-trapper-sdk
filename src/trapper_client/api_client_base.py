@@ -542,14 +542,15 @@ class APIClientBase:
         Returns:
             Path to generated CSV file.
         """
-        response = self.make_request(endpoint, method="GET", query=query, raise_on_error=raise_on_error)
+        query = {} if query is None else query.copy()
+        query.pop("page", None)  # every page is read, as get_all_pages() does
+        response = self.make_request(endpoint, method="GET", query=query or None, raise_on_error=raise_on_error)
         output_path = self._select_file(file)
 
         if self.is_json(response):
             data = self._handle_json_response(response)
             rows = data.get("results", [])
 
-            query = {} if query is None else query.copy()
             for next_page in self._next_pages(endpoint, query, raise_on_error, data):
                 rows.extend(next_page.get("results") or [])
 
@@ -1060,8 +1061,6 @@ class APIClientBase:
         Trapper answers a ``500`` (and some ``404``s) with a whole HTML page, several KB (v1's embeds its logo);
         logging and raising all of it buried the cause. The method and URL of the request are added.
         """
-        import re
-
         text = response.text or ""
         title = re.search(r"<title[^>]*>(.*?)</title>", text, re.I | re.S)
         if title:

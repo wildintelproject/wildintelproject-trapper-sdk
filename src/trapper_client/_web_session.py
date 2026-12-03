@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, Dict
 
 import httpx
 
-from trapper_client import err
+from trapper_client import _html_errors, err
 
 if TYPE_CHECKING:
     from trapper_client.api_client_base import APIClientBase
@@ -56,7 +56,7 @@ def login(client: "APIClientBase", force: bool = False) -> None:
     # input. The login POST below deliberately does NOT follow redirects,
     # since a 302 there is how we detect a successful login.
     login_page = client._web_client.get(login_url, follow_redirects=True)
-    csrf_token = client._web_client.cookies.get("csrftoken") or client._csrf_token_from_html(login_page.text)
+    csrf_token = client._web_client.cookies.get("csrftoken") or _html_errors.csrf_token_from_html(login_page.text)
 
     if not csrf_token:
         raise err.APIError(
@@ -108,6 +108,6 @@ def post_multipart(
             # Not allowed to see the form (redirect to login, 403, ...): hand that back
             # instead of POSTing with a token the server would reject for the wrong reason.
             return page
-        token = client._csrf_token_from_html(page.text)
-    form_data["csrfmiddlewaretoken"] = token or client._csrf_cookie_value()
+        token = _html_errors.csrf_token_from_html(page.text)
+    form_data["csrfmiddlewaretoken"] = token or csrf_cookie_value(client)
     return client._web_client.post(url, data=form_data, files=files, headers={"Referer": url})

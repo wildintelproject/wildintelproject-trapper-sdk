@@ -47,3 +47,10 @@ def test_a_short_last_page_needs_no_extra_request(tmp_path):
     client = _client({1: [1, 2], 2: [3]}, claimed=2, asked=asked)
     assert _pks(client.export_all("x", file=tmp_path / "a.csv")) == [1, 2, 3]
     assert asked == [1, 2]
+
+
+def test_a_page_in_the_query_is_ignored_as_get_all_pages_does(tmp_path):
+    client = _client({1: [1, 2], 2: [3]}, claimed=2)
+    query = {"page": 2}
+    assert _pks(client.export_all("x", query=query, file=tmp_path / "a.csv")) == [1, 2, 3]
+    assert query == {"page": 2}
