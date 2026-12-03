@@ -4002,6 +4002,8 @@ it makes two spellings of every path work.
 
 **Decision (2 Dec 2026).** **No redirect:** a path without the final slash is not accepted.
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): `GET /api/v2/zzz/`, `GET locations/abc/` and `GET locations/999999/` answer `404 application/problem+json` (`code: not_found`), `DELETE locations/1/` a `405 application/problem+json`; `GET /api/v2/locations` (no slash) is a `308` redirect to the slash and `GET /api/v2/docs` one to `docs/`; a path of the admin that does not exist redirects to the admin login. A pk that is not a number is a `404`, not a `400`.
+
 **Proposal.**
 
 1. Answer a path under `/api/v2/` that lacks the slash with a JSON `404` (format of #5, `code: not_found`), whose
@@ -4039,6 +4041,8 @@ PATCH /api/v2/locations/6/      (and PUT, DELETE)
 OPTIONS /api/v2/locations/
 → Allow: GET, HEAD
 ```
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): `POST /api/v2/locations/` and `PATCH`, `PUT` and `DELETE` on `locations/1/` are `405 application/problem+json`; the schema has no write for locations.
 
 **Proposal.** `POST /api/v2/locations/` and `PATCH`/`PUT`/`DELETE /api/v2/locations/<pk>/`, with token authentication
 and the owner/manager permissions; validate the timezone (#11). *(Wanted on the new API: decided on 1 Dec 2026, see the
@@ -4127,6 +4131,8 @@ GET /api/v2/locations/?research_project=SDKT
 - `owner` is a boolean in the filters of the list ("the rows the caller owns or manages"), next to `owners`, which
   takes pks: the same naming problem as in #18.
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): `GET /api/v2/locations/1/` has **18 keys**: `coordinate_uncertainty`, `coordinates`, `created_at`, `description`, `id`, `ignore_dst`, `is_public`, `latitude`, `location_id`, `longitude`, `managers`, `name`, `owner`, `owner_name`, `research_project`, `research_project_acronym`, `research_projects_member` and `timezone`. Names changed (`pk` is `id`, `ignore_DST` is `ignore_dst`, `date_created` is `created_at`); the SDK reads both.
+
 **In the SDK.** Reads the full row on the new API since 2 Dec 2026: `Location` has `owner` (pk) and `owner_name`,
 `research_project` (pk) and `research_project_acronym`, `managers`, `research_projects_member`, `coordinate_uncertainty` and
 `ignore_DST`. `locations.export()` still returns `ignore_dst`, `habitat` and `research_project_id` as before (checked against
@@ -4177,6 +4183,8 @@ GET /api/v2/locations/6/
 - There is no GeoJSON `geometry` in the row (optional in the proposal), and the GeoJSON route exists only for
   deployments (`/api/v2/deployments/geojson/`, `[lon, lat]`), not for locations.
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): a temporary location with nine decimals (`-6.123456789, 38.987654321`) gives `coordinates` `"-6.12346, 38.98765"`, `longitude` `-6.123456789`, `latitude` `38.987654321` in the row and `-6.12346`, `38.98765` in the export: the same as on 1 Dec, so the rounding is still there. The test location was deleted.
+
 **In the SDK.** `Location.longitude` and `latitude` (properties) now give the row's own number on the new API, which is as stored
 (`-6.123456789`), and read them from `coordinates` (rounded to five decimals) on v1 and v2, or when the row's number does not
 agree with the string. Before, they were always read from the string, so on the new API they lost the decimals the row has.
@@ -4216,6 +4224,8 @@ The distances are measured on the spheroid; the schema says a point exactly at t
   which this one does not).
 - The `in_bbox` error has the format of #5 but an empty `errors` list: the detail names the parameter, the item does not
   (`field: in_bbox` would be like the other filters, and like `radius`).
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): the filters have new names, the old ones are a `400 Unknown parameter.` (`bbox`, `in_area`, `lat`, `lon`, `polygon`): `in_bbox=west,south,east,north` (6 locations in the Doñana box; three values or `zzz` give a `400` with no error item) and `radius=lon,lat,metres` (`radius=-6.4,37.05,5000` gives 2; a negative radius or a latitude of 95 gives a `400` that says "Use lon,lat,metres: lon in -180..180, lat in -90..90, metres above 0."). A longitude of -200 in `in_bbox` is accepted. The SDK sends both with the new names.
 
 **Proposal.** Keep both filters; give the `in_bbox` error an `errors` item with `field: in_bbox`.
 
@@ -4262,6 +4272,8 @@ projects, sequences and teams):
   (`?project=1&nonexistent_attr=1`) is a `400` "Unknown parameter." The malformed value of an attribute that exists was
   not checked: the test dataset has no custom attributes.
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): `sort_by=zzz` gives `400` "Unknown ordering field.", `foo=1` gives `400` "Unknown parameter.", `page=0` gives `400`, `id=abc` gives `400` (`field: id.0`) and `is_public=zzz` gives `400` "Must be a valid boolean."; `page_size=0` and `page_size=abc` are answered with the default (10 rows, documented: #83) and a page past the end is an empty list.
+
 **In the SDK.** On the new API the server rejects an unknown filter with a `400`, so the SDK shows that error: `BadRequestError` with
 `code="validation_error"` and the item `foo: Unknown parameter.` in `errors` (since 2 Dec 2026). Where it knows the filters of
 the new API (research projects, their collections and classification projects) `UnknownFilterWarning` also names them before the
@@ -4286,6 +4298,8 @@ POST /api/v2/deployments/        → 405 application/problem+json
 PUT|PATCH|DELETE /api/v2/deployments/1/  → 405 application/problem+json
 OPTIONS /api/v2/deployments/1/   → Allow: GET, HEAD
 ```
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): `POST /api/v2/deployments/` and `PATCH`, `PUT` and `DELETE` on `deployments/1/` are `405 application/problem+json`.
 
 **Proposal.** `POST /api/v2/deployments/` and `PATCH`/`PUT`/`DELETE /api/v2/deployments/<pk>/` for every project, with
 the permissions of the admin; apply an explicit `0`. *(Wanted on the new API: decided on 1 Dec 2026, see the table of
@@ -4370,6 +4384,8 @@ GET /api/v2/deployments/1/
   `403` until the account accepts the GDPR terms (the consent gate of every citizen-science route); it would have to be
   compared with the normal JSON (35 keys before).
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): `GET /api/v2/deployments/1/` still has **42 keys** (`id`, `deployment_id`, `deployment_code`, `location` and `location_id`, `research_project` and `research_project_acronym`, `owner` and `owner_name`, `start_date`, `end_date`, `timezone`, `ignore_dst`, `status` and `status_label`, `session`, `array`, `bait_type`, the camera fields, `is_timestamp_correct`, `is_setup_correct`, `is_incomplete`, `tag_names`, `managers`, `created_at`...).
+
 **In the SDK.** `Deployment` reads the full row on the new API since 2 Dec 2026: `timezone`, `ignore_DST`, `status` and
 `status_label`, `is_incomplete`, `comments`, `session`, `array`, `habitat` and `setup_by` are typed, and the rest (camera
 fields, `*_label`, `managers`) stay available as extra attributes. The guide gives the join by `pk` between the shapes.
@@ -4426,6 +4442,8 @@ What is **not** changed, and stays as a known limit of the export: `session` and
 still does not take `baitType:<value>` out of the tags, so a deployment exported and imported again loses its bait type
 and gets a `baitType:food` tag.
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): the export keeps the Camtrap DP columns and `format=trapper` adds `_id`, `timezone` and `ignoreDST` at the end; `session`, `array` and the bait type are still not columns, as decided on 2 Dec.
+
 **Proposal.**
 
 - Make the round trip work: either the import recognises a `baitType:<value>` tag in `deploymentTags`, sets the bait
@@ -4465,6 +4483,8 @@ zone" and "When the deployment was created, ISO 8601". The deployment JSON has t
 the dates, so the offset can be told from the name. The citizen-science route was not compared (it answers `403` until the
 account accepts the GDPR terms).
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): `start_date` is `2024-03-01T10:00:00+01:00` and `end_date` `2024-04-15T09:30:00+02:00` in the JSON, and the export gives the same text in both formats (`deploymentStart`, `deploymentEnd`); `created_at` is `2026-12-03T06:56:52.021469Z` (UTC).
+
 **Proposal.** Nothing more on this issue.
 
 **In the SDK.** The dates of `Deployment` and `DeploymentExport` are read as timezone-aware `datetime` (checked against ninja on 2 Dec
@@ -4492,6 +4512,8 @@ joined two different cases, "empty" and "no permission".
 | `GET /api/v2/locations/export/?pk=1` as `plainuser`, who sees nothing | `200`, the header row only: no `403`, so the export does not say that the object exists |
 
 The export and the list agree on the same filter: what the user may not see is not in either of them.
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): `GET /api/v2/deployments/export/?id=99999` (both formats) and `locations/export/?id=99999` answer `200 text/csv` with the header row only.
 
 **Proposal.** Nothing more on this issue. The export of resources (#40) should follow the same policy when it is added.
 
@@ -4533,6 +4555,8 @@ Repeated or comma-separated". It answers `400` for a value that is not a pk and 
   locations use for the same relation (`resources/?collections=`), so it is consistent, and `?collection=` is rejected
   instead of ignored. Only worth saying in the docs.
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): the filter is `collections` (pks; `?collections=1` gives 5 deployments, `?collections=999` gives 0, `?collections=abc` gives `400` with `field: collections.0`); the singular `collection` is a `400 Unknown parameter.`. The SDK sends `collections` on the new API.
+
 **Proposal.** Give the GeoJSON feed the same `collections` filter as the list and the export.
 
 **In the SDK.** `deployments.by_collection()`, `by_collection_with_counts()` and `export_by_collection()` use the `collections`
@@ -4566,6 +4590,8 @@ are `classification_project`, `observation_type`, `species`, dates and `refresh`
 listing's filters do not apply here". So a map client cannot ask the feed for the deployments of an area, and the list, the
 export and the feed give different deployments for the same area.
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): `in_bbox=-7,37,-5,39` gives the 7 deployments and `radius=-6.4,37.05,5000` gives 3; `bbox` is a `400 Unknown parameter.`.
+
 **Proposal.** Keep it; accept `in_bbox` and `radius` on the GeoJSON feed too, so that the list, the export and the feed give the
 same deployments for the same area (as asked for `collections` in #32).
 
@@ -4591,6 +4617,8 @@ POST /api/v2/resources/                       → 405 application/problem+json
 PUT|PATCH|DELETE /api/v2/resources/1/         → 405 application/problem+json
 OPTIONS /api/v2/resources/1/                  → Allow: GET, HEAD
 ```
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): `POST /api/v2/resources/` and `PATCH`, `PUT` and `DELETE` on `resources/1/` are `405 application/problem+json`.
 
 **Proposal.** `PATCH`/`PUT`/`DELETE /api/v2/resources/<pk>/` with the admin's permissions.
 
@@ -4635,6 +4663,8 @@ GET /api/v2/resources/1/
 - `status` is the text (`"Private"`), not a stored code with its `_label` as the deployments have (`status: 2`); the same text is
   in `status_label`.
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): `GET /api/v2/resources/1/` has **34 keys**: `collections`, `deployment` and `deployment_id`, `date_recorded`, `uploaded_at`, `file_size`, `file_checksum_hash`, `file_width`, `file_height`, `file_duration`, `file_fps`, `mime_type`, `resource_type` and `resource_type_label`, `status` and `status_label`, `is_blurred`, `is_within_deployment`, `observation_type` and `observation_type_labels`, `species_names`, `tag_names`, `managers`, `owner` and `owner_name`, `temperature`, `pressure`, `url`, `preview_url`, `thumbnail_url` and `original_url`.
+
 **Proposal.** Nothing more on this issue; add `owners` to the resources' filters.
 
 **In the SDK.** `Resource` reads the full row on the new API since 2 Dec 2026: `deployment` and `deployment_id`, `collections`,
@@ -4657,7 +4687,7 @@ answer the file to **anyone** who has the URL, with no credentials, and only for
 
 ```text
 GET /storage/resource/media/1/file/        (with the token; also without credentials)
-→ 404 text/html  (HTML page: Page not found (404))
+→ 404 text/html  (the web page of Trapper: the files are not served by the API)
 
 GET /api/v2/classifications/export/media/?project=1&file_type=csv
 → 200 text/csv
@@ -4669,6 +4699,8 @@ GET <that filePath>                         with the token       → 200 image/j
 GET <that filePath> with a wrong rt         → 404
 GET /api/v2/resources/1/file/ (and preview/, thumbnail/)  → 404 application/problem+json: the routes of the proposal are not there
 ```
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): unchanged. `url` (`/storage/resource/media/1/pfile/`), `preview_url`, `thumbnail_url` (`tfile/`) and `original_url` (`file/`) answer `404` HTML with the token and without it, and `/api/v2/resources/1/file/` is a `404 application/problem+json`. The signed URL of the media table (`classifications/export/media/?project=1`) gives the file with no credentials (`200 image/jpeg`) and a wrong `rt` gives `404`.
 
 **Proposal.** `GET /api/v2/resources/<pk>/file/` (and `preview/`, `thumbnail/`) with token authentication, and
 `401`/`403`/`404` told apart; signed URLs with an expiry if they stay.
@@ -4699,6 +4731,8 @@ GET /api/v2/resources/?deployment__isnull=       → 200 count 26 (an empty valu
 The filter is documented in the schema ("`true`: only resources without a deployment; `false`: only resources with one"). The
 count of `true` is always 0 because the `deployment` field of a resource is not nullable in the model (checked in the
 database): a resource always has a deployment, so there is nothing to find with it.
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): the filter `deployment__isnull` no longer exists (`400 Unknown parameter.`); its replacement is the boolean `has_deployment` (`true`: 26 resources, `false`: 0).
 
 **Proposal.** Keep it. Since it cannot match anything, the filter could be dropped from the schema.
 
@@ -4741,6 +4775,8 @@ or added up: the **last one wins**, silently.
 The list has both `deployment` (one pk) and `deployments` (a list), so the same relation has two names and two conventions in
 one list (and the 27 Nov build counted `deployment=1&deployment=2` as 3: it added up).
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): `deployment` takes one pk (`deployment=1` gives 4, `deployment=1,2` is a `400` "A valid integer is required.", `deployment=abc` too); the repeatable one is `deployments` (`deployments=1,2` and `deployments=1&deployments=2` both give 7). `tags` and `collections` are lists (`tags=abc` is a `400` with `field: tags.0`; `collections=1,2` gives 26).
+
 **Proposal.** Drop `deployment` from the resource list and keep `deployments`, as `collections`, `tags` and `managers` are
 (plural, a list, repeated or comma-separated); or make the singular one refuse a repeated parameter with a `400`.
 
@@ -4776,6 +4812,8 @@ What the list filters by now: `name`, `search`, `pk`, `owner`, `managers`, `reso
 client that knows a checksum can ask which resource has it, which is how a duplicate is found), so it may stay if that is the
 intent; the schema should then say so.
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): the filters are now only those of the schema: `name`, `file_checksum_hash`, `mime_type`, `extra_mime_type`, `resource_type`, `deployment`, `status`, `is_blurred`, `has_deployment`, `tags`, `collections`, `managers`, `deployments`, `species`, `observation_type`, `is_within_deployment`, `rdate_from`/`rdate_to`, `udate_from`/`udate_to`, `rtime_from`/`rtime_to`, `id`, `search` and `is_mine` (`owner` is `is_mine`; there is no `owners`). `file_size` and the other model fields are a `400 Unknown parameter.`; `status=zzz` is a `400` naming `'Private', 'Public' or 'Archived'`.
+
 **Proposal.** Say in the schema what `file_checksum_hash` and `mime_type` are for (finding duplicates, filtering by type), or drop
 them; nothing else.
 
@@ -4798,6 +4836,8 @@ the guide lists the filters each version applies.
 GET /api/v2/resources/export/
 → 404 application/problem+json  {"status": 404, "code": "not_found", ...}
 ```
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): `GET /api/v2/resources/export/` is a `404 application/problem+json`; the schema has two routes for resources (`resources/` and `resources/{id}/`) and no export.
 
 **Proposal.** `GET /api/v2/resources/export/` with the filters and columns of the list.
 
