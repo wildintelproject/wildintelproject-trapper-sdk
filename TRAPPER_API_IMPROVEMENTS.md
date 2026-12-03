@@ -6022,8 +6022,23 @@ Today, with the cache expired: GET /api/v2/locations/ → count 6, rows read 6.
 
 The rows are never lost (the page is cut from the real rows, #74), so a client that reads past `pages` gets every row. What is stale is the number (`count`, `pages`): a client that trusts `pages` or shows a total says 6 when there are 7, until the cache expires or the caller passes `clear_cache`.
 
-**Proposal.** Bump a version per model (or per list) when a row is created or deleted, as the project version does, or
-do not cache counts this small; and slice the page with the real queryset, not the cached count (as v2 does).
+**Proposal.** Do not send the count in every answer, and do not cache it: send it only when the client has not asked for a specific page, and compute it fresh.
+
+1. **No `page` (the first request of a read):** the answer carries `count` and `pages`, computed on the spot, with no cache.
+2. **With `page=N`:** the answer carries `page`, `page_size` and `has_next`, and **no** `count` or `pages`.
+3. **With a cursor (#79):** never a count, only `next` (or none at the end), as the cursor does not need it.
+4. **For whoever wants it on every request:** an explicit parameter, `count=true`. What it defaults to is a separate decision.
+
+*Why it fixes it.* The stale number is the price of the cache, and the cache exists because `COUNT(*)` is the expensive part of a page and was paid on every request. If the count is paid once per read, on the first request, it can be fresh, and the stale `count` and `pages` of this entry cannot happen. A client that walks the list does not need the total on every page: it uses it only to know how many pages there are (a progress bar) or to draw the page numbers of a grid.
+
+*What to watch.*
+
+- **Web grids** draw "page 3 of 9": they ask for `count=true`, or keep the count of the first response. They do not break, they only have to ask.
+- **A single page** (`page=40` asked directly): the client does not know how many pages there are; `has_next` is enough to read on, or `count=true`.
+- **The real saving** is the full walk, which goes from N counts to one. The count of the first request costs the same on a big table.
+- **A variant** is never to compute the count and give only `has_next`, as GitHub and Stripe do. It is the cheapest, but it takes the progress bar away from the SDK and from the grids.
+
+*Other way, and why not.* Bumping a version per model (or per list) when a row is created or deleted, as the project version does, keeps the cached number right, but it keeps the cache and the cost of invalidating it on every write; and the page is still sliced with the real queryset, not the cached count (as v2 does).
 
 **In the SDK.** `get_all()`, `where()` and `export()` keep asking for the next page while the last one came back full,
 past the `pages` the server gives, until a page is short, empty or a `404`: on v2 they get every row (before, they
