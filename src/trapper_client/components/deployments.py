@@ -15,7 +15,6 @@ from typing import Any, Callable, Dict, Iterable, Iterator, Literal, Mapping
 from tenacity import Retrying
 
 from trapper_client import err
-from trapper_client.api_query import APIQuery
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.components.locations import LocationsComponent
 from trapper_client.components.resources import DownloadReport, ResourcesComponent, safe_filename
@@ -85,7 +84,6 @@ class DeploymentsComponent(TrapperComponent[Deployment]):
     })
     known_filters = {
         "v1": _V1_FILTERS,
-        "v2": _V1_FILTERS | {"in_bbox"},  # v2 only: v1's list ignores it
     }
     export_endpoint = versioned("geomap/api/deployments/export/", ninja="api/v2/deployments/export/")
     export_is_file_on_ninja = True

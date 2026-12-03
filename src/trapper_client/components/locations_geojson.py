@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
-from trapper_client.api_query import APIQuery
 from trapper_client.components.base import TrapperComponent
 from trapper_client.schemas import LocationGeoJsonFeatureCollection
 

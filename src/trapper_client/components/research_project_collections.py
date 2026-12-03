@@ -48,7 +48,6 @@ class ResearchProjectsCollectionsComponent(TrapperComponent[ResearchProjectColle
     schema = ResearchProjectCollection
     known_filters = {
         "v1": _RP_COLLECTION_FILTERS,
-        "v2": _RP_COLLECTION_FILTERS,
         "ninja": _RP_COLLECTION_FILTERS_NINJA,
     }
 

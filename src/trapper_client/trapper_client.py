@@ -51,7 +51,6 @@ Usage::
 """
 
 import logging
-from pathlib import Path
 from typing import Any, Callable, Dict, Type, Union
 
 import attr
@@ -63,7 +62,6 @@ from trapper_client.components import (
     ClassificationProjectsComponent,
     ClassificationResultsComponent,
     ClassificationMediaComponent,
-    ClassificationRecordExport,
     ClassificationResultsAggComponent,
     ClassificationPackageComponent,
     AIClassificationsComponent,

@@ -86,7 +86,7 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
     endpoint = versioned("media_classification/api/package/{project_pk}/",
                          ninja="api/v2/classification-projects/{project_pk}/packages/")
     schema = ResultsDataPackageResponse
-    known_filters = {"v1": _PACKAGE_PARAMS, "v2": _PACKAGE_PARAMS | {"split_custom_attrs"}}
+    known_filters = {"v1": _PACKAGE_PARAMS}
 
     def _check_params(self, q: Dict[str, Any]) -> None:
         unreadable = [name for name in _UNREADABLE if name in q]

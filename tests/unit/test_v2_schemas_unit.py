@@ -108,20 +108,6 @@ def test_v2_species_has_class_and_order():
     assert sp.display_name == "Iberian Lynx (Lynx pardinus)" and sp.taxon_class == "Mammalia" and sp.order == "Carnivora"
 
 
-def test_species_unknown_filter_warns():
-    from unittest.mock import MagicMock
-
-    from tests.base_component_tests import paginated_response
-    from trapper_client import err
-    from trapper_client.components.species import SpeciesComponent
-
-    client = MagicMock()
-    client.server_version = "v2"
-    client.get.return_value = paginated_response([])
-    with pytest.warns(err.UnknownFilterWarning, match="ignores 'genus'"):
-        SpeciesComponent(client).get(genus="Lynx")
-
-
 @pytest.mark.parametrize("name", ["search", "username"])
 def test_users_have_no_filters(name):
     from unittest.mock import MagicMock

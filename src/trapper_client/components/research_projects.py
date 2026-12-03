@@ -79,7 +79,6 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
     schema = ResearchProject
     known_filters = {
         "v1": _RP_FILTERS,
-        "v2": _RP_FILTERS,
         "ninja": frozenset({"id", "name", "acronym", "status", "keyword_names", "keywords", "search", "is_mine"}),
     }
 

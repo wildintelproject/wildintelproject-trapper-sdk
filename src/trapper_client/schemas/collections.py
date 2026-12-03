@@ -4,7 +4,7 @@ from typing import Optional
 
 from pydantic import Field
 
-from .base import TrapperSchema, read_datetime, renamed_keys
+from .base import TrapperSchema, renamed_keys
 
 
 class Collection(TrapperSchema):

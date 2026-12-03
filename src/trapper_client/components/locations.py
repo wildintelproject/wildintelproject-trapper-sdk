@@ -11,7 +11,6 @@ from typing import Any, Dict, Iterable, Iterator
 
 from tenacity import Retrying
 
-from trapper_client import err
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.geo import distance_m, in_bbox
 from trapper_client.csv_chunking import DEFAULT_MAX_CHUNK_BYTES, split_csv_by_size
@@ -83,9 +82,8 @@ class LocationsComponent(TrapperComponent[Location]):
         "research_projects_member",
         "in_bbox",  # v2 only: v1's list ignores it
     })
+    # v1 has the map and the address fields, and no in_bbox on the list; the new API (v2) is not checked here
     known_filters = {
-        "v2": _V2_FILTERS,
-        # v1 adds the map and the address fields (v2 has neither), and has no in_bbox on the list
         "v1": (_V2_FILTERS - {"in_bbox"}) | {"locations_map", "country", "state", "county", "city"},
     }
     export_endpoint = versioned("/geomap/api/locations/export/", ninja="api/v2/locations/export/")

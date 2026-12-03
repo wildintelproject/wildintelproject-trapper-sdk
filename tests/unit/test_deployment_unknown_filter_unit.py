@@ -26,14 +26,14 @@ def caught(func, *args, **kwargs):
     return [w for w in record if issubclass(w.category, err.UnknownFilterWarning)]
 
 
-@pytest.mark.parametrize("version", ["v1", "v2"])
+@pytest.mark.parametrize("version", ["v1"])
 @pytest.mark.parametrize("name", ["colls", "collections", "ordering", "radius", "bait_use", "foo"])
 def test_filters_the_server_ignores_warn(version, name):
     found = caught(make(version).get, **{name: "x"})
     assert len(found) == 1 and repr(name) in str(found[0].message)
 
 
-@pytest.mark.parametrize("version", ["v1", "v2"])
+@pytest.mark.parametrize("version", ["v1"])
 def test_filters_the_server_applies_do_not_warn(version):
     assert caught(
         make(version).get, page=1, page_size=5, location=1, research_project=2, tags=3, owner=True,

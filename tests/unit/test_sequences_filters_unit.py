@@ -33,11 +33,6 @@ def test_search_warns_that_it_answers_500(client):
         SequencesComponent(client).get(search="x")
 
 
-def test_unknown_filter_warns(client):
-    with pytest.warns(err.UnknownFilterWarning, match="ignores 'name'"):
-        SequencesComponent(client).get(name="x")
-
-
 @pytest.mark.parametrize("name", ["sequence_id", "sequence_uuid", "interval", "collection", "deployment", "pk"])
 def test_known_filters_do_not_warn(client, name):
     with warnings.catch_warnings():

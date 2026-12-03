@@ -15,13 +15,8 @@ _COMMON = frozenset({
 })
 
 CLASSIFICATION_FILTERS = {
-    # v1 calls "approved" ``status``, and ignores ``approved`` and ``is_approved``
+    # v1 calls "approved" ``status``; the new API (v2) is not checked here: it answers 400 to what it does not know
     "v1": _COMMON | {"status", "status_ai", "has_initial_data"},
-    # v2 calls it ``approved`` (and ``is_approved``), and ignores ``status``
-    "v2": _COMMON | {
-        "approved", "is_approved", "is_blank", "is_gold_standard", "has_animals", "has_humans",
-        "has_vehicles", "has_unknown", "classification_type", "model", "final_classification",
-    },
 }
 
 

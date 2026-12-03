@@ -14,7 +14,7 @@ from trapper_client import err
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.components.resources import DownloadReport, ResourcesComponent, safe_filename
 from trapper_client.enums import CollectionStatus
-from trapper_client.schemas import Collection, PaginatedResult, Resource
+from trapper_client.schemas import Collection, PaginatedResult
 from trapper_client._pk import takes_pk
 from trapper_client.schemas import Collection  # noqa: F401  (pk parameters)
 
@@ -90,7 +90,6 @@ class CollectionsComponent(TrapperComponent[Collection]):
     })
     known_filters = {
         "v1": _COMMON_FILTERS | {"locations_map"},
-        "v2": _COMMON_FILTERS,       # v2 ignores locations_map: it has no maps
     }
 
     #: Filters Trapper reads from repeated parameters, and from one comma-separated string.

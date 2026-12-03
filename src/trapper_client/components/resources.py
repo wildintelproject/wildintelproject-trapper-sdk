@@ -167,7 +167,6 @@ class ResourcesComponent(TrapperComponent[Resource]):
     })
     known_filters = {
         "v1": _COMMON_FILTERS | {"locations_map"},
-        "v2": _COMMON_FILTERS,       # v2 ignores locations_map: it has no maps
         # the new API answers 400 to any other parameter, and has dropped ``token``, ``file_size``, ``temperature``,
         # ``pressure`` and ``file_width`` (model fields that were filters)
         "ninja": frozenset({

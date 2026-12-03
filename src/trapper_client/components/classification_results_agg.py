@@ -4,13 +4,12 @@ Component for the trap rates of a classification project (its results aggregated
 
 from __future__ import annotations
 
-import warnings
 from pathlib import Path
 from typing import Any, Dict
 
 from trapper_client import err
 from trapper_client.components._classification_filters import ClassificationFiltersMixin
-from trapper_client.components.base import TrapperComponent
+from trapper_client.components.base import TrapperComponent, is_ninja
 from trapper_client.schemas import ClassificationAgg, PaginatedResult
 from trapper_client._pk import takes_pk
 from trapper_client.schemas import ClassificationProject  # noqa: F401  (pk parameters)
@@ -40,7 +39,7 @@ class ClassificationResultsAggComponent(ClassificationFiltersMixin, TrapperCompo
     **Filters:** those of the results table of ``client.classification_results`` (``ClassificationFilter``):
     ``approved`` (sent as ``status`` on v1), ``species``, ``observation_type``, ``deployment``, ``collection``,
     ``rdate_from``/``rdate_to``, ``ftype``, ``bboxes``, ... Trapper ignores any other without an error; the SDK emits
-    an ``UnknownFilterWarning``. ``classified``/``classified_ai`` answer ``500`` on v2 (warning).
+    an ``UnknownFilterWarning``. 
     """
 
     endpoint = "media_classification/api/classifications/results/agg/{project_pk}/"
@@ -49,23 +48,18 @@ class ClassificationResultsAggComponent(ClassificationFiltersMixin, TrapperCompo
         frozenset({"count_var", "all_dep", "filter_dep", "geojson", "search"})
     )
 
-    #: Filters the v2 table answers ``500`` to (the annotation only exists in the classification list).
-    _BROKEN_ON_V2 = ("classified", "classified_ai")
-
     def _endpoint_for(self, project_pk: int) -> str:
         return self.endpoint.replace("{project_pk}", str(project_pk))
 
     def _query(self, query: Dict[str, Any] | None, kwargs: Dict[str, Any]) -> Dict[str, Any]:
-        q = dict(self._merge_query(query, kwargs) or {})
-        broken = [name for name in self._BROKEN_ON_V2 if name in q]
-        if broken and self.client.server_version == "v2":
-            warnings.warn(
-                f"{self.endpoint}: Trapper v2 answers 500 to {', '.join(repr(b) for b in broken)} (the field only "
-                "exists in the classification list)",
-                err.UnknownFilterWarning,
-                stacklevel=err.user_stacklevel(),
-            )
-        return q
+        return dict(self._merge_query(query, kwargs) or {})
+
+    #: On the new API the trap rates are a CSV file (``trap_rates.csv``), read in one request; it has no GeoJSON.
+    _NINJA_ENDPOINT = "api/v2/classifications/export/trap-rates/"
+
+    def _ninja_rows(self, project_pk: int, q: Dict[str, Any]) -> list:
+        q = {"file_type": "csv", **{k: v for k, v in q.items() if k not in ("page", "page_size")}, "project": project_pk}
+        return self._csv_rows(self._NINJA_ENDPOINT, q)
 
     @staticmethod
     def _is_geojson(q: Dict[str, Any]) -> bool:
@@ -104,6 +98,9 @@ class ClassificationResultsAggComponent(ClassificationFiltersMixin, TrapperCompo
             raise ValueError("geojson=True gives a FeatureCollection, not rows: use get_project_geojson()")
         q.setdefault("page", page)
         q.setdefault("page_size", page_size)
+        if is_ninja(self.client):
+            data = {"pagination": {}, "results": self._ninja_rows(project_pk, q)}
+            return self._to_paginated(data, validate=validate)
         data = self._get_or_empty(self._endpoint_for(project_pk), q)
         return self._to_paginated(data, validate=validate)
 
@@ -121,6 +118,11 @@ class ClassificationResultsAggComponent(ClassificationFiltersMixin, TrapperCompo
             query: Base query parameters (filters, ``count_var``, ``all_dep``, ``filter_dep``).
             **kwargs: Extra query parameters merged into ``query``.
         """
+        if is_ninja(self.client):
+            raise err.UnsupportedVersionError(
+                "the trap rates as GeoJSON do not exist on the new API of Trapper 2 (the table has no geojson): "
+                "use deployments.geojson() or get_project_results_agg()"
+            )
         q = self._query(query, kwargs)
         q["geojson"] = "True"
         try:
@@ -167,6 +169,14 @@ class ClassificationResultsAggComponent(ClassificationFiltersMixin, TrapperCompo
             raise ValueError(
                 "export_project_results_agg only supports CSV export; use get_project_geojson() for GeoJSON"
             )
+        if is_ninja(self.client):
+            q = {"file_type": "csv", **q, "project": project_pk}
+            if raw or not validate:
+                return self.client.export_all(self._NINJA_ENDPOINT, query=q, file=file)
+            parsed = self._to_paginated({"pagination": {}, "results": self._csv_rows(self._NINJA_ENDPOINT, q)}, validate=True)
+            output_path = self.client._select_file(file)
+            self.client._write_csv([item.model_dump(mode="json") for item in parsed.results], output_path)
+            return output_path
         endpoint = self._endpoint_for(project_pk)
         if raw or not validate:
             try:

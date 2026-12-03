@@ -88,7 +88,7 @@ class TestLists:
 
 class TestWarning:
 
-    @pytest.mark.parametrize("version", ["v1", "v2"])
+    @pytest.mark.parametrize("version", ["v1"])
     def test_what_the_server_applies_does_not_warn(self, version):
         comp, _ = make(version)
         assert caught(
@@ -98,18 +98,14 @@ class TestWarning:
             species=[1], timestamp_error=True, search="x", name="n", token="t",
         ) == []
 
-    @pytest.mark.parametrize("version", ["v1", "v2"])
+    @pytest.mark.parametrize("version", ["v1"])
     @pytest.mark.parametrize("name", ["ordering", "in_bbox", "foo", "radius", "colls"])
     def test_what_it_ignores_warns(self, version, name):
         comp, _ = make(version)
         found = caught(comp.get, **{name: "x"})
         assert len(found) == 1 and repr(name) in str(found[0].message)
 
-    def test_locations_map_is_applied_by_v1_only(self):
-        assert caught(make("v1")[0].get, locations_map=1) == []
-        assert len(caught(make("v2")[0].get, locations_map=1)) == 1
-
-    @pytest.mark.parametrize("version", ["v1", "v2"])
+    @pytest.mark.parametrize("version", ["v1"])
     def test_deployment_isnull_is_named_as_a_server_error(self, version):
         comp, client = make(version)
         found = caught(comp.get, deployment__isnull=True)

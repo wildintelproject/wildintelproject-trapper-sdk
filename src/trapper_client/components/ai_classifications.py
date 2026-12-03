@@ -4,7 +4,6 @@ Component for the AI classifications of Trapper.
 
 from __future__ import annotations
 
-import warnings
 from pathlib import Path
 from typing import Any, Dict
 
@@ -20,11 +19,6 @@ from trapper_client.schemas import ClassificationProject  # noqa: F401  (pk para
 #: The filters each Trapper version applies to the AI list and to the AI results table (``AIClassificationFilter``).
 AI_CLASSIFICATION_FILTERS = {
     "v1": _LIST_COMMON | {"confidence", "ai_provider", "camtrapdp"},
-    "v2": _LIST_COMMON | {
-        "confidence", "ai_provider", "camtrapdp", "owner", "user", "feedback", "locations_map", "rdate_from",
-        "rdate_to", "rtime_from", "rtime_to", "sex", "age", "classified", "classified_ai", "observation_level",
-        "avg_confidence_min", "avg_confidence_max",
-    },
 }
 
 
@@ -136,13 +130,6 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
         if is_ninja(self.client):
             return self._export_ninja(classification_project_pk, query, file, validate, raw, kwargs)
         endpoint = self.export_endpoint.format(project_pk=classification_project_pk)
-        if "approved" in {**(query or {}), **kwargs} and self.client.server_version == "v2":
-            warnings.warn(
-                f"{self.export_endpoint}: Trapper v2 answers 500 to 'approved' in the AI results table "
-                "(the field only exists in the list); filter the list instead",
-                err.UnknownFilterWarning,
-                stacklevel=err.user_stacklevel(),
-            )
         if not validate and not raw:
             # validate=False has always saved Trapper's CSV (to a default file when none was given): kept.
             q = self._merge_query(query, kwargs)
