@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import logging
 import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Union
@@ -11,7 +12,7 @@ from typing import Any, Callable, Dict, List, Union
 from tenacity import Retrying
 
 from trapper_client import err
-from trapper_client.api_query import APIQuery
+from trapper_client.api_query import APIQuery, LazyRows
 from trapper_client.components._classification_filters import ClassificationFiltersMixin, RequireProjectMixin
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.csv_chunking import DEFAULT_MAX_CHUNK_BYTES, split_csv_by_size
@@ -25,6 +26,8 @@ from trapper_client.schemas import (
 from trapper_client._pk import takes_pk
 from trapper_client.schemas import ClassificationProject  # noqa: F401  (pk parameters)
 from trapper_client.schemas.base import Pagination
+
+logger = logging.getLogger(__name__)
 
 
 class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, TrapperComponent[Classification]):
@@ -167,7 +170,8 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
             Lazy ``APIQuery[ClassificationResultRecord]`` iterator.
         """
         if is_ninja(self.client):
-            return iter(self._ninja_results(project_pk, self._merge_query(query, kwargs), validate))
+            q = self._merge_query(query, kwargs)
+            return LazyRows(lambda: self._ninja_results(project_pk, q, validate))
         return self.where(
             query=query,
             page_size=page_size,
@@ -474,7 +478,8 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
         try:
             project = self.client.classification_projects.find(project_id)
             allowed = {s.latin_name for s in self.client.classificators.find(int(project.classificator)).species}
-        except Exception:  # the project or its classificator cannot be read: leave the check to the server
+        except Exception as exc:  # the project or its classificator cannot be read: leave the check to the server
+            logger.warning("species of %s not checked: the classificator of project %s could not be read (%s)", file_path.name, project_id, exc)
             return
         if not allowed:
             return

@@ -21,7 +21,7 @@ from pathlib import Path
 from trapper_client import TrapperClient
 
 STATE = Path(__file__).resolve().parents[1] / ".state"
-DATASETS = {  # classification project, its collection, the Citizen Science slug (v2)
+DATASETS = {  # classification project, its collection, the Citizen Science slug (v2: created by the seed)
     "1": ("Mamíferos de Doñana y Sierra Morena", "Doñana primavera 2024", "mamiferos-donana-sm"),
     "2": ("Cabañeros 2025 A", "Cabañeros 2025 A", None),
 }
@@ -106,8 +106,6 @@ def variables(instance: str, dataset: str) -> dict[str, object]:
         "WILDINTEL_CLASSIFICATIONS_MAP_PK": first_pk(lambda: client.classifications_map.get(page_size=1)),
         "WILDINTEL_USER_PK": users.get("sdktest") or first_pk(lambda: client.users.get(page_size=1)),
         "WILDINTEL_MEMBER_USER_PK": users.get("ana"),
-        # The citizen science project deployments: only the SDK's v2 component (the dataset makes it CS on v2).
-        "WILDINTEL_PROJECT_SLUG": slug if client.server_version != "v1" else None,
     }
 
 

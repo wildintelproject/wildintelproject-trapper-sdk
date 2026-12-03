@@ -111,7 +111,6 @@ client.classification_results.export_project_results(
 | `client.locations` | Localizaciones |
 | `client.locations_geojson` | Localizaciones como GeoJSON |
 | `client.deployments` | Despliegues |
-| `client.project_deployments` | Despliegues de un proyecto de clasificación y sus acciones (v2) |
 | `client.resources` | Recursos multimedia |
 | `client.collections` | Colecciones de almacenamiento |
 | `client.research_projects` | Proyectos de investigación |

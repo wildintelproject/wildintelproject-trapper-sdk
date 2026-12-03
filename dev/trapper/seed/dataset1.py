@@ -1,7 +1,7 @@
 """First test dataset ("Mamíferos de Doñana y Sierra Morena") for a Trapper v1 or v2 test instance made by ``uv run cli trapper up``.
 
-The small, hand-made dataset the SDK was first checked against, rebuilt from the copy kept on the old v2 test server
-(``trapper-v2-sdk-v2``) so that it can be seeded on any instance. It is built like the second dataset (``dataset2.py``):
+The small, hand-made dataset the SDK was first checked against, rebuilt from the copy kept on an old test server
+so that it can be seeded on any instance. It is built like the second dataset (``dataset2.py``):
 with the SDK where Trapper has a way in, and with ``manage.py shell`` where it has none.
 
 - 6 locations (4 in Doñana, 2 in Sierra Morena) and 7 deployments, in spring 2024;
@@ -14,7 +14,7 @@ with the SDK where Trapper has a way in, and with ``manage.py shell`` where it h
 
 Usage::
 
-    uv run python dev/trapper/seed/dataset1.py --base-url http://localhost:11180 --container wildintel-sdktest-trapper-v2-ds1-trapper-1
+    uv run python dev/trapper/seed/dataset1.py --base-url http://localhost:11280 --container wildintel-sdktest-trapper-v2-ds1-trapper-1
 
 It prints ``DATASET1_JSON:{...}`` with the primary keys the e2e tests need.
 """

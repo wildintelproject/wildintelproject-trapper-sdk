@@ -14,6 +14,7 @@ import pytest
 from tests.base_component_tests import paginated_response
 from trapper_client import err
 from trapper_client.components.base import TrapperComponent, versioned
+from trapper_client.api_client_base import TRAPPER_VERSIONS
 from trapper_client.trapper_client import TrapperClient
 
 
@@ -51,9 +52,8 @@ class TestDetection:
         with pytest.raises(err.UnsupportedVersionError, match="never released"):
             client.api_flavor
 
-    def test_drf_reads_the_intermediate_v2_when_asked(self):
-        client = _client(_server(ninja=False, release="2.0.0a"), trapper_version="drf")
-        assert client.server_version == "v2" and client.api_flavor == "legacy"
+    def test_drf_is_not_a_version_any_more(self):
+        assert "drf" not in TRAPPER_VERSIONS
 
     def test_v1_does_not_probe(self):
         calls: list = []
@@ -66,10 +66,10 @@ class TestDetection:
         client = _client(_server(ninja=False, calls=calls), trapper_version="ninja")
         assert client.server_version == "v2" and client.api_flavor == "ninja" and calls == []
 
-    def test_v2_is_the_new_api_and_drf_the_old_one(self):
+    def test_v2_is_the_new_api_and_v1_the_old_one(self):
         calls: list = []
         assert _client(_server(ninja=True, calls=calls), trapper_version="v2").api_flavor == "ninja"
-        assert _client(_server(ninja=True, calls=calls), trapper_version="drf").api_flavor == "legacy"
+        assert _client(_server(ninja=True, calls=calls), trapper_version="v1").api_flavor == "legacy"
         assert calls == []
 
 

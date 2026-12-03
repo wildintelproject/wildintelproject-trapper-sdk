@@ -12,7 +12,7 @@ from typing import Any, Dict, List
 from pydantic import BaseModel
 
 from trapper_client import err
-from trapper_client.api_query import APIQuery
+from trapper_client.api_query import APIQuery, LazyRows
 from trapper_client.components._classification_filters import ClassificationFiltersMixin, true_false
 from trapper_client.components.base import TrapperComponent, is_ninja
 from trapper_client.components.classification_projects import ClassificationProjectsComponent
@@ -482,7 +482,8 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
             Lazy ``APIQuery[Media]`` iterator yielding media rows.
         """
         if is_ninja(self.client):
-            return iter(self._ninja_models(project_pk, self._merge_query(query, kwargs), validate))
+            q = self._merge_query(query, kwargs)
+            return LazyRows(lambda: self._ninja_models(project_pk, q, validate))
         return self.where(
             query=query,
             page_size=page_size,
@@ -689,7 +690,7 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
         q = self._merge_query(query, kwargs)
         if is_ninja(self.client):
             q["collection"] = collection_pk
-            return iter(self._ninja_models(project_pk, q, validate))
+            return LazyRows(lambda: self._ninja_models(project_pk, q, validate))
         link_pk = self._resolve_collection_pk(project_pk, collection_pk)
         q["collection"] = link_pk
         return self.where(

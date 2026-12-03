@@ -196,11 +196,6 @@ class TestUploadAuth:
         assert client.upload_auth() == {"username": "alice"}
         assert client._send_request.call_args[1]["endpoint"] == "api/v2/collections/upload-auth/"
 
-    def test_the_intermediate_v2_keeps_its_route(self):
-        client = self._client("drf")
-        assert client.upload_auth() == {"username": "alice"}
-        assert client._send_request.call_args[1]["endpoint"] == "storage/api/upload-auth/"
-
     def test_refused_on_v1(self):
         client = self._client("v1")
         with pytest.raises(err.UnsupportedVersionError, match="only available in Trapper v2"):

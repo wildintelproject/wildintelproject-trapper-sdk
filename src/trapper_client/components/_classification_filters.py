@@ -4,6 +4,8 @@ from __future__ import annotations
 from typing import Any, Dict
 
 from trapper_client import err
+from trapper_client.api_query import APIQuery
+from trapper_client.schemas import PaginatedResult
 
 #: Filters that both Trapper versions apply (checked on v1 and v2, and on the three endpoints).
 _COMMON = frozenset({
@@ -108,17 +110,17 @@ class RequireProjectMixin:
                 f"Add project{hint}."
             )
 
-    def get(self, query: Dict[str, Any] | None = None, *args: Any, **kwargs: Any):
+    def get(self, query: Dict[str, Any] | None = None, *args: Any, **kwargs: Any) -> PaginatedResult:
         """One page of the list; see :meth:`TrapperComponent.get`. ``deployment`` and ``collection`` need ``project``."""
         self._require_project(query, kwargs)
         return super().get(query, *args, **kwargs)
 
-    def where(self, query: Dict[str, Any] | None = None, *args: Any, **kwargs: Any):
+    def where(self, query: Dict[str, Any] | None = None, *args: Any, **kwargs: Any) -> APIQuery:
         """Lazy iteration; see :meth:`TrapperComponent.where`. ``deployment`` and ``collection`` need ``project``."""
         self._require_project(query, kwargs)
         return super().where(query, *args, **kwargs)
 
-    def get_all(self, query: Dict[str, Any] | None = None, *args: Any, **kwargs: Any):
+    def get_all(self, query: Dict[str, Any] | None = None, *args: Any, **kwargs: Any) -> PaginatedResult:
         """Every page; see :meth:`TrapperComponent.get_all`. ``deployment`` and ``collection`` need ``project``."""
         self._require_project(query, kwargs)
         return super().get_all(query, *args, **kwargs)

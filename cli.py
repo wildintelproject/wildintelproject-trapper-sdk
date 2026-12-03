@@ -130,7 +130,7 @@ def docs_build() -> None:
     console.print(f"[green]✔  Sitio generado en {ROOT_DIR / 'site'}[/green]")
 
 
-# ── trapper (despliega Trapper v1, v2 y v2-ninja para las pruebas) ───────────
+# ── trapper (despliega Trapper v1 y v2 para las pruebas) ─────────────────────
 
 #: Compose y semillas de las instancias de prueba (sin los contenedores de IA ni de ciencia ciudadana).
 STACK_DIR = ROOT_DIR / "dev" / "trapper"
@@ -143,7 +143,7 @@ TRAPPER_IMAGE_REPO = "registry.gitlab.com/trapper-project/trapper"
 class Stack:
     """Una versión de Trapper y los puertos en los que se publica (sin desplazamiento)."""
 
-    #: ``v1``, ``v2`` o ``ninja``: lo que se elige en la línea de órdenes.
+    #: ``v1`` o ``v2``: lo que se elige en la línea de órdenes.
     key: str
     #: La versión de Trapper (``v1`` o ``v2``): el compose que se usa.
     version: str
@@ -158,7 +158,7 @@ class Stack:
     #: Se suma a todos los puertos. Con un desplazamiento es **otra instancia**: otro proyecto de compose, otros
     #: volúmenes y otra carpeta de estado, así que convive con la de desplazamiento 0.
     offset: int = 0
-    #: Etiqueta de la instancia (``ninja`` -> ``v2-ninja``); sin ella se nombra por el desplazamiento (``v2-p1000``).
+    #: Etiqueta de la instancia (``ds1`` -> ``v2-ds1``); sin ella se nombra por el desplazamiento (``v2-p1000``).
     label: str = ""
 
     @property
@@ -191,17 +191,10 @@ STACKS = {
         postgres_image="registry.gitlab.com/trapper-project/trapper-postgresql:latest",
         app_port=8010, nginx_port=8080, uploader_port=8088, rabbitmq_port=15672,
     ),
+    # Trapper 2: the new API (Django Ninja, ``/api/v2/``) of the branch refactor/api-ninja. The intermediate 2.0.0a2
+    # (DRF) was never released and the SDK does not support it, so it is not deployed any more.
     "v2": Stack(
-        key="v2", version="v2", default_branch="2.0.0a2",
-        nginx_image="registry.gitlab.com/trapper-project/trapper-nginx/no-ssl:video-streaming",
-        postgres_image="registry.gitlab.com/trapper-project/trapper-postgresql:timescaledb",
-        app_port=8100, nginx_port=8180, uploader_port=8188, rabbitmq_port=15772,
-        tusd_image="tusproject/tusd:v2.10.1",
-    ),
-    # The new API (Django Ninja, ``/api/v2/``) of the branch refactor/api-ninja: a v2 with its own ports, so that it
-    # runs next to the other two.
-    "ninja": Stack(
-        key="ninja", version="v2", default_branch="refactor-api-ninja", label="ninja",
+        key="v2", version="v2", default_branch="refactor-api-ninja",
         nginx_image="registry.gitlab.com/trapper-project/trapper-nginx/no-ssl:video-streaming",
         postgres_image="registry.gitlab.com/trapper-project/trapper-postgresql:timescaledb",
         app_port=8200, nginx_port=8280, uploader_port=8288, rabbitmq_port=15872,
@@ -213,16 +206,18 @@ STACKS = {
 class StackChoice(str, Enum):
     v1    = "v1"
     v2    = "v2"
+    #: Otro nombre de ``v2`` (la nueva API), por compatibilidad con lo que ya se había escrito.
     ninja = "ninja"
     all   = "all"
 
 
-trapper_app = typer.Typer(help="Despliega instancias de Trapper v1, v2 y v2-ninja con los datasets de prueba, y lanza los e2e (sin IA ni ciencia ciudadana).")
+trapper_app = typer.Typer(help="Despliega instancias de Trapper v1 y v2 (la nueva API) con los datasets de prueba, y lanza los e2e (sin IA ni ciencia ciudadana).")
 app.add_typer(trapper_app, name="trapper")
 
 
 def _stacks(choice: StackChoice, offset: int = 0, label: str | None = None) -> list[Stack]:
-    stacks = list(STACKS.values()) if choice == StackChoice.all else [STACKS[choice.value]]
+    key = "v2" if choice == StackChoice.ninja else choice.value
+    stacks = list(STACKS.values()) if choice == StackChoice.all else [STACKS[key]]
     return [replace(stack, offset=offset, label=_slug(label) if label else stack.label) for stack in stacks]
 
 
@@ -263,7 +258,7 @@ def _resolve_image(branch: str) -> str:
 def _branch_for(stack: Stack, branch: str | None, v1_branch: str | None, v2_branch: str | None,
                 ninja_branch: str | None = None) -> str:
     """La rama de una instancia: la de su versión, si no ``--branch``, si no la de por defecto."""
-    return {"v1": v1_branch, "v2": v2_branch, "ninja": ninja_branch}[stack.key] or branch or stack.default_branch
+    return {"v1": v1_branch, "v2": v2_branch or ninja_branch}[stack.key] or branch or stack.default_branch
 
 
 def _read_env(path: Path) -> dict[str, str]:
@@ -345,16 +340,16 @@ def _ports(stack: Stack) -> dict[str, int]:
 @trapper_app.command("up")
 def trapper_up(
     which: StackChoice = typer.Argument(StackChoice.all, help="Qué instancia desplegar."),
-    branch: str | None = typer.Option(None, "--branch", "-b", help="Rama (o etiqueta) de la imagen de Trapper, para las instancias elegidas; por defecto latest (v1) y 2.0.0a2 (v2)."),
+    branch: str | None = typer.Option(None, "--branch", "-b", help="Rama (o etiqueta) de la imagen de Trapper, para las instancias elegidas; por defecto latest (v1) y refactor-api-ninja (v2)."),
     v1_branch: str | None = typer.Option(None, "--v1-branch", help="Rama solo para v1 (gana a --branch)."),
     v2_branch: str | None = typer.Option(None, "--v2-branch", help="Rama solo para v2 (gana a --branch)."),
-    ninja_branch: str | None = typer.Option(None, "--ninja-branch", help="Rama solo para ninja (gana a --branch); por defecto refactor-api-ninja."),
+    ninja_branch: str | None = typer.Option(None, "--ninja-branch", help="Otro nombre de --v2-branch (gana a --branch); por defecto refactor-api-ninja."),
     port_offset: int = typer.Option(0, "--port-offset", help="Se suma a todos los puertos (para tener otra instancia a la vez)."),
     name: str | None = NAME_OPTION,
     seed: bool = typer.Option(True, "--seed/--no-seed", help="Crear las cuentas y el proyecto de investigación."),
     timeout: int = typer.Option(600, "--timeout", help="Segundos de espera a que la app responda (el primer arranque migra la base de datos)."),
 ) -> None:
-    """Despliega Trapper v1, v2 y/o ninja con las mismas cuentas de prueba; ``--branch`` elige la imagen."""
+    """Despliega Trapper v1 y/o v2 (la nueva API) con las mismas cuentas de prueba; ``--branch`` elige la imagen."""
     for stack in _stacks(which, port_offset, name):
         image = _resolve_image(_branch_for(stack, branch, v1_branch, v2_branch, ninja_branch))
         env_path = _write_env(stack, image)
@@ -378,8 +373,8 @@ def trapper_up(
             data = _seed_accounts(stack)
             console.print(f"[green]✔  {stack.name}: cuentas y proyecto SDKT (pk {data['research_project']}) listos[/green]")
         console.print(f"[green]✔  {stack.name} en {url}[/green]  (estado: {env_path.parent})\n")
-    console.print("Siguiente:  [bold]uv run cli trapper seed v1|v2|ninja --dataset 1|2[/bold], y luego "
-                  "[bold]uv run cli trapper e2e v1|v2|ninja --dataset 1|2[/bold]")
+    console.print("Siguiente:  [bold]uv run cli trapper seed v1|v2 --dataset 1|2[/bold], y luego "
+                  "[bold]uv run cli trapper e2e v1|v2 --dataset 1|2[/bold]")
 
 
 @trapper_app.command("down")

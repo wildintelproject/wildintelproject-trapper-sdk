@@ -6,7 +6,11 @@ from trapper_client._deprecated import deprecated_getattr
 
 
 class User(BaseModel):
-    """Schema for ``/accounts/api/users`` items."""
+    """Schema for ``/accounts/api/users`` items.
+
+    The new API gives the profile of one user (``find``) without ``email`` and with ``institution``, ``about_me`` and
+    the names of the classification projects the user is in.
+    """
 
     pk: int
     username: str
@@ -14,6 +18,10 @@ class User(BaseModel):
     last_name: Optional[str] = None
     email: Optional[str] = None
     name: Optional[str] = None
+    avatar: Optional[str] = None
+    institution: Optional[str] = None  # new API: only in the profile of one user (``find``)
+    about_me: Optional[str] = None  # new API: only in the profile of one user (``find``)
+    classification_projects: list[str] = []  # new API: only in the profile of one user (``find``)
 
 
 __getattr__ = deprecated_getattr(__name__)
