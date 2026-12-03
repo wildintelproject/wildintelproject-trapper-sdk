@@ -247,3 +247,46 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
             pass
         return False
 
+
+class LazyRows(APIQuery):
+    """A lazy query over rows that the server sends in one piece (a CSV file), not in pages.
+
+    The new API of Trapper 2 gives its tables (the observations and the media of a project) as files. This query
+    behaves as any :class:`APIQuery`: nothing is requested until it is iterated, it can be used in a ``with`` block
+    and closed, and ``filter_fn`` is applied to each row. ``loader`` is called once, on the first row asked for.
+    """
+
+    def __init__(self, loader: Callable[[], list], filter_fn: Callable[[Any], bool] | None = None):
+        """Prepare the query.
+
+        Args:
+            loader: Function that reads every row (one request); it is called on the first iteration.
+            filter_fn: Keep only the rows for which it returns true.
+        """
+        super().__init__(client=None, endpoint="", filter_fn=filter_fn)
+        self._loader = loader
+        self._rows: Iterator | None = None
+
+    def __next__(self) -> TModel | dict:
+        """Return the next row, reading the file on the first call.
+
+        Returns:
+            The next row.
+
+        Raises:
+            StopIteration: When there are no more rows.
+        """
+        if self._exhausted:
+            raise StopIteration
+        if self._rows is None:
+            self._rows = iter(self._loader())
+        for row in self._rows:
+            if not self.filter_fn or self.filter_fn(row):
+                return row
+        self._exhausted = True
+        raise StopIteration
+
+    def close(self) -> None:
+        """Mark the query as exhausted and drop the rows."""
+        super().close()
+        self._rows = iter(())

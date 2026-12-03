@@ -303,3 +303,16 @@ def test_the_species_of_an_import_are_checked_against_the_classificator_on_the_n
         ClassificationsComponent(client)._check_species(table, 1)
     client.classificators.find.return_value = MagicMock(species=[])      # an empty classificator offers every species
     ClassificationsComponent(client)._check_species(table, 1)
+
+
+def test_a_classificator_that_cannot_be_read_is_said_and_the_check_is_left_to_the_server(tmp_path, caplog):
+    import logging
+    from trapper_client.components.classifications import ClassificationsComponent
+
+    client = _client("ninja")
+    client.classification_projects.find.side_effect = RuntimeError("boom")
+    table = tmp_path / "t.csv"
+    table.write_text("_id,scientificName\n1,Capreolus capreolus\n")
+    with caplog.at_level(logging.WARNING, logger="trapper_client.components.classifications"):
+        ClassificationsComponent(client)._check_species(table, 7)     # no error: the server decides
+    assert "species of t.csv not checked" in caplog.text and "project 7" in caplog.text and "boom" in caplog.text
