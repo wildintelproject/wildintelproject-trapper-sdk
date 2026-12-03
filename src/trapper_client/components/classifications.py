@@ -347,6 +347,8 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
             # Read lazily: the version is only probed when the table has a box to check.
             flat = (lambda: self.client.server_version != "v1") if import_bboxes else None
             self._check_table(Path(file), flat_bboxes=flat)
+            if is_ninja(self.client):
+                self._check_species(Path(file), project_id)
         if overwrite_attrs:
             # Trapper v2's import view no longer reads it, so it would be dropped silently.
             self._require_version("v1", feature="classification_results.import_classifications(overwrite_attrs=True)")
@@ -454,6 +456,29 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
             raise ValueError(
                 f"{file_path.name} would be rejected by Trapper: " + "; ".join(problems)
                 + ". Pass check_table=False to skip this check."
+            )
+
+    def _check_species(self, file_path: Path, project_id: int) -> None:
+        """The species of the table against those of the project's classificator (the new API checks them against the species
+        table only, so one the project does not use is imported: #85). An empty classificator offers every species."""
+        try:
+            project = self.client.classification_projects.find(project_id)
+            allowed = {s.latin_name for s in self.client.classificators.find(int(project.classificator)).species}
+        except Exception:  # the project or its classificator cannot be read: leave the check to the server
+            return
+        if not allowed:
+            return
+        allowed.add("Homo sapiens")
+        bad = []
+        with file_path.open(newline="", encoding="utf-8-sig") as fh:
+            for n, row in enumerate(csv.DictReader(fh), start=2):
+                name = (row.get("scientificName") or "").strip()
+                if name and name not in allowed:
+                    bad.append(f"row {n}: {name!r}")
+        if bad:
+            raise ValueError(
+                f"{file_path.name} has species that the classificator of project {project_id} does not offer "
+                f"({'; '.join(bad[:10])}); it offers: {', '.join(sorted(allowed))}. Pass check_table=False to skip this check."
             )
 
     def _import_classifications_once(

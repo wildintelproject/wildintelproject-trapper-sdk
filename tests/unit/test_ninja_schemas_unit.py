@@ -288,3 +288,18 @@ def test_the_classifications_map_is_refused_on_the_new_api():
 
     with pytest.raises(err.UnsupportedVersionError, match="classification_results"):
         ClassificationsMapComponent(_client("ninja")).where(project=1)
+
+
+def test_the_species_of_an_import_are_checked_against_the_classificator_on_the_new_api(tmp_path):
+    import pytest
+    from trapper_client.components.classifications import ClassificationsComponent
+
+    client = _client("ninja")
+    client.classification_projects.find.return_value = MagicMock(classificator=1)
+    client.classificators.find.return_value = MagicMock(species=[MagicMock(latin_name="Lynx pardinus")])
+    table = tmp_path / "t.csv"
+    table.write_text("_id,scientificName\n1,Lynx pardinus\n2,Capreolus capreolus\n3,\n4,Homo sapiens\n")
+    with pytest.raises(ValueError, match="row 3: 'Capreolus capreolus'"):
+        ClassificationsComponent(client)._check_species(table, 1)
+    client.classificators.find.return_value = MagicMock(species=[])      # an empty classificator offers every species
+    ClassificationsComponent(client)._check_species(table, 1)
