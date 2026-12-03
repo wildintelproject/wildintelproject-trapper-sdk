@@ -1,5 +1,4 @@
-"""
-trapper_api_client.components — Trapper API resource components.
+"""trapper_api_client.components — Trapper API resource components.
 
 Each component encapsulates the operations for a specific resource type
 and is accessible via an attribute of :class:`~trapper_api_client.trapper_client.TrapperClient`.

@@ -1,3 +1,5 @@
+"""HTTP client base of the SDK: requests, errors, pages, file downloads and the web session of Trapper."""
+
 import csv
 import html
 import io
@@ -46,6 +48,9 @@ def with_pk(value: Any) -> Any:
 
     The new API names the primary key of every row ``id`` (Trapper v1 and v2: ``pk``). The SDK keeps ``pk`` on its
     models, so the rows are read with both; ``id`` stays, and a row that already has a ``pk`` is left as it is.
+
+    Returns:
+        A copy of ``value`` where every dict with an ``id`` also has the same number as ``pk``.
     """
     if isinstance(value, list):
         return [with_pk(item) for item in value]
@@ -59,8 +64,7 @@ def with_pk(value: Any) -> Any:
 
 @attr.s
 class APIClientBase:
-    """
-    Base client for interacting with the Trapper API.
+    """Base client for interacting with the Trapper API.
 
     Provides authentication, HTTP request handling, pagination, and processing of
     JSON or CSV responses (including CSV inside ZIP, gzip, or bzip2). CSV responses
@@ -145,13 +149,17 @@ class APIClientBase:
 
     @property
     def api_flavor(self) -> Literal["legacy", "ninja"]:
-        """Which API of the server the components use: ``"legacy"`` (the routes of v1) or ``"ninja"`` (the new
-        ``/api/v2/...`` of Trapper 2, which is what ``"v2"`` means).
+        """Which API of the server the components use: ``"legacy"`` or ``"ninja"``.
+
+        ``"legacy"`` is the routes of v1; ``"ninja"`` is the new ``/api/v2/...`` of Trapper 2, which is what ``"v2"`` means.
 
         ``trapper_version="v2"`` (or ``"ninja"``) forces the new one and ``"v1"`` the old one. With ``"auto"``, a v2
         server must serve ``GET api/v2/probe/auth/`` (``200`` or ``401``); one that does not is the 2.0.0a2 image
         (DRF), an intermediate version that was never released: it raises ``UnsupportedVersionError`` (``"drf"``
         reads it anyway, for the development tools). Detected once and cached.
+
+        Raises:
+            err.UnsupportedVersionError: The server runs the intermediate 2.0.0a2 version (DRF) and ``trapper_version`` is ``"auto"``.
         """
         if self.trapper_version in ("ninja", "v2"):
             return "ninja"
@@ -332,8 +340,7 @@ class APIClientBase:
             raise_on_error: bool = True,
             **kwargs: Any,
     ) -> Dict[str, Any]:
-        """ get_one alias"""
-
+        """Alias of :meth:`get_one`."""
         return self.get_one(
             endpoint,
             query,
@@ -784,8 +791,9 @@ class APIClientBase:
         return text[:max_len]
 
     def _csrf_cookie_value(self) -> str:
-        """Read the current CSRF token: from the cookie jar, or the cached
-        value scraped from HTML during :meth:`session_login` as a fallback.
+        """Read the current CSRF token.
+
+        It comes from the cookie jar; the value scraped from HTML during :meth:`session_login` is the fallback.
 
         Returns:
             The CSRF token value.

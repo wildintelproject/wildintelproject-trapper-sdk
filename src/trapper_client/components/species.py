@@ -1,6 +1,4 @@
-"""
-Component for the species table of Trapper.
-"""
+"""Component for the species table of Trapper."""
 
 from __future__ import annotations
 
@@ -11,9 +9,9 @@ _SPECIES_FILTERS = frozenset({"english_name", "latin_name", "search", "pk"})
 
 
 class SpeciesComponent(TrapperComponent[Species]):
-    """
-    The species table of Trapper (``client.species``). Its PKs are the ones the ``species`` filter of the
-    classification components takes.
+    """The species table of Trapper (``client.species``).
+
+    Its PKs are the ones the ``species`` filter of the classification components takes.
 
     - ``GET /tables/api/species`` (and ``/{pk}``): paginated, ordered by English name. Trapper v1 servers usually
       have the species someone added (a few); Trapper v2 ships the whole taxonomy (36433 species): use a filter.

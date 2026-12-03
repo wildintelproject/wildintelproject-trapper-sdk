@@ -8,7 +8,11 @@ EARTH_RADIUS_M = 6_371_008.8
 
 
 def distance_m(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
-    """Great-circle distance in metres between two ``(longitude, latitude)`` points (haversine)."""
+    """Great-circle distance in metres between two ``(longitude, latitude)`` points (haversine).
+
+    Returns:
+        The distance in metres.
+    """
     phi1, phi2 = math.radians(lat1), math.radians(lat2)
     d_phi = phi2 - phi1
     d_lambda = math.radians(lon2 - lon1)
@@ -20,6 +24,9 @@ def in_bbox(lon: float, lat: float, bbox: tuple[float, float, float, float]) -> 
     """Whether a point is inside ``(min_lon, min_lat, max_lon, max_lat)``, edges included.
 
     A box with ``min_lon > max_lon`` is read as crossing the antimeridian (±180°).
+
+    Returns:
+        ``True`` if the point is inside the box.
     """
     min_lon, min_lat, max_lon, max_lat = bbox
     if not min_lat <= lat <= max_lat:

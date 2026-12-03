@@ -1,6 +1,4 @@
-"""
-Component for the /research/api/project/{project_pk}/collections resource.
-"""
+"""Component for the /research/api/project/{project_pk}/collections resource."""
 
 from typing import Dict, Any, Callable
 
@@ -16,8 +14,7 @@ _RP_COLLECTION_FILTERS_NINJA = frozenset({"is_mine", "owners", "status", "search
 
 
 class ResearchProjectsCollectionsComponent(TrapperComponent[ResearchProjectCollection]):
-    """
-    The collections linked to a research project (``client.research_projects.collections``).
+    """The collections linked to a research project (``client.research_projects.collections``).
 
     - ``GET /research/api/project/{project_pk}/collections`` (and ``/{pk}``): one row per link, paginated. A row's
       ``pk`` is the **link's** PK; ``collection_pk`` is the collection's. ``name``, ``owner``, ``status``,
@@ -61,8 +58,11 @@ class ResearchProjectsCollectionsComponent(TrapperComponent[ResearchProjectColle
         validate: bool = True,
         **kwargs: Any,
     ) -> APIQuery[ResearchProjectCollection]:
-        """Lazy iterator over collections linked to a research project."""
+        """Lazy iterator over collections linked to a research project.
 
+        Returns:
+            A lazy query over the project's collection links.
+        """
         entrypoint = self.endpoint.format(project_pk=project_pk)
 
         return self.where(
@@ -84,8 +84,11 @@ class ResearchProjectsCollectionsComponent(TrapperComponent[ResearchProjectColle
         validate: bool = True,
         **kwargs: Any,
     ) -> PaginatedResult[ResearchProjectCollection]:
-        """Fetch one page of collections for a research project."""
+        """Fetch one page of collections for a research project.
 
+        Returns:
+            The requested page of collection links.
+        """
         entrypoint = self.endpoint.format(project_pk=project_pk)
 
         return self.get(
@@ -106,8 +109,11 @@ class ResearchProjectsCollectionsComponent(TrapperComponent[ResearchProjectColle
         validate: bool = True,
         **kwargs: Any,
     ) -> PaginatedResult[ResearchProjectCollection]:
-        """Fetch all collections for a research project."""
+        """Fetch all collections for a research project.
 
+        Returns:
+            Every collection link of the project, merged into one result.
+        """
         entrypoint = self.endpoint.format(project_pk=project_pk)
 
         return self.get_all(
@@ -127,8 +133,11 @@ class ResearchProjectsCollectionsComponent(TrapperComponent[ResearchProjectColle
         validate: bool = True,
         **kwargs: Any,
     ) -> ResearchProjectCollection | dict:
-        """Retrieve a single project-collection link by PK."""
+        """Retrieve a single project-collection link by PK.
 
+        Returns:
+            The link, or a ``dict`` if ``validate`` is false.
+        """
         entrypoint = self.endpoint.format(project_pk=project_pk)
 
         return self.find(
@@ -146,8 +155,11 @@ class ResearchProjectsCollectionsComponent(TrapperComponent[ResearchProjectColle
         collection_pk: int | Collection,
         **kwargs: Any,
     ) -> int | None:
-        """Check whether a collection is linked to a research project."""
+        """Check whether a collection is linked to a research project.
 
+        Returns:
+            The pk of the link, or ``None`` if the collection is not linked to the project.
+        """
         for link in self.where_project(project_pk=project_pk, **kwargs):
             if link.collection_pk == collection_pk:
                 return link.pk

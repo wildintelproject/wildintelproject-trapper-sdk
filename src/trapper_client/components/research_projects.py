@@ -1,6 +1,4 @@
-"""
-Component for the /research/api/projects resource.
-"""
+"""Component for the /research/api/projects resource."""
 
 from typing import Any, Dict
 
@@ -22,8 +20,7 @@ _RP_FILTERS = frozenset({"owner", "keywords", "acronym", "search", "pk", "no-pag
 
 
 class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
-    """
-    Component for the ``/research/api/projects`` resource.
+    """Component for the ``/research/api/projects`` resource.
 
     Available endpoints:
     - ``GET /research/api/projects``: paginated list of accessible research projects
@@ -83,6 +80,11 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
     }
 
     def __init__(self, client):
+        """Create the component, with the ``collections`` sub-component.
+
+        Args:
+            client: Client that makes the requests.
+        """
         super().__init__(client)
         self.collections = ResearchProjectsCollectionsComponent(client)
 
@@ -149,6 +151,7 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
             pk: Project-collection link primary key. NOT collection pk
             query: Base query parameters.
             validate: Whether to validate each row with Pydantic.
+            **kwargs: Extra query parameters merged into ``query``.
 
         Returns:
             ``ResearchProjectCollection`` when ``validate=True``.

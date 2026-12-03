@@ -1,6 +1,4 @@
-"""
-Component for the sequences of Trapper (events: resources recorded close in time).
-"""
+"""Component for the sequences of Trapper (events: resources recorded close in time)."""
 
 from __future__ import annotations
 
@@ -13,9 +11,10 @@ _SEQUENCE_FILTERS = frozenset({"sequence_id", "sequence_uuid", "interval", "coll
 
 
 class SequencesComponent(TrapperComponent[Sequence]):
-    """
-    The sequences of Trapper (``client.sequences``): groups of resources recorded within ``interval`` seconds of each
-    other in a collection of a classification project, the events of Camtrap DP (``eventID``).
+    """The sequences of Trapper (``client.sequences``).
+
+    A sequence is a group of resources recorded within ``interval`` seconds of each other in a collection of a
+    classification project: the events of Camtrap DP (``eventID``).
 
     - ``GET /media_classification/api/sequences`` (and ``/{pk}``): **not paginated** (one answer with every row;
       ``page``/``page_size`` do nothing) and **not limited to what the user can see**: every sequence of the server.

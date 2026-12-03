@@ -217,6 +217,14 @@ class ClassificationResultRecordCamtrapDP(TrapperSchema):
     )
     @classmethod
     def empty_str_to_none(cls, v):
+        """Read an empty text as ``None``.
+
+        Args:
+            v: Raw value.
+
+        Returns:
+            ``None`` for an empty or blank string; ``v`` otherwise.
+        """
         if isinstance(v, str) and v.strip() == "":
             return None
         return v
@@ -229,6 +237,14 @@ class ClassificationResultRecordCamtrapDP(TrapperSchema):
     )
     @classmethod
     def empty_numeric_to_none(cls, v):
+        """Read an empty number as ``None``.
+
+        Args:
+            v: Raw value.
+
+        Returns:
+            ``None`` for an empty or blank string; ``v`` otherwise.
+        """
         if isinstance(v, str) and v.strip() == "":
             return None
         return v
@@ -236,6 +252,14 @@ class ClassificationResultRecordCamtrapDP(TrapperSchema):
     @field_validator("classificationTimestamp", mode="before")
     @classmethod
     def empty_datetime_to_none(cls, v):
+        """Read an empty date as ``None``.
+
+        Args:
+            v: Raw value.
+
+        Returns:
+            ``None`` for an empty or blank string; ``v`` otherwise.
+        """
         if isinstance(v, str) and v.strip() == "":
             return None
         return v
@@ -293,6 +317,14 @@ class ClassificationResultRecordTrapper(TrapperSchema):
     )
     @classmethod
     def empty_str_to_none(cls, v):
+        """Read an empty text as ``None``.
+
+        Args:
+            v: Raw value.
+
+        Returns:
+            ``None`` for an empty or blank string; ``v`` otherwise.
+        """
         if isinstance(v, str) and v.strip() == "":
             return None
         return v
@@ -305,6 +337,14 @@ class ClassificationResultRecordTrapper(TrapperSchema):
     )
     @classmethod
     def empty_numeric_to_none(cls, v):
+        """Read an empty number as ``None``.
+
+        Args:
+            v: Raw value.
+
+        Returns:
+            ``None`` for an empty or blank string; ``v`` otherwise.
+        """
         if isinstance(v, str) and v.strip() == "":
             return None
         return v
@@ -312,6 +352,14 @@ class ClassificationResultRecordTrapper(TrapperSchema):
     @field_validator("classificationTimestamp", mode="before")
     @classmethod
     def empty_datetime_to_none(cls, v):
+        """Read an empty date as ``None``.
+
+        Args:
+            v: Raw value.
+
+        Returns:
+            ``None`` for an empty or blank string; ``v`` otherwise.
+        """
         if isinstance(v, str) and v.strip() == "":
             return None
         return v
@@ -319,6 +367,16 @@ class ClassificationResultRecordTrapper(TrapperSchema):
     @field_validator("bboxes", mode="before")
     @classmethod
     def parse_bboxes(cls, v):
+        """Read the boxes of an observation as a list of :class:`BBox`.
+
+        Trapper v1 stores a list of boxes and the new API one flat box (``[x, y, w, h]``); both are read, and a ``null`` among the boxes is dropped.
+
+        Args:
+            v: A JSON text, a list or ``None``.
+
+        Returns:
+            The boxes, or ``None`` when there are none.
+        """
         if v is None or (isinstance(v, str) and v.strip() == ""):
             return None
         if isinstance(v, (str, list)):
@@ -513,8 +571,7 @@ class ClassificationProjectMember(BaseModel):
 
 
 class ClassificationProjectCreate(BaseModel):
-    """What it takes to create a classification project
-    (``client.classification_projects.create()``).
+    """What it takes to create a classification project (``client.classification_projects.create()``).
 
     ``ClassificationProject`` is what the API answers (it names the research project, not its pk);
     this is what the creation form asks. Unknown fields are rejected, so a typo fails here and not
@@ -558,11 +615,19 @@ class ClassificationProjectCreate(BaseModel):
         return value
 
     def role_rows(self) -> List[tuple]:
-        """The members as the ``(user pk, role)`` pairs of the form's role rows."""
+        """The members as the ``(user pk, role)`` pairs of the form's role rows.
+
+        Returns:
+            The ``(user pk, role)`` pairs.
+        """
         return [(m.user, int(m.role)) for m in self.members]
 
     def to_form(self) -> Dict[str, Any]:
-        """The fields of Trapper's ``media_classification/project/create/`` form."""
+        """The fields of Trapper's ``media_classification/project/create/`` form.
+
+        Returns:
+            The form fields, ready to post.
+        """
         return {
             "name": self.name,
             "research_project": self.research_project,

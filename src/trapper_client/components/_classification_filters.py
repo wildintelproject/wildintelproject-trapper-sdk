@@ -25,6 +25,12 @@ def true_false(name: str, value: Any) -> str:
 
     A Python ``True`` goes over HTTP as ``true``, which Trapper took as false. A boolean, or the text
     ``true``/``false`` in any case, is accepted; anything else is a ``ValueError`` before the request.
+
+    Returns:
+        ``"True"`` or ``"False"``, the only texts Trapper reads.
+
+    Raises:
+        ValueError: ``value`` is not a boolean or ``"true"``/``"false"``.
     """
     if isinstance(value, bool):
         return "True" if value else "False"
@@ -34,7 +40,11 @@ def true_false(name: str, value: Any) -> str:
 
 
 def camtrapdp_param(query: Dict[str, Any]) -> Dict[str, Any]:
-    """``camtrapdp`` of the results tables as Trapper reads it (``camtrapdp=True`` used to give Trapper's format)."""
+    """``camtrapdp`` of the results tables as Trapper reads it (``camtrapdp=True`` used to give Trapper's format).
+
+    Returns:
+        The query, with ``camtrapdp`` as the text ``"True"`` or ``"False"``. ``query`` itself is not modified.
+    """
     if "camtrapdp" in query:
         query = dict(query)
         query["camtrapdp"] = true_false("camtrapdp", query["camtrapdp"])

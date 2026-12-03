@@ -1,6 +1,4 @@
-"""
-Component for the AI classifications of Trapper.
-"""
+"""Component for the AI classifications of Trapper."""
 
 from __future__ import annotations
 
@@ -23,8 +21,7 @@ AI_CLASSIFICATION_FILTERS = {
 
 
 class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassification]):
-    """
-    The classifications an AI model made (``client.ai_classifications``), before one is approved as the final one.
+    """The classifications an AI model made (``client.ai_classifications``), before one is approved as the final one.
 
     - ``GET /media_classification/api/ai-classifications`` (and ``/{pk}``): the **list**, one row per AI
       classification the user can see. Trapper v2 does not send ``owner``, ``classification`` or ``created_at``.

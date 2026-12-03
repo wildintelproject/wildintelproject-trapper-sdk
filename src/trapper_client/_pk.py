@@ -17,6 +17,9 @@ def as_pk(value: Any, expected: Expected, name: str = "pk", allow_text: bool = F
     Raises:
         TypeError: Anything else, or an object of another type (a ``Deployment`` where a classification project
             goes), before any request.
+
+    Returns:
+        The primary key as an ``int`` (``value`` itself when it is already one).
     """
     if value is None or (isinstance(value, int) and not isinstance(value, bool)):
         return value
@@ -39,6 +42,15 @@ def takes_pk(**expected: Expected) -> Callable:
     """Let the named primary-key parameters of a method also take the object they stand for.
 
     ``@takes_pk(project_pk=ClassificationProject)``: ``method(project)`` is ``method(project.pk)``.
+
+    Args:
+        **expected: For each parameter, the model (or models) whose ``pk`` it also takes.
+
+    Returns:
+        The decorator, which wraps the method so that the named parameters take a pk or an object with ``pk``.
+
+    Raises:
+        TypeError: When the decorated method is called, if a parameter is neither a pk nor one of the models.
     """
     def decorate(method: Callable) -> Callable:
         signature = inspect.signature(method)

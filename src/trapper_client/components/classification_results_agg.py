@@ -1,6 +1,4 @@
-"""
-Component for the trap rates of a classification project (its results aggregated per deployment and species).
-"""
+"""Component for the trap rates of a classification project (its results aggregated per deployment and species)."""
 
 from __future__ import annotations
 
@@ -16,8 +14,7 @@ from trapper_client.schemas import ClassificationProject  # noqa: F401  (pk para
 
 
 class ClassificationResultsAggComponent(ClassificationFiltersMixin, TrapperComponent[ClassificationAgg]):
-    """
-    The **trap rates** of a classification project (``client.classification_results_agg``).
+    """The **trap rates** of a classification project (``client.classification_results_agg``).
 
     - ``GET /media_classification/api/classifications/results/agg/{project_pk}/``: Trapper takes the final
       classifications of the project (the ones the filters keep), adds up the count of each species per deployment
@@ -117,6 +114,12 @@ class ClassificationResultsAggComponent(ClassificationFiltersMixin, TrapperCompo
             project_pk: Classification project primary key.
             query: Base query parameters (filters, ``count_var``, ``all_dep``, ``filter_dep``).
             **kwargs: Extra query parameters merged into ``query``.
+
+        Returns:
+            The ``FeatureCollection`` as a ``dict``.
+
+        Raises:
+            err.UnsupportedVersionError: On the new API, which has no GeoJSON of the trap rates.
         """
         if is_ninja(self.client):
             raise err.UnsupportedVersionError(

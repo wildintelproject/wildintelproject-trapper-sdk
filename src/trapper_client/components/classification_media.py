@@ -1,6 +1,4 @@
-"""
-Component for media exports in classification projects.
-"""
+"""Component for media exports in classification projects."""
 
 from __future__ import annotations
 
@@ -35,6 +33,13 @@ class DownloadedFiles(list):
     """
 
     def __init__(self, downloaded=(), failed=None, skipped=None):
+        """Create the result of a download.
+
+        Args:
+            downloaded: Paths of the files saved.
+            failed: Reason of each failure, by media pk.
+            skipped: Paths of the files that were already there.
+        """
         super().__init__(downloaded)
         self.failed: Dict[int, str] = dict(failed or {})
         self.skipped: List[Path] = list(skipped or [])
@@ -46,8 +51,7 @@ class DownloadedFiles(list):
 
 
 class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[Media]):
-    """
-    Component for ``/media_classification/api/media`` resource.
+    """Component for ``/media_classification/api/media`` resource.
 
     Retrieve, filter, and export classification media data from Trapper.
 

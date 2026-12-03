@@ -43,6 +43,9 @@ class _Choice(IntEnum):
 
         Raises:
             ValueError: ``value`` is none of those. The message lists the valid ones.
+
+        Returns:
+            The member of the enumeration.
         """
         if isinstance(value, cls):
             return value
@@ -132,11 +135,23 @@ class ClassificatorTemplate(str, Enum):
 
     @property
     def label(self) -> str:
+        """The text to show for the value.
+
+        Returns:
+            ``"Inline"`` or ``"Tabbed"``.
+        """
         return {"inline": "Inline", "tab": "Tabbed"}[self.value]
 
     @classmethod
     def parse(cls, value: Any, field: str = "value") -> "ClassificatorTemplate":
-        """Resolve a member from itself, its value (``"tab"``), its label or its name, in any case."""
+        """Resolve a member from itself, its value (``"tab"``), its label or its name, in any case.
+
+        Returns:
+            The member of the enumeration.
+
+        Raises:
+            ValueError: ``value`` is not one of the members.
+        """
         if isinstance(value, cls):
             return value
         if isinstance(value, str):
@@ -166,7 +181,14 @@ class CollectionStatus(str, Enum):
 
     @classmethod
     def parse(cls, value: Any, field: str = "value") -> "CollectionStatus":
-        """Resolve a member from itself, its value (``"OnDemand"``), its label or its name, in any case."""
+        """Resolve a member from itself, its value (``"OnDemand"``), its label or its name, in any case.
+
+        Returns:
+            The member of the enumeration.
+
+        Raises:
+            ValueError: ``value`` is not one of the members.
+        """
         if isinstance(value, cls):
             return value
         if isinstance(value, str):

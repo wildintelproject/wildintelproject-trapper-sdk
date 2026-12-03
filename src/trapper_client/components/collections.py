@@ -1,6 +1,4 @@
-"""
-Component for the ``storage/api/collections`` resource.
-"""
+"""Component for the ``storage/api/collections`` resource."""
 
 from __future__ import annotations
 
@@ -20,8 +18,7 @@ from trapper_client.schemas import Collection  # noqa: F401  (pk parameters)
 
 
 class CollectionsComponent(TrapperComponent[Collection]):
-    """
-    Component for the ``storage/api/collections`` resource.
+    """Component for the ``storage/api/collections`` resource.
 
     Retrieve, filter, and export collection data from Trapper.
 
@@ -121,14 +118,26 @@ class CollectionsComponent(TrapperComponent[Collection]):
             )
 
     def get(self, *args: Any, **kwargs: Any):
+        """Fetch one page; refuses the removed routes of Trapper v1 on the new API.
+
+        See :meth:`~trapper_client.components.base.BaseComponent.get`.
+        """
         self._reject_removed_route(kwargs.get("overwrite_endpoint"))
         return super().get(*args, **kwargs)
 
     def get_all(self, *args: Any, **kwargs: Any):
+        """Fetch every page; refuses the removed routes of Trapper v1 on the new API.
+
+        See :meth:`~trapper_client.components.base.BaseComponent.get_all`.
+        """
         self._reject_removed_route(kwargs.get("overwrite_endpoint"))
         return super().get_all(*args, **kwargs)
 
     def where(self, *args: Any, **kwargs: Any):
+        """Return a lazy query; refuses the removed routes of Trapper v1 on the new API.
+
+        See :meth:`~trapper_client.components.base.BaseComponent.where`.
+        """
         self._reject_removed_route(kwargs.get("overwrite_endpoint"))
         return super().where(*args, **kwargs)
 
@@ -624,7 +633,6 @@ class CollectionsComponent(TrapperComponent[Collection]):
             })
             print(response.json()["data"]["task_id"])
         """
-
         # the new API moved the route (the body is the same); the answers are RFC 9457 problems there
         endpoint = "api/v2/collections/process/" if is_ninja(self.client) else "/storage/api/collection/process/"
 

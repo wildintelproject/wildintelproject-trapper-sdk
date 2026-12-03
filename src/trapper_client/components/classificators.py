@@ -1,6 +1,4 @@
-"""
-Component for Classificators data endpoint.
-"""
+"""Component for Classificators data endpoint."""
 
 from __future__ import annotations
 
@@ -10,8 +8,7 @@ from trapper_client.schemas import Classificator
 
 
 class ClassificatorsComponent(TrapperComponent[Classificator]):
-    """
-    Component for ``/media_classification/api/classificators/``.
+    """Component for ``/media_classification/api/classificators/``.
 
     Retrieve and filter classificators (AI/human classifier configurations) from Trapper.
 

@@ -36,7 +36,11 @@ RENAMED_SCHEMAS: dict[str, str] = {
 
 
 def deprecated_getattr(module_name: str) -> Callable[[str], Any]:
-    """A module ``__getattr__`` that resolves the old names of the schemas the module defines."""
+    """A module ``__getattr__`` that resolves the old names of the schemas the module defines.
+
+    Returns:
+        A module ``__getattr__`` that returns the renamed schema, or raises ``AttributeError``.
+    """
 
     def __getattr__(name: str) -> Any:
         module = sys.modules[module_name]

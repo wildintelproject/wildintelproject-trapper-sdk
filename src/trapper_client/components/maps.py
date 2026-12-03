@@ -1,6 +1,4 @@
-"""
-Component for the umap-based Maps data endpoint.
-"""
+"""Component for the umap-based Maps data endpoint."""
 
 from __future__ import annotations
 
@@ -9,8 +7,7 @@ from trapper_client.schemas import Map
 
 
 class MapsComponent(TrapperComponent[Map]):
-    """
-    Component for ``/geomap/api/maps``.
+    """Component for ``/geomap/api/maps``.
 
     Retrieve and filter the umap-based maps accessible to the current user.
 

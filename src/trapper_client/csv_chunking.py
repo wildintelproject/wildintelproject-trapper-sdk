@@ -1,5 +1,4 @@
-"""
-Helper to split a CSV file into several smaller, self-contained CSV files.
+"""Helper to split a CSV file into several smaller, self-contained CSV files.
 
 Used by the session-based (non-REST) import methods — e.g.
 :meth:`~trapper_client.components.locations.LocationsComponent.import_locations`

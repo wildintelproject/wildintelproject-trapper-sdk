@@ -9,17 +9,20 @@ from .base import TrapperSchema
 
 
 class ProjectDeploymentOwner(TrapperSchema):
+    """The owner of a project deployment."""
     id: int
     name: str
     avatar: str | None = None
 
 
 class ProjectDeploymentThumbnail(TrapperSchema):
+    """The thumbnail of a project deployment."""
     pk: int
     thumbnail: str | None = None
 
 
 class ProjectDeploymentSpecies(TrapperSchema):
+    """A species summary of a project deployment: the ``total`` and the names of a species."""
     total: int
     latin_name: str | None = None
     english_name: str | None = None

@@ -1,6 +1,4 @@
-"""
-Exceptions for the Trapper API client.
-"""
+"""Exceptions for the Trapper API client."""
 
 
 class APIError(Exception):
@@ -29,6 +27,16 @@ class APIError(Exception):
         detail: str | None = None,
         errors: list | None = None,
     ) -> None:
+        """Create the error.
+
+        Args:
+            message: The text of the error.
+            status: HTTP status code of the answer.
+            code: ``code`` of the problem the new API sends (``validation_error``, ``permission_denied``...).
+            title: ``title`` of the problem.
+            detail: ``detail`` of the problem.
+            errors: ``errors`` of the problem, as the server sends them.
+        """
         super().__init__(message)
         self.status = status
         self.code = code
@@ -37,7 +45,11 @@ class APIError(Exception):
         self.errors = list(errors or [])
 
     def errors_for(self, field: str) -> list:
-        """The items of ``errors`` about one field."""
+        """The items of ``errors`` about one field.
+
+        Returns:
+            The items whose ``field`` is ``field`` (an empty list if there are none).
+        """
         return [item for item in self.errors if isinstance(item, dict) and item.get("field") == field]
 
 
@@ -93,7 +105,11 @@ class UnprocessableEntityError(APIError):
 
 
 def is_problem(body: object) -> bool:
-    """Whether a JSON body is an RFC 9457 problem as the new API of Trapper 2 sends it."""
+    """Whether a JSON body is an RFC 9457 problem as the new API of Trapper 2 sends it.
+
+    Returns:
+        ``True`` if ``body`` is a ``dict`` with an integer ``status`` and the keys ``title`` and ``detail``.
+    """
     return (
         isinstance(body, dict)
         and isinstance(body.get("status"), int)
@@ -107,6 +123,9 @@ def problem_text(body: dict) -> str:
     """The text of an RFC 9457 problem: its ``detail`` and one line per item of ``errors``.
 
     ``400 validation_error: One or more values are not valid. [query] foo: Unknown parameter.``
+
+    Returns:
+        The text, a sentence followed by one line per item.
     """
     head = f"{body.get('status')} {body.get('code') or body.get('title')}: {body.get('detail')}"
     lines = []
@@ -126,6 +145,9 @@ def problem_fields(response: object) -> dict:
     Empty when the answer is not an RFC 9457 problem (the old API, an HTML page, a file), so
     ``raise error_class(message, **err.problem_fields(response))`` is always safe. A streamed
     response is read first (an error body is small).
+
+    Returns:
+        The keyword arguments for :class:`APIError`, or an empty ``dict`` if the answer is not a problem.
     """
     try:
         response.read()
@@ -167,6 +189,9 @@ def user_stacklevel() -> int:
     A fixed ``stacklevel`` breaks as soon as a call goes through one more SDK function (a mixin's ``get()``, a
     ``where()`` that calls ``get()``): the warning then names a line of the SDK. Call it right where
     ``warnings.warn`` is called.
+
+    Returns:
+        The ``stacklevel`` to pass to ``warnings.warn``.
     """
     import os
     import sys

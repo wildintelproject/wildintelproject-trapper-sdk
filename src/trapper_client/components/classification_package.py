@@ -1,6 +1,4 @@
-"""
-Component for classification results data package endpoint.
-"""
+"""Component for classification results data package endpoint."""
 
 from __future__ import annotations
 
@@ -32,8 +30,7 @@ _UNREADABLE = {
 
 
 class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse]):
-    """
-    The **Camtrap DP data package** of a classification project (``client.classification_package``).
+    """The **Camtrap DP data package** of a classification project (``client.classification_package``).
 
     - ``GET /media_classification/api/package/{project_pk}/``: Trapper builds the package (a zip with
       ``datapackage.json`` and the ``deployments``, ``media`` and ``observations`` tables, plus ``events`` with

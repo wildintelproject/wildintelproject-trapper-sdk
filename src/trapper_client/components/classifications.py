@@ -1,6 +1,4 @@
-"""
-Component for classification observations exports.
-"""
+"""Component for classification observations exports."""
 
 from __future__ import annotations
 
@@ -30,8 +28,7 @@ from trapper_client.schemas.base import Pagination
 
 
 class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, TrapperComponent[Classification]):
-    """
-    The **final classifications** of a classification project (``client.classification_results``).
+    """The **final classifications** of a classification project (``client.classification_results``).
 
     In a classification project every resource has one final classification: the record that holds its result,
     taken from the classification someone made or imported and then approved. It is a set of observations
@@ -200,6 +197,9 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
 
         Returns:
             ``Path`` when ``file`` is provided, otherwise ``list[BaseModel]``.
+
+        Raises:
+            ValueError: ``raw=True`` on the new API with no ``file`` to save to.
         """
         if is_ninja(self.client):
             raw = kwargs.pop("raw", False)
@@ -459,8 +459,18 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
             )
 
     def _check_species(self, file_path: Path, project_id: int) -> None:
-        """The species of the table against those of the project's classificator (the new API checks them against the species
-        table only, so one the project does not use is imported: #85). An empty classificator offers every species."""
+        """Check the species of the table against those of the project's classificator.
+
+        The new API checks them against the species table only, so one the project does not use would be imported
+        (issue #85). An empty classificator offers every species, and ``Homo sapiens`` is always allowed.
+
+        Args:
+            file_path: The CSV table to import.
+            project_id: Classification project the table is imported into.
+
+        Raises:
+            ValueError: A row has a species the classificator does not offer.
+        """
         try:
             project = self.client.classification_projects.find(project_id)
             allowed = {s.latin_name for s in self.client.classificators.find(int(project.classificator)).species}

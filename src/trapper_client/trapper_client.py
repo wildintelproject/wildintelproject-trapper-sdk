@@ -1,5 +1,4 @@
-"""
-TrapperClient — high-level client for the Trapper API.
+"""TrapperClient — high-level client for the Trapper API.
 
 Exposes domain components as attributes so operations are grouped
 by resource type.
@@ -86,8 +85,7 @@ logger = logging.getLogger(__name__)
 
 @attr.s
 class TrapperClient(APIClientBase):
-    """
-    High-level client for the Trapper API.
+    """High-level client for the Trapper API.
 
     All resource operations are available through typed component attributes:
 
@@ -194,6 +192,12 @@ class TrapperClient(APIClientBase):
 
         Both expose ``upload(file_path, remote_path)`` and ``upload_file`` (async).
         Extra ``kwargs`` are passed to the uploader's constructor.
+
+        Returns:
+            An :class:`HTTPUploader` on Trapper v1 and a :class:`TusUploader` on v2.
+
+        Raises:
+            ImportError: The ``upload`` extra of the package is not installed.
         """
         if self.server_version == "v2":
             from trapper_client.components.tus_uploader import TusUploader
@@ -217,8 +221,7 @@ class TrapperClient(APIClientBase):
         filter_fn: Callable[[Union[BaseModel, dict]], bool] | None = None,
         page_size: int = 50,
     ) -> APIQuery:
-        """
-        Return a lazy :class:`~trapper_api_client.api_query.APIQuery` iterator over any endpoint.
+        """Return a lazy :class:`~trapper_api_client.api_query.APIQuery` iterator over any endpoint.
 
         Pages are fetched on demand; items are yielded one by one.
 
