@@ -5566,6 +5566,8 @@ old API answers `500`), where there is no workaround for the filter itself: filt
 
 **Left over, minor.** There is no model version of its own: it is inside the provider's name (`... v1.2`).
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): a row of `ai-classifications/` has **19 keys**: `id`, `ai_provider` and `ai_provider_name`, `ai_run`, `final_classification`, `is_approved_result`, `collection`, `project_collection`, `project` and `project_name`, `resource`, `is_setup`, `static_attrs`, `dynamic_attrs`, `has_bboxes`, `owner` and `owner_name`, `created_at` and `updated_at`.
+
 **Proposal.** Nothing more on this issue; a `model_version` next to `ai_provider_name` if clients need it apart.
 
 **In the SDK.** `AIClassification` reads the new row since 2 Dec 2026: `owner` (pk) and `owner_name`, `ai_provider` (a pk) and `ai_provider_name`, `ai_run`, `final_classification`, `project` and
@@ -5589,6 +5591,8 @@ fraction (`classificationProbability` `0.93`), and the `confidence` filter read 
 | filter `?confidence=0.9` | 1 row (the 0.93 one); `0.95` gives 0, `90` gives 0, `1` gives 0, `zzz` a `400` "A valid number is required." |
 
 The schema says it: `confidence` is "from 0 to 1" ("only classifications with an observation whose confidence is at least this value"), as are `avg_confidence_min` and `avg_confidence_max`.
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): the confidence of an observation is a fraction in `dynamic_attrs[].confidence` (`0.93`, with `attr_confidence: {"species": 0.93}`), on the scale 0 to 1.
 
 **Proposal.** Nothing more on this issue.
 
@@ -5614,6 +5618,8 @@ proposal was to check them against what the user can see, or to answer a `400` n
 | `?deployment=1` as `plainuser` (no role in any project) | 0 | 0 | 0 |
 
 So the filters are checked against the caller's own rows: a user with no role gets none, as with the list without filters, and no row of another project is given away.
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): `ai-classifications/?deployment=1` and `?collection=1` give 2 rows without `project`, `?deployment=999` gives 0; `user-classifications/?deployment=1` gives 4 and `?collection=1` 20.
 
 **Proposal.** Nothing more on this issue.
 
@@ -5641,6 +5647,8 @@ what is its own:
 An undeclared parameter is a `400` "Unknown parameter." (#26): `user-classifications/?ai_provider=99` and `?is_feedback=true` on the AI list are refused, not ignored. The shared ones work on both: with `project=1`,
 `species=15` gives 3 user rows and 0 AI rows, `sex=female` 3 and 0, `deployment=1` 4 and 2, `rdate_from=2030-01-01` 0 and 0, `owner=true` 27 and 2; `ai-classifications/?ai_provider=99` gives 0.
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): both lists take the same filters: `species` (`ai-classifications/?species=3136` gives 1, `user-classifications/?species=3136` gives 3), `is_classified`, `is_approved`... and a parameter they do not know is a `400 Unknown parameter.`.
+
 **Proposal.** Nothing more on this issue.
 
 **In the SDK.** `UnknownFilterWarning` for a filter the server's version does not apply; on the new API the server answers the `400`, with the field in `errors`.
@@ -5664,6 +5672,8 @@ An undeclared parameter is a `400` "Unknown parameter." (#26): `user-classificat
 
 The other booleans of the tables are read as booleans in any case (`private_human`, `classified`, `approved`: #47, #58, #59, with a `400` for a value that is not one). "No species" is `null`
 in the JSON (the observations of a blank or a human classification have `species: null`) and an empty cell in the CSV, not the text `"None"`.
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): `classifications/export/observations/` takes `format=camtrapdp` or `trapper` (26 rows each; `format=zzz` is a `400` "Input should be 'camtrapdp' or 'trapper'"), and `camtrapdp=true` or `camtrapdp=False` is a `400 Unknown parameter.`.
 
 **Proposal.** Nothing more on this issue (`format` is case-sensitive, which the schema says by listing the two values).
 
@@ -5701,6 +5711,8 @@ GET /api/v2/classifications/package/1/?private_species=3
 {"data":{"message":"Bad request","errors":"'is_in' cannot check for List(String) values in Int32 data","package":null}}
 ```
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): unchanged. `keywords=a,b`, `licenses=zzz` and `private_species=3136` on `classification-projects/1/packages/` answer the same `400 bad_request` ("The data package could not be built with these options.", `errors: []`); the schema declares only `project_id`.
+
 **Proposal.** Read them with `query_params.getlist` (repeated parameters, or comma-separated), and `licenses` as names
 of licenses.
 
@@ -5727,6 +5739,8 @@ of licenses.
 
 At the end the table of packages (`accounts.UserDataPackage`) held 2 rows, one per option set, not three for one key: the duplicates do not make the next requests fail any more. (The package of the release itself, `release`, is not an option of the schema's list.)
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): `get_released=true` builds a package of its own (`200`, "successfully generated", package 11 next to package 10; the request took about two minutes on this instance, with GitHub reachable) and the next request with no option is served from the cache (`200`), so there are no duplicates and nothing fails afterwards. `release=true` and `release=zzz` are ignored (they give the cached package).
+
 **Proposal.** Nothing more on this issue; a unique constraint on the key would stop a duplicate from being written.
 
 **In the SDK.** `classification_package.get_project_package()` reads the answer on the new API (checked on 3 Dec 2026: the package is built, then served from the cache, and its ZIP downloaded). On v1 and v2 a duplicate still makes every request fail: delete the rows in the admin.
@@ -5752,6 +5766,8 @@ and "with these options" points to the options, when the request had none: a ser
 
 On the image of 3 Dec 2026 the answer is the same (`400 bad_request`, empty `errors`, `clear_cache=true`); the schema now says that a `400` "includes a project with nothing to export", which does not tell this case.
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): with the admin role of classification project 1 deleted (restored afterwards, with the same pk), `GET classification-projects/1/packages/?clear_cache=true` answers `400 bad_request`, "The data package could not be built with these options.", `errors: []`. Unchanged.
+
 **Proposal.** Fall back to the project's owner (or the research project's) when there is no admin, or answer a `400` that names the cause (the project has no admin), in the format of #5.
 
 **In the SDK.** The error adds "give the project an admin role"; the download says when there is no proxy. On the new API `classification_package.get_project_package()` and `download_project_package()` use `classification-projects/<pk>/packages/` since 2 Dec 2026 (checked: the package is built and its ZIP downloaded; `keywords=[...]` is refused
@@ -5776,6 +5792,8 @@ before the request, as the server cannot read lists, #66).
 | `?page_size=2&page=2` | `200`, `{"page": 2, "pages": 13, "count": 26}` |
 
 The row has `pk`, `sequence_id`, `sequence_uuid`, `created_at` and `resources` (the pks). The `search` of the list is gone: it was the broken filter of the entry, and it is refused now instead of ignored (#26).
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): as `sdktest` and as `luis`, 26 sequences; as `plainuser`, 0; `?search=a` is a `400 Unknown parameter.`. The row has `id`, `sequence_id`, `sequence_uuid`, `resources` and `created_at`; the filters are `sequence_id`, `collection`, `project_collection` and `deployment`.
 
 **Proposal.** Keep it.
 
@@ -5809,6 +5827,8 @@ Checked as `plainuser`:
 | `?username=ana` | `200`, 1 row, `email: null` |
 | `?username=plainuser` (their own) | `200`, count 0 (their own row is left out) |
 | `?foo=1` | `400`, "Unknown parameter." |
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): `GET /api/v2/users/` is `200` for `sdktest` (6 accounts) and a `400` (`field: search`, "This field is required.") for `luis` and `plainuser`; `?search=ana` and `?username=ana` give one row; `email`, `is_active` and `is_staff` are not filters (`400 Unknown parameter.`). The row of another user has `id`, `username`, `first_name`, `last_name`, `name`, `avatar` and `email` (null for the caller's others, as before).
 
 **Proposal.** Nothing more on this issue.
 
