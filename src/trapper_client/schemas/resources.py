@@ -19,7 +19,7 @@ class Resource(TrapperSchema):
     owner_profile: str | None = None
     resource_type: str | None = None
     resource_type_label: str | None = None  # new API only
-    deployment: int | None = None  # new API only: the pk of the deployment
+    deployment: int | str | None = None  # the pk of the deployment on the new API; its text id on the location route of v1
     deployment_id: str | None = None  # new API only: its readable id
     collections: list[int] = Field(default_factory=list)  # new API only: the pks of its collections
     managers: list[int] = Field(default_factory=list)  # new API only

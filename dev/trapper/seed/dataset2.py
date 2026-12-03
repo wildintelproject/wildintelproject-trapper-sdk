@@ -79,8 +79,9 @@ def seed_client(**kwargs) -> TrapperClient:
     Seeding is not what the tests check, and the old routes have every way in the seeds need: on 2.0.0a4 the new
     classification import answers a valid table with ``400 {"observations_csv": []}``, which the old one imports.
     """
-    version = TrapperClient(**kwargs).server_version          # "v1" or "v2" (a ninja server is a v2)
-    return TrapperClient(**kwargs, trapper_version=version)
+    version = TrapperClient(**kwargs, trapper_version="auto").server_version       # "v1" or "v2"
+    # The seeds run on the 2.0.0a2 image (DRF, an intermediate version the SDK does not support): "drf" reads it.
+    return TrapperClient(**kwargs, trapper_version="drf" if version == "v2" else version)
 
 
 def wait(what: str, check, timeout: float = 600, every: float = 5) -> None:

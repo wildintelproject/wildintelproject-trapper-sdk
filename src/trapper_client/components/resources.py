@@ -466,6 +466,17 @@ class ResourcesComponent(TrapperComponent[Resource]):
 
     # ── location sub-endpoint ─────────────────────────────────────────────────
 
+    def _in_location(self, location_pk: int, query: Dict[str, Any] | None) -> tuple[str, Dict[str, Any] | None]:
+        """The endpoint and query that list the resources of one location.
+
+        Trapper v1 and v2 have a route for it (``.../location/<pk>``); the new API does not, and a resource has no
+        location of its own: the resources are those of the deployments of the location (``?deployments=...``).
+        """
+        if is_ninja(self.client):
+            deployments = [d.pk for d in self.client.deployments.where(location=location_pk, page_size=200)]
+            return self.endpoint, {**(query or {}), "deployments": deployments or [0]}  # 0: no deployment, no rows
+        return f"{self.endpoint.rstrip('/')}/location/{location_pk}", query
+
     @takes_pk(location_pk=Location)
     def where_by_location(
         self,
@@ -497,7 +508,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
             for res in client.resources.where_by_location(42):
                 print(res.pk, res.name)
         """
-        endpoint = f"{self.endpoint.rstrip('/')}/location/{location_pk}"
+        endpoint, query = self._in_location(location_pk, query)
         return self.where(
             query=query,
             filter_fn=filter_fn,
@@ -536,7 +547,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
             print(len(page.results))
         """
 
-        endpoint = f"{self.endpoint.rstrip('/')}/location/{location_pk}"
+        endpoint, query = self._in_location(location_pk, query)
 
         return self.get(
             query=query,
@@ -574,7 +585,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
             print(page.pagination.count)
         """
 
-        endpoint = f"{self.endpoint.rstrip('/')}/location/{location_pk}"
+        endpoint, query = self._in_location(location_pk, query)
         return self.get_all(
             query=query,
             page_size=page_size,
@@ -607,6 +618,12 @@ class ResourcesComponent(TrapperComponent[Resource]):
             res = client.resources.find_by_location(location_pk=42, resource_pk=99)
             print(res.pk, res.name)
         """
+        if is_ninja(self.client):
+            resource = self.find(pk=resource_pk, validate=validate)
+            deployment = resource.get("deployment") if isinstance(resource, dict) else getattr(resource, "deployment", None)
+            if deployment not in [d.pk for d in self.client.deployments.where(location=location_pk, page_size=200)]:
+                raise err.NotFoundError(f"resource {resource_pk} is not at location {location_pk}")
+            return resource
         endpoint = f"{self.endpoint.rstrip('/')}/location/{location_pk}"
 
         return self.find(

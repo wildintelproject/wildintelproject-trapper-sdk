@@ -268,3 +268,23 @@ def test_the_filters_of_the_sdk_are_sent_with_the_names_of_the_new_api():
     assert q == {"is_mine": True, "id": "1,2", "is_blurred": False, "has_deployment": False,
                  "is_within_deployment": True, "sort_by": "-id", "name": "x"}
     assert ResourcesComponent(_client("legacy"))._ninja_names({"owner": True}) == {"owner": True}
+
+
+def test_the_resources_of_a_location_are_those_of_its_deployments_on_the_new_api():
+    client = _client("ninja")
+    client.deployments.where.return_value = [MagicMock(pk=3), MagicMock(pk=5)]
+    endpoint, query = ResourcesComponent(client)._in_location(9, {"status": "Public"})
+    assert endpoint == "api/v2/resources/" and query == {"status": "Public", "deployments": [3, 5]}
+    client.deployments.where.return_value = []
+    assert ResourcesComponent(client)._in_location(9, None)[1] == {"deployments": [0]}
+    endpoint, query = ResourcesComponent(_client("legacy"))._in_location(9, None)
+    assert endpoint == "storage/api/resources/location/9" and query is None
+
+
+def test_the_classifications_map_is_refused_on_the_new_api():
+    import pytest
+    from trapper_client import err
+    from trapper_client.components.classifications_map import ClassificationsMapComponent
+
+    with pytest.raises(err.UnsupportedVersionError, match="classification_results"):
+        ClassificationsMapComponent(_client("ninja")).where(project=1)
