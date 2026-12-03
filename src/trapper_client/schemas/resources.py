@@ -4,11 +4,13 @@ from typing import Any
 
 from pydantic import Field, field_validator
 
-from .base import TrapperSchema, read_datetime
+from .base import TrapperSchema, read_datetime, renamed_keys
 
 
 class Resource(TrapperSchema):
     """Schema for ``/storage/api/resources`` items."""
+
+    ninja_names = renamed_keys({'uploaded_at': 'date_uploaded', 'mime_type': 'mime', 'original_url': 'url_original', 'is_blurred': 'humans_blurred', 'is_within_deployment': 'date_recorded_correct', 'species_names': 'species', 'tag_names': 'tags'})
 
     pk: int
     name: str | None = None  # the /location/<pk> sub-endpoint omits it

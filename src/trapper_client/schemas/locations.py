@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .base import TrapperSchema
+from .base import TrapperSchema, renamed_keys
 
 _NUMBER = r"[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?"
 _WKT_PREFIX = re.compile(r"^\s*(?:SRID=\d+;)?\s*POINT\s*\(\s*(.*?)\s*\)\s*$", re.IGNORECASE)
@@ -42,6 +42,8 @@ class Location(TrapperSchema):
     The new API (ninja) gives ``owner`` and ``research_project`` as primary keys, with ``owner_name`` and
     ``research_project_acronym`` next to them (v1 and v2: the owner's name and the acronym).
     """
+
+    ninja_names = renamed_keys({'created_at': 'date_created', 'ignore_dst': 'ignore_DST'})
 
     pk: int
     name: str | None = None

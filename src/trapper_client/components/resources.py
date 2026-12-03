@@ -171,9 +171,9 @@ class ResourcesComponent(TrapperComponent[Resource]):
         # the new API answers 400 to any other parameter, and has dropped ``token``, ``file_size``, ``temperature``,
         # ``pressure`` and ``file_width`` (model fields that were filters)
         "ninja": frozenset({
-            "pk", "name", "search", "owner", "managers", "resource_type", "status", "mime_type", "extra_mime_type",
-            "file_checksum_hash", "humans_blurred", "deployment", "deployments", "deployment__isnull", "collections",
-            "tags", "species", "observation_type", "timestamp_error", "rdate_from", "rdate_to", "udate_from",
+            "id", "name", "search", "is_mine", "managers", "resource_type", "status", "mime_type", "extra_mime_type",
+            "file_checksum_hash", "is_blurred", "deployment", "deployments", "has_deployment", "collections",
+            "tags", "species", "observation_type", "is_within_deployment", "rdate_from", "rdate_to", "udate_from",
             "udate_to", "rtime_from", "rtime_to",
         }),
     }

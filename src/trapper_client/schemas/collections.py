@@ -4,11 +4,13 @@ from typing import Optional
 
 from pydantic import Field
 
-from .base import TrapperSchema, read_datetime
+from .base import TrapperSchema, read_datetime, renamed_keys
 
 
 class Collection(TrapperSchema):
     """Schema for ``/storage/api/collections/`` items."""
+
+    ninja_names = renamed_keys({'created_at': 'date_created', 'cs_upload_started_at': 'date_start_cs_collection_upload', 'cs_upload_completed_at': 'date_complete_cs_collection_upload'})
 
     pk: int
     name: str

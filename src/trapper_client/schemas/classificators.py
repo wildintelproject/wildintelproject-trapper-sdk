@@ -1,4 +1,5 @@
 """Schemas for Classificators Trapper endpoint."""
+from .base import renamed_keys
 from typing import Any, Dict, Optional
 
 from pydantic import BaseModel, Field
@@ -16,6 +17,8 @@ class Classificator(BaseModel):
     boolean per standard attribute, ``custom_attributes``, ``description`` and ``created_date``, and
     ``owner`` as the primary key with ``owner_name`` next to it. On v1 and v2 these stay at their defaults.
     """
+
+    ninja_names = renamed_keys({'created_at': 'created_date', 'updated_at': 'updated_date'})
 
     pk: int
     name: str

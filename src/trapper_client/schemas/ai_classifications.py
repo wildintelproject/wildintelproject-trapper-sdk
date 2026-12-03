@@ -1,4 +1,5 @@
 """Schemas for AI classification Trapper endpoints."""
+from .base import renamed_keys
 from typing import Annotated, Any, Dict, List, Optional, Union
 
 from pydantic import BaseModel, Discriminator, Field, Tag, field_validator
@@ -10,6 +11,8 @@ from trapper_client._deprecated import deprecated_getattr
 
 class ResourceAI(BaseModel):
     """Resource entry embedded inside an AI classification record."""
+
+    ninja_names = renamed_keys({"mime_type": "mime"})
 
     pk: int
     name: str
@@ -35,6 +38,8 @@ class AIClassification(BaseModel):
     Trapper v2 does not send ``owner``, ``owner_profile``, ``classification`` or ``created_at``, and may send
     ``updated_at`` as ``null``; v1 does not send ``is_setup``, ``bboxes`` or ``classification_project``.
     """
+
+    ninja_names = renamed_keys({'is_approved_result': 'approved', 'has_bboxes': 'bboxes'})
 
     pk: int
     owner: int | str | None = None

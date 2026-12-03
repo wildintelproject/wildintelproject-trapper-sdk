@@ -39,6 +39,22 @@ NINJA_UPLOAD_AUTH_ENDPOINT = "api/v2/collections/upload-auth/"
 _RELEASE_MAJOR = re.compile(r"^\s*v?(\d+)")
 
 
+def with_pk(value: Any) -> Any:
+    """Give every object of an answer of the new API a ``pk`` next to its ``id`` (recursively).
+
+    The new API names the primary key of every row ``id`` (Trapper v1 and v2: ``pk``). The SDK keeps ``pk`` on its
+    models, so the rows are read with both; ``id`` stays, and a row that already has a ``pk`` is left as it is.
+    """
+    if isinstance(value, list):
+        return [with_pk(item) for item in value]
+    if isinstance(value, dict):
+        out = {k: with_pk(v) for k, v in value.items()}
+        if "id" in out and "pk" not in out and isinstance(out["id"], int) and not isinstance(out["id"], bool):
+            out["pk"] = out["id"]
+        return out
+    return value
+
+
 @attr.s
 class APIClientBase:
     """
@@ -142,6 +158,10 @@ class APIClientBase:
             r = self._send_request(NINJA_PROBE_ENDPOINT, "GET", None, None)
             self._detected_flavor = "ninja" if r.status_code in (200, 401) else "legacy"
         return self._detected_flavor
+
+    def _known_ninja(self) -> bool:
+        """Whether the server is known to run the new API, without asking it (the answers have been read already)."""
+        return self.trapper_version == "ninja" or self._detected_flavor == "ninja"
 
     def _read_release(self) -> str | None:
         """Fetch ``api/cs/version/``; return the release string, or ``None`` if unusable.
@@ -291,7 +311,8 @@ class APIClientBase:
         """
         query = self._merge_query_params(query, kwargs)
         response = self.make_request(endpoint, method="GET", query=query, raise_on_error=raise_on_error)
-        return response.json()
+        data = response.json()
+        return with_pk(data) if self._known_ninja() else data
 
     def find(
             self,
@@ -1174,6 +1195,8 @@ class APIClientBase:
             Dictionary with ``pagination`` and ``results`` keys.
         """
         data = response.json()
+        if self._known_ninja():
+            data = with_pk(data)
 
         if isinstance(data, dict) and "pagination" in data and "results" in data:
             return data

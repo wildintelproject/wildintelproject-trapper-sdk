@@ -234,3 +234,37 @@ def test_the_results_table_flag_and_the_overwrite_of_the_import_on_the_new_api()
 
     with pytest.raises(err.UnsupportedVersionError, match="overwrite_attrs"):
         ClassificationsComponent(_client("legacy")).import_classifications(project_id=1, file="x.csv", overwrite=True, check_table=False)
+
+
+def test_the_rows_of_the_new_api_have_id_and_the_sdk_reads_them_as_pk():
+    from trapper_client.api_client_base import with_pk
+    from trapper_client.schemas import ClassificationProject, ResearchProject
+
+    row = with_pk({"id": 4, "resource": {"id": 22, "name": "r"}, "dynamic_attrs": [{"id": 6, "species": {"id": 15}}], "other": 1})
+    assert row["pk"] == 4 and row["resource"]["pk"] == 22 and row["dynamic_attrs"][0]["species"]["pk"] == 15
+    assert with_pk({"id": 1, "pk": 9})["pk"] == 9  # an existing pk is left as it is
+
+    project = ResearchProject.model_validate(with_pk({
+        "id": 1, "name": "N", "created_at": "2026-12-02T21:31:19Z", "keyword_names": ["a"], "status_changed_at": None,
+        "project_roles": [{"id": 4, "user": 4, "user_name": "ana", "role": 2, "role_label": "Expert"}],
+    }))
+    assert project.pk == 1 and project.keywords == ["a"] and project.date_created is not None
+    assert project.project_roles[0].roles == [2] and project.project_roles[0].role == 2
+
+    cp = ClassificationProject.model_validate(with_pk({
+        "id": 1, "name": "N", "owner": 1, "classificator": 1, "research_project": 1, "status": 1, "is_active": True,
+        "project_roles": [{"id": 1, "user": 1, "user_name": "sdktest", "is_superuser": True, "role": 1, "role_label": "Admin",
+                           "is_error_proof": False}],
+    }))
+    assert cp.pk == 1 and cp.project_roles[0].is_error_proof is False and cp.classificator_removed is None
+
+
+def test_the_filters_of_the_sdk_are_sent_with_the_names_of_the_new_api():
+    from trapper_client.components.resources import ResourcesComponent
+
+    component = ResourcesComponent(_client("ninja"))
+    q = component._ninja_names({"owner": True, "pk": "1,2", "humans_blurred": False, "deployment__isnull": True,
+                                "timestamp_error": False, "sort_by": "-pk", "name": "x"})
+    assert q == {"is_mine": True, "id": "1,2", "is_blurred": False, "has_deployment": False,
+                 "is_within_deployment": True, "sort_by": "-id", "name": "x"}
+    assert ResourcesComponent(_client("legacy"))._ninja_names({"owner": True}) == {"owner": True}

@@ -80,7 +80,7 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
     known_filters = {
         "v1": _RP_FILTERS,
         "v2": _RP_FILTERS,
-        "ninja": _RP_FILTERS | {"name", "status", "keyword", "pk"},
+        "ninja": frozenset({"id", "name", "acronym", "status", "keyword_names", "keywords", "search", "is_mine"}),
     }
 
     def __init__(self, client):

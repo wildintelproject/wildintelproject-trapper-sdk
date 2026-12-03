@@ -5,7 +5,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from .base import TrapperSchema, read_datetime
+from .base import TrapperSchema, read_datetime, renamed_keys
 
 
 class Deployment(TrapperSchema):
@@ -14,6 +14,8 @@ class Deployment(TrapperSchema):
     The new API (ninja) gives ``owner`` and ``research_project`` as primary keys, with ``owner_name`` and
     ``research_project_acronym`` next to them, and every choice as its stored code plus ``<field>_label``.
     """
+
+    ninja_names = renamed_keys({'created_at': 'date_created', 'ignore_dst': 'ignore_DST', 'is_setup_correct': 'correct_setup', 'is_timestamp_correct': 'correct_tstamp', 'tag_names': 'tags'})
 
     pk: int
     deployment_code: str | None = None

@@ -56,7 +56,7 @@ class ClassificationProjectsComponent(TrapperComponent[ClassificationProject]):
     endpoint = versioned("/media_classification/api/projects", ninja="api/v2/classification-projects/")
     schema = ClassificationProject
     known_filters = {
-        "ninja": frozenset({"status", "research_project", "search", "pk"}),
+        "ninja": frozenset({"status", "research_project", "search", "id"}),
     }
     endpoint_collections = versioned("/media_classification/api/project/{project_pk}/collections",
                                      ninja="api/v2/classification-projects/{project_pk}/collections/")

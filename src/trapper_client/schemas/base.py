@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import Any, Generic, TypeVar
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, TypeAdapter, ValidationError
+from pydantic import BaseModel, BeforeValidator, ConfigDict, TypeAdapter, ValidationError, model_validator
 
 TTrapperSchema = TypeVar("TTrapperSchema", bound="TrapperSchema")
 
@@ -11,6 +11,23 @@ def choice(enum: type) -> BeforeValidator:
     """Validator for a field typed with one of :mod:`trapper_client.enums`: it accepts the enum's
     member, number or label, whatever ``enum.parse()`` accepts."""
     return BeforeValidator(lambda value: enum.parse(value, enum.__name__))
+
+
+def renamed_keys(mapping: dict):
+    """A ``before`` validator that reads the keys the new API names otherwise as the ones of this model.
+
+    ``mapping`` is ``{key of the new API: key of the model}``; a key of the model that is already there wins.
+    """
+
+    def _rename(cls, data):
+        if isinstance(data, dict):
+            data = dict(data)
+            for new, old in mapping.items():
+                if new in data and old not in data:
+                    data[old] = data[new]
+        return data
+
+    return model_validator(mode="before")(classmethod(_rename))
 
 
 _DATETIME = TypeAdapter(datetime)

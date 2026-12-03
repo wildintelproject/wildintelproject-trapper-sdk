@@ -287,7 +287,54 @@ class TrapperComponent(Generic[TModel]):
 
     #: The ``sort_by`` the SDK sends on the new API when none is given: a unique key, so that the pages of a list do
     #: not repeat or skip rows (the default order of several lists, by recording time, is not unique).
-    ninja_sort_by: str | None = "pk"
+    ninja_sort_by: str | None = "id"
+
+    #: What the new API calls the filters that Trapper v1 and v2 (and this SDK) call otherwise. The caller can use
+    #: either name; the old one is sent as the new one. ``True`` as the third item means "the opposite value".
+    _NINJA_RENAMES: Dict[str, tuple] = {
+        "pk": ("id", False),
+        "owner": ("is_mine", False),
+        "classified": ("is_classified", False),
+        "classified_ai": ("is_classified_ai", False),
+        "ftype": ("resource_type", False),
+        "approved": ("is_approved", False),
+        "bboxes": ("has_bboxes", False),
+        "feedback": ("is_feedback", False),
+        "ignore_DST": ("ignore_dst", False),
+        "humans_blurred": ("is_blurred", False),
+        "deployment__isnull": ("has_deployment", True),
+        "timestamp_error": ("is_within_deployment", True),
+        "correct_setup": ("is_setup_correct", False),
+        "correct_tstamp": ("is_timestamp_correct", False),
+        "keyword": ("keyword_names", False),
+        "start_date_gte": ("sdate_from", False),
+        "end_date_lte": ("edate_to", False),
+        "all_dep": ("all_deployments", False),
+        "filter_dep": ("filter_deployments", False),
+        "count_var": ("events_count_var", False),
+        "date_start_cs_collection_upload": ("cs_upload_started_at", False),
+        "date_complete_cs_collection_upload": ("cs_upload_completed_at", False),
+    }
+    #: Of those, the ones whose old name the new API still has on some routes (so they are not renamed there).
+    _NINJA_KEEP_ON: Dict[str, tuple] = {}
+
+    def _ninja_names(self, query: Dict[str, Any]) -> Dict[str, Any]:
+        """Send the filters of the SDK with the names of the new API (``owner`` as ``is_mine``, ``pk`` as ``id``, ...)."""
+        if not is_ninja(self.client):
+            return query
+        out: Dict[str, Any] = {}
+        for key, value in query.items():
+            new, invert = self._NINJA_RENAMES.get(key, (key, False))
+            if new != key and new in query:
+                continue  # given both ways: the new name wins
+            if invert and isinstance(value, bool):
+                value = not value
+            elif invert and str(value).lower() in ("true", "false"):
+                value = "false" if str(value).lower() == "true" else "true"
+            if key == "sort_by" and str(value).lstrip("-") == "pk":
+                value = str(value).replace("pk", "id")
+            out[new] = value
+        return out
 
     #: The list has no unique order on the old routes, so its pages repeat some rows and skip others (issue #108,
     #: #132). ``where()``/``all()``/``get_all()`` then ask for pages of 500, the most Trapper sends (a list that fits
@@ -312,7 +359,7 @@ class TrapperComponent(Generic[TModel]):
         return any(overwrite_endpoint.strip("/").startswith(base + sub) for sub in self.unstable_sub_routes)
 
     def _ninja_order(self, query: Dict[str, Any]) -> Dict[str, Any]:
-        """``sort_by=pk`` on the new API, unless the caller ordered the list."""
+        """``sort_by=id`` on the new API, unless the caller ordered the list."""
         if self.ninja_sort_by and "sort_by" not in query and is_ninja(self.client):
             query = {**query, "sort_by": self.ninja_sort_by}
         return query
@@ -469,6 +516,7 @@ class TrapperComponent(Generic[TModel]):
         q = dict(query or {})
         q.update(kwargs)
         q = self._normalize_query(q)
+        q = self._ninja_names(q)
         self._warn_unknown_filters(q)
         return q
 
@@ -570,7 +618,7 @@ class TrapperComponent(Generic[TModel]):
         self._ensure_supported()
         q = dict(query or {})
         q.update(kwargs)
-        q = self._normalize_query(q)
+        q = self._ninja_names(self._normalize_query(q))
         self._warn_unknown_filters(q)
         q = self._ninja_order(q)
         endpoint = overwrite_endpoint or self.endpoint

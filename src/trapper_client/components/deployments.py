@@ -414,7 +414,7 @@ class DeploymentsComponent(TrapperComponent[Deployment]):
                 q[key] = value
         if refresh:
             q["refresh"] = 1
-        return self._unwrap_feature_collection(self.client.get(self.geojson_endpoint, query=q))
+        return self._unwrap_feature_collection(self.client.get(self.geojson_endpoint, query=self._ninja_names(q)))
 
     def by_collection_with_counts(
         self,

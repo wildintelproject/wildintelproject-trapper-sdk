@@ -375,6 +375,11 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
             data["import_ai_classifications"] = True
             data["ai_provider_id"] = ai_provider_id
 
+        if is_ninja(self.client):  # the form of the new API names them ``project`` and ``ai_provider``
+            data["project"] = data.pop("project_id")
+            if "ai_provider_id" in data:
+                data["ai_provider"] = data.pop("ai_provider_id")
+
         retrying = retrying_for_chunk_upload(retry_attempts, retry_min_wait, retry_max_wait)
 
         if not split:

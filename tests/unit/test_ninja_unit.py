@@ -102,14 +102,14 @@ class TestVersionedRoutes:
 class TestOrderAndParameters:
 
     @pytest.mark.parametrize("call", ["get", "get_all"])
-    def test_sort_by_pk_on_the_new_api(self, call):
+    def test_sort_by_id_on_the_new_api(self, call):
         client = _mock("ninja")
         getattr(_Things(client), call)()
         method = client.get if call == "get" else client.get_all
-        assert method.call_args[1]["query"]["sort_by"] == "pk"
+        assert method.call_args[1]["query"]["sort_by"] == "id"
 
-    def test_where_sorts_by_pk(self):
-        assert _Things(_mock("ninja")).where().query["sort_by"] == "pk"
+    def test_where_sorts_by_id(self):
+        assert _Things(_mock("ninja")).where().query["sort_by"] == "id"
 
     def test_the_callers_order_is_kept(self):
         client = _mock("ninja")
@@ -148,7 +148,7 @@ def test_lists_without_a_stable_order_read_pages_of_500_on_the_old_api_only(name
     assert cls(_mock("legacy")).where(page_size=10)._page_size == 500
     assert cls(_mock("legacy")).where().unique_by == "pk"
     ninja = cls(_mock("ninja")).where(page_size=10)
-    assert ninja._page_size == 10 and ninja.unique_by is None and ninja.query["sort_by"] == "pk"
+    assert ninja._page_size == 10 and ninja.unique_by is None and ninja.query["sort_by"] == "id"
 
 
 def test_a_v1_upload_without_the_extra_says_how_to_install_it(monkeypatch):

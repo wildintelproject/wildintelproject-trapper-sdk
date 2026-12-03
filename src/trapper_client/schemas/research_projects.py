@@ -3,23 +3,33 @@ from datetime import datetime
 
 from pydantic import Field, field_validator, model_validator
 
-from .base import TrapperSchema, read_datetime
+from .base import TrapperSchema, read_datetime, renamed_keys
 
 
 class ResearchProjectRole(TrapperSchema):
     """Role entry inside ``ResearchProject.project_roles``.
 
-    On Trapper v1 and v2 ``user`` is the display name and ``roles`` the role names; on the new API
-    (ninja) ``user`` is the primary key, ``user_name`` the display name, ``roles`` the role numbers and
-    ``roles_labels`` their names.
+    On Trapper v1 and v2 ``user`` is the display name and ``roles`` the role names. The new API (ninja) gives one role per
+    user: ``id`` (of the role), ``user`` (the pk), ``user_name``, ``role`` (the stored value) and ``role_label``; the
+    SDK also fills ``roles`` and ``roles_labels`` from them, so both read the same.
     """
 
+    id: int | None = None  # new API only: the pk of the role assignment
     user: int | str | None = None
     user_name: str | None = None
     username: str | None = None
     profile: str | None = None
+    role: int | None = None  # new API only
+    role_label: str | None = None  # new API only
     roles: list[int | str] = Field(default_factory=list)
     roles_labels: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _one_role(cls, data):
+        if isinstance(data, dict) and "roles" not in data and data.get("role") is not None:
+            data = {**data, "roles": [data["role"]], "roles_labels": [data["role_label"]] if data.get("role_label") else []}
+        return data
 
 
 class ResearchProjectCollection(TrapperSchema):
@@ -28,6 +38,8 @@ class ResearchProjectCollection(TrapperSchema):
     On the new API (ninja) ``collection`` is the primary key of the collection (``collection_pk`` on
     v1 and v2), ``owner`` is the owner's primary key and ``owner_name`` the display name.
     """
+
+    ninja_names = renamed_keys({'created_at': 'date_created'})
 
     pk: int
     collection: int | None = None
@@ -65,6 +77,8 @@ class ResearchProject(TrapperSchema):
     with a ``<field>_label`` next to it, and ``owner`` as the primary key (``owner_name`` is the
     display name).
     """
+
+    ninja_names = renamed_keys({'created_at': 'date_created', 'status_changed_at': 'status_date', 'keyword_names': 'keywords'})
 
     pk: int
     name: str | None = None

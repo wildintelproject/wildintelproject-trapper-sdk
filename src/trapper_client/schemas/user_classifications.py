@@ -1,4 +1,5 @@
 """Schemas for User classification Trapper endpoints."""
+from .base import renamed_keys
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field, model_validator
@@ -9,6 +10,8 @@ from trapper_client._deprecated import deprecated_getattr
 
 class ResourceUser(BaseModel):
     """Resource entry embedded inside a User classification record."""
+
+    ninja_names = renamed_keys({"mime_type": "mime"})
 
     pk: int
     name: str
@@ -94,6 +97,8 @@ class UserClassification(BaseModel):
     ``classification`` and ``created_at`` (v1 only), ``is_setup``, ``is_feedback``, ``bboxes`` and
     ``classification_project`` (v2 only).
     """
+
+    ninja_names = renamed_keys({'is_approved_result': 'approved', 'has_bboxes': 'bboxes'})
 
     pk: int
     owner: int | str

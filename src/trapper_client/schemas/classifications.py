@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Discriminator, Field, HttpUrl, Tag, 
 
 from trapper_client.enums import ClassificationProjectRoleType
 
-from .base import TrapperSchema, choice, read_datetime
+from .base import TrapperSchema, choice, read_datetime, renamed_keys
 from .classificators import Classificator
 from .research_projects import ResearchProject
 from .resources import Resource
@@ -42,6 +42,8 @@ class BBox(BaseModel):
 
 class ClassificationResource(BaseModel):
     """Embedded resource inside a classification record."""
+
+    ninja_names = renamed_keys({"mime_type": "mime"})
 
     pk: int
     name: str
@@ -102,6 +104,8 @@ class ClassificationResourceClassificationData(BaseModel):
 class ClassifiedResource(TrapperSchema):
     """Schema for ``/media_classification/api/collection/{collection_pk}/resources/`` items."""
 
+    ninja_names = renamed_keys({"mime_type": "mime"})
+
     pk: int
     name: str
     thumbnail_url: str
@@ -129,6 +133,8 @@ class ClassificationImportResponse(TrapperSchema):
 
 class Classification(TrapperSchema):
     """Schema for ``/media_classification/api/classifications`` items."""
+
+    ninja_names = renamed_keys({'is_approved': 'approved', 'has_bboxes': 'bboxes', 'is_classified': 'classified', 'is_classified_ai': 'classified_ai'})
 
     pk: int
 
@@ -436,17 +442,29 @@ class ResultsDataPackageResponse(TrapperSchema):
 class TrapperClassificationProjectRole(BaseModel):
     """Role entry inside a classification project.
 
-    On Trapper v1 and v2 ``user`` is the display name and ``roles`` the role names; on the new API
-    (ninja) ``user`` is the primary key, ``user_name`` the display name, ``roles`` the role numbers,
-    ``roles_labels`` their names and ``is_superuser`` whether the user is one.
+    On Trapper v1 and v2 ``user`` is the display name and ``roles`` the role names. The new API (ninja) gives one role per
+    user: ``id`` (of the role), ``user`` (the pk), ``user_name``, ``is_superuser``, ``role`` (the stored value),
+    ``role_label`` and ``is_error_proof`` (the user's classifications are approved at once); the SDK also fills ``roles`` and
+    ``roles_labels`` from ``role`` and ``role_label``, so both read the same.
     """
 
+    id: int | None = None  # new API only: the pk of the role assignment
     user: int | str
     user_name: str | None = None  # new API only
     profile: str | None = None  # null in Trapper v2
     is_superuser: bool | None = None  # new API only
-    roles: List[int | str]
+    role: int | None = None  # new API only
+    role_label: str | None = None  # new API only
+    is_error_proof: bool | None = None  # new API only
+    roles: List[int | str] = Field(default_factory=list)
     roles_labels: List[str] = Field(default_factory=list)  # new API only
+
+    @model_validator(mode="before")
+    @classmethod
+    def _one_role(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "roles" not in data and data.get("role") is not None:
+            data = {**data, "roles": [data["role"]], "roles_labels": [data["role_label"]] if data.get("role_label") else []}
+        return data
 
 
 class ClassificationProject(TrapperSchema):
@@ -471,7 +489,7 @@ class ClassificationProject(TrapperSchema):
     status_label: str | None = None  # new API only
     is_active: bool
     project_roles: List[TrapperClassificationProjectRole]
-    classificator_removed: bool
+    classificator_removed: bool | None = None  # v1 and v2 only
     update_data: str | None = None
     detail_data: str | None = None
     delete_data: str | None = None
@@ -559,6 +577,8 @@ class ClassificationProjectCollection(TrapperSchema):
     ``collection_pk`` is the primary key of the storage collection. The new API (ninja) calls it
     ``collection``; it is copied to ``collection_pk`` so that both versions read the same.
     """
+
+    ninja_names = renamed_keys({'classifications_count': 'total_count'})
 
     pk: int
     collection_pk: int
