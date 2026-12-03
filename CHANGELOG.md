@@ -235,6 +235,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`ClassificationRecordExport`, ...) keep their names.
 
 ### Fixed
+- `export_all()` ignores a `page` in the query, like `get_all_pages()`: it started the file at that page.
 - The `Dockerfile` builds again: the build needs `README.md` and `LICENSE`, which it did not copy.
 - `export_all()` (the `raw=True` export of a paginated list) stopped at the cached number of pages of v1 and wrote
   a file with rows missing; it reads the pages like `get_all_pages()`.
