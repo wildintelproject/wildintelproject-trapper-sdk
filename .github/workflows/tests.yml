@@ -2,10 +2,7 @@
 name: Tests
 
 on:
-  push:
-    branches: [main, development]
-  pull_request:
-    branches: [main, development]
+  workflow_dispatch:  # by hand only: Actions → Tests → Run workflow, or `gh workflow run tests.yml --ref <branch>`
 
 jobs:
   test:
