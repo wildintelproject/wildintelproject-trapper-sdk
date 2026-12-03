@@ -15,8 +15,7 @@ from typing import Any, Callable, Dict, Iterable, Iterator, Literal, Mapping
 from tenacity import Retrying
 
 from trapper_client import err
-from trapper_client.api_query import APIQuery
-from trapper_client.components.base import TrapperComponent, versioned
+from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.components.locations import LocationsComponent
 from trapper_client.components.resources import DownloadReport, ResourcesComponent, safe_filename
 from trapper_client.csv_chunking import DEFAULT_MAX_CHUNK_BYTES, split_csv_by_size
@@ -85,9 +84,12 @@ class DeploymentsComponent(TrapperComponent[Deployment]):
     })
     known_filters = {
         "v1": _V1_FILTERS,
-        "v2": _V1_FILTERS | {"in_bbox"},  # v2 only: v1's list ignores it
     }
-    export_endpoint = "geomap/api/deployments/export/"
+    export_endpoint = versioned("geomap/api/deployments/export/", ninja="api/v2/deployments/export/")
+    export_is_file_on_ninja = True
+    #: The default export of the new API is the Camtrap DP table, without the deployments that lack a date and without
+    #: ``_id``, ``timezone`` and ``ignoreDST``; ``trapper`` is the format of v1 and v2, the one ``import_deployments()`` reads.
+    export_ninja_query = {"format": "trapper"}
     schema = Deployment
     export_schema = DeploymentExport
 
@@ -349,7 +351,7 @@ class DeploymentsComponent(TrapperComponent[Deployment]):
             raise self._import_error("Deployment", response)
         return False
 
-    geojson_endpoint = "api/deployments/geojson/"
+    geojson_endpoint = versioned("api/deployments/geojson/", ninja="api/v2/deployments/geojson/")
 
     def geojson(
         self,
@@ -410,7 +412,7 @@ class DeploymentsComponent(TrapperComponent[Deployment]):
                 q[key] = value
         if refresh:
             q["refresh"] = 1
-        return self._unwrap_feature_collection(self.client.get(self.geojson_endpoint, query=q))
+        return self._unwrap_feature_collection(self.client.get(self.geojson_endpoint, query=self._ninja_names(q)))
 
     def by_collection_with_counts(
         self,
@@ -423,11 +425,13 @@ class DeploymentsComponent(TrapperComponent[Deployment]):
         """Deployments with at least one resource in a collection, each with
         how many resources it has there.
 
-        Trapper's deployment API can't filter by collection, but its
+        Trapper v1 and v2's deployment API can't filter by collection, but their
         resource API can filter by collection AND deployment at once — so
         every candidate deployment (whatever :meth:`where` returns for
         ``query``/``kwargs``) is checked with one single-item resource
-        request, ``max_workers`` of them at a time. Narrow the candidates
+        request, ``max_workers`` of them at a time. The new API has a
+        ``collections`` filter on the list: only the deployments with a
+        resource in the collection are candidates, and each is asked for its count. Narrow the candidates
         (``research_project=...`` is the usual one): with no filter, every
         deployment on the server is checked.
 
@@ -443,12 +447,17 @@ class DeploymentsComponent(TrapperComponent[Deployment]):
         Returns:
             ``(deployment, resource count)`` pairs, in candidate order.
         """
+        ninja = is_ninja(self.client)
+        if ninja:
+            # the new API filters the deployments by collection itself: only those with resources in it are checked
+            kwargs = {**kwargs, "collections": collection_id}
         candidates = list(self.where(query=query, page_size=page_size, **kwargs))
 
         def resources_in_collection(deployment: Deployment) -> int:
             data = self.client.get(
-                ResourcesComponent.endpoint,
-                query={"collections": collection_id, "deployments": deployment.pk, "page_size": 1},
+                self.client.resources.endpoint if ninja else ResourcesComponent.endpoint,
+                query={"collections": collection_id, ("deployment" if ninja else "deployments"): deployment.pk,
+                       "page_size": 1},
             )
             return int((data.get("pagination") or {}).get("count") or 0)
 
@@ -503,11 +512,14 @@ class DeploymentsComponent(TrapperComponent[Deployment]):
             ``Path`` to the generated CSV when ``file`` is provided,
             otherwise ``list[DeploymentExport]``.
         """
-        in_collection = {
-            deployment.pk
-            for deployment in self.by_collection(collection_id, query=query, max_workers=max_workers, **kwargs)
-        }
-        rows = [row for row in self.export(query=query, file=None, **kwargs) if row.pk in in_collection]
+        if is_ninja(self.client):
+            rows = self.export(query=query, file=None, **{**kwargs, "collections": collection_id})
+        else:
+            in_collection = {
+                deployment.pk
+                for deployment in self.by_collection(collection_id, query=query, max_workers=max_workers, **kwargs)
+            }
+            rows = [row for row in self.export(query=query, file=None, **kwargs) if row.pk in in_collection]
         if file is None:
             return rows
         output_path = self.client._select_file(file)

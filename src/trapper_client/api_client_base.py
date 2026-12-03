@@ -18,8 +18,10 @@ import bz2
 
 logger = logging.getLogger(__name__)
 
-#: Accepted values for ``trapper_version``. ``"ninja"`` is Trapper 2.x through its new API (``/api/v2/...``).
-TRAPPER_VERSIONS = ("auto", "v1", "v2", "ninja")
+#: Accepted values for ``trapper_version``: ``"v1"``; ``"v2"``, the new API of Trapper 2 (``/api/v2/...``, Django Ninja),
+#: also spelled ``"ninja"``; and ``"drf"``, the 2.0.0a2 image that was an intermediate version and was never released,
+#: which is not supported (it is kept for the development tools only, and will be removed).
+TRAPPER_VERSIONS = ("auto", "v1", "v2", "ninja", "drf")
 
 #: Route of the new API (``refactor-api-ninja``) that tests the credentials: ``200``/``401`` where the new API is
 #: served, ``404`` on v1 and on the old v2.
@@ -30,11 +32,29 @@ NINJA_PREFIX = "api/v2/"
 
 #: Public route that reports the server's release (``{"version": "v1.7.4"}``, ``{"version": "2.0.0a"}``).
 VERSION_ENDPOINT = "api/cs/version/"
+NINJA_VERSION_ENDPOINT = "api/v2/cs/version/"  # the same public route, where the new API serves it
 
 #: Route that exists only in Trapper v2 (``storage/api/upload-auth/``); fallback to tell versions apart.
 UPLOAD_AUTH_ENDPOINT = "storage/api/upload-auth/"
+NINJA_UPLOAD_AUTH_ENDPOINT = "api/v2/collections/upload-auth/"
 
 _RELEASE_MAJOR = re.compile(r"^\s*v?(\d+)")
+
+
+def with_pk(value: Any) -> Any:
+    """Give every object of an answer of the new API a ``pk`` next to its ``id`` (recursively).
+
+    The new API names the primary key of every row ``id`` (Trapper v1 and v2: ``pk``). The SDK keeps ``pk`` on its
+    models, so the rows are read with both; ``id`` stays, and a row that already has a ``pk`` is left as it is.
+    """
+    if isinstance(value, list):
+        return [with_pk(item) for item in value]
+    if isinstance(value, dict):
+        out = {k: with_pk(v) for k, v in value.items()}
+        if "id" in out and "pk" not in out and isinstance(out["id"], int) and not isinstance(out["id"], bool):
+            out["pk"] = out["id"]
+        return out
+    return value
 
 
 @attr.s
@@ -53,7 +73,7 @@ class APIClientBase:
         verify_ssl: Whether to verify SSL certificates.
         base_url: Base URL of the Trapper API.
         timeout: Request timeout in seconds.
-        trapper_version: Trapper server major version: ``"v1"``, ``"v2"``, ``"ninja"`` or ``"auto"``
+        trapper_version: Trapper server version: ``"v1"``, ``"v2"`` (the new API; also ``"ninja"``), ``"drf"`` (the unsupported 2.0.0a2) or ``"auto"``
             (default). ``"ninja"`` is Trapper 2.x through its new API (``/api/v2/...``, the
             ``refactor-api-ninja`` branch). With ``"auto"`` the version is detected on first use (see
             :meth:`detect_server_version`) and cached.
@@ -115,7 +135,7 @@ class APIClientBase:
         Returns ``trapper_version`` when it was set explicitly (``"ninja"`` is ``"v2"``: it is Trapper 2.x);
         otherwise detects the version once with :meth:`detect_server_version` and caches it.
         """
-        if self.trapper_version == "ninja":
+        if self.trapper_version in ("ninja", "drf"):
             return "v2"
         if self.trapper_version != "auto":
             return self.trapper_version
@@ -125,21 +145,34 @@ class APIClientBase:
 
     @property
     def api_flavor(self) -> Literal["legacy", "ninja"]:
-        """Which API of the server the components use: ``"legacy"`` (the routes of v1 and of the first v2) or
-        ``"ninja"`` (the new ``/api/v2/...`` of Trapper 2.x).
+        """Which API of the server the components use: ``"legacy"`` (the routes of v1) or ``"ninja"`` (the new
+        ``/api/v2/...`` of Trapper 2, which is what ``"v2"`` means).
 
-        ``trapper_version="ninja"`` forces the new one and ``"v1"``/``"v2"`` the old one. With ``"auto"``, a v2
-        server that serves ``GET api/v2/probe/auth/`` (``200`` or ``401``) uses the new one. Detected once and
-        cached. Routes not mapped to the new API yet go through the old ones, which Trapper still serves.
+        ``trapper_version="v2"`` (or ``"ninja"``) forces the new one and ``"v1"`` the old one. With ``"auto"``, a v2
+        server must serve ``GET api/v2/probe/auth/`` (``200`` or ``401``); one that does not is the 2.0.0a2 image
+        (DRF), an intermediate version that was never released: it raises ``UnsupportedVersionError`` (``"drf"``
+        reads it anyway, for the development tools). Detected once and cached.
         """
-        if self.trapper_version == "ninja":
+        if self.trapper_version in ("ninja", "v2"):
             return "ninja"
-        if self.trapper_version != "auto" or self.server_version != "v2":
+        if self.trapper_version in ("v1", "drf"):
+            return "legacy"
+        if self.server_version != "v2":
             return "legacy"
         if self._detected_flavor is None:
             r = self._send_request(NINJA_PROBE_ENDPOINT, "GET", None, None)
-            self._detected_flavor = "ninja" if r.status_code in (200, 401) else "legacy"
+            if r.status_code not in (200, 401):
+                raise err.UnsupportedVersionError(
+                    "This server runs the intermediate 2.0.0a2 version of Trapper 2 (the old routes with Django REST "
+                    "Framework), which was never released and is not supported: the SDK works with Trapper v1 and "
+                    "with v2, the new API (/api/v2/). Pass trapper_version='drf' to read it anyway (it will be removed)."
+                )
+            self._detected_flavor = "ninja"
         return self._detected_flavor
+
+    def _known_ninja(self) -> bool:
+        """Whether the server is known to run the new API, without asking it (the answers have been read already)."""
+        return self.trapper_version in ("ninja", "v2") or self._detected_flavor == "ninja"
 
     def _read_release(self) -> str | None:
         """Fetch ``api/cs/version/``; return the release string, or ``None`` if unusable.
@@ -148,15 +181,17 @@ class APIClientBase:
         (SPA fallback) or any other answer returns ``None`` so the caller can fall back.
         Network errors still propagate: an unreachable server is not a version question.
         """
-        r = self._send_request(VERSION_ENDPOINT, "GET", None, None)
         release = None
-        if r.status_code == 200:
-            try:
-                data = r.json()
-            except ValueError:
-                data = None
-            if isinstance(data, dict) and isinstance(data.get("version"), str):
-                release = data["version"]
+        for endpoint in (VERSION_ENDPOINT, NINJA_VERSION_ENDPOINT):
+            r = self._send_request(endpoint, "GET", None, None)
+            if r.status_code == 200:
+                try:
+                    data = r.json()
+                except ValueError:
+                    data = None
+                if isinstance(data, dict) and isinstance(data.get("version"), str):
+                    release = data["version"]
+                    break
         self._release_probed = True
         self._server_release = release
         return release
@@ -164,10 +199,10 @@ class APIClientBase:
     def detect_server_version(self) -> Literal["v1", "v2"]:
         """Tell Trapper v1 from v2.
 
-        1. Reads the public ``GET api/cs/version/`` and takes the major number of the
-           release (``v1.7.4-2-g7540e9ed`` -> v1, ``2.0.0a`` -> v2).
-        2. If that endpoint is missing or unreadable, falls back to ``GET storage/api/upload-auth/``,
-           a route that exists only in v2: ``404`` -> **v1**; ``200`` / ``401`` / ``403`` -> **v2**.
+        1. Reads the public ``GET api/cs/version/`` (``api/v2/cs/version/`` on the new API) and takes the
+           major number of the release (``v1.7.4-2-g7540e9ed`` -> v1, ``2.0.0a`` -> v2).
+        2. If neither is readable, falls back to ``GET storage/api/upload-auth/`` (``api/v2/collections/upload-auth/``
+           on the new API), a route that exists only in v2: ``404`` on both -> **v1**; ``200`` / ``401`` / ``403`` -> **v2**.
 
         Returns:
             ``"v1"`` or ``"v2"``.
@@ -184,7 +219,9 @@ class APIClientBase:
     def _detect_by_upload_auth(self) -> Literal["v1", "v2"]:
         r = self._send_request(UPLOAD_AUTH_ENDPOINT, "GET", None, None)
         if r.status_code == 404:
-            return "v1"
+            # the new API moved the route: a server that serves it there is v2 too
+            r = self._send_request(NINJA_UPLOAD_AUTH_ENDPOINT, "GET", None, None)
+            return "v2" if r.status_code in (200, 401, 403) else "v1"
         if r.status_code in (200, 401, 403):
             return "v2"
         raise err.APIError(
@@ -209,7 +246,7 @@ class APIClientBase:
                 "upload_auth() is only available in Trapper v2, "
                 f"but this server runs Trapper {self.server_version}."
             )
-        r = self.make_request(UPLOAD_AUTH_ENDPOINT, "GET")
+        r = self.make_request(NINJA_UPLOAD_AUTH_ENDPOINT if self.api_flavor == "ninja" else UPLOAD_AUTH_ENDPOINT, "GET")
         return r.json()
 
     def make_request(
@@ -285,7 +322,8 @@ class APIClientBase:
         """
         query = self._merge_query_params(query, kwargs)
         response = self.make_request(endpoint, method="GET", query=query, raise_on_error=raise_on_error)
-        return response.json()
+        data = response.json()
+        return with_pk(data) if self._known_ninja() else data
 
     def find(
             self,
@@ -402,11 +440,23 @@ class APIClientBase:
         pages = pagination.get("pages", 1)
 
         results = {k: (v[:] if isinstance(v, list) else v) for k, v in data.items()}
+        last_rows = len(data.get("results") or [])
 
-        while page < pages:
+        asked = query.get("page_size")
+        while page < pages or _maybe_more(pagination, page, last_rows, asked):
             page += 1
             query["page"] = page
-            next_page = self.get(endpoint, query=query, raise_on_error=raise_on_error)
+            beyond = page > pages
+            try:
+                next_page = self.get(endpoint, query=query, raise_on_error=raise_on_error or beyond)
+            except err.NotFoundError:
+                if beyond:          # v1 answers a page past the last one with 404
+                    break
+                raise
+            rows = next_page.get("results") if isinstance(next_page, dict) else None
+            if beyond and (not rows or int((next_page.get("pagination") or {}).get("page", page)) != page):
+                break
+            last_rows = len(rows or [])
 
             for k, v in next_page.items():
                 if isinstance(v, list) and k in results:
@@ -1156,6 +1206,8 @@ class APIClientBase:
             Dictionary with ``pagination`` and ``results`` keys.
         """
         data = response.json()
+        if self._known_ninja():
+            data = with_pk(data)
 
         if isinstance(data, dict) and "pagination" in data and "results" in data:
             return data
@@ -1275,9 +1327,12 @@ class APIClientBase:
             err.APIError: Generic API error.
             Exception: Specific mapped HTTP exception from ``HTTP_ERRORS_MAP``.
         """
+        problem = err.problem_fields(response)
         try:
             body = response.json()
             message = body.get("_error", {}).get("message", body) if isinstance(body, dict) else body
+            if problem:
+                message = err.problem_text(body)
         except Exception:
             message = self._short_text(response)
 
@@ -1286,10 +1341,8 @@ class APIClientBase:
         if not raise_on_error:
             return response
 
-        if response.status_code in err.HTTP_ERRORS_MAP:
-            raise err.HTTP_ERRORS_MAP[response.status_code](message)
-
-        raise err.APIError(message)
+        error_class = err.HTTP_ERRORS_MAP.get(response.status_code, err.APIError)
+        raise error_class(message, **problem)
 
     @staticmethod
     def _short_text(response: httpx.Response, limit: int = 300) -> str:
@@ -1331,3 +1384,14 @@ class APIClientBase:
         merged = dict(query or {})
         merged.update(extra)
         return merged or None
+
+
+def _maybe_more(pagination: Dict[str, Any], page: int, last_rows: int, asked: Any = None) -> bool:
+    """Whether a full last page may have more rows after it.
+
+    Trapper caches the ``count`` of a list (and the ``pages`` it gives) for up to an hour, by user and query, and does
+    not refresh it when rows are added: the list then has rows past its last "page". A page that came back full is
+    followed by one more request; a short or empty page, or a ``404``, ends the list.
+    """
+    size = asked or pagination.get("page_size")     # the page size asked for, as where() does; else the server's
+    return bool(size) and page >= int(pagination.get("pages", 1)) and last_rows >= int(size)

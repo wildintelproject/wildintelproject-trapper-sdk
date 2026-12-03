@@ -220,15 +220,12 @@ def test_with_project_there_is_no_error(cls):
     "cls, version, name, warns",
     [
         (UserClassificationsComponent, "v1", "sex", True),
-        (UserClassificationsComponent, "v2", "sex", False),
         (UserClassificationsComponent, "v1", "classified", True),
         (UserClassificationsComponent, "v1", "feedback", False),
         (_AI, "v1", "rdate_from", True),
         (_AI, "v1", "user", True),
-        (_AI, "v2", "rdate_from", False),
         (_AI, "v1", "confidence", False),
         (_AI, "v1", "search", False),
-        (_AI, "v2", "nonsense", True),
     ],
 )
 def test_filters_trapper_ignores_warn(cls, version, name, warns):
@@ -238,12 +235,6 @@ def test_filters_trapper_ignores_warn(cls, version, name, warns):
         component.get(**{name: "x"})
     found = [w for w in caught if issubclass(w.category, _err.UnknownFilterWarning)]
     assert bool(found) is warns
-
-
-def test_approved_in_the_v2_ai_table_warns():
-    component = _component(_AI, "v2")
-    with pytest.warns(_err.UnknownFilterWarning, match="answers 500 to 'approved'"):
-        component.export(2, approved=True)
 
 
 def test_approved_in_the_v1_ai_table_does_not_warn():

@@ -95,16 +95,6 @@ class TestGet:
             warnings.simplefilter("error", err.UnknownFilterWarning)
             agg.get_project_results_agg(2, **{name: "1"})
 
-    def test_unknown_filter_warns(self, agg, client):
-        client.get.return_value = paginated_response([])
-        with pytest.warns(err.UnknownFilterWarning):
-            agg.get_project_results_agg(2, nonsense=1)
-
-    def test_classified_warns_on_v2(self, agg, client):
-        client.get.return_value = paginated_response([])
-        with pytest.warns(err.UnknownFilterWarning, match="answers 500"):
-            agg.get_project_results_agg(2, classified=True)
-
     def test_classified_does_not_warn_on_v1(self, agg, client):
         client.server_version = "v1"
         client.get.return_value = paginated_response([])

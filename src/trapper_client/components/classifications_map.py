@@ -5,7 +5,8 @@ Component for the light, unpaginated list of the final classifications (the map 
 from __future__ import annotations
 
 from trapper_client.components._classification_filters import ClassificationFiltersMixin, RequireProjectMixin
-from trapper_client.components.base import TrapperComponent, versioned
+from trapper_client import err
+from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.schemas import ClassificationMap
 
 
@@ -43,3 +44,12 @@ class ClassificationsMapComponent(RequireProjectMixin, ClassificationFiltersMixi
     endpoint = versioned("/media_classification/api/classifications_map", ninja="api/v2/classifications/map/")
     schema = ClassificationMap
     known_filters = ClassificationFiltersMixin._filters_for(frozenset())
+
+    def _ensure_supported(self) -> None:
+        """The new API removed the map: its classifications list is paged and has the same rows and filters."""
+        if is_ninja(self.client):
+            raise err.UnsupportedVersionError(
+                "classifications_map does not exist on the new API of Trapper 2 (classifications/map/ was removed): "
+                "use client.classification_results.where(project=...), which is paged"
+            )
+        super()._ensure_supported()

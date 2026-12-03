@@ -23,6 +23,7 @@ from trapper_client.api_query import APIQuery
 from trapper_client.schemas import PaginatedResult
 
 from trapper_client.schemas import Location, LocationExport
+from tests.base_component_tests import assert_reads_every_row
 # ── componente real ───────────────────────────────────────────────────────────
 
 class LocationsComponent(TrapperComponent[Location]):
@@ -103,7 +104,7 @@ def test_get_all_count_matches_pagination(locations):
     """get_all() devuelve tantos items como indica pagination.count."""
     result = locations.get_all(page_size=50)
 
-    assert len(result.results) == result.pagination.count
+    assert_reads_every_row(len(result.results), result.pagination.count)
 
 
 @pytest.mark.e2e

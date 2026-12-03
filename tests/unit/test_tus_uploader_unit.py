@@ -194,6 +194,11 @@ class TestUploadAuth:
     def test_returns_username_on_v2(self):
         client = self._client("v2")
         assert client.upload_auth() == {"username": "alice"}
+        assert client._send_request.call_args[1]["endpoint"] == "api/v2/collections/upload-auth/"
+
+    def test_the_intermediate_v2_keeps_its_route(self):
+        client = self._client("drf")
+        assert client.upload_auth() == {"username": "alice"}
         assert client._send_request.call_args[1]["endpoint"] == "storage/api/upload-auth/"
 
     def test_refused_on_v1(self):

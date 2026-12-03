@@ -5,16 +5,17 @@ Component for classification observations exports.
 from __future__ import annotations
 
 import csv
+import json
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Union
+from typing import Any, Callable, Dict, List, Union
 
 from tenacity import Retrying
 
 from trapper_client import err
 from trapper_client.api_query import APIQuery
 from trapper_client.components._classification_filters import ClassificationFiltersMixin, RequireProjectMixin
-from trapper_client.components.base import TrapperComponent, versioned
+from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.csv_chunking import DEFAULT_MAX_CHUNK_BYTES, split_csv_by_size
 from trapper_client.retry_utils import retrying_for_chunk_upload
 from trapper_client.schemas import (
@@ -25,6 +26,7 @@ from trapper_client.schemas import (
 )
 from trapper_client._pk import takes_pk
 from trapper_client.schemas import ClassificationProject  # noqa: F401  (pk parameters)
+from trapper_client.schemas.base import Pagination
 
 
 class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, TrapperComponent[Classification]):
@@ -94,6 +96,18 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
         """Build the export endpoint for a given project pk."""
         return self.export_endpoint.format(project_pk=project_pk)
 
+    #: On the new API the observations of a project are a CSV file, read in one request.
+    _NINJA_RESULTS = "api/v2/classifications/export/observations/"
+
+    def _ninja_results(self, project_pk: int, q: Dict[str, Any], validate: bool) -> list:
+        """The observation rows of a project on the new API, as ``ClassificationRecordExport`` models."""
+        q = {k: v for k, v in q.items() if k not in ("page", "page_size")}
+        if "camtrapdp" in q:  # the flag of v1 and v2 is the ``format`` of the new API
+            q["format"] = "camtrapdp" if str(q.pop("camtrapdp")).lower() == "true" else "trapper"
+        q = {"file_type": "csv", **q, "project": project_pk}
+        rows = self._csv_rows(self._NINJA_RESULTS, q)
+        return [self._to_model(row, validate=validate, schema=self.export_schema) for row in rows]
+
     @takes_pk(project_pk=ClassificationProject)
     def get_project_results(
             self,
@@ -117,6 +131,13 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
         Returns:
             Paginated result containing ``ClassificationResultRecord`` items.
         """
+        if is_ninja(self.client):
+            items = self._ninja_results(project_pk, self._merge_query(query, kwargs), validate)
+            pages = max(1, -(-len(items) // page_size))
+            return PaginatedResult.model_construct(
+                pagination=Pagination(page=page, pages=pages, page_size=page_size, count=len(items)),
+                results=items[(page - 1) * page_size : page * page_size],
+            )
         return self.get(
             query=query,
             page=page,
@@ -148,6 +169,8 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
         Returns:
             Lazy ``APIQuery[ClassificationResultRecord]`` iterator.
         """
+        if is_ninja(self.client):
+            return iter(self._ninja_results(project_pk, self._merge_query(query, kwargs), validate))
         return self.where(
             query=query,
             page_size=page_size,
@@ -178,6 +201,22 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
         Returns:
             ``Path`` when ``file`` is provided, otherwise ``list[BaseModel]``.
         """
+        if is_ninja(self.client):
+            raw = kwargs.pop("raw", False)
+            if raw:  # the CSV exactly as Trapper sends it: the file ``import_classifications()`` reads in its own format
+                q = self._merge_query(query, kwargs)
+                if file is None:
+                    raise ValueError("raw=True saves Trapper's CSV as it comes: give a file")
+                if "camtrapdp" in q:
+                    q["format"] = "camtrapdp" if str(q.pop("camtrapdp")).lower() == "true" else "trapper"
+                q = {"file_type": "csv", **q, "project": project_pk}
+                return self.client.export_all(self._NINJA_RESULTS, query=q, file=file)
+            items = self._ninja_results(project_pk, self._merge_query(query, kwargs), validate)
+            if file is None:
+                return items
+            output_path = self.client._select_file(file)
+            self.client._write_csv([item.model_dump(mode="json") for item in items], output_path)
+            return output_path
         return self.export(
             query=query,
             file=file,
@@ -205,6 +244,7 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
             retry_min_wait: float = 1.0,
             retry_max_wait: float = 10.0,
             raise_on_error: bool = True,
+            overwrite: bool = False,
     ) -> Union[
         ClassificationImportResponse, Dict[str, Any],
         List[Union[ClassificationImportResponse, Dict[str, Any]]],
@@ -221,17 +261,24 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
             project_id: Classification project primary key.
             file: Path to the observations CSV file to upload.
             approve: Mark imported classifications as approved.
-            import_bboxes: Import bounding boxes present in the ``bboxes`` column.
+            import_bboxes: Import bounding boxes present in the ``bboxes`` column, a JSON list. Its
+                shape depends on the version: **v1** takes a list of boxes per row
+                (``[[x, y, w, h], ...]``); **v2** one box per row (``[x, y, w, h]``), so an observation
+                with two boxes takes two rows. v2 stores the v1 shape without complaint and then
+                every export of the project fails, so the SDK checks it first (``check_table``).
             import_expert_classifications: Import rows with classificationMethod = human.
             import_ai_classifications: Import rows with classificationMethod = machine.
                 Requires ``ai_provider_id``.
+            overwrite: **New API only.** Replace the results the file has new versions of (the same person's, or the same AI
+                model's, result on a media); off by default. Any other version raises ``UnsupportedVersionError``.
             overwrite_attrs: Overwrite existing classification attributes when
                 approving imported AI classifications. **Trapper v1 only**: v2 removed
                 the option, so ``True`` raises ``UnsupportedVersionError`` there.
             ai_provider_id: AI provider primary key. Required when
                 ``import_ai_classifications=True``.
-            check_table: Check the table locally first (required columns, ``sex`` values) and
-                raise ``ValueError`` instead of sending a table Trapper would reject with a bare 500.
+            check_table: Check the table locally first (required columns, ``sex`` values and, with
+                ``import_bboxes``, the ``bboxes`` column) and raise ``ValueError`` instead of sending a
+                table Trapper would reject with a bare 500 or store in a shape it cannot export.
             validate: Whether to validate the response with Pydantic.
             split: Instead of uploading ``file`` in one request, split it into
                 several smaller, self-contained CSV chunks (each repeating the
@@ -297,11 +344,21 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
         if import_ai_classifications and ai_provider_id is None:
             raise ValueError("ai_provider_id is required when import_ai_classifications=True")
         if check_table:
-            self._check_table(Path(file))
+            # Read lazily: the version is only probed when the table has a box to check.
+            flat = (lambda: self.client.server_version != "v1") if import_bboxes else None
+            self._check_table(Path(file), flat_bboxes=flat)
+            if is_ninja(self.client):
+                self._check_species(Path(file), project_id)
         if overwrite_attrs:
             # Trapper v2's import view no longer reads it, so it would be dropped silently.
             self._require_version("v1", feature="classification_results.import_classifications(overwrite_attrs=True)")
 
+        if overwrite:
+            if not is_ninja(self.client):
+                raise err.UnsupportedVersionError(
+                    "import_classifications(overwrite=True) is only available on the new API of Trapper 2: "
+                    "use overwrite_attrs=True on Trapper v1"
+                )
         data: Dict[str, Any] = {
             "project_id": project_id,
             "approve": approve,
@@ -310,6 +367,8 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
         }
         if overwrite_attrs:
             data["overwrite_attrs"] = True
+        if overwrite:
+            data["overwrite"] = True
         if import_ai_classifications:
             # Sent only when True: the server reads this flag from the raw
             # request body *before* running it through form validation, as a
@@ -317,6 +376,11 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
             # multipart would still be truthy there.
             data["import_ai_classifications"] = True
             data["ai_provider_id"] = ai_provider_id
+
+        if is_ninja(self.client):  # the form of the new API names them ``project`` and ``ai_provider``
+            data["project"] = data.pop("project_id")
+            if "ai_provider_id" in data:
+                data["ai_provider"] = data.pop("ai_provider_id")
 
         retrying = retrying_for_chunk_upload(retry_attempts, retry_min_wait, retry_max_wait)
 
@@ -342,29 +406,79 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
     #: Columns Trapper's importer cannot do without.
     REQUIRED_COLUMNS = ("_id", "classificationMethod")
 
-    @classmethod
-    def _check_table(cls, file_path: Path) -> None:
-        """Catch locally what Trapper would answer with a bare HTTP 500.
+    @staticmethod
+    def _bbox_problem(value: str, flat: bool) -> str | None:
+        """Why one ``bboxes`` cell is not what this Trapper version stores, or ``None`` if it is."""
+        def is_box(b) -> bool:
+            return (isinstance(b, list) and len(b) == 4
+                    and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in b))
+        try:
+            boxes = json.loads(value)
+        except json.JSONDecodeError:
+            return "not JSON (Trapper would drop it without a word)"
+        if flat and not is_box(boxes):
+            return "must be one box [x, y, w, h] (Trapper v2 keeps one box per row; put each box in its own row)"
+        if not flat and not (isinstance(boxes, list) and all(is_box(b) for b in boxes)):
+            return "must be a list of boxes [[x, y, w, h], ...]"
+        return None
 
-        Checks the required columns and the ``sex`` enum. Raises ``ValueError``
-        listing every problem found (first 10 rows for the enum).
+    @classmethod
+    def _check_table(cls, file_path: Path, flat_bboxes: bool | Callable[[], bool] | None = None) -> None:
+        """Catch locally what Trapper would answer with a bare HTTP 500, or store and then fail to export.
+
+        Checks the required columns, the ``sex`` enum and, when ``flat_bboxes`` is given, the ``bboxes``
+        column: one flat box per row on Trapper v2 (``flat_bboxes=True``; a list of boxes there is stored
+        as it is and then breaks every export of the project), a list of boxes on v1. Raises
+        ``ValueError`` listing every problem found (first 10 rows of each kind). ``flat_bboxes`` may be
+        a callable, called only once a row has a box.
         """
         with file_path.open(newline="", encoding="utf-8-sig") as fh:
             reader = csv.DictReader(fh)
             header = reader.fieldnames or []
             problems = [f"missing column '{c}'" for c in cls.REQUIRED_COLUMNS if c not in header]
-            if "sex" in header:
-                bad = [
-                    f"row {n}: sex={row['sex']!r}"
-                    for n, row in enumerate(reader, start=2)
-                    if (row.get("sex") or "").strip() and row["sex"].strip() not in cls.VALID_SEX
-                ]
-                if bad:
-                    problems.append(f"sex must be one of {cls.VALID_SEX} ({'; '.join(bad[:10])})")
+            bad_sex, bad_boxes = [], []
+            for n, row in enumerate(reader, start=2):
+                sex = (row.get("sex") or "").strip()
+                if sex and sex not in cls.VALID_SEX:
+                    bad_sex.append(f"row {n}: sex={row['sex']!r}")
+                boxes = (row.get("bboxes") or "").strip()
+                if flat_bboxes is not None and boxes:
+                    if callable(flat_bboxes):
+                        flat_bboxes = flat_bboxes()
+                    why = cls._bbox_problem(boxes, flat_bboxes)
+                    if why:
+                        bad_boxes.append(f"row {n}: bboxes={boxes!r} {why}")
+            if bad_sex:
+                problems.append(f"sex must be one of {cls.VALID_SEX} ({'; '.join(bad_sex[:10])})")
+            if bad_boxes:
+                problems.append(f"{len(bad_boxes)} wrong bboxes ({'; '.join(bad_boxes[:10])})")
         if problems:
             raise ValueError(
                 f"{file_path.name} would be rejected by Trapper: " + "; ".join(problems)
                 + ". Pass check_table=False to skip this check."
+            )
+
+    def _check_species(self, file_path: Path, project_id: int) -> None:
+        """The species of the table against those of the project's classificator (the new API checks them against the species
+        table only, so one the project does not use is imported: #85). An empty classificator offers every species."""
+        try:
+            project = self.client.classification_projects.find(project_id)
+            allowed = {s.latin_name for s in self.client.classificators.find(int(project.classificator)).species}
+        except Exception:  # the project or its classificator cannot be read: leave the check to the server
+            return
+        if not allowed:
+            return
+        allowed.add("Homo sapiens")
+        bad = []
+        with file_path.open(newline="", encoding="utf-8-sig") as fh:
+            for n, row in enumerate(csv.DictReader(fh), start=2):
+                name = (row.get("scientificName") or "").strip()
+                if name and name not in allowed:
+                    bad.append(f"row {n}: {name!r}")
+        if bad:
+            raise ValueError(
+                f"{file_path.name} has species that the classificator of project {project_id} does not offer "
+                f"({'; '.join(bad[:10])}); it offers: {', '.join(sorted(allowed))}. Pass check_table=False to skip this check."
             )
 
     def _import_classifications_once(
@@ -402,7 +516,10 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
             if raise_on_error:
                 detail = self._import_error_detail(response)
                 error_cls = err.HTTP_ERRORS_MAP.get(response.status_code, err.APIError)
-                raise error_cls(f"Classification import failed (status {response.status_code}): {detail}")
+                raise error_cls(
+                    f"Classification import failed (status {response.status_code}): {detail}",
+                    **err.problem_fields(response),
+                )
             try:
                 return response.json()
             except ValueError:
@@ -451,9 +568,16 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
                 )
             return f"non-JSON response (likely an unhandled server error):{hint} {response.text[:1000]}"
 
+        if err.is_problem(payload):
+            return err.problem_text(payload)
+
         block = payload.get("data", {}) if isinstance(payload, dict) else {}
         message = block.get("message") or "Classification import failed"
         errors = block.get("errors")
+        if isinstance(errors, dict) and "project" in errors and "valid choice" in str(errors["project"]):
+            # Trapper offers only the projects the account administers: an expert or a collaborator gets this.
+            message += (" (Trapper accepts the import only from an admin of the classification project: an expert or "
+                        "a collaborator of it, or a project that does not exist, gets this answer)")
         return f"{message}: {errors}" if errors else message
 
 

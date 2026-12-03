@@ -103,7 +103,7 @@ class TestStatus:
 
 class TestWarning:
 
-    @pytest.mark.parametrize("version", ["v1", "v2"])
+    @pytest.mark.parametrize("version", ["v1"])
     def test_what_the_server_applies_does_not_warn(self, version):
         comp, _ = make(version)
         assert caught(
@@ -112,16 +112,12 @@ class TestWarning:
             is_complete_cs_collection=True, managers=[1], members=[1],
         ) == []
 
-    @pytest.mark.parametrize("version", ["v1", "v2"])
+    @pytest.mark.parametrize("version", ["v1"])
     @pytest.mark.parametrize("name", ["ordering", "in_bbox", "foo", "description", "date_created"])
     def test_what_it_ignores_warns(self, version, name):
         comp, _ = make(version)
         found = caught(comp.get, **{name: "x"})
         assert len(found) == 1 and repr(name) in str(found[0].message)
-
-    def test_locations_map_is_applied_by_v1_only(self):
-        assert caught(make("v1")[0].get, locations_map=1) == []
-        assert len(caught(make("v2")[0].get, locations_map=1)) == 1
 
     def test_common_filters_do_not_learn_the_version(self):
         client = MagicMock()

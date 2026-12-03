@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.base_component_tests import ComponentE2ETestBase
+from tests.base_component_tests import ComponentE2ETestBase, assert_reads_every_row
 from trapper_client.api_query import APIQuery
 from trapper_client.components.collections import CollectionsComponent
 from trapper_client.schemas import Collection, PaginatedResult, Resource
@@ -100,7 +100,7 @@ class TestCollectionOndemandE2E:
     def test_get_all_ondemand_count_matches_pagination(self, component):
         """get_all_ondemand() devuelve tantos items como indica pagination.count."""
         result = component.get_all_ondemand(page_size=50)
-        assert len(result.results) == result.pagination.count
+        assert_reads_every_row(len(result.results), result.pagination.count)
 
     @pytest.mark.e2e
     def test_find_ondemand_returns_collection(self, component):
@@ -165,7 +165,7 @@ class TestCollectionMapE2E:
     def test_get_all_map_count_matches_pagination(self, component):
         """get_all_map() devuelve tantos items como indica pagination.count."""
         result = component.get_all_map(page_size=50)
-        assert len(result.results) == result.pagination.count
+        assert_reads_every_row(len(result.results), result.pagination.count)
 
     @pytest.mark.e2e
     def test_find_map_returns_collection(self, component):
@@ -227,7 +227,7 @@ class TestCollectionAppendE2E:
     def test_get_all_append_count_matches_pagination(self, component):
         """get_all_append() devuelve tantos items como indica pagination.count."""
         result = component.get_all_append(page_size=50)
-        assert len(result.results) == result.pagination.count
+        assert_reads_every_row(len(result.results), result.pagination.count)
 
     @pytest.mark.e2e
     def test_find_append_returns_collection(self, component):
@@ -273,9 +273,11 @@ class TestCollectionFiltersE2E:
         status = everything[0].status
         expected = sum(1 for c in everything if c.status == status)
         assert expected >= 1
-        assert self.count(component, status=status) == expected
-        assert self.count(component, status=status.lower()) == expected
-        assert self.count(component, status=CollectionStatus.parse(status)) == expected
+        # Rows, not ``pagination.count``: Trapper caches the count per query for an hour (it misses new collections).
+        rows = lambda value: len(component.get_all(page_size=50, status=value).results)  # noqa: E731
+        assert rows(status) == expected
+        assert rows(status.lower()) == expected
+        assert rows(CollectionStatus.parse(status)) == expected
 
     @pytest.mark.e2e
     def test_an_unknown_status_is_refused_not_an_empty_result(self, component):

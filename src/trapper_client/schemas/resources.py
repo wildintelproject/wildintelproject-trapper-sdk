@@ -1,23 +1,39 @@
 """Schemas for resource-related Trapper endpoints."""
 from datetime import datetime
+from typing import Any
 
 from pydantic import Field, field_validator
 
-from .base import TrapperSchema, read_datetime
+from .base import TrapperSchema, read_datetime, renamed_keys
 
 
 class Resource(TrapperSchema):
     """Schema for ``/storage/api/resources`` items."""
 
+    ninja_names = renamed_keys({'uploaded_at': 'date_uploaded', 'mime_type': 'mime', 'original_url': 'url_original', 'is_blurred': 'humans_blurred', 'is_within_deployment': 'date_recorded_correct', 'species_names': 'species', 'tag_names': 'tags'})
+
     pk: int
     name: str | None = None  # the /location/<pk> sub-endpoint omits it
-    owner: str | None = None
+    owner: int | str | None = None
+    owner_name: str | None = None  # new API only: ``owner`` is the pk there
     owner_profile: str | None = None
     resource_type: str | None = None
+    resource_type_label: str | None = None  # new API only
+    deployment: int | str | None = None  # the pk of the deployment on the new API; its text id on the location route of v1
+    deployment_id: str | None = None  # new API only: its readable id
+    collections: list[int] = Field(default_factory=list)  # new API only: the pks of its collections
+    managers: list[int] = Field(default_factory=list)  # new API only
+    status: str | None = None  # new API only; ``status_label`` is the same text
+    status_label: str | None = None
+    description: str | None = None
+    date_uploaded: datetime | str | None = None  # new API only
+    file_size: int | None = None  # new API only
+    file_checksum_hash: str | None = None  # new API only
+    humans_blurred: bool | None = None  # new API only
     date_recorded: datetime | str | None = None
 
-    observation_type: list[str] = Field(default_factory=list)
-    species: list[str] = Field(default_factory=list)
+    observation_type: list[str | int] = Field(default_factory=list)  # the new API gives the codes
+    species: list[Any] = Field(default_factory=list)  # names on v1 and v2, ``Species`` objects on the new API
     tags: list[str] = Field(default_factory=list)
 
     url: str | None = None

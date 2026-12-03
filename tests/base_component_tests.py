@@ -27,7 +27,9 @@ Usage — e2e tests:
 """
 from __future__ import annotations
 
+import csv
 import os
+import warnings
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -35,11 +37,22 @@ from unittest.mock import MagicMock
 import pytest
 from pydantic import BaseModel
 
+from trapper_client import err
 from trapper_client.api_query import APIQuery
 from trapper_client.schemas import PaginatedResult
 
 
 # ── helpers compartidos ───────────────────────────────────────────────────────
+
+
+def assert_reads_every_row(rows: int, count: int) -> None:
+    """Every row of the list was read: at least the ``pagination.count`` the server gives.
+
+    Trapper caches that count for up to an hour, per user and query, and does not refresh it when rows are added (a
+    write test, or a seed, an hour before): it may then be lower than the rows there are, never higher (no test deletes
+    rows). The SDK keeps reading while the last page is full, so it gets them all.
+    """
+    assert rows >= count, f"read {rows} rows, fewer than the {count} the server counts"
 
 
 def assert_page_size_respected(result, size: int) -> None:
@@ -504,9 +517,18 @@ class ComponentE2ETestBase:
     @pytest.mark.e2e
     def test_get_all_count_matches_pagination(self, component):
         """get_all() devuelve tantos items como indica pagination.count."""
-        result = component.get_all(page_size=50)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            result = component.get_all(page_size=50)
 
-        assert len(result.results) == result.pagination.count
+        if any(issubclass(w.category, err.UnstableOrderWarning) for w in caught):
+            # A list without a stable order and longer than a page: the SDK drops the repeated rows and
+            # says so; the ones a page skipped cannot be read (issues #108, #132, #136), and the count may be
+            # stale (#78), so neither bound holds: no row twice is what the SDK can promise.
+            pks = [r.pk for r in result.results]
+            assert pks and len(pks) == len(set(pks))
+        else:
+            assert_reads_every_row(len(result.results), result.pagination.count)
 
     @pytest.mark.e2e
     def test_get_all_returns_schema_instances(self, component):
@@ -629,8 +651,10 @@ class ComponentE2ETestBase:
 
     @pytest.mark.e2e
     def test_export_csv_row_count_matches_get_all(self, component, tmp_path):
-        """El CSV exportado tiene tantas filas como indica get_all."""
-        expected = component.get_all(page_size=50).pagination.count
+        """El CSV exportado tiene tantas filas como lee get_all (no el ``count``: puede estar en caché, #78)."""
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            expected = len(component.get_all(page_size=50).results)
 
         if expected == 0:
             pytest.skip("No results available on this server")
@@ -638,5 +662,12 @@ class ComponentE2ETestBase:
         out = tmp_path / "export.csv"
         component.export(file=out)
 
-        lines = out.read_text(encoding="utf-8").strip().splitlines()
-        assert len(lines) - 1 == expected  # descontar cabecera
+        with out.open(encoding="utf-8", newline="") as fh:
+            records = list(csv.DictReader(fh))      # un campo puede tener saltos de línea
+        if any(issubclass(w.category, err.UnstableOrderWarning) for w in caught):
+            # Two reads of a list without a stable order skip different rows (#71): no row twice, about as many.
+            key = next(k for k in ("pk", "_id", "id") if records and k in records[0])
+            keys = [r[key] for r in records]
+            assert len(keys) == len(set(keys)) and abs(len(records) - expected) <= max(1, expected // 100)
+        else:
+            assert len(records) == expected

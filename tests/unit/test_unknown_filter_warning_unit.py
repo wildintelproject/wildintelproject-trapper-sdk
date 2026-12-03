@@ -28,7 +28,7 @@ def caught(func, *args, **kwargs):
 
 class TestWarning:
 
-    @pytest.mark.parametrize("version", ["v1", "v2"])
+    @pytest.mark.parametrize("version", ["v1"])
     @pytest.mark.parametrize("method", ["get", "get_all", "where", "all", "export"])
     def test_every_way_of_listing_warns(self, version, method):
         comp, _ = make(version)
@@ -70,7 +70,7 @@ class TestWarning:
 
 class TestNoWarning:
 
-    @pytest.mark.parametrize("version", ["v1", "v2"])
+    @pytest.mark.parametrize("version", ["v1"])
     def test_filters_the_server_applies(self, version):
         comp, _ = make(version)
         assert caught(
@@ -95,19 +95,6 @@ class TestByVersion:
     def test_in_bbox_is_applied_by_v2_only(self):
         assert caught(make("v2")[0].get, in_bbox="0,0,1,1") == []
         assert len(caught(make("v1")[0].get, in_bbox="0,0,1,1")) == 1
-
-    def test_radius_and_ordering_are_ignored_by_both(self):
-        for version in ("v1", "v2"):
-            found = caught(make(version)[0].get, radius="0,0,1", ordering="name")
-            assert len(found) == 1 and "'ordering', 'radius'" in str(found[0].message)
-
-    @pytest.mark.parametrize("name", ["locations_map", "country", "state", "county", "city"])
-    def test_v1_only_filters(self, name):
-        assert caught(make("v1")[0].get, **{name: "x"}) == []
-        assert len(caught(make("v2")[0].get, **{name: "x"})) == 1
-
-
-class TestInArea:
 
     def test_in_area_warns_about_a_wrong_filter_not_about_the_area(self):
         comp, _ = make("v1")

@@ -15,7 +15,7 @@ import os
 
 import pytest
 
-from tests.base_component_tests import ComponentE2ETestBase, assert_page_size_respected
+from tests.base_component_tests import ComponentE2ETestBase, assert_page_size_respected, assert_reads_every_row
 from trapper_client.api_query import APIQuery
 from trapper_client.components.resources import ResourcesComponent
 from trapper_client.schemas import PaginatedResult, Resource
@@ -163,7 +163,7 @@ class TestResourcesByCollectionE2E:
             pytest.skip("Set WILDINTEL_COLLECTION_PK to run this test")
 
         result = component.get_all_by_collection(int(pk), page_size=50)
-        assert len(result.results) == result.pagination.count
+        assert_reads_every_row(len(result.results), result.pagination.count)
 
     @pytest.mark.e2e
     def test_get_all_by_collection_no_duplicate_pks(self, component):
@@ -316,7 +316,7 @@ class TestResourcesByLocationE2E:
             pytest.skip("Set WILDINTEL_LOCATION_PK to run this test")
 
         result = component.get_all_by_location(int(pk), page_size=50)
-        assert len(result.results) == result.pagination.count
+        assert_reads_every_row(len(result.results), result.pagination.count)
 
     @pytest.mark.e2e
     def test_get_all_by_location_no_duplicate_pks(self, component):

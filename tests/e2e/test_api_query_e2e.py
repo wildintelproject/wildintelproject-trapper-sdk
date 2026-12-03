@@ -12,6 +12,7 @@ import pytest
 from pydantic import BaseModel
 
 from trapper_client.api_query import APIQuery
+from tests.base_component_tests import assert_reads_every_row
 
 
 # ── schema de prueba ──────────────────────────────────────────────────────────
@@ -95,7 +96,7 @@ def test_api_query_iterates_all_pages(real_api_base):
     first_page = real_api_base.get("/geomap/api/locations", page_size=10)
     expected_count = first_page["pagination"]["count"]
 
-    assert len(items) == expected_count
+    assert_reads_every_row(len(items), expected_count)
 
 
 @pytest.mark.e2e

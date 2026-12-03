@@ -11,8 +11,7 @@ from typing import Any, Dict, Iterable, Iterator
 
 from tenacity import Retrying
 
-from trapper_client import err
-from trapper_client.components.base import TrapperComponent, versioned
+from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.geo import distance_m, in_bbox
 from trapper_client.csv_chunking import DEFAULT_MAX_CHUNK_BYTES, split_csv_by_size
 from trapper_client.retry_utils import retrying_for_chunk_upload
@@ -83,12 +82,12 @@ class LocationsComponent(TrapperComponent[Location]):
         "research_projects_member",
         "in_bbox",  # v2 only: v1's list ignores it
     })
+    # v1 has the map and the address fields, and no in_bbox on the list; the new API (v2) is not checked here
     known_filters = {
-        "v2": _V2_FILTERS,
-        # v1 adds the map and the address fields (v2 has neither), and has no in_bbox on the list
         "v1": (_V2_FILTERS - {"in_bbox"}) | {"locations_map", "country", "state", "county", "city"},
     }
-    export_endpoint = "/geomap/api/locations/export/"
+    export_endpoint = versioned("/geomap/api/locations/export/", ninja="api/v2/locations/export/")
+    export_is_file_on_ninja = True
     schema = Location
     export_schema = LocationExport
 
@@ -102,10 +101,11 @@ class LocationsComponent(TrapperComponent[Location]):
         """Iterate over the locations inside an area, filtering on the client.
 
         Trapper's location list has no usable spatial filter: Trapper v1 **ignores** ``in_bbox`` and
-        ``radius`` silently and returns every location, and v2 applies ``in_bbox`` but ignores ``radius``.
+        ``radius`` silently and returns every location, and v2 applies ``in_bbox`` but ignores ``radius``; the
+        new API (ninja) applies both (``radius`` is ``longitude,latitude,metres``).
         So this fetches the locations that match ``filters`` and keeps those whose coordinates fall in the
-        area (see :attr:`Location.longitude`). On v2 a box that does not cross the antimeridian is also
-        sent to the server as ``in_bbox``, so that fewer pages are read; on v1 it reads every page: on a big
+        area (see :attr:`Location.longitude`). On v2 and the new API a box that does not cross the antimeridian is also
+        sent to the server as ``in_bbox`` (and, on the new API, a circle as ``radius``), so that fewer pages are read; on v1 it reads every page: on a big
         server, narrow it down with ``filters`` such as ``research_project``. A location whose coordinates
         cannot be read is left out.
 
@@ -161,6 +161,10 @@ class LocationsComponent(TrapperComponent[Location]):
             and self.client.server_version == "v2"
         ):
             filters["in_bbox"] = ",".join(repr(float(v)) for v in bbox)
+        if center is not None and "radius" not in filters and is_ninja(self.client):
+            # The new API filters by circle too, on the spheroid: ask for 1 % more, so that the client's own
+            # distance (on a sphere) is the one that decides at the edge.
+            filters["radius"] = f"{float(center[0])!r},{float(center[1])!r},{float(radius) * 1.01!r}"
         return iter(self.where(filter_fn=inside, **filters))
 
     import_endpoint = "geomap/location/import/"

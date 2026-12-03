@@ -7,7 +7,7 @@ Each member is an ``int`` (the number Trapper stores) and carries the label Trap
     >>> SamplingDesign.TARGETED.label
     'targeted'
 
-Anywhere the SDK takes one of these (for example a ``ResearchProjectCreate``), it accepts the member,
+Anywhere the SDK takes one of these (for example a ``ClassificationProjectCreate``), it accepts the member,
 its number or its label, so
 ``sampling_design=SamplingDesign.TARGETED``, ``sampling_design=5`` and ``sampling_design="targeted"``
 mean the same.

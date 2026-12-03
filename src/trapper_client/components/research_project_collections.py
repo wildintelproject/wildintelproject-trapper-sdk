@@ -12,6 +12,7 @@ from trapper_client.schemas import Collection, ResearchProject, ResearchProjectC
 
 
 _RP_COLLECTION_FILTERS = frozenset({"owner", "owners", "status", "search", "pk"})
+_RP_COLLECTION_FILTERS_NINJA = frozenset({"is_mine", "owners", "status", "search", "id"})
 
 
 class ResearchProjectsCollectionsComponent(TrapperComponent[ResearchProjectCollection]):
@@ -43,9 +44,12 @@ class ResearchProjectsCollectionsComponent(TrapperComponent[ResearchProjectColle
     """
 
     endpoint = versioned("research/api/project/{project_pk}/collections",
-                         ninja="api/v2/research/projects/{project_pk}/collections/")
+                         ninja="api/v2/research-projects/{project_pk}/collections/")
     schema = ResearchProjectCollection
-    known_filters = {"v1": _RP_COLLECTION_FILTERS, "v2": _RP_COLLECTION_FILTERS}
+    known_filters = {
+        "v1": _RP_COLLECTION_FILTERS,
+        "ninja": _RP_COLLECTION_FILTERS_NINJA,
+    }
 
     @takes_pk(project_pk=ResearchProject)
     def where_project(

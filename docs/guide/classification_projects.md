@@ -122,11 +122,11 @@ print(project.pk, project.name, project.status)        # 12 Doñana 2026 Ongoing
 
 `create()` takes a `ClassificationProjectCreate`, a Pydantic model. Building it validates the data before
 anything is sent: a name, and the research project and the classificator, each given as the object the
-SDK returns (`ResearchProject`, `Classificator`) or as its primary key, so the creations chain:
+SDK returns (`ResearchProject`, `Classificator`) or as its primary key:
 
 ```python
-rp = client.research_projects.create(ResearchProjectCreate(name="Doñana mammals", acronym="DONMAM"))
-clf = client.classificators.create(ClassificatorCreate(name="Iberian mammals"))
+rp = client.research_projects.find(acronym="DONMAM")   # research projects are created in Trapper, not by the SDK
+clf = client.classificators.find(1)   # classificators are created in Trapper, not by the SDK
 project = client.classification_projects.create(
     ClassificationProjectCreate(name="Doñana 2026", research_project=rp, classificator=clf)
 )
@@ -146,7 +146,7 @@ It returns the created project, or `None` if it cannot be read back (or the form
 
 ### Members
 
-As with [research projects](research_projects.md#members), the creator becomes the administrator and
+The creator becomes the administrator and
 `members` adds the other users, each with a role:
 
 ```python

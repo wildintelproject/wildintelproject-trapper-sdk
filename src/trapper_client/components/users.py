@@ -24,4 +24,4 @@ class UsersComponent(TrapperComponent[User]):
 
     endpoint = versioned("accounts/api/users", ninja="api/v2/users/")
     schema = User
-    known_filters = {"v1": frozenset(), "v2": frozenset()}
+    known_filters = {"v1": frozenset()}

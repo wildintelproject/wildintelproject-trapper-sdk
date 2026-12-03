@@ -44,8 +44,15 @@ class TestDetection:
         client = _client(_server(ninja=True))
         assert client.server_version == "v2" and client.api_flavor == "ninja"
 
-    def test_auto_on_the_old_v2(self):
+    def test_auto_refuses_the_intermediate_v2(self):
+        # the 2.0.0a2 image (DRF) was never released: it is not supported
         client = _client(_server(ninja=False, release="2.0.0a"))
+        assert client.server_version == "v2"
+        with pytest.raises(err.UnsupportedVersionError, match="never released"):
+            client.api_flavor
+
+    def test_drf_reads_the_intermediate_v2_when_asked(self):
+        client = _client(_server(ninja=False, release="2.0.0a"), trapper_version="drf")
         assert client.server_version == "v2" and client.api_flavor == "legacy"
 
     def test_v1_does_not_probe(self):
@@ -59,10 +66,11 @@ class TestDetection:
         client = _client(_server(ninja=False, calls=calls), trapper_version="ninja")
         assert client.server_version == "v2" and client.api_flavor == "ninja" and calls == []
 
-    def test_v2_forces_the_old_api(self):
+    def test_v2_is_the_new_api_and_drf_the_old_one(self):
         calls: list = []
-        client = _client(_server(ninja=True, calls=calls), trapper_version="v2")
-        assert client.api_flavor == "legacy" and calls == []
+        assert _client(_server(ninja=True, calls=calls), trapper_version="v2").api_flavor == "ninja"
+        assert _client(_server(ninja=True, calls=calls), trapper_version="drf").api_flavor == "legacy"
+        assert calls == []
 
 
 class _Things(TrapperComponent):
@@ -102,14 +110,14 @@ class TestVersionedRoutes:
 class TestOrderAndParameters:
 
     @pytest.mark.parametrize("call", ["get", "get_all"])
-    def test_sort_by_pk_on_the_new_api(self, call):
+    def test_sort_by_id_on_the_new_api(self, call):
         client = _mock("ninja")
         getattr(_Things(client), call)()
         method = client.get if call == "get" else client.get_all
-        assert method.call_args[1]["query"]["sort_by"] == "pk"
+        assert method.call_args[1]["query"]["sort_by"] == "id"
 
-    def test_where_sorts_by_pk(self):
-        assert _Things(_mock("ninja")).where().query["sort_by"] == "pk"
+    def test_where_sorts_by_id(self):
+        assert _Things(_mock("ninja")).where().query["sort_by"] == "id"
 
     def test_the_callers_order_is_kept(self):
         client = _mock("ninja")
@@ -148,4 +156,22 @@ def test_lists_without_a_stable_order_read_pages_of_500_on_the_old_api_only(name
     assert cls(_mock("legacy")).where(page_size=10)._page_size == 500
     assert cls(_mock("legacy")).where().unique_by == "pk"
     ninja = cls(_mock("ninja")).where(page_size=10)
-    assert ninja._page_size == 10 and ninja.unique_by is None and ninja.query["sort_by"] == "pk"
+    assert ninja._page_size == 10 and ninja.unique_by is None and ninja.query["sort_by"] == "id"
+
+
+def test_a_v1_upload_without_the_extra_says_how_to_install_it(monkeypatch):
+    import builtins
+
+    real_import = builtins.__import__
+
+    def no_aiofiles(name, *args, **kwargs):
+        if name == "aiofiles":
+            raise ModuleNotFoundError("No module named 'aiofiles'", name="aiofiles")
+        return real_import(name, *args, **kwargs)
+
+    import sys
+    monkeypatch.delitem(sys.modules, "trapper_client.components.http_uploader", raising=False)
+    monkeypatch.setattr(builtins, "__import__", no_aiofiles)
+    client = TrapperClient(base_url="http://x", access_token="t", trapper_version="v1")
+    with pytest.raises(ImportError, match=r"'upload' extra \(aiofiles is missing\)"):
+        client.get_uploader()

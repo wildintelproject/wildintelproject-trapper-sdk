@@ -25,8 +25,6 @@ from .collections import Collection
 from .research_projects import (
     ResearchProject,
     ResearchProjectCollection,
-    ResearchProjectCreate,
-    ResearchProjectMember,
     ResearchProjectRole,
 )
 from .classifications import (
@@ -69,7 +67,7 @@ from .classifications_map import (
     ResourceClassificationMap,
     ClassificationMap,
 )
-from .classificators import ClassificatorCreate, Classificator
+from .classificators import Classificator
 from .species import Species
 from .maps import Map
 from .sequences import Sequence
@@ -103,8 +101,6 @@ __all__ = [
     # research projects
     "ResearchProject",
     "ResearchProjectCollection",
-    "ResearchProjectCreate",
-    "ResearchProjectMember",
     "ResearchProjectRole",
     # classifications
     "BBox",
@@ -143,7 +139,6 @@ __all__ = [
     "ClassificationMap",
     "ResourceClassificationMap",
     # classificators
-    "ClassificatorCreate",
     "Classificator",
     # species
     "Species",

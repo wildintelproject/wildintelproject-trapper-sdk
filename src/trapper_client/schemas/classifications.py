@@ -3,11 +3,11 @@ import json
 from datetime import datetime
 from typing import Annotated, Any, Dict, List, Optional, Union
 
-from pydantic import BaseModel, ConfigDict, Discriminator, Field, HttpUrl, Tag, field_validator
+from pydantic import BaseModel, ConfigDict, Discriminator, Field, HttpUrl, Tag, field_validator, model_validator
 
 from trapper_client.enums import ClassificationProjectRoleType
 
-from .base import TrapperSchema, choice, read_datetime
+from .base import TrapperSchema, choice, read_datetime, renamed_keys
 from .classificators import Classificator
 from .research_projects import ResearchProject
 from .resources import Resource
@@ -43,6 +43,8 @@ class BBox(BaseModel):
 class ClassificationResource(BaseModel):
     """Embedded resource inside a classification record."""
 
+    ninja_names = renamed_keys({"mime_type": "mime"})
+
     pk: int
     name: str
     resource_type: str
@@ -61,12 +63,34 @@ class DynamicAttrValue(BaseModel):
 
 
 class DynamicAttr(BaseModel):
-    """Dynamic observation attributes attached to a classification record."""
+    """Dynamic observation attributes attached to a classification record.
+
+    The new API gives each attribute as its value (``"animal"``, ``1``, the species as an object) instead of
+    ``{"value": <text>}``: they are read into the same form (the species by its latin name), and what the
+    old API does not have (``sex``, ``age``, ``bbox``, ``confidence``, ...) stays available as an extra.
+    """
+
+    model_config = ConfigDict(extra="allow")
 
     observation_type: Optional[DynamicAttrValue] = None
     species: Optional[DynamicAttrValue] = None
     count: Optional[DynamicAttrValue] = None
 
+    @model_validator(mode="before")
+    @classmethod
+    def _wrap_plain_values(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        data = dict(data)
+        for name in ("observation_type", "species", "count"):
+            value = data.get(name)
+            if value is None or (isinstance(value, dict) and "value" in value):
+                continue
+            if isinstance(value, dict) and "latin_name" in value:
+                data["species_ref"] = value
+                value = value.get("latin_name")
+            data[name] = {"value": str(value)}
+        return data
 
 class ClassificationResourceClassificationData(BaseModel):
     """Nested ``classification_data`` block inside a classification-resource row."""
@@ -79,6 +103,8 @@ class ClassificationResourceClassificationData(BaseModel):
 
 class ClassifiedResource(TrapperSchema):
     """Schema for ``/media_classification/api/collection/{collection_pk}/resources/`` items."""
+
+    ninja_names = renamed_keys({"mime_type": "mime"})
 
     pk: int
     name: str
@@ -108,6 +134,8 @@ class ClassificationImportResponse(TrapperSchema):
 class Classification(TrapperSchema):
     """Schema for ``/media_classification/api/classifications`` items."""
 
+    ninja_names = renamed_keys({'is_approved': 'approved', 'has_bboxes': 'bboxes', 'is_classified': 'classified', 'is_classified_ai': 'classified_ai'})
+
     pk: int
 
     resource: Resource
@@ -128,7 +156,10 @@ class Classification(TrapperSchema):
     classified: bool
     classified_ai: bool
 
-    classification_project: str
+    classification_project: str | None = None  # a name on v1 and v2; the new API gives ``project`` and ``project_name``
+    project: int | None = None  # new API only
+    project_name: str | None = None
+    project_collection: int | None = None
 
     detail_data: str | None = None
     delete_data: str | None = None
@@ -143,7 +174,13 @@ class ClassificationResultRecordCamtrapDP(TrapperSchema):
 
     model_config = ConfigDict(populate_by_name=True, str_strip_whitespace=True)
 
-    observationID: int
+    observationID: int | str  # a row of an unclassified media is "final-<pk>" on the new API
+
+    @field_validator("observationID", mode="before")
+    @classmethod
+    def _observation_id_as_int(cls, v):
+        return _observation_id(v)
+
     deploymentID: str
     mediaID: int
     eventID: str
@@ -210,7 +247,13 @@ class ClassificationResultRecordTrapper(TrapperSchema):
     model_config = ConfigDict(populate_by_name=True, str_strip_whitespace=True)
 
     id: int = Field(alias="_id")
-    observationID: int
+    observationID: int | str  # a row of an unclassified media is "final-<pk>" on the new API
+
+    @field_validator("observationID", mode="before")
+    @classmethod
+    def _observation_id_as_int(cls, v):
+        return _observation_id(v)
+
     deploymentID: str
     mediaID: int
     eventID: str
@@ -319,6 +362,13 @@ ClassificationRecordExport = Annotated[
 ]
 
 
+def _observation_id(value: Any) -> Any:
+    """An observation id is an integer, or ``"final-<pk>"`` for a media that has no classification (new API)."""
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value)
+    return value
+
+
 def _empty_to_none(value: Any) -> Any:
     """An empty CSV cell is ``None``."""
     return None if isinstance(value, str) and not value.strip() else value
@@ -390,26 +440,56 @@ class ResultsDataPackageResponse(TrapperSchema):
 
 
 class TrapperClassificationProjectRole(BaseModel):
-    """Role entry inside a classification project."""
+    """Role entry inside a classification project.
 
-    user: str
+    On Trapper v1 and v2 ``user`` is the display name and ``roles`` the role names. The new API (ninja) gives one role per
+    user: ``id`` (of the role), ``user`` (the pk), ``user_name``, ``is_superuser``, ``role`` (the stored value),
+    ``role_label`` and ``is_error_proof`` (the user's classifications are approved at once); the SDK also fills ``roles`` and
+    ``roles_labels`` from ``role`` and ``role_label``, so both read the same.
+    """
+
+    id: int | None = None  # new API only: the pk of the role assignment
+    user: int | str
+    user_name: str | None = None  # new API only
     profile: str | None = None  # null in Trapper v2
-    roles: List[str]
+    is_superuser: bool | None = None  # new API only
+    role: int | None = None  # new API only
+    role_label: str | None = None  # new API only
+    is_error_proof: bool | None = None  # new API only
+    roles: List[int | str] = Field(default_factory=list)
+    roles_labels: List[str] = Field(default_factory=list)  # new API only
+
+    @model_validator(mode="before")
+    @classmethod
+    def _one_role(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "roles" not in data and data.get("role") is not None:
+            data = {**data, "roles": [data["role"]], "roles_labels": [data["role_label"]] if data.get("role_label") else []}
+        return data
 
 
 class ClassificationProject(TrapperSchema):
-    """Schema for ``/api/cs/projects/`` items."""
+    """Schema for ``/api/cs/projects/`` items.
+
+    The new API (ninja) gives every relation as its primary key with the readable value next to it:
+    ``owner`` and ``owner_name``, ``classificator`` and ``classificator_name``, ``research_project``
+    and ``research_project_acronym`` (v1 and v2: the research project's name), and ``status`` as its
+    stored code with ``status_label`` (v1 and v2: the label).
+    """
 
     pk: int
     name: str
-    owner: str
+    owner: int | str
+    owner_name: str | None = None  # new API only
     owner_profile: str | None = None  # null in Trapper v2
     classificator: int
-    research_project: str
-    status: str
+    classificator_name: str | None = None  # new API only
+    research_project: int | str
+    research_project_acronym: str | None = None  # new API only
+    status: int | str
+    status_label: str | None = None  # new API only
     is_active: bool
     project_roles: List[TrapperClassificationProjectRole]
-    classificator_removed: bool
+    classificator_removed: bool | None = None  # v1 and v2 only
     update_data: str | None = None
     detail_data: str | None = None
     delete_data: str | None = None
@@ -492,18 +572,34 @@ class ClassificationProjectCreate(BaseModel):
 
 
 class ClassificationProjectCollection(TrapperSchema):
-    """Schema for collection entries inside a classification project."""
+    """Schema for collection entries inside a classification project.
+
+    ``collection_pk`` is the primary key of the storage collection. The new API (ninja) calls it
+    ``collection``; it is copied to ``collection_pk`` so that both versions read the same.
+    """
+
+    ninja_names = renamed_keys({'classifications_count': 'total_count'})
 
     pk: int
     collection_pk: int
+    collection: int | None = None  # new API only
     name: str
     status: str
+    status_label: str | None = None  # new API only
     is_active: bool
     detail_data: str | None = None
     classify_data: str | None = None
     approved_count: int = 0
     classified_count: int = 0
+    classified_ai_count: int | None = None  # new API only
     total_count: int = 0
+
+    @model_validator(mode="before")
+    @classmethod
+    def _collection_pk(cls, data):
+        if isinstance(data, dict) and data.get("collection_pk") is None and data.get("collection") is not None:
+            data = {**data, "collection_pk": data["collection"]}
+        return data
 
 
 __getattr__ = deprecated_getattr(__name__)

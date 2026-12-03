@@ -10,10 +10,11 @@ from typing import Any, Dict, Callable, Literal
 import httpx
 
 from trapper_client.api_query import APIQuery
-from trapper_client.components.base import TrapperComponent, versioned
+from trapper_client import err
+from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.components.resources import DownloadReport, ResourcesComponent, safe_filename
 from trapper_client.enums import CollectionStatus
-from trapper_client.schemas import Collection, PaginatedResult, Resource
+from trapper_client.schemas import Collection, PaginatedResult
 from trapper_client._pk import takes_pk
 from trapper_client.schemas import Collection  # noqa: F401  (pk parameters)
 
@@ -89,7 +90,6 @@ class CollectionsComponent(TrapperComponent[Collection]):
     })
     known_filters = {
         "v1": _COMMON_FILTERS | {"locations_map"},
-        "v2": _COMMON_FILTERS,       # v2 ignores locations_map: it has no maps
     }
 
     #: Filters Trapper reads from repeated parameters, and from one comma-separated string.
@@ -111,6 +111,26 @@ class CollectionsComponent(TrapperComponent[Collection]):
     _ondemand_endpoint = "storage/api/collections_ondemand"
     _map_endpoint = "storage/api/collections_map"
     _append_endpoint = "storage/api/collections_append"
+
+    def _reject_removed_route(self, overwrite_endpoint: Any) -> None:
+        """The new API has only the list: ``collections/map/``, ``collections/append/`` and the on-demand one are gone."""
+        if overwrite_endpoint in (self._ondemand_endpoint, self._map_endpoint, self._append_endpoint) and is_ninja(self.client):
+            raise err.UnsupportedVersionError(
+                f"{overwrite_endpoint} does not exist on the new API of Trapper 2, which has only the list of "
+                "collections: use where(), with owner=True for the ones the user owns or manages"
+            )
+
+    def get(self, *args: Any, **kwargs: Any):
+        self._reject_removed_route(kwargs.get("overwrite_endpoint"))
+        return super().get(*args, **kwargs)
+
+    def get_all(self, *args: Any, **kwargs: Any):
+        self._reject_removed_route(kwargs.get("overwrite_endpoint"))
+        return super().get_all(*args, **kwargs)
+
+    def where(self, *args: Any, **kwargs: Any):
+        self._reject_removed_route(kwargs.get("overwrite_endpoint"))
+        return super().where(*args, **kwargs)
 
     # ── ondemand sub-endpoint ─────────────────────────────────────────────────
 
@@ -570,10 +590,14 @@ class CollectionsComponent(TrapperComponent[Collection]):
     ) -> httpx.Response:
         """Start the processing of a collection that was uploaded to the account's FTP folder.
 
-        ``POST /storage/api/collection/process/``. Trapper checks the YAML definition and starts a task that
+        ``POST /storage/api/collection/process/`` (``POST /api/v2/collections/process/`` on the new API). Trapper checks the YAML definition and starts a task that
         reads the ZIP and creates the collection and its resources; the answer is ``{"data": {"message": ...,
         "errors": ..., "task_id": ...}}``. The task runs in the background (``task_id`` identifies it; only a server
         with Celery off runs it in the request), so a ``200`` means it was started, not that the collection exists.
+
+        Warning:
+            Put **one collection per package**: Trapper links every collection of a package to the classification
+            project of the last one (``project_id`` of the others is checked but not used; v1 and v2).
 
         Args:
             payload: The JSON body. ``yaml_file`` and ``zip_file`` are required: the names of two files that are
@@ -601,7 +625,8 @@ class CollectionsComponent(TrapperComponent[Collection]):
             print(response.json()["data"]["task_id"])
         """
 
-        endpoint = f"/storage/api/collection/process/"
+        # the new API moved the route (the body is the same); the answers are RFC 9457 problems there
+        endpoint = "api/v2/collections/process/" if is_ninja(self.client) else "/storage/api/collection/process/"
 
         return self.client.post(
             endpoint=endpoint,

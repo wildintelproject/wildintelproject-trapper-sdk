@@ -9,7 +9,7 @@ import re
 import time
 import warnings
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Dict, Generic, Iterable, TypeVar, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, Generic, Iterable, TypeVar
 
 from pydantic import BaseModel
 
@@ -85,6 +85,10 @@ class TrapperComponent(Generic[TModel]):
     schema: type[TModel]
     export_schema: type[BaseModel] | None = None
     export_endpoint: str | None = None
+    #: The new API serves ``export_endpoint`` as a file (``?file_type=csv``), not as a paginated list.
+    export_is_file_on_ninja: bool = False
+    #: Query the SDK adds to that export (the caller's own wins).
+    export_ninja_query: Dict[str, Any] = {}
     #: Trapper major versions the resource exists in. Narrow it (e.g. ``("v1",)``) for
     #: resources a version dropped; every read method then fails fast with
     #: :class:`~trapper_client.err.UnsupportedVersionError` instead of a bare 404.
@@ -283,22 +287,79 @@ class TrapperComponent(Generic[TModel]):
 
     #: The ``sort_by`` the SDK sends on the new API when none is given: a unique key, so that the pages of a list do
     #: not repeat or skip rows (the default order of several lists, by recording time, is not unique).
-    ninja_sort_by: str | None = "pk"
+    ninja_sort_by: str | None = "id"
+
+    #: What the new API calls the filters that Trapper v1 and v2 (and this SDK) call otherwise. The caller can use
+    #: either name; the old one is sent as the new one. ``True`` as the third item means "the opposite value".
+    _NINJA_RENAMES: Dict[str, tuple] = {
+        "pk": ("id", False),
+        "owner": ("is_mine", False),
+        "classified": ("is_classified", False),
+        "classified_ai": ("is_classified_ai", False),
+        "ftype": ("resource_type", False),
+        "approved": ("is_approved", False),
+        "bboxes": ("has_bboxes", False),
+        "feedback": ("is_feedback", False),
+        "ignore_DST": ("ignore_dst", False),
+        "humans_blurred": ("is_blurred", False),
+        "deployment__isnull": ("has_deployment", True),
+        "timestamp_error": ("is_within_deployment", True),
+        "correct_setup": ("is_setup_correct", False),
+        "correct_tstamp": ("is_timestamp_correct", False),
+        "keyword": ("keyword_names", False),
+        "start_date_gte": ("sdate_from", False),
+        "end_date_lte": ("edate_to", False),
+        "all_dep": ("all_deployments", False),
+        "filter_dep": ("filter_deployments", False),
+        "count_var": ("events_count_var", False),
+        "date_start_cs_collection_upload": ("cs_upload_started_at", False),
+        "date_complete_cs_collection_upload": ("cs_upload_completed_at", False),
+    }
+    #: Of those, the ones whose old name the new API still has on some routes (so they are not renamed there).
+    _NINJA_KEEP_ON: Dict[str, tuple] = {}
+
+    def _ninja_names(self, query: Dict[str, Any]) -> Dict[str, Any]:
+        """Send the filters of the SDK with the names of the new API (``owner`` as ``is_mine``, ``pk`` as ``id``, ...)."""
+        if not is_ninja(self.client):
+            return query
+        out: Dict[str, Any] = {}
+        for key, value in query.items():
+            new, invert = self._NINJA_RENAMES.get(key, (key, False))
+            if new != key and new in query:
+                continue  # given both ways: the new name wins
+            if invert and isinstance(value, bool):
+                value = not value
+            elif invert and str(value).lower() in ("true", "false"):
+                value = "false" if str(value).lower() == "true" else "true"
+            if key == "sort_by" and str(value).lstrip("-") == "pk":
+                value = str(value).replace("pk", "id")
+            out[new] = value
+        return out
 
     #: The list has no unique order on the old routes, so its pages repeat some rows and skip others (issue #108,
     #: #132). ``where()``/``all()``/``get_all()`` then ask for pages of 500, the most Trapper sends (a list that fits
-    #: is one request and complete); a longer one drops the repeated rows and emits an ``UnstableOrderWarning``. Not
-    #: on the new API, ordered by ``sort_by=pk``, nor on a call with ``overwrite_endpoint``.
+    #: is one request and complete); a longer one drops the repeated rows and emits an ``UnstableOrderWarning``. Also
+    #: on the sub-routes in ``unstable_sub_routes``, which share the list's order; not on the new API, ordered by
+    #: ``sort_by=pk``, nor on any other endpoint given with ``overwrite_endpoint``.
     unstable_order: bool = False
+
+    #: Sub-routes of the list (relative to ``endpoint``, e.g. ``"collection/"``) that list the same rows in the same
+    #: unstable order, so they get the same treatment.
+    unstable_sub_routes: tuple[str, ...] = ()
 
     #: The most rows Trapper sends in one page (it caps ``page_size`` at 500).
     LIST_PAGE_SIZE = 500
 
     def _unstable(self, overwrite_endpoint: str | None) -> bool:
-        return self.unstable_order and not overwrite_endpoint and not is_ninja(self.client)
+        if not self.unstable_order or is_ninja(self.client):
+            return False
+        if not overwrite_endpoint:
+            return True
+        base = self.endpoint.strip("/") + "/"
+        return any(overwrite_endpoint.strip("/").startswith(base + sub) for sub in self.unstable_sub_routes)
 
     def _ninja_order(self, query: Dict[str, Any]) -> Dict[str, Any]:
-        """``sort_by=pk`` on the new API, unless the caller ordered the list."""
+        """``sort_by=id`` on the new API, unless the caller ordered the list."""
         if self.ninja_sort_by and "sort_by" not in query and is_ninja(self.client):
             query = {**query, "sort_by": self.ninja_sort_by}
         return query
@@ -345,6 +406,23 @@ class TrapperComponent(Generic[TModel]):
             if self._is_empty_result(exc):
                 return self._empty_page(q.get("page_size", 50))
             raise
+
+    def _csv_rows(self, endpoint: str, q: Dict[str, Any]) -> list[Dict[str, Any]]:
+        """The rows of a CSV the server sends in one piece (the exports of the new API), a blank cell as ``None``."""
+        import csv
+        import io
+
+        try:
+            response = self.client.make_request(endpoint, method="GET", query=q)
+        except Exception as exc:
+            if self._is_empty_result(exc):
+                return []
+            raise
+        text = self.client._extract_csv_text(response)
+        return [
+            {key: (value if value != "" else None) for key, value in row.items()}
+            for row in csv.DictReader(io.StringIO(text))
+        ]
 
     def _get_all_or_empty(self, endpoint: str, q: Dict[str, Any]) -> Dict[str, Any]:
         """``client.get_all``, with an endpoint's way of saying "no rows" as an empty result."""
@@ -414,9 +492,11 @@ class TrapperComponent(Generic[TModel]):
             k for k in query if k not in known and k not in paging and k not in broken_filters
         )
         if unknown:
+            what = "answers 400 to" if ninja else "ignores"
             warnings.warn(
-                f"{self.endpoint}: Trapper {self.client.server_version} ignores "
-                f"{', '.join(repr(k) for k in unknown)} and returns every item; "
+                f"{self.endpoint}: Trapper {'new API' if ninja else self.client.server_version} {what} "
+                f"{', '.join(repr(k) for k in unknown)}"
+                + ("; " if ninja else " and returns every item; ")
                 + (f"the filters it applies are {', '.join(sorted(known))}{self.unknown_filter_hint}" if known
                    else "it applies no filter"),
                 err.UnknownFilterWarning,
@@ -436,6 +516,7 @@ class TrapperComponent(Generic[TModel]):
         q = dict(query or {})
         q.update(kwargs)
         q = self._normalize_query(q)
+        q = self._ninja_names(q)
         self._warn_unknown_filters(q)
         return q
 
@@ -537,7 +618,7 @@ class TrapperComponent(Generic[TModel]):
         self._ensure_supported()
         q = dict(query or {})
         q.update(kwargs)
-        q = self._normalize_query(q)
+        q = self._ninja_names(self._normalize_query(q))
         self._warn_unknown_filters(q)
         q = self._ninja_order(q)
         endpoint = overwrite_endpoint or self.endpoint
@@ -606,14 +687,23 @@ class TrapperComponent(Generic[TModel]):
             A single ``PaginatedResult[TModel]`` containing merged results.
         """
         self._ensure_supported()
-        q = self._ninja_order(self._merge_query(query, kwargs))
+        q = self._merge_query(query, kwargs)
+        data = self._read_every_page(q, page_size, overwrite_endpoint)
+        return self._to_paginated(data, validate=validate, schema=overwrite_schema or self.schema)
+
+    def _read_every_page(self, q: Dict[str, Any], page_size: int, overwrite_endpoint: str | None) -> Dict[str, Any]:
+        """Every row of the list, as Trapper sends them: ``get_all()`` and ``export()`` of the list read it this way.
+
+        On the new API the list is ordered by ``sort_by=pk``; on a list without a stable order the pages are of 500
+        and the repeated rows are dropped (``unstable_order``).
+        """
+        q = self._ninja_order(q)
         unstable = self._unstable(overwrite_endpoint)
         if unstable:
             page_size = max(int(q.get("page_size") or page_size), self.LIST_PAGE_SIZE)
             q["page_size"] = page_size
         q.setdefault("page_size", page_size)
         endpoint = overwrite_endpoint or self.endpoint
-        schema =  overwrite_schema or self.schema
         data = self._get_all_or_empty(endpoint, q)
         if unstable and int((data.get("pagination") or {}).get("pages", 1)) > 1:
             warn_unstable_order(endpoint, data["pagination"])
@@ -625,7 +715,7 @@ class TrapperComponent(Generic[TModel]):
                     seen.add(key)
                     rows.append(row)
             data = {**data, "results": rows}
-        return self._to_paginated(data, validate=validate, schema=schema)
+        return data
 
     def export(
             self,
@@ -669,6 +759,10 @@ class TrapperComponent(Generic[TModel]):
             raise ValueError("raw=True saves Trapper's CSV as it comes: give a file")
         q = self._merge_query(query, kwargs)
         endpoint = overwrite_endpoint or self.export_endpoint or self.endpoint
+        as_file = bool(self.export_is_file_on_ninja and is_ninja(self.client) and not overwrite_endpoint)
+        if as_file:
+            # without file_type the new API answers a gzip
+            q = {"file_type": "csv", **self.export_ninja_query, **q}
 
         if raw:
             try:
@@ -682,7 +776,14 @@ class TrapperComponent(Generic[TModel]):
         target_schema = overwrite_schema or self.export_schema or self.schema
 
 
-        raw_data = self._get_all_or_empty(endpoint, q)
+        if as_file:
+            raw_data = {"results": self._csv_rows(endpoint, q)}
+        elif endpoint == self.endpoint and not overwrite_endpoint:
+            # The list itself, read like get_all(): pages of 500, not the server's default of 10 (3623 requests for
+            # the 36228 species of v2), and no repeated rows on a list without a stable order.
+            raw_data = self._read_every_page(q, self.LIST_PAGE_SIZE, None)
+        else:
+            raw_data = self._get_all_or_empty(endpoint, q)
         rows_raw = raw_data.get("results", [])
         items = [self._to_model(row, validate=validate, schema=target_schema) for row in rows_raw]
 

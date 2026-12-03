@@ -44,7 +44,7 @@ CASES = [
 
 @pytest.mark.parametrize("cls, call", CASES)
 @pytest.mark.parametrize("name", ["user", "feedback", "confidence", "ai_provider", "bogus"])
-@pytest.mark.parametrize("version", ["v1", "v2"])
+@pytest.mark.parametrize("version", ["v1"])
 def test_a_filter_trapper_ignores_is_warned_about(cls, call, name, version):
     """``user``, ``feedback``, ``confidence`` and ``ai_provider`` belong to the user and AI lists."""
     comp, _ = make(cls, version)
@@ -55,7 +55,7 @@ def test_a_filter_trapper_ignores_is_warned_about(cls, call, name, version):
 
 
 @pytest.mark.parametrize("cls, call", CASES)
-@pytest.mark.parametrize("version", ["v1", "v2"])
+@pytest.mark.parametrize("version", ["v1"])
 def test_the_filters_it_applies_are_not_warned_about(cls, call, version):
     comp, _ = make(cls, version)
     assert not caught(call, comp, project=7, deployment=1, collection=2, species=3, observation_type="animal", sex="male",
@@ -75,13 +75,6 @@ def test_approved_stays_approved_on_v2():
     assert not caught(LIST, comp, approved=True)
     assert sent(client)["approved"] is True
     assert "status" not in sent(client)
-
-
-def test_status_is_only_a_filter_on_v1():
-    comp, _ = make(ClassificationsComponent, "v1")
-    assert not caught(LIST, comp, status=True)
-    comp, _ = make(ClassificationsComponent, "v2")
-    assert len(caught(LIST, comp, status=True)) == 1
 
 
 def test_approved_works_the_same_for_the_results_and_the_media_table():

@@ -18,13 +18,6 @@ USER_CLASSIFICATION_FILTERS = {
         "owner", "user", "feedback", "locations_map", "rdate_from", "rdate_to", "rtime_from", "rtime_to",
         "classification", "has_bboxes", "is_feedback", "is_setup",
     },
-    "v2": _LIST_COMMON | {
-        "owner", "user", "feedback", "locations_map", "rdate_from", "rdate_to", "rtime_from", "rtime_to",
-        "has_bboxes", "is_setup", "sex", "age", "classified", "classified_ai", "observation_level",
-        "avg_confidence_min", "avg_confidence_max", "classification_type", "date_recorded", "final_classification",
-        "has_animals", "has_humans", "has_unknown", "has_vehicles", "is_approved", "is_blank", "is_gold_standard",
-        "model", "resource", "sequence", "tracked_species_notifications_sent_at",
-    },
 }
 
 
@@ -67,5 +60,7 @@ class UserClassificationsComponent(RequireProjectMixin, TrapperComponent[UserCla
 
     endpoint = versioned("/media_classification/api/user-classifications", ninja="api/v2/user-classifications/")
     schema = UserClassification
+    #: Not ordered on the old routes (v1 and v2): pages repeat and skip rows (issue #136).
+    unstable_order = True
     known_filters = USER_CLASSIFICATION_FILTERS
     unknown_filter_hint = "; or the name of an attribute of the project's classificator (v2)"

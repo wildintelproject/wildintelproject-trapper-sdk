@@ -10,7 +10,7 @@ They change the server, so they are opt-in on top of the usual e2e switches:
     WILDINTEL_RPROJECT_PK                           — research project that receives the data
     WILDINTEL_CLASSIFICATION_PROJECT_PK             — only for the classification import
     WILDINTEL_CLASSIFICATOR_PK                      — only for creating a classification project
-    WILDINTEL_MEMBER_USER_PK                        — only for creating a project with a member
+    WILDINTEL_MEMBER_USER_PK                        — only for creating a classification project with a member
 
 Every location and deployment they create has a unique ID (``e2e-<random>``), so the tests can be
 repeated; they do not delete what they create (the SDK has no delete for these resources).
@@ -28,10 +28,6 @@ import pytest
 from trapper_client import (
     ClassificationProjectCreate,
     ClassificationProjectMember,
-    ClassificatorCreate,
-    ResearchProjectCreate,
-    ResearchProjectMember,
-    SamplingDesign,
     TrapperClient,
     err,
 )
@@ -339,7 +335,8 @@ class TestClassificationImportE2E:
 
     @staticmethod
     def _existing_row(client: TrapperClient, project: int) -> dict:
-        page = client.classification_results.get_project_results(project, page_size=1)
+        # Trapper's own format: the one with ``_id``, the final classification the import writes into.
+        page = client.classification_results.get_project_results(project, page_size=1, camtrapdp=False)
         if not page.results:
             pytest.skip("the classification project has no classifications to import into")
         return page.results[0]
@@ -348,9 +345,8 @@ class TestClassificationImportE2E:
     def test_import_is_accepted(self, writer, project, tmp_path):
         """Re-importing a project's own classification, unapproved, is accepted by both versions."""
         row = self._existing_row(writer, project)
-        classification_id = getattr(row, "observationID", None) or getattr(row, "classification_id", None)
-        if classification_id is None:
-            pytest.skip("cannot tell the classification id from this result schema")
+        # ``_id`` is the final classification; ``observationID`` is only the number of the row in the table.
+        classification_id = row.id
 
         table = tmp_path / "observations.csv"
         table.write_text(
@@ -374,51 +370,6 @@ class TestClassificationImportE2E:
 
         with pytest.raises(ValueError, match="sex"):
             writer.classification_results.import_classifications(project_id=project, file=table)
-
-
-# ── research project creation (Trapper v1) ────────────────────────────────────
-
-class TestResearchProjectCreateE2E:
-
-    @pytest.mark.e2e
-    def test_create_then_reject_a_duplicate(self, session_writer):
-        if session_writer.server_version == "v2":
-            with pytest.raises(err.UnsupportedVersionError):
-                session_writer.research_projects.create(ResearchProjectCreate(name="e2e", acronym="e2e"))
-            return
-
-        tag = uuid.uuid4().hex[:6]
-        name, acronym = f"e2e project {tag}", f"e2e{tag}"           # acronym: 9 of 10 characters
-        project = session_writer.research_projects.create(ResearchProjectCreate(
-            name=name, acronym=acronym, sampling_design=SamplingDesign.TARGETED, bait_use="scent",
-            keywords=["e2e sdk", "tests, quoted"], abstract="Created by the SDK e2e tests",
-        ))
-        # A staff account gets the project back; any other one gets None until an admin approves it.
-        if project is not None:
-            assert (project.name, project.acronym) == (name, acronym)
-            assert sorted(project.keywords) == ["e2e sdk", "tests, quoted"]
-
-        with pytest.raises(err.APIError, match="name: .*already exists"):
-            session_writer.research_projects.create(ResearchProjectCreate(name=name, acronym=f"x{tag}"))
-        with pytest.raises(err.APIError, match="acronym: .*already exists"):
-            session_writer.research_projects.create(ResearchProjectCreate(name=f"other {tag}", acronym=acronym))
-
-    @pytest.mark.e2e
-    def test_create_with_a_member_and_read_the_roles_back(self, session_writer):
-        member = _env("WILDINTEL_MEMBER_USER_PK")
-        if not member:
-            pytest.skip("Set WILDINTEL_MEMBER_USER_PK (a user other than the account that logs in)")
-        if session_writer.server_version == "v2":
-            pytest.skip("Trapper v1 only")
-        tag = uuid.uuid4().hex[:6]
-        project = session_writer.research_projects.create(ResearchProjectCreate(
-            name=f"e2e team {tag}", acronym=f"e2t{tag}",
-            members=[ResearchProjectMember(user=int(member), role="expert")],
-        ))
-        if project is None:
-            pytest.skip("the account is not staff: the project awaits approval and cannot be read back")
-        roles = {role.username: role.roles for role in project.project_roles}
-        assert ["Expert"] in roles.values() and ["Admin"] in roles.values()
 
 
 # ── classification project creation (Trapper v1) ──────────────────────────────
@@ -483,27 +434,3 @@ class TestClassificationProjectCreateE2E:
             session_writer.classification_projects.create(
                 ClassificationProjectCreate(name="e2e", research_project=99999999, classificator=1)
             )
-
-
-# ── classificator creation (Trapper v1) ───────────────────────────────────────
-
-class TestClassificatorCreateE2E:
-
-    @pytest.mark.e2e
-    def test_create_then_reject_a_duplicate(self, session_writer):
-        if session_writer.server_version == "v2":
-            with pytest.raises(err.UnsupportedVersionError):
-                session_writer.classificators.create(ClassificatorCreate(name="e2e"))
-            return
-
-        name = f"e2e classificator {uuid.uuid4().hex[:6]}"
-        created = session_writer.classificators.create(
-            ClassificatorCreate(name=name, template="tab", sex=True, age=True)
-        )
-        assert created is not None and created.name == name
-        assert session_writer.classificators.find(created.pk).name == name
-        # the optional attributes that were ticked are part of the form the classifier will see
-        assert "sex" in created.dynamic_attrs_order and "age" in created.dynamic_attrs_order
-
-        with pytest.raises(err.APIError, match="name: .*already exists"):
-            session_writer.classificators.create(ClassificatorCreate(name=name))
