@@ -2846,139 +2846,112 @@ The branch `refactor-api-ninja` rewrites it with **Django Ninja**, modelled on F
 - **Tokens survive**: `accounts.ApiToken` replaces DRF's token table, and a migration copies the keys as they were
   (`Authorization: Token <key>` keeps working). Also accepted: the web session (with CSRF on writes), `X-Session-Token`
   (allauth headless), OAuth2 bearer and HTTP Basic (the last two only on the routes integrations use).
-- **Removed operations**: `collections/map/`, `resources/location/<pk>/`; the team invitations are accepted and
-  declined with `POST` instead of `GET`.
+- **Removed operations**: `collections/map/`, `collections/append/`, `classifications/map/`, `resources/location/<pk>/` and the routes of results, media and package under `classifications/` (they are exports now, or `classification-projects/<id>/packages/`); the team invitations are accepted and declined with `POST` instead of `GET`.
 - **AI**: the push callbacks of the AI workers are gone; Trapper now submits *AI pipeline runs* to an "AI Manager" and
   polls them (there is no API for pipelines or runs).
 
-**What it covers.** Everything the old data API had, read-only: locations and deployments (with `export/` and the
-deployments `geojson/`), resources (by collection), collections (`append/`, the package `upload-auth/` and `process/`),
-research projects and classification projects with their collections, classificators, final, user and AI
-classifications (`map/`, `import/`), the tables (`results/`, `results/agg/`, `media/`, `package/`), species, sequences
-and users; plus the citizen-science app (`cs/`, `cs-deployments/`, `cs-classifications/`), accounts, teams and
-`probe/auth/`. **Outside citizen science, teams and accounts the only writes are** `POST collections/process/`,
-`POST classifications/import/` and `POST classification-projects/<pk>/open-notebook/`.
+**What it covers.** Everything the old data API had, read-only: locations and deployments (with `export/` and the deployments `geojson/`), resources, collections, research projects and classification projects with their collections, classificators, final, user and AI classifications, the tables as exports (`classifications/export/observations/`, `.../media/`, `.../trap-rates/`, and the user and AI ones), the data package (`classification-projects/<id>/packages/`), species, sequences and users; plus the citizen-science app (`cs/`, `cs-classifications/`), accounts, teams and `probe/auth/`. **Outside citizen science, teams and accounts the only writes are** `POST collections/process/`, `POST classifications/import/` and `POST classification-projects/<id>/open-notebook/`.
 
-New for clients: `sort_by`/`reverse` on every list, `all_filtered=true` (only the matching pks), `page_size` up to 500
-(more is cut to 500 without a word), `400` keyed by parameter for a malformed value, `GET /api/v2/probe/auth/` to test
-a token. The species' text in classifications is now `"Oryctolagus cuniculus (European Rabbit) [species]"`.
+New for clients: `sort_by`/`reverse` on every list (ties by `id`), `page_size` up to 500 (more is cut to 500, and the schema says so), `400` keyed by parameter for a malformed or unknown value, one error body (`application/problem+json`), `GET /api/v2/probe/auth/` to test a token, and the exports as files (`file_type`: `csv.gz`, `csv`, `parquet`). The primary key is `id`, and the species of an observation is an object (`id`, `taxon_id`, `latin_name`...).
 
-108 paths, 119 operations, from the OpenAPI schema of the 27 Nov image. *Old route*: the DRF
-route it replaces (gone in this image), or **new**.
+94 paths, 103 operations, from the OpenAPI schema of the image of 3 Dec 2026 (`info.version` 2.0.0a4).
 
-| Path | Methods | Old route | SDK | Summary |
-|---|---|---|---|---|
-| `/api/v2/accounts/profile/` | GET, PATCH | `/api/accounts/profile/` |  | GET: Get my profile; PATCH: Update my profile |
-| `/api/v2/accounts/profile/{user_pk}/` | GET | `/api/accounts/profile/<user_pk>/` |  | GET: Get another user's public profile |
-| `/api/v2/accounts/change-password/` | PUT | `/api/accounts/change-password/` |  | PUT: Change my password |
-| `/api/v2/accounts/set-default-cs-project/` | PUT | `/api/accounts/set-default-cs-project/` |  | PUT: Set my default citizen-science project |
-| `/api/v2/accounts/delete-user-account/` | DELETE | `/api/accounts/delete-user-account/` |  | DELETE: Delete my account |
-| `/api/v2/accounts/resend-activation/` | POST | **new** |  | POST: Send the activation link again |
-| `/api/v2/users/` | GET | `/accounts/api/users` | users | GET: List users |
-| `/api/v2/users/{user_pk}/` | GET | `/accounts/api/users/<pk>` | users | GET: Get one user |
-| `/api/v2/probe/auth/` | GET | **new** | client (version check) | GET: Confirm that credentials are accepted |
-| `/api/v2/cs/gdpr/` | GET | `/api/cs/gdpr/` |  | GET: Get the GDPR consent document |
-| `/api/v2/cs/tos/` | GET | `/api/cs/tos/` |  | GET: Get the terms of service |
-| `/api/v2/cs/settings/` | GET | `/api/cs/settings/` |  | GET: Get the site configuration |
-| `/api/v2/cs/version/` | GET | `/api/cs/version/` |  | GET: Get the server version |
-| `/api/v2/cs/ping/` | GET | `/api/cs/ping/` |  | GET: Diagnostic ping |
-| `/api/v2/cs/public_stats/` | GET | `/api/cs/public_stats/` |  | GET: Get the public statistics |
-| `/api/v2/cs/inbox/` | GET | `/api/cs/inbox/` |  | GET: List unread inbox messages |
-| `/api/v2/cs/inbox/{message_id}/mark-as-received/` | PATCH | `/api/cs/inbox/<message_id>/mark-as-received/` |  | PATCH: Mark one inbox message as read |
-| `/api/v2/cs/projects/` | GET | `/api/cs/projects/` |  | GET: List citizen-science projects |
-| `/api/v2/cs/{cs_project_slug}/` | GET | `/api/cs/<cs_project_slug>/` |  | GET: Get one citizen-science project |
-| `/api/v2/cs/{cs_project_slug}/media/` | GET | `/api/cs/<cs_project_slug>/media/` |  | GET: A citizen-science project's media gallery |
-| `/api/v2/cs/{cs_project_slug}/media/scroll/` | GET | `/api/cs/<cs_project_slug>/media/scroll/` |  | GET: Infinite scroll over a project's media |
-| `/api/v2/cs/{cs_project_slug}/media/{media_pk}/` | GET | `/api/cs/<cs_project_slug>/media/<media_pk>/` |  | GET: One media item, as the requesting user sees it |
-| `/api/v2/cs/{cs_project_slug}/media/{media_pk}/user/{user_pk}/` | GET | `/api/cs/<cs_project_slug>/media/<media_pk>/user/<user_pk>/` |  | GET: One media item, as a named user classified it |
-| `/api/v2/cs/{cs_project_slug}/media/calibration/` | GET, POST, PUT, DELETE | `/api/cs/<cs_project_slug>/media/calibration/` |  | GET: List a deployment's calibration samples; POST: Create a calibration sample; PUT: Update a calibration sample; DELETE: Delete without a primary key (always 400) |
-| `/api/v2/cs/{cs_project_slug}/media/calibration/{pk}/` | GET, POST, PUT, DELETE | `/api/cs/<cs_project_slug>/media/calibration/<pk>/` |  | GET: List a deployment's calibration samples (the pk is ignored); POST: Create a calibration sample (the pk is ignored); PUT: Update a calibration sample (the pk is ignored); DELETE: Delete a calibration sample |
-| `/api/v2/cs/{cs_project_slug}/dashboard/` | GET | `/api/cs/<cs_project_slug>/dashboard/` |  | GET: Get a project's dashboard statistics |
-| `/api/v2/cs/{cs_project_slug}/dashboard/refresh-cache/` | POST | `/api/cs/<cs_project_slug>/dashboard/refresh-cache/` |  | POST: Recompute a project's cached dashboard statistics |
-| `/api/v2/cs/{cs_project_slug}/create-upload/` | POST | `/api/cs/<cs_project_slug>/create-upload/` |  | POST: Start an upload: get or create its deployment and collection |
-| `/api/v2/cs/{cs_project_slug}/complete-upload/` | POST | `/api/cs/<cs_project_slug>/complete-upload/` |  | POST: Finish an upload and hand the collection to the completion task |
-| `/api/v2/cs/{cs_project_slug}/ingest/` | POST | `/api/cs/<cs_project_slug>/ingest/` |  | POST: Turn finished resumable uploads into resources |
-| `/api/v2/species/` | GET | `/tables/api/species` | species | GET: List species |
-| `/api/v2/species/{species_pk}/` | GET | `/tables/api/species/<pk>` | species | GET: Get one species |
-| `/api/v2/research/projects/` | GET | `/research/api/projects` | research_projects | GET: List research projects |
-| `/api/v2/research/projects/{project_pk}/` | GET | `/research/api/projects/<pk>` | research_projects | GET: Get one research project |
-| `/api/v2/research/projects/{project_pk}/collections/` | GET | `/research/api/project/<project_pk>/collections` | research_project_collections | GET: List a project's collections |
-| `/api/v2/research/projects/{project_pk}/collections/{project_collection_pk}/` | GET | `/research/api/project/<project_pk>/collections/<pk>` | research_project_collections | GET: Get one of a project's collections, by the membership row's pk |
-| `/api/v2/resources/` | GET | `/storage/api/resources` | resources | GET: List resources |
-| `/api/v2/resources/{resource_pk}/` | GET | `/storage/api/resources/<pk>` | resources | GET: Get one resource |
-| `/api/v2/resources/collection/{collection_pk}/` | GET | `/storage/api/resources/collection/<collection_pk>` | resources | GET: List the resources in a collection |
-| `/api/v2/resources/collection/{collection_pk}/{resource_pk}/` | GET | `/storage/api/resources/collection/<collection_pk>/<pk>` | resources | GET: Get one resource of a collection |
-| `/api/v2/collections/` | GET | `/storage/api/collections` | collections | GET: List collections |
-| `/api/v2/collections/append/` | GET | `/storage/api/collections_append` |  | GET: List collections the caller may add resources to |
-| `/api/v2/collections/append/{collection_pk}/` | GET | `/storage/api/collections_append/<pk>` |  | GET: Get one collection the caller may add resources to |
-| `/api/v2/collections/{collection_pk}/` | GET | `/storage/api/collections/<pk>` | collections | GET: Get one collection |
-| `/api/v2/collections/upload-auth/` | GET | `/storage/api/upload-auth/` |  | GET: Confirm that the caller may upload packages |
-| `/api/v2/collections/process/` | POST | `/storage/api/collection/process/` |  | POST: Start processing a collection package already uploaded |
-| `/api/v2/locations/` | GET | `/geomap/api/locations` | locations | GET: List locations |
-| `/api/v2/locations/export/` | GET | `/geomap/api/locations/export/` | locations | GET: Download the filtered locations as CSV |
-| `/api/v2/locations/{location_pk}/` | GET | `/geomap/api/locations/<pk>` | locations | GET: Get one location |
-| `/api/v2/deployments/` | GET | `/geomap/api/deployments` | deployments | GET: List deployments |
-| `/api/v2/deployments/geojson/` | GET | `/api/deployments/geojson/` |  | GET: The deployments map feed |
-| `/api/v2/deployments/export/` | GET | `/geomap/api/deployments/export/` | deployments | GET: Download the filtered deployments as gzipped CSV |
-| `/api/v2/deployments/{deployment_pk}/` | GET | `/geomap/api/deployments/<pk>` | deployments | GET: Get one deployment |
-| `/api/v2/cs-deployments/{cs_project_slug}/` | GET | `/api/deployments/<cs_project_slug>/` |  | GET: List a citizen-science project's deployments |
-| `/api/v2/cs-deployments/{cs_project_slug}/locations/` | GET | `/api/deployments/<cs_project_slug>/locations/` |  | GET: The locations of a project's deployments |
-| `/api/v2/cs-deployments/{cs_project_slug}/{deployment_pk}/` | GET, PATCH, DELETE | `/api/deployments/<cs_project_slug>/<deployment_pk>/` |  | GET: One deployment; PATCH: Edit a deployment; DELETE: Delete a deployment and everything left orphaned by it |
-| `/api/v2/cs-deployments/{cs_project_slug}/{deployment_pk}/progress/` | GET | `/api/deployments/<cs_project_slug>/<deployment_pk>/progress/` |  | GET: Per-stage AI progress, polled while the deployment is processing |
-| `/api/v2/cs-deployments/{cs_project_slug}/{deployment_pk}/update_timestamps/` | PUT | `/api/deployments/<cs_project_slug>/<deployment_pk>/update_timestamps/` |  | PUT: Shift the recorded time of the deployment's media |
-| `/api/v2/classifications/` | GET | `/media_classification/api/classifications` | classifications | GET: List final classifications |
-| `/api/v2/classifications/map/` | GET | `/media_classification/api/classifications_map` | classifications_map | GET: List final classifications for the map, unpaginated |
-| `/api/v2/classifications/map/{classification_pk}/` | GET | `/media_classification/api/classifications_map/<pk>` | classifications_map | GET: Get one final classification in the map shape |
-| `/api/v2/classifications/{classification_pk}/` | GET | `/media_classification/api/classifications/<pk>` | classifications | GET: Get one final classification |
-| `/api/v2/user-classifications/` | GET | `/media_classification/api/user-classifications` | user_classifications | GET: List user and feedback classifications |
-| `/api/v2/user-classifications/{classification_pk}/` | GET | `/media_classification/api/user-classifications/<pk>` | user_classifications | GET: Get one user classification |
-| `/api/v2/ai-classifications/` | GET | `/media_classification/api/ai-classifications` | ai_classifications | GET: List AI classifications |
-| `/api/v2/ai-classifications/{classification_pk}/` | GET | `/media_classification/api/ai-classifications/<pk>` | ai_classifications | GET: Get one AI classification |
-| `/api/v2/ai-classifications/results/{project_pk}/` | GET | `/media_classification/api/ai-classifications/results/<project_pk>/` | ai_classifications | GET: AI observations for one project, as a gzipped CSV |
-| `/api/v2/classificators/` | GET | `/media_classification/api/classificators` | classificators | GET: List classificators |
-| `/api/v2/classificators/{classificator_pk}/` | GET | `/media_classification/api/classificators/<pk>` | classificators | GET: Get one classificator |
-| `/api/v2/classification-projects/` | GET | `/media_classification/api/projects` | classification_projects | GET: List classification projects |
-| `/api/v2/classification-projects/{project_pk}/` | GET | `/media_classification/api/projects/<pk>` | classification_projects | GET: Get one classification project |
-| `/api/v2/classification-projects/{project_pk}/collections/` | GET | `/media_classification/api/project/<project_pk>/collections` | classification_projects | GET: List a project's collections |
-| `/api/v2/classification-projects/{project_pk}/collections/{project_collection_pk}/` | GET | `/media_classification/api/project/<project_pk>/collections/<pk>` | classification_projects | GET: Get one of a project's collections, by the membership row's pk |
-| `/api/v2/sequences/` | GET | `/media_classification/api/sequences` | sequences | GET: List sequences |
-| `/api/v2/sequences/{sequence_pk}/` | GET | `/media_classification/api/sequences/<pk>` | sequences | GET: Get one sequence |
-| `/api/v2/classification-collections/{collection_pk}/resources/` | GET | `/media_classification/api/collection/<collection_pk>/resources/` | classification_projects | GET: List a collection's classified resources |
-| `/api/v2/cs-classifications/{cs_project_slug}/classify/{classification_pk}/` | POST | `/api/media-classifications/<cs_project_slug>/classify/<classification_pk>/` |  | POST: Classify one resource |
-| `/api/v2/cs-classifications/{cs_project_slug}/classify_video/{classification_pk}/` | POST | `/api/media-classifications/<cs_project_slug>/classify_video/<classification_pk>/` |  | POST: Classify one video resource |
-| `/api/v2/cs-classifications/{cs_project_slug}/feedback/{classification_pk}/` | POST | `/api/media-classifications/<cs_project_slug>/feedback/<classification_pk>/` |  | POST: Leave feedback on one resource |
-| `/api/v2/cs-classifications/{cs_project_slug}/classify/` | POST | `/api/media-classifications/<cs_project_slug>/classify/` |  | POST: Classify a set of resources at once |
-| `/api/v2/cs-classifications/{cs_project_slug}/feedback/` | POST | `/api/media-classifications/<cs_project_slug>/feedback/` |  | POST: Leave feedback on a set of resources |
-| `/api/v2/cs-classifications/{cs_project_slug}/classify/{classification_pk}/delete/` | DELETE | `/api/media-classifications/<cs_project_slug>/classify/<classification_pk>/delete/` |  | DELETE: Delete your own classification of one resource |
-| `/api/v2/cs-classifications/{cs_project_slug}/classify/delete/` | DELETE | `/api/media-classifications/<cs_project_slug>/classify/delete/` |  | DELETE: Delete several of your own classifications |
-| `/api/v2/cs-classifications/{cs_project_slug}/classify/{classification_pk}/approve/` | POST | `/api/media-classifications/<cs_project_slug>/classify/<classification_pk>/approve/` |  | POST: Approve one user's classification as the final one |
-| `/api/v2/cs-classifications/{cs_project_slug}/classify/{classification_pk}/user/{user_pk}/delete/` | DELETE | `/api/media-classifications/<cs_project_slug>/classify/<classification_pk>/user/<user_pk>/delete/` |  | DELETE: Delete one user's classification |
-| `/api/v2/cs-classifications/{cs_project_slug}/mark-as-favorite/{classification_pk}/` | POST | `/api/media-classifications/<cs_project_slug>/mark-as-favorite/<classification_pk>/` |  | POST: Add or remove a favourite |
-| `/api/v2/cs-classifications/{cs_project_slug}/request-new-species/{classification_pk}/` | POST | `/api/media-classifications/<cs_project_slug>/request-new-species/<classification_pk>/` |  | POST: Ask the project admins to add a species |
-| `/api/v2/cs-classifications/{cs_project_slug}/group-annotations/{classification_pk}/` | POST | `/api/media-classifications/<cs_project_slug>/group-annotations/<classification_pk>/` |  | POST: Replace the group-level annotations |
-| `/api/v2/cs-classifications/{cs_project_slug}/classifications/{classification_pk}/predictions/` | GET | `/api/media-classifications/<cs_project_slug>/classifications/<classification_pk>/predictions/` |  | GET: The AI predictions behind the rows of one classification |
-| `/api/v2/cs-classifications/{cs_project_slug}/sequences/` | GET | `/api/media-classifications/<cs_project_slug>/sequences/` |  | GET: The classifications making up each requested sequence |
-| `/api/v2/classifications/import/` | POST | `/media_classification/api/classifications/import/` | classifications | POST: Import expert and AI classifications from a CSV |
-| `/api/v2/classifications/results/agg/{project_pk}/` | GET | `/media_classification/api/classifications/results/agg/<project_pk>/` |  | GET: Trap rates per deployment, as GeoJSON or gzipped CSV |
-| `/api/v2/classifications/package/{project_pk}/` | GET | `/media_classification/api/package/<project_pk>/` |  | GET: Build or fetch a results data package and return its download URL |
-| `/api/v2/classifications/results/{project_pk}/` | GET | `/media_classification/api/classifications/results/<project_pk>/` | classifications | GET: Observations for one project, as a gzipped CSV |
-| `/api/v2/classifications/media/{project_pk}/` | GET | `/media_classification/api/media/<project_pk>/` |  | GET: The media table for one project, as a gzipped CSV |
-| `/api/v2/classification-projects/{project_pk}/open-notebook/` | POST | **new** |  | POST: Get the JupyterHub link for working on a project |
-| `/api/v2/teams/invitations/{team_id}/` | GET | **new** |  | GET: Read an invitation |
-| `/api/v2/teams/invitations/{team_id}/approve/` | POST | `/api/teams/<team_id>/members/approve/` |  | POST: Accept an invitation |
-| `/api/v2/teams/invitations/{team_id}/reject/` | POST | `/api/teams/<team_id>/members/reject/` |  | POST: Decline an invitation |
-| `/api/v2/teams/` | GET | `/api/teams/` |  | GET: List the teams I belong to |
-| `/api/v2/teams/available_for_sharing/` | GET | `/api/teams/available_for_sharing/` |  | GET: Teams I can share deployments with |
-| `/api/v2/teams/{cs_project_slug}/{team_id}/` | GET, PATCH, DELETE | `/api/teams/<cs_project_slug>/<team_id>/` |  | GET: Team details; PATCH: Update a team; DELETE: Delete a team |
-| `/api/v2/teams/members/search/` | GET | `/api/teams/members/search/` |  | GET: Search users to invite |
-| `/api/v2/teams/create/` | POST | `/api/teams/create/` |  | POST: Create a team |
-| `/api/v2/teams/{team_id}/members/invite/` | POST | `/api/teams/<team_id>/members/invite/` |  | POST: Invite members |
-| `/api/v2/teams/{team_id}/members/leave/` | POST | `/api/teams/<team_id>/members/leave/` |  | POST: Leave a team |
-| `/api/v2/teams/{team_id}/members/{team_membership_id}/` | DELETE | `/api/teams/<team_id>/members/<team_membership_id>/` |  | DELETE: Remove a member |
-| `/api/v2/teams/{cs_project_slug}/{team_id}/share_deployments/` | POST | `/api/teams/<cs_project_slug>/<team_id>/share_deployments/` |  | POST: Share deployments with a team |
-
-**Uploader:** the same **tusd** as v2 at `/uploader/tus/`: `collections/upload-auth/` says whether the account may
-upload, then the tus upload, then `collections/process/`.
+| Path | Methods | SDK | Summary |
+|---|---|---|---|
+| `/api/v2/accounts/profile/` | GET, PATCH, DELETE |  | GET: Get my profile; PATCH: Update my profile; DELETE: Delete my account |
+| `/api/v2/users/{id}/profile/` | GET | users | GET: Get another user's public profile |
+| `/api/v2/accounts/default-cs-project/` | PUT |  | PUT: Set my default citizen-science project |
+| `/api/v2/accounts/resend-activation/` | POST |  | POST: Send the activation link again |
+| `/api/v2/users/` | GET | users | GET: List users |
+| `/api/v2/probe/auth/` | GET | client (flavor check) | GET: Confirm that credentials are accepted |
+| `/api/v2/cs/gdpr/` | GET |  | GET: Get the GDPR consent document |
+| `/api/v2/cs/tos/` | GET |  | GET: Get the terms of service |
+| `/api/v2/cs/settings/` | GET |  | GET: Get the site configuration |
+| `/api/v2/cs/version/` | GET | client (version check) | GET: Get the server version |
+| `/api/v2/cs/public-stats/` | GET |  | GET: Get the public statistics |
+| `/api/v2/cs/inbox/` | GET |  | GET: List unread inbox messages |
+| `/api/v2/cs/inbox/{id}/mark-as-received/` | PATCH |  | PATCH: Mark one inbox message as read |
+| `/api/v2/cs/projects/` | GET |  | GET: List citizen-science projects |
+| `/api/v2/cs/projects/{cs_project_slug}/` | GET |  | GET: Get one citizen-science project |
+| `/api/v2/cs/projects/{cs_project_slug}/media/` | GET |  | GET: A citizen-science project's media gallery |
+| `/api/v2/cs/projects/{cs_project_slug}/media/scroll/` | GET |  | GET: Infinite scroll over a project's media |
+| `/api/v2/cs/projects/{cs_project_slug}/media/{id}/` | GET |  | GET: One media item, as the requesting user sees it |
+| `/api/v2/cs/projects/{cs_project_slug}/media/{media_id}/users/{id}/` | GET |  | GET: One media item, as a named user classified it |
+| `/api/v2/cs/projects/{cs_project_slug}/calibration-samples/` | GET, POST |  | GET: List a deployment's calibration samples; POST: Create a calibration sample |
+| `/api/v2/cs/projects/{cs_project_slug}/calibration-samples/{id}/` | PUT, DELETE |  | PUT: Update a calibration sample; DELETE: Delete a calibration sample |
+| `/api/v2/cs/projects/{cs_project_slug}/dashboard/` | GET |  | GET: Get a project's dashboard statistics |
+| `/api/v2/cs/projects/{cs_project_slug}/dashboard/refresh-cache/` | POST |  | POST: Recompute a project's cached dashboard statistics |
+| `/api/v2/cs/projects/{cs_project_slug}/uploads/` | POST |  | POST: Start an upload: get or create its deployment and collection |
+| `/api/v2/cs/projects/{cs_project_slug}/uploads/complete/` | POST |  | POST: Finish an upload and hand the collection to the completion task |
+| `/api/v2/cs/projects/{cs_project_slug}/uploads/ingest/` | POST |  | POST: Turn finished resumable uploads into resources |
+| `/api/v2/species/` | GET | species | GET: List species |
+| `/api/v2/species/{id}/` | GET | species | GET: Get one species |
+| `/api/v2/research-projects/` | GET | research_projects | GET: List research projects |
+| `/api/v2/research-projects/{id}/` | GET | research_projects | GET: Get one research project |
+| `/api/v2/research-projects/{project_id}/collections/` | GET | research_projects | GET: List a project's collections |
+| `/api/v2/research-projects/{project_id}/collections/{id}/` | GET | research_projects | GET: Get one of a project's collections, by the membership row's id |
+| `/api/v2/resources/` | GET | resources | GET: List resources |
+| `/api/v2/resources/{id}/` | GET | resources | GET: Get one resource |
+| `/api/v2/collections/` | GET | collections | GET: List collections |
+| `/api/v2/collections/{id}/` | GET | collections | GET: Get one collection |
+| `/api/v2/collections/upload-auth/` | GET | client.upload_auth | GET: Confirm that the caller may upload packages |
+| `/api/v2/collections/process/` | POST | collections.trigger_collection | POST: Start processing a collection package already uploaded |
+| `/api/v2/locations/` | GET | locations | GET: List locations |
+| `/api/v2/locations/export/` | GET | locations | GET: Download the filtered locations as a table file |
+| `/api/v2/locations/{id}/` | GET | locations | GET: Get one location |
+| `/api/v2/deployments/` | GET | deployments | GET: List deployments |
+| `/api/v2/deployments/geojson/` | GET | deployments | GET: The deployments map feed |
+| `/api/v2/deployments/export/` | GET | deployments | GET: Download the filtered deployments as a table file |
+| `/api/v2/deployments/{id}/` | GET | deployments | GET: Get one deployment |
+| `/api/v2/cs/projects/{cs_project_slug}/deployments/` | GET |  | GET: List a citizen-science project's deployments |
+| `/api/v2/cs/projects/{cs_project_slug}/locations/` | GET |  | GET: The locations of a project's deployments |
+| `/api/v2/cs/projects/{cs_project_slug}/deployments/{id}/` | GET, PATCH, DELETE |  | GET: One deployment; PATCH: Edit a deployment; DELETE: Delete a deployment and everything left orphaned by it |
+| `/api/v2/cs/projects/{cs_project_slug}/deployments/{id}/progress/` | GET |  | GET: Per-stage AI progress, polled while the deployment is processing |
+| `/api/v2/cs/projects/{cs_project_slug}/deployments/{id}/timestamps/` | PUT |  | PUT: Shift the recorded time of the deployment's media |
+| `/api/v2/classifications/` | GET | classification_results | GET: List final classifications |
+| `/api/v2/classifications/{id}/` | GET | classification_results | GET: Get one final classification |
+| `/api/v2/user-classifications/` | GET | user_classifications | GET: List user and feedback classifications |
+| `/api/v2/user-classifications/export/observations/` | GET | user_classifications | GET: User and feedback observations for one project, as a table file |
+| `/api/v2/user-classifications/{id}/` | GET | user_classifications | GET: Get one user classification |
+| `/api/v2/ai-classifications/` | GET | ai_classifications | GET: List AI classifications |
+| `/api/v2/ai-classifications/{id}/` | GET | ai_classifications | GET: Get one AI classification |
+| `/api/v2/ai-classifications/export/observations/` | GET | ai_classifications | GET: AI observations for one project, as a table file |
+| `/api/v2/classificators/` | GET | classificators | GET: List classificators |
+| `/api/v2/classificators/{id}/` | GET | classificators | GET: Get one classificator |
+| `/api/v2/classification-projects/` | GET | classification_projects (and its collections, package, media) | GET: List classification projects |
+| `/api/v2/classification-projects/{id}/` | GET | classification_projects (and its collections, package, media) | GET: Get one classification project |
+| `/api/v2/classification-projects/{project_id}/collections/` | GET | classification_projects (and its collections, package, media) | GET: List a project's collections |
+| `/api/v2/classification-projects/{project_id}/collections/{id}/` | GET | classification_projects (and its collections, package, media) | GET: Get one of a project's collections, by the membership row's id |
+| `/api/v2/sequences/` | GET | sequences | GET: List sequences |
+| `/api/v2/sequences/{id}/` | GET | sequences | GET: Get one sequence |
+| `/api/v2/cs-classifications/{cs_project_slug}/classify/{id}/` | POST |  | POST: Classify one resource |
+| `/api/v2/cs-classifications/{cs_project_slug}/feedback/{id}/` | POST |  | POST: Leave feedback on one resource |
+| `/api/v2/cs-classifications/{cs_project_slug}/classify/` | POST |  | POST: Classify a set of resources at once |
+| `/api/v2/cs-classifications/{cs_project_slug}/feedback/` | POST |  | POST: Leave feedback on a set of resources |
+| `/api/v2/cs-classifications/{cs_project_slug}/classify/{id}/delete/` | DELETE |  | DELETE: Delete your own classification of one resource |
+| `/api/v2/cs-classifications/{cs_project_slug}/classify/delete/` | DELETE |  | DELETE: Delete several of your own classifications |
+| `/api/v2/cs-classifications/{cs_project_slug}/classify/{id}/approve/` | POST |  | POST: Approve one user's classification as the final one |
+| `/api/v2/cs-classifications/{cs_project_slug}/classify/{classification_id}/user/{id}/delete/` | DELETE |  | DELETE: Delete one user's classification |
+| `/api/v2/cs/projects/{cs_project_slug}/classifications/{id}/mark-as-favorite/` | POST |  | POST: Add or remove a favourite |
+| `/api/v2/cs/projects/{cs_project_slug}/classifications/{id}/request-new-species/` | POST |  | POST: Ask the project admins to add a species |
+| `/api/v2/cs-classifications/{cs_project_slug}/group-annotations/{id}/` | POST |  | POST: Replace the group-level annotations |
+| `/api/v2/cs-classifications/{cs_project_slug}/classifications/{id}/predictions/` | GET |  | GET: The AI predictions behind the rows of one classification |
+| `/api/v2/cs/projects/{cs_project_slug}/sequences/` | GET |  | GET: The classifications making up each requested sequence |
+| `/api/v2/classifications/import/` | POST | classification_results.import_classifications | POST: Import expert and AI classifications from a CSV |
+| `/api/v2/classifications/export/trap-rates/` | GET | classification_results_agg | GET: Trap rates per deployment, as a table or GeoJSON |
+| `/api/v2/classification-projects/{project_id}/packages/` | GET | classification_projects (and its collections, package, media) | GET: Build or fetch a results data package and return its download URL |
+| `/api/v2/classifications/export/observations/` | GET | classification_results | GET: Observations for one project, as a table file |
+| `/api/v2/classifications/export/media/` | GET | classification_media | GET: The media table for one project, as a table file |
+| `/api/v2/classification-projects/{id}/open-notebook/` | POST | classification_projects (and its collections, package, media) | POST: Get the JupyterHub link for working on a project |
+| `/api/v2/teams/{id}/invitation/` | GET |  | GET: Read an invitation |
+| `/api/v2/teams/{id}/invitation/approve/` | POST |  | POST: Accept an invitation |
+| `/api/v2/teams/{id}/invitation/reject/` | POST |  | POST: Decline an invitation |
+| `/api/v2/teams/` | GET, POST |  | GET: List the teams I belong to; POST: Create a team |
+| `/api/v2/teams/{id}/` | GET, PATCH, DELETE |  | GET: Team details; PATCH: Update a team; DELETE: Delete a team |
+| `/api/v2/teams/{team_id}/members/invite/` | POST |  | POST: Invite members |
+| `/api/v2/teams/{team_id}/members/leave/` | POST |  | POST: Leave a team |
+| `/api/v2/teams/{team_id}/members/{id}/` | DELETE |  | DELETE: Remove a member |
+| `/api/v2/cs/projects/{cs_project_slug}/teams/{id}/share-deployments/` | POST |  | POST: Share deployments with a team |
 
 ### Issues on the new API
 
@@ -3097,28 +3070,28 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 **On the new API:** ~~**Open**~~ **Dropped**  
 **Decision (1 Dec 2026):** dropped on the new API: ninja will not support creating or updating research projects. The entry is kept for the record. The SDK does not support it in any version (see *In the SDK*).  
 
-**Problem (new API).** Still no route to create a research project: `/api/v2/research/projects/` has only `GET` (list
+**Problem (new API).** Still no route to create a research project: `/api/v2/research-projects/` has only `GET` (list
 and detail, and the project's collections). Outside citizen science, teams and accounts the only writes of `/api/v2/`
 are `collections/process/`, `classifications/import/` and `open-notebook/`; an unknown method answers `405` with an
 **HTML** page. In this image the web interface is the Django admin, so a project is created there, with a session.
 
-**Example (ninja, 27 Nov build).**
+**Example (ninja, 3 Dec 2026; on the 27 Nov build the `404` and `405` were HTML pages).**
 
 ```text
-POST /api/v2/research/projects/
-→ 405 text/html  (HTML page)
+POST /api/v2/research-projects/
+→ 405 application/problem+json
 ```
 
-**Proposal.** `POST /api/v2/research/projects/`, authenticated with a token, answering `201` with the project as `GET
-/api/v2/research/projects/<pk>/` shows it; the creator becomes owner and admin, and a non-staff user's project stays not
+**Checked again on 3 Dec 2026** (image of `107a948d`): `POST /api/v2/research-projects/` is a `405` (`application/problem+json`, `code: method_not_allowed`), `PUT`, `PATCH` and `DELETE` on `research-projects/1/` too, and `POST .../research-projects/1/approve/` is a `404`. The schema has no write for research projects. **Dropped** (decision of 1 Dec): nothing to do on the API, and the SDK does not create them either.
+
+**Proposal.** `POST /api/v2/research-projects/`, authenticated with a token, answering `201` with the project as `GET
+/api/v2/research-projects/<pk>/` shows it; the creator becomes owner and admin, and a non-staff user's project stays not
 approved. Fields and the members list as described for v1 (`project_roles` in the same request, a `400` for a repeated
 user).
 
 **In the SDK.** *Decision (2 Dec 2026): the SDK does not support creating research projects, in any Trapper version; `research_projects.create()` was removed from the SDK.* It used to simulate the form with a cookie session and a CSRF token. It needs
 `user_name`/`user_password` (the *email* on servers that log in by email), so a token alone cannot create a project.
 Members can be sent with it, but only when the project is created: there is no way to change them afterwards (see #6).
-*(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov
-image it does not detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
 
 #### 2. ~~Add update and delete endpoints for research projects~~ (dropped)
 
@@ -3127,26 +3100,25 @@ image it does not detect the new API yet and calls the old routes, which are gon
 **On the new API:** ~~**Open**~~ **Dropped**  
 **Decision (1 Dec 2026):** dropped on the new API: ninja will not support creating or updating research projects. The entry is kept for the record.  
 
-**Problem (new API).** No `PATCH`, `PUT` or `DELETE` on `/api/v2/research/projects/<pk>/`. The row still carries
+**Problem (new API).** No `PATCH`, `PUT` or `DELETE` on `/api/v2/research-projects/<pk>/`. The row still carries
 `update_data`/`delete_data`, now `null`. Outside citizen science, teams and accounts the only writes of `/api/v2/` are
-`collections/process/`, `classifications/import/` and `open-notebook/`; an unknown method answers `405` with an **HTML**
-page.
+`collections/process/`, `classifications/import/` and `open-notebook/`; an unknown method answers `405` (a JSON problem since the 1 Dec image).
 
-**Example (ninja, 27 Nov build).**
+**Example (ninja, 3 Dec 2026; on the 27 Nov build the `404` and `405` were HTML pages).**
 
 ```text
-PATCH /api/v2/research/projects/1/
-→ 405 text/html  (HTML page)
+PATCH /api/v2/research-projects/1/
+→ 405 application/problem+json
 
-DELETE /api/v2/research/projects/1/
-→ 405 text/html  (HTML page)
+DELETE /api/v2/research-projects/1/
+→ 405 application/problem+json
 ```
 
-**Proposal.** `PATCH`/`PUT`/`DELETE /api/v2/research/projects/<pk>/` with the role permissions the admin checks.
+**Checked again on 3 Dec 2026**: `PATCH`, `PUT` and `DELETE /api/v2/research-projects/1/` are a `405 application/problem+json`; the row has no `update_data` or `delete_data` any more (#3). **Dropped.**
 
-**In the SDK.** None, and none planned: *decision (2 Dec 2026): the SDK does not update or delete research projects, in any Trapper version, as it does not create them.* *(On the new API: the SDK reads `/api/v2/`
-since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and
-calls the old routes, which are gone: SDK issue #134.)*
+**Proposal.** `PATCH`/`PUT`/`DELETE /api/v2/research-projects/<pk>/` with the role permissions the admin checks.
+
+**In the SDK.** None, and none planned: *decision (2 Dec 2026): the SDK does not update or delete research projects, in any Trapper version, as it does not create them.*
 
 #### 3. Return every research project field from the API
 
@@ -3176,9 +3148,11 @@ GET /api/v2/research-projects/1/
 ```
 
 **Remaining.** `owner_name` is the full name when set and the username otherwise; #14 proposes an `owner_username` next
-to the pk. The route moved from `research/projects/` to `research-projects/` (SDK issue #134).
+to the pk. The route is `research-projects/` (it was `research/projects/`).
 
-**In the SDK.** None needed on the client once the SDK reads the new routes. *(SDK issue #134.)*
+**Checked again on 3 Dec 2026** (image of `107a948d`): the row has **24 keys**, `abstract`, `acronym`, `animal_types` and `animal_types_label`, `bait_use` and `bait_use_label`, `created_at`, `description`, `event_interval`, `id`, `is_citizen_science`, `keyword_names`, `methods`, `name`, `owner` and `owner_name`, `project_roles`, `sampling_design` and `sampling_design_label`, `sensor_method` and `sensor_method_label`, `status`, `status_changed_at` and `status_label`. The key is `id` (it was `pk`), `date_created` is `created_at`, `status_date` is `status_changed_at` and `keywords` is `keyword_names`; the SDK reads both names (`pk`, `date_created`...).
+
+**In the SDK.** None needed on the client once the SDK reads the new routes.
 
 
 #### 4. ~~Let owners see their own pending research projects~~ (dropped)
@@ -3192,12 +3166,14 @@ and #17), so a pending project is not something the API has to show to its owner
 **Problem (new API).** A project that is not approved is still hidden from its owner. Checked with a pending project
 (`PEND`, owner `rp_user`, `status` null): `rp_user` gets an empty list, while the superuser `sdktest` sees it.
 
-**Example (ninja, 27 Nov build).**
+**Example (ninja, 3 Dec 2026; on the 27 Nov build the `404` and `405` were HTML pages).**
 
 ```text
-GET /api/v2/research/projects/?search=Pending  (as rp_user)
+GET /api/v2/research-projects/?search=Pending  (as rp_user)
 → 200 application/json  count 0: []
 ```
+
+**Checked again on 3 Dec 2026:** the list of research projects shows the project of the test instance (approved: `status=true` gives 1, `status=false` gives 0); there is no pending project to look at, and the proposal is dropped with #1 and #2.
 
 **Proposal.** Include, for the owner and the project's administrators, the projects that are not yet approved, and
 return their `status` so a client can tell them apart.
@@ -3272,7 +3248,7 @@ import does not declare its multipart fields in the OpenAPI (no `requestBody`: `
 only in the description), and calls the project `project_id` where the lists call it `project`.
 
 **In the SDK.** `APIClientBase._extract_html_error_text()` scrapes the `help-block` markup of the old web forms; the new
-API does not need it. The SDK can read `code` and `errors[]` as soon as it reads the new routes (SDK issue #134).
+API does not need it. On the new API the SDK reads `status`, `code` and `errors[]` of every error (`APIError.errors_for(field)`).
 
 
 #### 6. Manage research project roles through the API
@@ -3290,23 +3266,24 @@ collections, all `GET`. Outside citizen science, teams and accounts the only wri
 `collections/process/`, `classifications/import/` and `open-notebook/`; an unknown method answers `405` with an
 **HTML** page.
 
-**Example (ninja, 27 Nov build, from the OpenAPI schema).**
+**Example (ninja, 3 Dec 2026, from the OpenAPI schema).**
 
 ```text
-/api/v2/research/projects/                                      GET
-/api/v2/research/projects/{project_pk}/                         GET
-/api/v2/research/projects/{project_pk}/collections/             GET
-/api/v2/research/projects/{project_pk}/collections/{pk}/        GET
+/api/v2/research-projects/                                      GET
+/api/v2/research-projects/{project_id}/                         GET
+/api/v2/research-projects/{project_id}/collections/             GET
+/api/v2/research-projects/{project_id}/collections/{pk}/        GET
 → no route for the roles
 ```
 
-**Proposal.** `GET`/`POST /api/v2/research/projects/<pk>/roles/` to list and grant roles (user and role name), and
-`PATCH`/`DELETE /api/v2/research/projects/<pk>/roles/<role_pk>/` to change and remove one, with the permissions the
+**Checked again on 3 Dec 2026** (image of `107a948d`): there is still no way to grant, change or remove a role through the API. `POST /api/v2/research-projects/1/roles/` and `.../project-roles/` and `DELETE .../roles/1/` are `404`; the roles come in the row of the project (`project_roles`: one object per user with `id`, `user`, `user_name`, `role`, `role_label`, #20), read-only. `POST`, `PATCH` and `DELETE` on `research-projects/1/collections/` and `.../collections/1/` are `405 application/problem+json` (#6bis).
+
+**Proposal.** `GET`/`POST /api/v2/research-projects/<pk>/roles/` to list and grant roles (user and role name), and
+`PATCH`/`DELETE /api/v2/research-projects/<pk>/roles/<role_pk>/` to change and remove one, with the permissions the
 admin checks, and a `400` for a repeated user.
 
 **In the SDK.** None after creation: `research_projects.create()` can send the members only when the project is created
-(#1). *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27
-Nov image it does not detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+(#1).
 
 #### 6bis. Link and unlink collections of a research project through the API
 
@@ -3316,19 +3293,21 @@ Nov image it does not detect the new API yet and calls the old routes, which are
 
 *(Split from #6 on 1 Dec 2026.)*
 
-**Problem (new API).** The collections of a research project are read-only: `/api/v2/research/projects/<pk>/collections/`
+**Problem (new API).** The collections of a research project are read-only: `/api/v2/research-projects/<pk>/collections/`
 and `.../collections/<pk>/` have only `GET`, so a collection cannot be linked to a project or unlinked from it through
 the API.
 
-**Example (ninja, 27 Nov build).**
+**Example (ninja, 3 Dec 2026; on the 27 Nov build the `404` and `405` were HTML pages).**
 
 ```text
-POST /api/v2/research/projects/1/collections/
-→ 405 text/html  (HTML page)
+POST /api/v2/research-projects/1/collections/
+→ 405 application/problem+json
 ```
 
-**Proposal.** `POST /api/v2/research/projects/<pk>/collections/` (taking the storage collection pks) to link, and
-`DELETE /api/v2/research/projects/<pk>/collections/<pk>/` to unlink, with the permissions the admin checks.
+**Checked again on 3 Dec 2026:** `POST /api/v2/research-projects/1/collections/` and `DELETE`/`PATCH` on `.../collections/1/` are `405 application/problem+json`; the link has an `id` of its own and names the collection in `collection` (`GET .../collections/` gives `[{"id": 1, "collection": 1, "name": "Doñana primavera 2024", ...}]`).
+
+**Proposal.** `POST /api/v2/research-projects/<pk>/collections/` (taking the storage collection pks) to link, and
+`DELETE /api/v2/research-projects/<pk>/collections/<pk>/` to unlink, with the permissions the admin checks.
 
 **Note: unlinking affects the classification projects.** A classification project does not use a storage collection
 directly but this link: `ClassificationProjectCollection.collection` points to the `ResearchProjectCollection`, with
@@ -3343,9 +3322,7 @@ directly but this link: `ClassificationProjectCollection.collection` points to t
   that is being classified can only be unlinked from its research project in the admin.
 - The same chain blocks deleting the collection itself (#42).
 
-**In the SDK.** None. *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov
-image; on the 27 Nov image it does not detect the new API yet and calls the old routes, which are gone: SDK issue
-#134.)*
+**In the SDK.** None.
 
 #### 7. ~~Add create endpoints for classification projects and classificators~~ (dropped)
 
@@ -3357,25 +3334,25 @@ image; on the 27 Nov image it does not detect the new API yet and calls the old 
 **Problem (new API).** Classification projects, their collections and classificators are read-only on `/api/v2/`; the
 classificator row links to the admin (`/admin/media_classification/classificator/1/change/`). Outside citizen science,
 teams and accounts the only writes of `/api/v2/` are `collections/process/`, `classifications/import/` and
-`open-notebook/`; an unknown method answers `405` with an **HTML** page.
+`open-notebook/`; an unknown method answers `405` (a JSON problem since the 1 Dec image).
 
-**Example (ninja, 27 Nov build).**
+**Example (ninja, 3 Dec 2026; on the 27 Nov build the `404` and `405` were HTML pages).**
 
 ```text
 POST /api/v2/classification-projects/
-→ 405 text/html  (HTML page)
+→ 405 application/problem+json
 
 POST /api/v2/classificators/
-→ 405 text/html  (HTML page)
+→ 405 application/problem+json
 ```
+
+**Checked again on 3 Dec 2026:** `POST /api/v2/classification-projects/`, `PATCH` and `DELETE .../classification-projects/1/`, `POST` and `DELETE` on `.../1/collections/`, and `POST /api/v2/classificators/` and `PATCH .../classificators/1/` are all `405 application/problem+json`. **Dropped**, and the SDK does not create classification projects or classificators there.
 
 **Proposal.** `POST /api/v2/classification-projects/`, `POST /api/v2/classification-projects/<pk>/collections/` (taking
 the storage collection pks) and `POST /api/v2/classificators/`, answering `201`.
 
 **In the SDK.** `classification_projects.create()`, `.add_collections()` and `.remove_collection()`
-simulate the forms. `classificators.create()` did too and was removed on 2 Dec 2026: the SDK does not create classificators in any version. *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1,
-written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the old routes, which
-are gone: SDK issue #134.)*
+simulate the forms. `classificators.create()` did too and was removed on 2 Dec 2026: the SDK does not create classificators in any version.
 
 #### 8. Import locations and deployments through the API
 
@@ -3387,15 +3364,17 @@ are gone: SDK issue #134.)*
 (`/admin/geomap/location/import-locations/`, `/admin/geomap/deployment/import-deployments/`): a token is sent to the
 admin login, and a staff session with a scraped CSRF token is needed.
 
-**Example (ninja, 27 Nov build).**
+**Example (ninja, 3 Dec 2026; on the 27 Nov build the `404` and `405` were HTML pages).**
 
 ```text
 GET /admin/geomap/location/import-locations/
 → 302 → /admin/login/?next=/admin/geomap/location/import-locations/
 
 POST /api/v2/locations/import/
-→ 404 text/html  (HTML page: Page not found (404))
+→ 404 application/problem+json
 ```
+
+**Checked again on 3 Dec 2026:** there is still no import route: `POST /api/v2/locations/import/` and `deployments/import/` are `404`, `POST /api/v2/locations/` a `405`; the locations and deployments are imported in the Django admin (`admin/geomap/location/import-locations/`, with a staff session; #11). The only writes of the schema outside citizen science, teams and accounts are `classifications/import/`, `collections/process/` and `classification-projects/<id>/open-notebook/`.
 
 **Proposal.** `POST /api/v2/locations/import/` and `POST /api/v2/deployments/import/` with token authentication, the
 same CSV as the admin action, answering `202` with a task id (#9). The route's input (its `Form`/`File` parameters, from
@@ -3418,9 +3397,7 @@ def import_locations(
     ...
 ```
 
-**In the SDK.** `locations.import_locations()` and `deployments.import_deployments()` simulate the forms. *(On the new
-API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not
-detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `locations.import_locations()` and `deployments.import_deployments()` simulate the forms. (the admin ones on the new API; the import is accepted: checked on 2 Dec 2026).
 
 #### 9. Expose the outcome of asynchronous imports
 
@@ -3433,7 +3410,7 @@ media already had a result from the same person and were left unchanged") is wri
 route to read a task (`/api/v2/tasks/` is a `404`). The models exist (`accounts.UserTask`, `UserRemoteTask`), but no
 controller exposes them. Packages and the collection processing are in the same situation.
 
-**Example (ninja, 27 Nov build).**
+**Example (ninja, 3 Dec 2026; on the 27 Nov build the `404` and `405` were HTML pages).**
 
 ```text
 POST /api/v2/classifications/import/
@@ -3441,16 +3418,16 @@ POST /api/v2/classifications/import/
 {"data":{"message":"You have successfully run a celery task. Classifications are being imported now.","errors":null,"task_id":"818a3487-0087-4cfd-bcdb-c3a185705446"}}
 
 GET /api/v2/tasks/
-→ 404 text/html  (HTML page: Page not found (404))
+→ 404 application/problem+json
 ```
+
+**Checked again on 3 Dec 2026:** there is still no route for the state of a task: `GET /api/v2/tasks/`, `tasks/<id>/` and `collections/process/status/` are `404`, and the schema has none. `classifications/import/` and `collections/process/` answer `{"data": {"message", "task_id"}}` and the client has to look for the result in the lists (the collection appears in `collections/`, the observations in `classifications/export/observations/`).
 
 **Proposal.** `GET /api/v2/tasks/<id>/` with `state`, `progress`, the result message and the per-row errors, for every
 operation that answers with a `task_id`.
 
 **In the SDK.** `wait_for_import()` polls the list API until the imported rows appear, and gives up after a timeout. It
-cannot tell a failed import from a slow one. *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written
-against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the old routes, which are
-gone: SDK issue #134.)*
+cannot tell a failed import from a slow one.
 
 #### 10. Answer an invalid classification import with a `400` and the report
 
@@ -3489,6 +3466,8 @@ POST /api/v2/classifications/import/   (_id=99999)
 - An unknown `scientificName` is reported as `constraint "enum" is "['Homo sapiens']"`, as if that were the only value
   allowed, although other species of the project are accepted when they are valid: the list in the message is
   misleading. Not investigated.
+
+**Checked again on 3 Dec 2026** (the form takes `project`, not `project_id`; `POST /api/v2/classifications/import/`, `project=1`, one row of the project's own export changed each time): a bad `sex` and a bad `count` give two items (`field: sex` and `field: count`, `location: file`, `row: 2`) in one `400`; `_id=99999` gives `field: _id`; `Unicornus fakeus` gives `field: scientificName`; `bboxes=abc` gives `field: bboxes`; a column that is missing gives `field: scientificName`, "This column is required." without a row (#5). The original table imports with `201`.
 
 **In the SDK.** Works on the new API (checked on 2 Dec 2026): a valid table answers with the `task_id`, an invalid one raises
 `BadRequestError` with `status=400`, `code="validation_error"` and `errors` (one item per cell, with `row` and
@@ -3535,7 +3514,7 @@ declare both fields.
 infers it), but the SDK keeps it mandatory so the call behaves the same on v1, v2 and ninja. Checked on 2 Dec 2026 against
 the ninja instance: with `research_project=1` and a timezone, and with an empty timezone, the import is accepted and
 returns `True`. With no research project it raises `APIError`, but the message is the admin page's text (scripts and
-styles included) with the form error lost in it: the SDK scrapes the old forms' markup, not the admin's (SDK issue #134).
+styles included) with the form error lost in it: the SDK scrapes the old forms' markup, not the admin's (a defect of the SDK).
 
 #### 12. Accept token authentication for every write operation
 
@@ -3578,7 +3557,7 @@ enough. The table is updated as the entries are reviewed.
 import works with them on ninja, checked on 2 Dec 2026). The SDK detects the new API by itself since 2 Dec 2026: the
 1 Dec image moved the routes it probed for the version (`api/cs/version/` is now `api/v2/cs/version/`,
 `storage/api/upload-auth/` is `api/v2/collections/upload-auth/`) and without that change an `auto` client took the server
-for v1; both routes are tried now. Everything else of the SDK still reads the old routes (SDK issue #134).
+for v1; both routes are tried now.
 
 #### 13. Do not delete on a `GET` request
 
@@ -3922,7 +3901,7 @@ defined in Trapper's code, which change only with a new release. The domains tha
 classificator, the keywords, the custom attributes) cannot go in the schema; they are in the entry of each (#15, #18).
 
 **In the SDK.** The values are copied into `trapper_client.enums`. With the enums in the schema, the SDK can check them
-against `/api/v2/openapi.json` instead of trusting its copy. *(SDK issue #134.)*
+against `/api/v2/openapi.json` instead of trusting its copy.
 
 
 #### 20. Return the primary keys of the owner and the members of a research project
@@ -4585,8 +4564,7 @@ OPTIONS /api/v2/resources/1/                  → Allow: GET, HEAD
 **Proposal.** `PATCH`/`PUT`/`DELETE /api/v2/resources/<pk>/` with the admin's permissions.
 
 **In the SDK.** None: resources can be read and downloaded, not changed, and there is nothing to call until the API has the routes. The
-resources are created by the package upload (`collections/process/`, #46), which the SDK still reaches through the old routes
-on the new API (SDK issue #134).
+resources are created by the package upload (`collections/process/`, #46), which the SDK reaches through the new ones since 2 Dec 2026 (#46).
 
 #### 35. Return every field of a resource, and its related objects as keys
 
@@ -5381,9 +5359,7 @@ explanation. The settings that hold the URLs (`CAMTRAP_PACKAGE_SCHEMAS`, `..._DE
 **Proposal.** Ship the schemas with Trapper (they are small JSON files, pinned to a version), or at least cache them, and read them from disk; answer a failure through the task state (#9) or as a `503` in the format of #5, not a bare `500`.
 
 **In the SDK.** None: the import returns the message and the `task_id`, and the failure can only be seen in the task
-result, or because the classifications did not change. *(On the new API: the SDK reads `/api/v2/` since its ninja phase
-1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the old routes,
-which are gone: SDK issue #134.)*
+result, or because the classifications did not change.
 
 #### 58. Answer `classified` and `classified_ai` in the results and media tables
 
@@ -5437,9 +5413,7 @@ GET /api/v2/classifications/?status=true
 **Proposal.** Keep it.
 
 **In the SDK.** `approved=True` is sent as `status` on v1, so the one name works on both; `status` on v2 and any other
-name the server version ignores are warned about (`UnknownFilterWarning`). *(On the new API: the SDK reads `/api/v2/`
-since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and
-calls the old routes, which are gone: SDK issue #134.)*
+name the server version ignores are warned about (`UnknownFilterWarning`).
 
 #### 60. Make `approved` work in the AI results table of v2
 
@@ -5619,9 +5593,7 @@ GET /api/v2/classifications/package/1/?private_species=3
 **Proposal.** Read them with `query_params.getlist` (repeated parameters, or comma-separated), and `licenses` as names
 of licenses.
 
-**In the SDK.** A `ValueError` that says so, before the request. *(On the new API: the SDK reads `/api/v2/` since its
-ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the
-old routes, which are gone: SDK issue #134.)*
+**In the SDK.** A `ValueError` that says so, before the request.
 
 #### 67. Make `release` and `get_released` of the data package work, and never cache two packages for one key
 
@@ -5912,9 +5884,7 @@ do not cache counts this small; and slice the page with the real queryset, not t
 
 **In the SDK.** `get_all()`, `where()` and `export()` keep asking for the next page while the last one came back full,
 past the `pages` the server gives, until a page is short, empty or a `404`: on v2 they get every row (before, they
-stopped at `pages` and lost the last ones). A count read from `pagination` can still be low. *(On the new API: the SDK
-reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the
-new API yet and calls the old routes, which are gone: SDK issue #134.)*
+stopped at `pages` and lost the last ones). A count read from `pagination` can still be low.
 
 #### 79. Page large lists with a cursor
 
@@ -5972,9 +5942,7 @@ Leaving the numbered pages with a unique order (`sort_by=id`, what the SDK does)
 
 **In the SDK.** Lists that can be long are read in pages of 500 (one request when the list fits) and the repeated rows
 of an unstable order are dropped with an `UnstableOrderWarning` (#71); on the new API it sends `sort_by=id`. The rows a
-page skipped cannot be read, and the number of requests cannot be reduced. *(On the new API: the SDK reads `/api/v2/`
-since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and
-calls the old routes, which are gone: SDK issue #134.)*
+page skipped cannot be read, and the number of requests cannot be reduced.
 
 #### 80. Give clients a transition when routes are removed, and version the API
 
@@ -6115,9 +6083,7 @@ The description of the schema is also better than on 27 Nov (authentication, the
 publish the schema of each release with Trapper's documentation, so that clients can be generated and checked against it
 before connecting to a server.
 
-**In the SDK.** None: the SDK's tables of routes and schemas are written by hand from the servers. *(On the new API: the
-SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect
-the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** None: the SDK's tables of routes and schemas are written by hand from the servers.
 
 #### 85. Check the species of an import against the project's classificator
 
@@ -6192,9 +6158,7 @@ filter of its media), `GET /api/v2/ai/runs/<pk>/` for its state, batches and err
 classification should then say which run, model and version produced it (see #61).
 
 **In the SDK.** The SDK reads the AI classifications and filters them by `ai_provider` (a pk it cannot list); it cannot
-start or follow an AI run. *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18
-Nov image; on the 27 Nov image it does not detect the new API yet and calls the old routes, which are gone: SDK issue
-#134.)*
+start or follow an AI run.
 
 #### 87. Name the routes of the API consistently
 
@@ -6257,9 +6221,7 @@ breaks clients, #80): (1) plural nouns, `kebab-case`, the same name for the same
 and a verb only for a real action that is not a create, update or delete (`.../approve/`).
 
 **In the SDK.** Each component knows the routes of each version, so a client of the SDK does not see the names; the
-SDK's tables of routes grow with every inconsistency. *(On the new API: the SDK reads `/api/v2/` since its ninja phase
-1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the old routes,
-which are gone: SDK issue #134.)*
+SDK's tables of routes grow with every inconsistency.
 
 #### 88. Remove the operations that do nothing
 
