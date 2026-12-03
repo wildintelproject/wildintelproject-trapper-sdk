@@ -2990,7 +2990,7 @@ lists), `bboxes` is `has_bboxes`, `ftype` is `resource_type`, `ignore_DST` is `i
 say so. The SDK still gives `pk` and sends the old names of the filters, translated.
 
 
-Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026; entries marked 1, 2 or 3 Dec were rechecked on the image of 1 Dec, 2 Dec or 3 Dec, the last one being the one of the branch at `107a948d`): 26 open, 15 partly, 0 worse, 43
+Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026; entries marked 1, 2 or 3 Dec were rechecked on the image of 1 Dec, 2 Dec or 3 Dec, the last one being the one of the branch at `107a948d`): 22 open, 15 partly, 0 worse, 47
 solved, 0 not checked, 5 dropped. Each entry is complete on its own, with an example taken from a live server (the test
 instances with dataset 1; the token header is left out).
 
@@ -3080,15 +3080,15 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 78 | Refresh the cached count of a list when rows are added | cross-cutting | yes | partly | partly |
 | 79 | Page large lists with a cursor | cross-cutting | yes | partly | partly |
 | 80 | Give clients a transition when routes are removed, and version the API | cross-cutting | partly | partly | partly |
-| 81 | Do not put exception texts in error responses | cross-cutting | yes | no | no |
+| 81 | Do not put exception texts in error responses | cross-cutting | solved | no | no |
 | 82 | Reject unknown values of the classification import flags | media_classification | solved | yes | yes |
-| 83 | Say when `page_size` is capped | cross-cutting | yes | yes | yes |
+| 83 | Say when `page_size` is capped | cross-cutting | solved | yes | yes |
 | 84 | Publish the API schema without login | cross-cutting | yes | no | no |
 | 85 | Check the species of an import against the project's classificator | media_classification | yes | partly | no |
 | 86 | Expose AI providers, pipelines and runs through the API | media_classification | yes | no | no |
-| 87 | Name the routes of the API consistently | cross-cutting | yes | yes | yes |
-| 88 | Remove the operations that do nothing | citizen_science | yes | no | no |
-| 89 | Describe the error answers and the CSV answers in the API schema | cross-cutting | partly | no | no |
+| 87 | Name the routes of the API consistently | cross-cutting | partly | yes | yes |
+| 88 | Remove the operations that do nothing | citizen_science | solved | no | no |
+| 89 | Describe the error answers and the CSV answers in the API schema | cross-cutting | solved | no | no |
 
 #### 1. ~~Add an endpoint to create research projects~~ (dropped)
 
@@ -6013,36 +6013,25 @@ released it follows each change of the contract by hand (3 Dec 2026: it gives `p
 
 **Labels:** bug, api, errors  
 **Fixed by the SDK:** no (only Trapper can fix it)  
-**On the new API:** **Open**
+**On the new API:** **Solved** (checked on 3 Dec 2026)
 
-**Problem (new API).** Unchanged, and one more: a data package for a project with no approved classification answers an
-`AttributeError` text, which says neither that there is nothing to export nor what to do.
+**Problem (new API, 27 Nov build).** The answers of the data package carried the text of Python and polars exceptions: `'NoneType' object has no attribute 'get_download_url'` (a project with nothing approved), `'is_in' cannot check for List(String) values in Int32 data` (`private_species=3`) and `get() returned more than one UserDataPackage -- it returned 3!` (#67).
 
-**Example (ninja, 27 Nov build).**
+**Now (image of 3 Dec 2026, `db03280d`).** No answer carries an exception text. A failure inside the package builder is a bare `400 bad_request` with the same sentence whatever its cause, and an unexpected one is a `500 server_error` with "Server error."; the real text stays in the server log. Checked on 3 Dec 2026:
 
-```text
-GET /api/v2/classifications/package/1/   (a project with nothing approved)
-→ 400 application/json
-{"data":{"message":"Bad request","errors":"'NoneType' object has no attribute 'get_download_url'","package":null}}
+| Request | Answer |
+|---|---|
+| `classification-projects/<empty project>/packages/?clear_cache=true` (a project with no classification) | `400 bad_request`, "The data package could not be built with these options.", `errors: []` (it was the `AttributeError` text) |
+| `classification-projects/1/packages/?private_species=3`, `?private_species=abc` | the same `400` (it was the polars text) |
+| the packages with duplicated rows (#67) | no longer fail |
+| `classifications/export/observations/` with GitHub unreachable (#57) | `500 server_error`, "Server error." |
+| `classification-projects/999/packages/` | `404 not_found`, "The requested classification project does not exist." |
 
-GET /api/v2/classifications/package/1/?private_species=3
-→ 400 application/json
-{"data":{"message":"Bad request","errors":"'is_in' cannot check for List(String) values in Int32 data","package":null}}
+**What is left.** The replacement is the same sentence for every cause: a project with nothing to export, an option the package does not take, a project with no admin (#68) and a bad value cannot be told apart, and `errors` is empty. That is the open part of #5 (point 4) and of #66 and #68; the proposal for them is to answer a written message with a stable code (`"keywords must be a list"`, `"no approved classification matches"`), still without the text of an exception.
 
-GET /api/v2/classifications/package/1/   (#67)
-→ 400 application/json
-{"data":{"message":"Bad request","errors":"get() returned more than one UserDataPackage -- it returned 3!","package":null}}
-```
+**Proposal.** Nothing more on this entry: the exception texts are out of the answers. Keep the log with a request id.
 
-**Proposal.** Catch the exceptions of the package builder and of the table views, log them with a request id, and answer
-a message written for the client (`"keywords must be a list"`, `"no approved classification matches"`, `"two cached
-packages for this request; ask an administrator"`) with a stable error code; never the text of a Python or polars
-exception.
-
-**In the SDK.** For the cases it knows (#66, #67, #68) the SDK adds an explanation to the error or refuses the parameter
-before sending it; the others reach the caller as they come. *(On the new API: the SDK reads `/api/v2/` since its ninja
-phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the old
-routes, which are gone: SDK issue #134.)*
+**In the SDK.** For the cases it knows (#66, #67, #68) the SDK adds an explanation to the error or refuses the parameter before sending it; the others reach the caller as they come, now as the generic message above.
 
 #### 82. Reject unknown values of the classification import flags
 
@@ -6070,34 +6059,32 @@ Any other field (`project_id`, the old name) is a `400` "Unknown parameter." too
 
 **Labels:** api, usability  
 **Fixed by the SDK:** yes  
-**On the new API:** **Open**
+**On the new API:** **Solved** (checked on 3 Dec 2026)
 
-**Problem (new API).** As on v2. The OpenAPI schema does not give the maximum either, while it does reject other
-out-of-range values (`page=0` is a `400`).
+**Problem (new API, 27 Nov build).** The OpenAPI schema did not give the maximum of `page_size`, while it rejected other out-of-range values (`page=0` was a `400`).
 
-**Example (ninja, 27 Nov build).**
+**Now (image of 3 Dec 2026).** The schema says it, on every list: "Rows per page, 10 by default. A value above 500 is clamped to 500; zero, a negative number or a non-number falls back to 10." (and, for `page`: "A page past the end is empty, not an error; `0` or a negative number is a 400"). The answer also shows the value used. Checked on `species/` (26,457 rows):
 
-```text
-GET /api/v2/species/?page_size=5000
-→ 200 {"pagination": {"page": 1, "page_size": 500, "pages": 53, "count": 26457}, ...}   (500 rows)
+| Request | Answer |
+|---|---|
+| `page_size=500` | `200`, `page_size: 500`, 500 rows |
+| `page_size=501`, `1000` | `200`, `page_size: 500`, 500 rows (clamped, as documented) |
+| `page_size=0`, `-1`, `abc` | `200`, `page_size: 10`, 10 rows (falls back to 10, as documented) |
+| `page=0`, `-1` | `400`, `field: page`, "Ensure this value is greater than or equal to 1." |
+| `page=abc` | `400`, "A valid integer is required." |
+| `page=999` | `200`, an empty page |
 
-GET /api/v2/species/?page=0
-→ 400 {"page": ["Ensure this value is greater than or equal to 1."]}
-```
+**Left over, minor.** The maximum is in the text but not as `maximum: 500` of the parameter, so a client generated from the schema does not know it; and `page_size=abc` falls back to 10 without an error, while `page=abc` is a `400` (the schema says so for `page_size`, which is the point of this entry).
 
-**Proposal.** Document the maximum in every list (in the OpenAPI schema as `maximum: 500`), and either answer `400` for
-a larger value or keep capping it but say so (the `page_size` of the answer already shows the value used; a `Warning`
-header or a note in the docs is enough).
+**Proposal.** Nothing more on this issue; `maximum: 500` in the schema of `page_size` would let generated clients know it.
 
-**In the SDK.** It never asks for more than 500 and reads the rest in further pages. *(On the new API: the SDK reads
-`/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API
-yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** It never asks for more than 500 and reads the rest in further pages.
 
 #### 84. Publish the API schema without login
 
 **Labels:** api, documentation  
 **Fixed by the SDK:** no (only Trapper can fix it)  
-**On the new API:** **Open**
+**On the new API:** **Open** (checked on 3 Dec 2026)
 
 **Problem (new API).** As on v1 and v2: `/api/v2/openapi.json` answers `401` without credentials. The new schema is much
 better (every operation is described), which makes it more useful to publish.
@@ -6113,6 +6100,17 @@ GET /api/v2/openapi.json   (with a token)
 → 200 application/json   (108 paths, 119 operations, 132 schemas)
 ```
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): the schema and both documentation pages still need a credential.
+
+| Request | No credentials | With a token |
+|---|---|---|
+| `GET /api/v2/openapi.json` | `401 problem+json` (`not_authenticated`) | `200`, 770 KB: 94 paths, 103 operations, 182 schemas |
+| `GET /api/v2/docs/` (Swagger UI) | `401` | `200 text/html` |
+| `GET /api/v2/docs/redoc/` | `401` | `200 text/html` |
+| `GET /api/v2/docs` (no slash) | `308` to `/api/v2/docs/`, then `401` | `308`, then `200` |
+
+The description of the schema is also better than on 27 Nov (authentication, the naming convention, errors, paging...), which makes it more useful to publish. The 401 answer is an RFC 9457 problem now (#5).
+
 **Proposal.** Serve the schema and its docs page to anonymous users (it describes the API, it does not expose data), and
 publish the schema of each release with Trapper's documentation, so that clients can be generated and checked against it
 before connecting to a server.
@@ -6125,7 +6123,7 @@ the new API yet and calls the old routes, which are gone: SDK issue #134.)*
 
 **Labels:** bug, data integrity  
 **Fixed by the SDK:** no (it could do it partly)  
-**On the new API:** **Open**
+**On the new API:** **Open** (checked on 3 Dec 2026)
 
 **Problem (new API).** The import validates `scientificName` against a list built from the **file itself**: the names in
 the table that exist anywhere in the species table (26,457 taxa), plus *Homo sapiens* (`classification_import.py`,
@@ -6146,20 +6144,27 @@ POST /api/v2/classifications/import/   (rows: Unicornus fakeus, and Vulpes vulpe
    (the "valid" list is the file's own names, not the 9 species of the classificator)
 ```
 
+**Checked again on 3 Dec 2026** (image of `107a948d`), with the classificator of the project readable through the API now (#15: its 9 species are `Cervus elaphus`, `Genetta genetta`, `Herpestes ichneumon`, `Homo sapiens`, `Lynx pardinus`, `Meles meles`, `Oryctolagus cuniculus`, `Sus scrofa` and `Vulpes vulpes`).
+The table is the export of the project (`format=trapper`), with the species of its first rabbit row changed, posted with `project=1` and `overwrite=true`:
+
+| `scientificName` of the row | Answer |
+|---|---|
+| `Capreolus capreolus` (in the species table, **not** in the classificator) | `201`, the task: **accepted** (the project's observation was changed to a species that its classificator does not have; restored afterwards with the original table) |
+| `Unicornus fakeus` (in no table) | `400`, `field: scientificName`, `row: 2`, "...does not conform to a constraint: constraint "enum" is [the names of the file itself]" |
+
+So it still validates against the species table and against the file's own names, not against the classificator of the project.
+
 **Proposal.** Validate `scientificName` against the species of the project's classificator (and its tracked species), as
 the web form does, and name them in the error. If a species outside it must be importable (an AI model with more
 classes, for example), make that an explicit option of the import.
 
-**In the SDK.** None. The SDK could check the names before sending if the classificator's species were readable through
-the API, which they are not (#15). *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against
-the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the old routes, which are gone: SDK
-issue #134.)*
+**In the SDK.** On the new API `import_classifications(check_table=True)` reads the species of the project's classificator (`classification_projects.find()`, then `classificators.find().species`) and refuses, before sending, a `scientificName` that it does not offer (plus `Homo sapiens`), naming the rows and the species the classificator has; a classificator with no species offers every one, so nothing is refused (checked against ninja on 3 Dec 2026: `Capreolus capreolus` and `Unicornus fakeus` are refused locally). On v1 it is the server that checks.
 
 #### 86. Expose AI providers, pipelines and runs through the API
 
 **Labels:** enhancement, api, ai  
 **Fixed by the SDK:** no (only Trapper can fix it)  
-**On the new API:** **Open**
+**On the new API:** **Open** (checked on 3 Dec 2026)
 
 **Problem (new API).** The 27 Nov image replaced the callbacks with **AI pipeline runs**: a pipeline (an ordered list of
 stages, each a model with its settings) is selected by a classification project, a run is submitted to the "AI Manager"
@@ -6178,6 +6183,9 @@ GET /api/v2/ai-classifications/?page_size=1
 → 200 {..., "ai_provider": "DeepFaune Classifier v1.2", ...}   (no pk, no run, no model version)
 ```
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): there is still no route for providers, pipelines or runs (`GET /api/v2/ai/pipelines/`, `ai/providers/`, `ai/runs/`, `ai-providers/`, `ai-runs/` and `ai/` are all `404`; the schema has none), so a script cannot list the models, start a run or follow it. What changed is the AI classification row (#61): it gives `ai_provider` as a pk with `ai_provider_name`, and `ai_run`
+(the run's UUID), and the list filters by `ai_provider` (pk) and `ai_run`: a client can tell the rows of one run apart, but cannot ask what a run is.
+
 **Proposal.** Read routes for the AI providers and models (`GET /api/v2/ai/providers/`, with each model's name, version
 and classes) and the pipelines (`GET /api/v2/ai/pipelines/`); `POST /api/v2/ai/runs/` to start a run on a project (and a
 filter of its media), `GET /api/v2/ai/runs/<pk>/` for its state, batches and errors, and `POST .../cancel/`. Each AI
@@ -6192,7 +6200,7 @@ Nov image; on the 27 Nov image it does not detect the new API yet and calls the 
 
 **Labels:** api, consistency  
 **Fixed by the SDK:** yes  
-**On the new API:** **Open**
+**On the new API:** **Partly** (checked on 3 Dec 2026)
 
 **Problem (new API).** The new API has one prefix and always a trailing slash, but its names were ported from the old
 routes with their inconsistencies, and it is the moment to fix them before clients depend on them (#80):
@@ -6223,6 +6231,23 @@ PUT  /api/v2/cs-deployments/<slug>/<pk>/update_timestamps/     vs   POST /api/v2
 (from the OpenAPI schema of the 27 Nov image)
 ```
 
+**Checked again on 3 Dec 2026** (image of `107a948d`, 94 paths and 103 operations in the schema). Most of the proposal is done:
+
+| Point | On 3 Dec |
+|---|---|
+| the same thing named one way | **fixed**: `research-projects/` and `classification-projects/` (plural, hyphenated); the 18 hyphenated segments of the paths are all `kebab-case` |
+| `snake_case` next to `kebab-case` | **fixed**: no path segment has an underscore (`update_timestamps` is `timestamps`, `share_deployments` is `share-deployments`) |
+| the tables of a project hang from `classifications/` with the project in the path | **changed**: the tables are exports beside their lists, `classifications/export/observations/`, `.../media/`, `.../trap-rates/`, `user-classifications/export/observations/`, `ai-classifications/export/observations/`, with the project as `?project=`; the package is `classification-projects/<id>/packages/`; `deployments/export/` and `locations/export/` follow the same pattern |
+| a project's collections keyed by the link | the link is its own resource: `classification-projects/<project_id>/collections/<id>/` with the link's `id` and the collection in `collection` (#51) |
+| the resources of a project's collection under another name (`classification-collections/<pk>/resources/`) | **gone** |
+| `teams/create/` | **gone**: `POST /api/v2/teams/` |
+
+**What is left** (verbs in the paths and two prefixes for citizen science):
+
+- `DELETE /api/v2/cs-classifications/<slug>/classify/<id>/delete/`, `.../classify/delete/` and `.../classify/<id>/user/<id>/delete/` are `DELETE` operations with `delete` in the path (a `DELETE` of the resource would do).
+- `POST /api/v2/teams/<team_id>/members/invite/` and `.../leave/`, `.../invitation/approve/` and `.../reject/` are actions, which a verb in the path allows (the rule of the proposal), but the parameter is `{team_id}` in some and `{id}` in others.
+- Citizen science has two prefixes, `cs/projects/<slug>/...` and `cs-classifications/<slug>/...`, for the same project.
+
 **Proposal.** Agree on a few rules and apply them to the whole of `/api/v2/` before it is released (after that, renaming
 breaks clients, #80): (1) plural nouns, `kebab-case`, the same name for the same thing (`research-projects/` and
 `classification-projects/`); (2) sub-resources under their parent and keyed by their own pk
@@ -6240,60 +6265,46 @@ which are gone: SDK issue #134.)*
 
 **Labels:** api, cleanup  
 **Fixed by the SDK:** no (only Trapper can fix it)  
-**On the new API:** **Open**
+**On the new API:** **Solved** (checked on 3 Dec 2026)
 
-**Problem (new API).** The new API ported the same two routes with the four methods each, and its own schema says that
-half of them do nothing useful: the `DELETE` without a pk "always" answers `400`, and the `GET`, `POST` and `PUT` with a
-pk **ignore the pk** (the `GET` lists every sample of the deployment). A client generated from the schema gets eight
-methods where four exist.
+**Problem (new API, 27 Nov build).** The new API ported the same two routes of the calibration samples with four methods each, and its own schema said that half of them did nothing useful: the `DELETE` without a pk "always" answered `400`, and the `GET`, `POST` and `PUT` with a pk **ignored the pk**. A client generated from the schema got eight methods where four exist.
 
-**Example (ninja, 27 Nov build).**
+**Now (image of 3 Dec 2026).** The calibration samples have exactly the four operations that mean something, as the proposal asked, under the project (`cs/projects/<slug>/`), and the schema lists no other:
 
 ```text
-(summaries in the OpenAPI schema of the 27 Nov image)
-DELETE /api/v2/cs/{cs_project_slug}/media/calibration/        "Delete without a primary key (always 400)"
-GET    /api/v2/cs/{cs_project_slug}/media/calibration/{pk}/   "List a deployment's calibration samples (the pk is ignored)"
-POST   /api/v2/cs/{cs_project_slug}/media/calibration/{pk}/   "Create a calibration sample (the pk is ignored)"
-PUT    /api/v2/cs/{cs_project_slug}/media/calibration/{pk}/   "Update a calibration sample (the pk is ignored)"
+GET    /api/v2/cs/projects/{cs_project_slug}/calibration-samples/        List a deployment's calibration samples
+POST   /api/v2/cs/projects/{cs_project_slug}/calibration-samples/        Create a calibration sample
+PUT    /api/v2/cs/projects/{cs_project_slug}/calibration-samples/{id}/   Update a calibration sample
+DELETE /api/v2/cs/projects/{cs_project_slug}/calibration-samples/{id}/   Delete a calibration sample
 ```
 
-**Proposal.** Serve only the operations that mean something: `GET`/`POST` on the collection route (`.../calibration/`,
-with the deployment as a filter) and `GET`/`PUT`/`DELETE` on the item route (`.../calibration/<pk>/`), so that a `PUT`
-without a pk or a `DELETE` of the collection cannot be sent, and the schema does not list operations that cannot work.
+**Proposal.** Nothing more on this issue.
 
-**In the SDK.** The SDK does not cover the citizen science API. *(On the new API: the SDK reads `/api/v2/` since its
-ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the
-old routes, which are gone: SDK issue #134.)*
+**In the SDK.** The SDK does not cover the citizen science API.
 
 #### 89. Describe the error answers and the CSV answers in the API schema
 
 **Labels:** api, documentation  
 **Fixed by the SDK:** no (only Trapper can fix it)  
-**On the new API:** **Partly**
+**On the new API:** **Solved** (checked on 3 Dec 2026)
 
-**Problem (new API).** Better, not complete: the descriptions of the operations say in words which errors they answer
-("404 for an unknown project...", "400 with the form errors"), but only 11 of the 119 operations declare a 4xx answer in
-the schema, and the six operations that answer CSV (the locations and deployments exports, the results, AI results,
-media and trap-rate tables) declare a `200` with **no content type at all**.
+**Problem (new API, 27 Nov build).** The descriptions said in words which errors an operation answers, but only 11 of the 119 operations declared a 4xx answer in the schema, and the six operations that answer CSV declared a `200` with **no content type at all**.
 
-**Example (ninja, 27 Nov build).**
+**Now (image of 3 Dec 2026).** Both are in the schema (94 paths, 103 operations, 182 schemas):
+
+- **Errors:** every one of the 103 operations declares `400`, `403` and `404`, 97 declare `401` (the others are public), and `409`, `429` and `503` are declared where they apply, all with the one body, the `Problem` component (`application/problem+json`: `status`, `title`, `detail`, `code`, `errors`), which is described in the introduction of the schema with its `code` values (#5).
+- **Files:** the 7 export operations (`locations/export/`, `deployments/export/`, `classifications/export/observations/`, `.../media/`, `.../trap-rates/`, `user-classifications/export/observations/` and `ai-classifications/export/observations/`) declare their `200` with the real media types of the file the caller asks for with `file_type`: `text/csv`, `application/gzip` and `application/vnd.apache.parquet` (format `binary`), and a description ("The file, in the type `file_type` names").
 
 ```text
-GET /api/v2/openapi.json   (with a token)
-→ 119 operations: 11 declare a 4xx answer, 108 none
-→ GET /api/v2/classifications/results/{project_pk}/   responses: {"200": {"description": "OK"}}   (no content: the answer is a gzipped CSV)
-→ GET /api/v2/deployments/export/                     responses: {"200": {"description": "OK"}}   (a gzipped CSV)
+GET /api/v2/deployments/export/   responses: 200 (text/csv | application/gzip | application/vnd.apache.parquet),
+                                  400, 401, 403, 404 (application/problem+json, Problem)
 ```
 
-**Proposal.** Declare in the schema, for every operation, the error answers it can give (`400`, `401`, `403`, `404`,
-`409`) with the one error shape (#5), and for the tables and exports their real media type (`text/csv`, gzip) and their
-columns; then a generated client knows what it will receive, and the docs page shows it.
+**Left over, minor.** The columns of the files are described in the text of each operation, not as a schema, so a generated client does not know them.
 
-**In the SDK.** The SDK's error classes and its CSV row models are written by hand from what the servers answered. *(On
-the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it
-does not detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**Proposal.** Nothing more on this issue.
 
----
+**In the SDK.** The SDK's error classes and its CSV row models are written by hand from what the servers answer; on the new API the errors carry what the `Problem` says (`status`, `code`, `errors`).
 
 ## Summary
 
@@ -6384,15 +6395,15 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 78 | Refresh the cached count of a list when rows are added | cross-cutting | yes | yes | partly | partly |
 | 79 | Page large lists with a cursor | cross-cutting | yes | yes | partly | partly |
 | 80 | Give clients a transition when routes are removed, and version the API | cross-cutting | yes | partly | partly | partly |
-| 81 | Do not put exception texts in error responses | cross-cutting | yes | yes | no | no |
+| 81 | Do not put exception texts in error responses | cross-cutting | yes | solved | no | no |
 | 82 | Reject unknown values of the classification import flags | media_classification | ? | solved | yes | yes |
-| 83 | Say when `page_size` is capped | cross-cutting | yes | yes | yes | yes |
+| 83 | Say when `page_size` is capped | cross-cutting | yes | solved | yes | yes |
 | 84 | Publish the API schema without login | cross-cutting | yes | yes | no | no |
 | 85 | Check the species of an import against the project's classificator | media_classification | ? | yes | partly | no |
 | 86 | Expose AI providers, pipelines and runs through the API | media_classification | yes | yes | no | no |
-| 87 | Name the routes of the API consistently | cross-cutting | yes | yes | yes | yes |
-| 88 | Remove the operations that do nothing | citizen_science | no | yes | no | no |
-| 89 | Describe the error answers and the CSV answers in the API schema | cross-cutting | yes | partly | no | no |
+| 87 | Name the routes of the API consistently | cross-cutting | yes | partly | yes | yes |
+| 88 | Remove the operations that do nothing | citizen_science | no | solved | no | no |
+| 89 | Describe the error answers and the CSV answers in the API schema | cross-cutting | yes | solved | no | no |
 
 ---
 
@@ -6522,7 +6533,7 @@ For each entry, what the SDK does about it today (the columns *SDK can* and *SDK
 | 89 | error classes and row models written by hand |
 
 In numbers, of 88 entries: the SDK **can** make up for 43 fully and 39 partly (6 only Trapper can fix), and **does** it
-fully for 31 and partly for 34 (23 not done: 17 of them could be).
+fully for 32 and partly for 34 (22 not done: 16 of them could be).
 
 ---
 
