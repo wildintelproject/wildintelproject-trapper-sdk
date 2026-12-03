@@ -13,6 +13,7 @@ from typing import Any, Callable, Dict, Iterable, Iterator, Literal, Mapping
 from tenacity import Retrying
 
 from trapper_client import err
+from trapper_client.components._web_forms import WebFormsMixin
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.components.locations import LocationsComponent
 from trapper_client.components.resources import DownloadReport, ResourcesComponent, safe_filename
@@ -23,7 +24,7 @@ from trapper_client._pk import takes_pk
 from trapper_client.schemas import Deployment  # noqa: F401  (pk parameters)
 
 
-class DeploymentsComponent(TrapperComponent[Deployment]):
+class DeploymentsComponent(WebFormsMixin, TrapperComponent[Deployment]):
     """Component for the ``/geomap/api/deployments`` resource.
 
     **Available endpoints:**

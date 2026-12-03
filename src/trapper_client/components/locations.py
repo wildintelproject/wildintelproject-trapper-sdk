@@ -9,6 +9,7 @@ from typing import Any, Dict, Iterable, Iterator
 
 from tenacity import Retrying
 
+from trapper_client.components._web_forms import WebFormsMixin
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.geo import distance_m, in_bbox
 from trapper_client.csv_chunking import DEFAULT_MAX_CHUNK_BYTES, split_csv_by_size
@@ -16,7 +17,7 @@ from trapper_client.retry_utils import retrying_for_chunk_upload
 from trapper_client.schemas import Location, LocationExport
 
 
-class LocationsComponent(TrapperComponent[Location]):
+class LocationsComponent(WebFormsMixin, TrapperComponent[Location]):
     """Component for the ``/geomap/api/locations/`` resource.
 
     Retrieve, filter, and export location data from Trapper.

@@ -2,6 +2,7 @@
 from typing import Dict, Any, Iterable
 
 from trapper_client import APIQuery, err
+from trapper_client.components._web_forms import WebFormsMixin
 from trapper_client.components.base import TrapperComponent, versioned
 from trapper_client.schemas import (
     ClassificationProject,
@@ -14,7 +15,7 @@ from trapper_client._pk import takes_pk
 from trapper_client.schemas import ClassificationProject, ClassificationProjectCollection, ClassifiedResource, Collection, Resource  # noqa: F401  (pk parameters)
 
 
-class ClassificationProjectsComponent(TrapperComponent[ClassificationProject]):
+class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[ClassificationProject]):
     """Component for the ``/media_classification/api/projects`` resource.
 
     Retrieve, filter, and export classification project data from Trapper.
