@@ -5850,6 +5850,8 @@ as `sdktest` and as `plainuser`). The docs show the client-side lookup for v1 an
 - **With ties forced:** `date_recorded` of 20 of the 26 resources set to the same value (and restored afterwards), the resources read in pages of 3 give 26 different rows with the default order, with `sort_by=date_recorded` and with
   `sort_by=date_recorded&reverse=true`.
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): every list read in pages of 3 gives each row once: locations (6), deployments (7), resources (26), collections (2), classifications (26), user classifications (27), AI classifications (2), classificators (1), research projects (1), classification projects (1), sequences (26), users (6) and species (a search of 52, 52 different).
+
 **Proposal.** Nothing more on this issue.
 
 **In the SDK.** The lists of v1 and v2 (classifications, resources and the resources of a collection, species, user and AI classifications) are read in pages of 500 (one request when it fits), also by `export()`; a longer one drops the
@@ -5878,6 +5880,8 @@ ClassificationProjectCollection rows after the task:
 
 Both collections were created, and both linked to project 3. The temporary project, the two collections and their resources were deleted afterwards.
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): unchanged. A package of two collections, `tmp73 A` with `project_id: 1` and `tmp73 B` with `project_id: 3` (a temporary project), uploaded with `TusUploader` and processed with `POST /api/v2/collections/process/` (`200`, a task), gives the links `(project 3, "tmp73 A")` and `(project 3, "tmp73 B")`: both collections go to the project of the last one. The temporary project, the collections, the links and the resources were deleted afterwards.
+
 **Proposal.** Keep the `project_id` per collection definition: link each collection to its own project (and refuse the package, with an error naming the collection, when a project does not exist or the user may not use it).
 
 **In the SDK.** The docstring of `collections.trigger_collection()` says to put one collection per package, which avoids it (the SDK itself builds packages of one collection).
@@ -5900,6 +5904,8 @@ Both collections were created, and both linked to project 3. The temporary proje
 | after deleting it (cached) | `count: 7`, `pages: 3`, page 3 `[]`; with `clear_cache=true`, `count: 6`, `pages: 2` |
 
 So **no row is dropped**: the page is cut from the real rows, and the one past the cached last page is still given. What stays stale is the `count` and `pages` (#78).
+
+**Checked again on 3 Dec 2026** (image of `107a948d`): with a location created with the ORM while the list was cached (`locations/?page_size=3`): page 1 is `[12, 6, 5]` and page 3 `[1]` (the row past the cached last page is still given), with `count: 6` and `pages: 2` still; `clear_cache=true` gives `count: 7`, `pages: 3`. After deleting it, page 3 is `[]` with the old count until `clear_cache=true`. No row is dropped.
 
 **Proposal.** Nothing more on this issue; see #78 for the count.
 
@@ -5928,6 +5934,8 @@ All the tables still answered `200` with such a box stored (#56). The imported r
 
 **What is still open.** The range of a box (0 to 1, "normalised") is not checked: a box of `[2,2,2,2]` or with a negative value is stored. It is the one case the database check does not catch either.
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): the table of the project with one row changed (`overwrite=true`): `bboxes=abc` and two boxes in one cell are `400` (`field: bboxes`, `row: 2`); a nested single box `[[0.1,0.1,0.2,0.2]]`, `[2,2,2,2]` and `[-1,0,0.1,0.1]` are `201`, and the table afterwards still answers `200` with the 26 rows (the negative box stored as given). The range is still not checked. Unchanged.
+
 **Proposal.** Reject a value outside 0 to 1 on import (and in the database check).
 
 **In the SDK.** `classification_results.import_classifications()` checks the `bboxes` column before sending (`check_table=True`): one flat box per row on v2 and the new API, a list of boxes on v1, valid JSON on both; otherwise `ValueError`
@@ -5953,6 +5961,8 @@ POST /api/v2/classifications/import/   project=1, a valid table
 
 Whether experts and collaborators **should** be able to import their own classifications (the first half of the proposal) is a design decision that was not taken: the answer is now the second half, a `403` that names the role needed.
 
+**Checked again on 3 Dec 2026** (a valid table, `project=1`, as `ana` (expert), `luis` (collaborator) and `plainuser` (no role)): all three get `403 permission_denied`, "Only the project's owner or an admin may import classifications."; the admin gets `201`.
+
 **Proposal.** Nothing more on this issue; an expert import of their own classifications (approval left to the admins) stays an option.
 
 **In the SDK.** `import_classifications()` raises `ForbiddenError` with `status=403`, `code="permission_denied"` and the message above (checked against ninja as the four accounts), and adds that Trapper accepts the import only from an admin of the project. The form of the new API takes `project` and `ai_provider`: the SDK sends them with
@@ -5974,6 +5984,8 @@ those names there. *(No workaround for the permission itself: an admin has to im
 | `GET /api/v2/resources/?page_size=3&page=2` | `200`, `{"page": 2, "pages": 9, "count": 26}` |
 | `GET /api/v2/classifications/map/`, with or without `page_size` | `404` (the route is gone; `classifications/` is the paged list with the same rows and filters, #54) |
 | `GET /api/v2/resources/location/1/`, `GET /api/v2/locations/1/resources/` | `404` (the resources of a location are those of its deployments: `resources/?deployments=...`, #35) |
+
+**Checked again on 3 Dec 2026:** `sequences/?page_size=3&page=2` and `resources/?page_size=3&page=2` give `{"page": 2, "pages": 9, "count": 26}`; `classifications/map/` and `resources/location/1/` are `404`.
 
 **Proposal.** Nothing more on this issue.
 
@@ -6102,6 +6114,8 @@ GET /api/v2/cs/version/     → v2: 200 application/json {"version": "2.0.0a4"}
 GET /api/v2/                → 404 application/problem+json
 GET /api/v2/locations/?pk=1 → 400 "Unknown parameter."   (it was the filter of the old API; `?id=1` is the new one)
 ```
+
+**Checked again on 3 Dec 2026:** `cs/version/` and `probe/auth/` still tell a client which API it talks to, and the paths keep the `/api/v2/` prefix; no new deprecation mechanism (headers or a period of overlap) was added, as the decision of the day does not need one.
 
 **Proposal.** Before the release: (1) the policy above, in the documentation of the API; (2) a version route outside the citizen-science group, the same at v1 and v2 or answering `{"trapper", "api"}` at one path.
 
