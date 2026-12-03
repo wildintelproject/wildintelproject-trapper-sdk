@@ -20,10 +20,10 @@ import bz2
 
 logger = logging.getLogger(__name__)
 
-#: Accepted values for ``trapper_version``: ``"v1"``; ``"v2"``, the new API of Trapper 2 (``/api/v2/...``, Django Ninja),
-#: also spelled ``"ninja"``; and ``"drf"``, the 2.0.0a2 image that was an intermediate version and was never released,
-#: which is not supported (it is kept for the development tools only, and will be removed).
-TRAPPER_VERSIONS = ("auto", "v1", "v2", "ninja", "drf")
+#: Accepted values for ``trapper_version``: ``"v1"``; and ``"v2"``, the new API of Trapper 2 (``/api/v2/...``, Django
+#: Ninja), also spelled ``"ninja"``. The 2.0.0a2 image (Django REST Framework) was an intermediate version that was
+#: never released and is not supported.
+TRAPPER_VERSIONS = ("auto", "v1", "v2", "ninja")
 
 #: Route of the new API (``refactor-api-ninja``) that tests the credentials: ``200``/``401`` where the new API is
 #: served, ``404`` on v1 and on the old v2.
@@ -77,7 +77,7 @@ class APIClientBase:
         verify_ssl: Whether to verify SSL certificates.
         base_url: Base URL of the Trapper API.
         timeout: Request timeout in seconds.
-        trapper_version: Trapper server version: ``"v1"``, ``"v2"`` (the new API; also ``"ninja"``), ``"drf"`` (the unsupported 2.0.0a2) or ``"auto"``
+        trapper_version: Trapper server version: ``"v1"``, ``"v2"`` (the new API; also ``"ninja"``) or ``"auto"``
             (default). ``"ninja"`` is Trapper 2.x through its new API (``/api/v2/...``, the
             ``refactor-api-ninja`` branch). With ``"auto"`` the version is detected on first use (see
             :meth:`detect_server_version`) and cached.
@@ -168,7 +168,7 @@ class APIClientBase:
         Returns ``trapper_version`` when it was set explicitly (``"ninja"`` is ``"v2"``: it is Trapper 2.x);
         otherwise detects the version once with :meth:`detect_server_version` and caches it.
         """
-        if self.trapper_version in ("ninja", "drf"):
+        if self.trapper_version == "ninja":
             return "v2"
         if self.trapper_version != "auto":
             return self.trapper_version
@@ -184,15 +184,15 @@ class APIClientBase:
 
         ``trapper_version="v2"`` (or ``"ninja"``) forces the new one and ``"v1"`` the old one. With ``"auto"``, a v2
         server must serve ``GET api/v2/probe/auth/`` (``200`` or ``401``); one that does not is the 2.0.0a2 image
-        (DRF), an intermediate version that was never released: it raises ``UnsupportedVersionError`` (``"drf"``
-        reads it anyway, for the development tools). Detected once and cached.
+        (DRF), an intermediate version that was never released and is not supported: it raises
+        ``UnsupportedVersionError``. Detected once and cached.
 
         Raises:
             err.UnsupportedVersionError: The server runs the intermediate 2.0.0a2 version (DRF) and ``trapper_version`` is ``"auto"``.
         """
         if self.trapper_version in ("ninja", "v2"):
             return "ninja"
-        if self.trapper_version in ("v1", "drf"):
+        if self.trapper_version == "v1":
             return "legacy"
         if self.server_version != "v2":
             return "legacy"
@@ -202,7 +202,7 @@ class APIClientBase:
                 raise err.UnsupportedVersionError(
                     "This server runs the intermediate 2.0.0a2 version of Trapper 2 (the old routes with Django REST "
                     "Framework), which was never released and is not supported: the SDK works with Trapper v1 and "
-                    "with v2, the new API (/api/v2/). Pass trapper_version='drf' to read it anyway (it will be removed)."
+                    "with v2, the new API (/api/v2/)."
                 )
             self._detected_flavor = "ninja"
         return self._detected_flavor

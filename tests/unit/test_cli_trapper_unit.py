@@ -62,7 +62,7 @@ def test_the_env_has_the_image_the_ports_and_secrets(state):
     path = cli._write_env(stack("v2"), "img:tag")
     env = cli._read_env(path)
     assert env["TRAPPER_IMAGE"] == "img:tag" and env["COMPOSE_PROJECT_NAME"] == "wildintel-sdktest-trapper-v2"
-    assert (env["APP_PORT"], env["NGINX_PORT"], env["UPLOADER_PORT"]) == ("8100", "8180", "8188")
+    assert (env["APP_PORT"], env["NGINX_PORT"], env["UPLOADER_PORT"]) == ("8200", "8280", "8288")
     assert all(len(env[k]) >= 20 for k in ("POSTGRES_PASSWORD", "RABBITMQ_PASSWORD", "TRAPPER_SECRET_KEY", "TUS_HOOK_SECRET"))
 
 
@@ -81,7 +81,7 @@ def test_an_instance_with_an_offset_is_a_separate_one(state):
     env_base = cli._read_env(cli._write_env(base, "img:a"))
     env_other = cli._read_env(cli._write_env(other, "img:b"))
     assert env_other["COMPOSE_PROJECT_NAME"] == "wildintel-sdktest-trapper-v2-p1000"
-    assert env_other["NGINX_PORT"] == "9180" and env_base["NGINX_PORT"] == "8180"
+    assert env_other["NGINX_PORT"] == "9280" and env_base["NGINX_PORT"] == "8280"
     assert env_other["POSTGRES_PASSWORD"] != env_base["POSTGRES_PASSWORD"]      # each has its own database
     assert env_base["TRAPPER_IMAGE"] == "img:a"                                  # and writing one leaves the other alone
 
@@ -142,7 +142,7 @@ def test_env_prints_the_variables_of_the_e2e_tests(state):
     cli._write_env(stack("v2"), "img:a")
     (state / "v2" / "seed.json").write_text(json.dumps({"password": "pw", "tokens": {"sdktest": "tok"}, "research_project": 4}))
     out = CliRunner().invoke(cli.app, ["trapper", "env", "v2"]).output
-    assert "export WILDINTEL_BASE_URL=http://localhost:8180" in out
+    assert "export WILDINTEL_BASE_URL=http://localhost:8280" in out
     assert "export WILDINTEL_ACCESS_TOKEN=tok" in out and "export WILDINTEL_USER_PASSWORD=pw" in out
     assert "export WILDINTEL_RPROJECT_PK=4" in out and "sdktest@example.org" in out
 
@@ -176,7 +176,7 @@ def test_a_failed_seed_is_an_error(state, monkeypatch):
 
 
 @pytest.mark.parametrize("branch, v1, v2, expected_v1, expected_v2", [
-    (None, None, None, "latest", "2.0.0a2"),                              # the defaults
+    (None, None, None, "latest", "refactor-api-ninja"),                    # the defaults
     ("development", None, None, "development", "development"),            # one branch for the instances chosen
     ("development", "latest", None, "latest", "development"),             # a version's own wins
     (None, None, "refactor-api-ninja", "latest", "refactor-api-ninja"),
@@ -196,20 +196,19 @@ def test_up_deploys_the_image_of_the_branch_it_is_given(state, monkeypatch):
     monkeypatch.setattr(cli, "_seed_accounts", lambda stack: {"research_project": 1})
     result = CliRunner().invoke(cli.app, ["trapper", "up", "all", "--v2-branch", "refactor/api-ninja", "--branch", "development"])
     assert result.exit_code == 0, result.output
-    assert resolved == ["development", "refactor/api-ninja", "development"]      # all: v1, v2 and ninja
+    assert resolved == ["development", "refactor/api-ninja"]                     # all: v1 and v2
     assert cli._read_env(state / "v1" / ".env")["TRAPPER_IMAGE"] == "img:development"
     assert cli._read_env(state / "v2" / ".env")["TRAPPER_IMAGE"] == "img:refactor/api-ninja"
-    assert cli._read_env(state / "v2-ninja" / ".env")["TRAPPER_IMAGE"] == "img:development"
 
 
-def test_ninja_is_a_v2_with_its_own_name_ports_and_branch(state):
-    ninja, v2 = stack("ninja"), stack("v2")
-    assert ninja.compose_file == v2.compose_file and ninja.name == "v2-ninja"
-    assert ninja.project == "wildintel-sdktest-trapper-v2-ninja" and ninja.state.name == "v2-ninja"
-    assert not {ninja.app_port, ninja.nginx_port, ninja.uploader_port, ninja.rabbitmq_port} & \
-        {v2.app_port, v2.nginx_port, v2.uploader_port, v2.rabbitmq_port}
-    assert cli._branch_for(ninja, None, None, None) == "refactor-api-ninja"
-    assert cli._branch_for(ninja, None, None, "x", "feature/y") == "feature/y"      # --v2-branch is not for it
+def test_ninja_is_another_name_of_v2(state):
+    """The intermediate 2.0.0a2 (DRF) is not deployed: ``v2`` is the new API, and ``ninja`` still means it."""
+    v2, ninja = stack("v2"), cli._stacks(cli.StackChoice.ninja)[0]
+    assert ninja == v2 and ninja.name == "v2" and ninja.default_branch == "refactor-api-ninja"
+    assert [s.key for s in cli._stacks(cli.StackChoice.all)] == ["v1", "v2"]
+    assert cli._branch_for(v2, None, None, None) == "refactor-api-ninja"
+    assert cli._branch_for(v2, None, None, None, "feature/y") == "feature/y"        # --ninja-branch is --v2-branch
+    assert cli._branch_for(v2, None, None, "x", "feature/y") == "x"
     assert cli._stacks(cli.StackChoice.ninja, 0, "other")[0].name == "v2-other"    # --name still relabels it
 
 
@@ -241,10 +240,10 @@ def test_each_instance_has_its_own_subnet_in_the_env_and_the_compose_files(state
 
 
 def test_a_named_instance_takes_its_label_instead_of_the_offset(state):
-    """``--name ninja`` makes ``v2-ninja``: one can tell what an instance is for from ``docker ps``."""
-    named = cli._stacks(cli.StackChoice.v2, 1000, "Ninja API")[0]
-    assert named.name == "v2-ninja-api" and named.project == "wildintel-sdktest-trapper-v2-ninja-api"
-    assert named.state.name == "v2-ninja-api"
+    """``--name ds1`` makes ``v2-ds1``: one can tell what an instance is for from ``docker ps``."""
+    named = cli._stacks(cli.StackChoice.v2, 1000, "Dataset 1")[0]
+    assert named.name == "v2-dataset-1" and named.project == "wildintel-sdktest-trapper-v2-dataset-1"
+    assert named.state.name == "v2-dataset-1"
     env = cli._read_env(cli._write_env(named, "img:a"))
-    assert env["NGINX_PORT"] == "9180"                                           # the offset still moves the ports
+    assert env["NGINX_PORT"] == "9280"                                           # the offset still moves the ports
     assert cli._stacks(cli.StackChoice.v2, 1000)[0].name == "v2-p1000"

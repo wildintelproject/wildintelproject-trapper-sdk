@@ -16,6 +16,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### Added
+- `client.close()` and `with TrapperClient(...) as client:` close the two HTTP connections of the client.
 - Every `*_pk` parameter, and the `pk` of `find()`, also takes the SDK object it stands for (issue #75):
   `client.classification_results.get_project_results(project)` with a `ClassificationProject`. The signatures say
   which (`project_pk: int | ClassificationProject`); an object of another type is a `TypeError` before any request.
@@ -172,6 +173,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   nothing changes; it needs `file`.
 
 ### Changed
+- `trapper_version="drf"` is gone: the intermediate Trapper 2 (`2.0.0a2`, DRF) was never released and is not
+  supported. `auto` still refuses it with an `UnsupportedVersionError` that says so.
+- The test instances (`uv run cli trapper`): `v2` is the new API (image `refactor-api-ninja`, ports 8200/8280/8288) and
+  `ninja` is another name of `v2`; the `2.0.0a2` image is not deployed any more. Both datasets are seeded on that image
+  directly (checked on a fresh instance: 18 locations, 21 deployments, 666 resources, 3 classification projects, and a
+  second run adds nothing), with the SDK on the new API instead of a client for the old routes.
+- The Google style in every docstring of `src/` (`pydocstyle`, `convention = "google"`), with `Returns:` and `Raises:`
+  on the public functions that had none. No code changed.
+- `client.project_deployments` is gone, with its schemas and guide: it read `api/deployments/<slug>/` of the intermediate
+  Trapper 2 (DRF, `2.0.0a2`), which was never released and is not supported; the new API has no such route.
 - The docstring of `ClassificationsComponent` (issue #97) no longer says AI classifications: it says what the component returns
   (the final classifications, in three shapes) and lists the filters that apply.
 - The classification media guide and docstring say that `collection` is the pk of the link between the project and the collection, not
@@ -217,6 +228,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`ClassificationRecordExport`, ...) keep their names.
 
 ### Fixed
+- On the new API, `classification_results.where_project_results()`, `classification_media.where_project_media()` and
+  `where_collection_media()` returned a plain `list_iterator` that had already made its request; they return a lazy
+  `APIQuery` now (`LazyRows`: nothing is read until it is iterated, it works in a `with` block and `close()` stops it).
+- `client.users.find(pk)` answered `404` on the new API, which has no `users/<pk>/`: it reads the public profile
+  (`users/<pk>/profile/`), which has no `email` and adds `institution`, `about_me` and `classification_projects`.
+- `import_classifications(check_table=True)` skipped the check of the species without a word when the classificator
+  could not be read; it logs a warning that says so.
 - The resource and species lists repeat and skip rows when paged on the old routes, like the classification list
   (issue #132): the workaround of #108 is now `TrapperComponent.unstable_order`, set on the three (pages of 500,
   repeated rows dropped, `UnstableOrderWarning`), and off on the new API, ordered by `sort_by=pk`.

@@ -49,15 +49,14 @@ En la API nueva:
 | `locations.import_locations`, `deployments.import_deployments` | ✔ (formulario web de importación) | ✔ (acción de importación del admin de Django; necesita cuenta staff, corre de forma asíncrona) |
 | `classification_results.import_classifications(overwrite_attrs=True)` | ✔ | `UnsupportedVersionError` (usa `overwrite=True`) |
 | `bboxes` en `import_classifications` | una lista de cajas por fila | una caja por fila |
-| `client.project_deployments` | `UnsupportedVersionError` | ✔ |
 | `classification_projects.create()`, `.add_collections()`, `.remove_collection()` | ✔ (formularios web) | `UnsupportedVersionError` |
 | Todo lo demás | ✔ | ✔ |
 
 ## La versión intermedia `2.0.0a2` (no soportada)
 
 Un servidor que dice `2.0.0a2` (o cualquier 2.x que no sirva `/api/v2/`) es la versión DRF de Trapper 2 que nunca se liberó. Con
-`trapper_version="auto"` el SDK lanza `UnsupportedVersionError` la primera vez que necesita la API. `trapper_version="drf"` la lee igualmente;
-existe para las herramientas de desarrollo (las semillas de las instancias de prueba) y **se va a quitar**.
+`trapper_version="auto"` el SDK lanza `UnsupportedVersionError` la primera vez que necesita la API, y no hay opción para leerla
+(`trapper_version="drf"` se quitó).
 
 ## Subir ficheros
 

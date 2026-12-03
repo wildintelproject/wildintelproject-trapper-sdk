@@ -50,7 +50,7 @@ Usage::
 """
 
 import logging
-from typing import Any, Callable, Dict, Type, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, Type, Union
 
 import attr
 from pydantic import BaseModel
@@ -69,7 +69,6 @@ from trapper_client.components import (
     ClassificatorsComponent,
     SpeciesComponent,
     MapsComponent,
-    ProjectDeploymentsComponent,
     SequencesComponent,
     UsersComponent,
     CollectionsComponent,
@@ -79,6 +78,10 @@ from trapper_client.components import (
     ResearchProjectsComponent,
     ResourcesComponent,
 )
+
+if TYPE_CHECKING:  # the uploaders import optional packages (the ``upload`` extra) only when used
+    from trapper_client.components.http_uploader import HTTPUploader
+    from trapper_client.components.tus_uploader import TusUploader
 
 logger = logging.getLogger(__name__)
 
@@ -105,7 +108,6 @@ class TrapperClient(APIClientBase):
     * :attr:`classifications_map` — :class:`~trapper_api_client.components.ClassificationsMapComponent`
     * :attr:`classificators` — :class:`~trapper_api_client.components.ClassificatorsComponent`
     * :attr:`species` — :class:`~trapper_api_client.components.SpeciesComponent`
-    * :attr:`project_deployments` — :class:`~trapper_api_client.components.ProjectDeploymentsComponent` (v2)
     * :attr:`maps` — :class:`~trapper_api_client.components.MapsComponent`
     * :attr:`sequences` — :class:`~trapper_api_client.components.SequencesComponent`
     * :attr:`users` — :class:`~trapper_api_client.components.UsersComponent`
@@ -176,13 +178,12 @@ class TrapperClient(APIClientBase):
         self.classificators: ClassificatorsComponent = ClassificatorsComponent(self)
         self.species: SpeciesComponent = SpeciesComponent(self)
         self.maps: MapsComponent = MapsComponent(self)
-        self.project_deployments: ProjectDeploymentsComponent = ProjectDeploymentsComponent(self)
         self.sequences: SequencesComponent = SequencesComponent(self)
         self.users: UsersComponent = UsersComponent(self)
 
     # ── Uploader ──────────────────────────────────────────────────────────────
 
-    def get_uploader(self, **kwargs: Any):
+    def get_uploader(self, **kwargs: Any) -> "HTTPUploader | TusUploader":
         """Return the package uploader that matches the server's Trapper version.
 
         * v1 → :class:`~trapper_client.components.http_uploader.HTTPUploader`

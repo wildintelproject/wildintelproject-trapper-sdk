@@ -74,14 +74,15 @@ def orm(container: str, code: str) -> dict:
 
 
 def seed_client(**kwargs) -> TrapperClient:
-    """A client on the old routes of the server's version, also on a 2.x server with the new API (``/api/v2/``).
+    """A client for the seeds: Trapper v1, or v2 (the new API), as the server says.
 
-    Seeding is not what the tests check, and the old routes have every way in the seeds need: on 2.0.0a4 the new
-    classification import answers a valid table with ``400 {"observations_csv": []}``, which the old one imports.
+    Args:
+        **kwargs: What :class:`TrapperClient` takes (``base_url``, ``access_token``, ``user_name``...).
+
+    Returns:
+        The client, with the version detected from the server.
     """
-    version = TrapperClient(**kwargs, trapper_version="auto").server_version       # "v1" or "v2"
-    # The seeds run on the 2.0.0a2 image (DRF, an intermediate version the SDK does not support): "drf" reads it.
-    return TrapperClient(**kwargs, trapper_version="drf" if version == "v2" else version)
+    return TrapperClient(**kwargs)
 
 
 def wait(what: str, check, timeout: float = 600, every: float = 5) -> None:
