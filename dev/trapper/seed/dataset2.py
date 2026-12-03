@@ -1,4 +1,4 @@
-"""Second test dataset ("Cabañeros 2025") for a Trapper v1 or v2 test instance made by ``uv run cli trapper up``.
+"""Second test dataset ("Cabañeros 2025") for a Trapper v1 or v2 test instance made by ``uv run python cli.py trapper up``.
 
 It is built with the SDK wherever Trapper has a way in (location and deployment imports, the collection package,
 classificator and classification project creation on v1, the classification import), and with ``manage.py shell``
@@ -71,6 +71,18 @@ def orm(container: str, code: str) -> dict:
     if not lines:
         raise RuntimeError(f"manage.py shell failed:\n{result.stdout[-2000:]}\n{result.stderr[-3000:]}")
     return json.loads(lines[-1][len("ORM_JSON:"):])
+
+
+def stored_collections(container: str, names) -> dict:
+    """The collections called ``names`` that Trapper has, as ``{name: [pk, number of resources]}``.
+
+    Read from the database: v1 caches its lists (and their ``count``) for up to an hour, so a list asked for while a
+    package is still being processed goes on answering without the collections that came later.
+    """
+    return orm(container, "import json\nfrom django.db.models import Count\n"
+                          "from trapper.apps.storage.models import Collection\n"
+                          f"qs = Collection.objects.filter(name__in={list(names)!r}).annotate(n=Count('resources'))\n"
+                          "print('ORM_JSON:' + json.dumps({c.name: [c.pk, c.n] for c in qs}))\n")
 
 
 def seed_client(**kwargs) -> TrapperClient:
@@ -228,7 +240,7 @@ print('ORM_JSON:' + json.dumps(out))
 
     # ── the collection package: 640 images in bursts of three ────────────────
     collections = {"A": "Cabañeros 2025 A", "B": "Cabañeros 2025 B"}
-    present = {c.name: c.pk for c in client.collections.where(search="Cabañeros 2025")}
+    present = {name: pk for name, (pk, _) in stored_collections(args.container, collections.values()).items()}
     if not all(name in present for name in collections.values()):
         per_deployment = {d[0]: (45 if d[6] == "A" else 50) for d in deployments}
         uploader = client.get_uploader()
@@ -267,12 +279,10 @@ print('ORM_JSON:' + json.dumps(out))
         total = sum(per_deployment.values())
 
         def processed() -> bool:
-            names = {c.name: c.pk for c in client.collections.where(search="Cabañeros 2025")}
-            return all(n in names for n in collections.values()) and sum(
-                client.resources.get_by_collection(names[n], page_size=1).pagination.count
-                for n in collections.values()) >= total
+            stored = stored_collections(args.container, collections.values())
+            return len(stored) == len(collections.values()) and sum(n for _, n in stored.values()) >= total
         wait("the collection package", processed, timeout=1200)
-        present = {c.name: c.pk for c in client.collections.where(search="Cabañeros 2025")}
+        present = {name: pk for name, (pk, _) in stored_collections(args.container, collections.values()).items()}
     print(f"collections {present}", flush=True)
 
     # ── observations: import into the final classifications of project A and B ──

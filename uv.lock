@@ -1181,7 +1181,6 @@ source = { editable = "." }
 dependencies = [
     { name = "attrs" },
     { name = "httpx" },
-    { name = "mkdocstrings", extra = ["python"] },
     { name = "pydantic" },
     { name = "tenacity" },
     { name = "typing-extensions" },
@@ -1197,6 +1196,7 @@ docs = [
     { name = "mkdocs" },
     { name = "mkdocs-material" },
     { name = "mkdocs-static-i18n" },
+    { name = "mkdocstrings", extra = ["python"] },
 ]
 upload = [
     { name = "aiofiles" },
@@ -1210,6 +1210,7 @@ dev = [
     { name = "mkdocs" },
     { name = "mkdocs-material" },
     { name = "mkdocs-static-i18n" },
+    { name = "mkdocstrings", extra = ["python"] },
     { name = "pytest" },
     { name = "pytest-dotenv" },
     { name = "pytest-mock" },
@@ -1227,7 +1228,7 @@ requires-dist = [
     { name = "mkdocs", marker = "extra == 'docs'", specifier = ">=1.6" },
     { name = "mkdocs-material", marker = "extra == 'docs'", specifier = ">=9.5" },
     { name = "mkdocs-static-i18n", marker = "extra == 'docs'", specifier = ">=1.2" },
-    { name = "mkdocstrings", extras = ["python"], specifier = ">=1.0.4" },
+    { name = "mkdocstrings", extras = ["python"], marker = "extra == 'docs'", specifier = ">=1.0.4" },
     { name = "pydantic", specifier = ">=2.0" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pytest-mock", marker = "extra == 'dev'" },
@@ -1244,6 +1245,7 @@ dev = [
     { name = "mkdocs", specifier = ">=1.6" },
     { name = "mkdocs-material", specifier = ">=9.5" },
     { name = "mkdocs-static-i18n", specifier = ">=1.2" },
+    { name = "mkdocstrings", extras = ["python"], specifier = ">=1.0.4" },
     { name = "pytest" },
     { name = "pytest-dotenv", specifier = ">=0.5.2" },
     { name = "pytest-mock" },

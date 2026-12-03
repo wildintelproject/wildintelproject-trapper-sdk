@@ -223,8 +223,8 @@ class TestResourcesByCollectionE2E:
 class TestResourcesByLocationE2E:
 
     @pytest.fixture(scope="class")
-    def component(self, real_api_base):
-        return ResourcesComponent(real_api_base)
+    def component(self, real_session_client):
+        return real_session_client.resources
 
     # ── where_by_location ─────────────────────────────────────────────────────
 

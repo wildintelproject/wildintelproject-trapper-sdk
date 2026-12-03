@@ -14,7 +14,7 @@ no tengas que recordar las opciones `-m`/`-k`:
 <div class="termy">
 
 ```console
-$ uv run cli test unit
+$ uv run python cli.py test unit
 ╭──────────── wildintel-trapper-sdk — tests ────────────╮
 │ Suite: unit   Marcador: -m "unit"                      │
 ╰─────────────────────────────────────────────────────────╯
@@ -29,7 +29,7 @@ $ uv run cli test unit
 <div class="termy">
 
 ```console
-$ uv run cli test all
+$ uv run python cli.py test all
 // Equivale a:
 $ uv run pytest tests -m "unit or integration" -q
 ```
@@ -41,7 +41,7 @@ $ uv run pytest tests -m "unit or integration" -q
 <div class="termy">
 
 ```console
-$ uv run cli test unit
+$ uv run python cli.py test unit
 // Equivale a:
 $ uv run pytest tests/unit -q
 ```
@@ -68,7 +68,7 @@ Después ejecuta:
 <div class="termy">
 
 ```console
-$ uv run cli test e2e
+$ uv run python cli.py test e2e
 // Equivale a:
 $ uv run pytest tests/e2e -m e2e -q
 ```
@@ -80,7 +80,7 @@ automáticamente.
 
 ## Desplegar Trapper v1 y v2, sembrar un dataset y lanzar los e2e
 
-`uv run cli trapper` da a los tests end-to-end algo contra lo que ejecutarse: despliega Trapper con Docker Compose,
+`uv run python cli.py trapper` da a los tests end-to-end algo contra lo que ejecutarse: despliega Trapper con Docker Compose,
 siempre con las mismas cuentas, lo siembra con un dataset de prueba y lanza `tests/e2e` con las variables que ese
 dataset necesita. Requiere Docker y (la primera vez) red hasta el registro. **No** despliega Trapper AI ni el frontal de
 ciencia ciudadana: son otros contenedores.
@@ -90,18 +90,17 @@ ciencia ciudadana: son otros contenedores.
 | `v1` | `trapper:latest` (1.7.4) | `8080` | la antigua (Django REST Framework) |
 | `v2` | `trapper:refactor-api-ninja` (2.0.0a4) | `8280` | la nueva (`/api/v2/`, Django Ninja); `ninja` es otro nombre de `v2` |
 
-La `2.0.0a2` intermedia (DRF) nunca se liberó y no se despliega. Lanza el comando como `uv run python cli.py trapper ...` si
-`uv run cli` ejecuta una copia vieja del script (`uv sync --reinstall-package wildintel-trapper-sdk` la renueva).
+La `2.0.0a2` intermedia (DRF) nunca se liberó y no se despliega.
 
 <div class="termy">
 
 ```console
-$ uv run cli trapper up                            // las dos (o: up v1 | up v2)
-$ uv run cli trapper seed v2 --dataset 1           // o --dataset 2, o --dataset all
-$ uv run cli trapper e2e v2 --dataset 1            // tests/e2e contra ella
-$ uv run cli trapper e2e v2 --dataset 1 -- -k species -x    // tras --: opciones de pytest
-$ eval "$(uv run cli trapper env v2 --dataset 1)"  // o las variables, para lanzar pytest a mano
-$ uv run cli trapper status | logs v2 trapper-celery | down | destroy
+$ uv run python cli.py trapper up                            // las dos (o: up v1 | up v2)
+$ uv run python cli.py trapper seed v2 --dataset 1           // o --dataset 2, o --dataset all
+$ uv run python cli.py trapper e2e v2 --dataset 1            // tests/e2e contra ella
+$ uv run python cli.py trapper e2e v2 --dataset 1 -- -k species -x    // tras --: opciones de pytest
+$ eval "$(uv run python cli.py trapper env v2 --dataset 1)"  // o las variables, para lanzar pytest a mano
+$ uv run python cli.py trapper status | logs v2 trapper-celery | down | destroy
 ```
 
 </div>
@@ -122,7 +121,7 @@ $ uv run cli trapper status | logs v2 trapper-celery | down | destroy
   credenciales.
 - **Un dataset por instancia** mantiene separados los resultados: se pueden sembrar los dos en una, pero algunos tests
   leen el servidor entero. Usa `--name` para otra instancia de la misma versión, con su propio `--port-offset`:
-  `uv run cli trapper up v1 --name ds1 --port-offset 3000`, y las mismas opciones en `seed`, `env` y `e2e`.
+  `uv run python cli.py trapper up v1 --name ds1 --port-offset 3000`, y las mismas opciones en `seed`, `env` y `e2e`.
 - **La rama** (`--branch`, o `--v1-branch`, `--v2-branch`) es la etiqueta de la imagen
   `registry.gitlab.com/trapper-project/trapper:<rama>`: el nombre tal cual (`latest`, `refactor-api-ninja`) o el que el CI de
   Trapper da a una rama (`refactor/api-ninja` es `refactor-api-ninja`). El comando comprueba que la imagen exista. No
@@ -145,7 +144,7 @@ $ uv run cli trapper status | logs v2 trapper-celery | down | destroy
 <div class="termy">
 
 ```console
-$ uv run cli test unit -k import_locations -v
+$ uv run python cli.py test unit -k import_locations -v
 ```
 
 </div>

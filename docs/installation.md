@@ -85,7 +85,7 @@ The repository ships a small `cli.py` (see [Testing](testing.md) for its `test` 
 <div class="termy">
 
 ```console
-$ uv run cli docs serve
+$ uv run python cli.py docs serve
 Documentación en http://127.0.0.1:8000
 
 INFO    -  Building documentation...
@@ -94,7 +94,7 @@ INFO    -  [12:00:00] Watching paths for changes: 'docs', 'mkdocs.yml'
 INFO    -  [12:00:00] Serving on http://127.0.0.1:8000/
 
 // Or, to generate the static site once:
-$ uv run cli docs build
+$ uv run python cli.py docs build
 Generando documentación...
 INFO    -  Documentation built in 2.27 seconds
 ✔  Sitio generado en site/

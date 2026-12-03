@@ -1,6 +1,6 @@
 """Accounts and the research project that every test instance has (Trapper v1 and v2).
 
-Run inside the app container by ``uv run cli trapper up``: ``python manage.py shell < accounts.py``. It can be
+Run inside the app container by ``uv run python cli.py trapper up``: ``python manage.py shell < accounts.py``. It can be
 run again: what exists is updated (the passwords are set again), nothing is duplicated. The last line it prints is
 ``SEED_JSON:{...}``, which the command reads (tokens and the primary key of the research project).
 """

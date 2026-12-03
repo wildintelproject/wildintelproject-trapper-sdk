@@ -1,4 +1,4 @@
-"""First test dataset ("Mamíferos de Doñana y Sierra Morena") for a Trapper v1 or v2 test instance made by ``uv run cli trapper up``.
+"""First test dataset ("Mamíferos de Doñana y Sierra Morena") for a Trapper v1 or v2 test instance made by ``uv run python cli.py trapper up``.
 
 The small, hand-made dataset the SDK was first checked against, rebuilt from the copy kept on an old test server
 so that it can be seeded on any instance. It is built like the second dataset (``dataset2.py``):
@@ -31,7 +31,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from dataset2 import JPEG, PASSWORD, TIMEZONE, orm, retry_500, seed_client, wait
+from dataset2 import JPEG, PASSWORD, TIMEZONE, orm, retry_500, seed_client, stored_collections, wait
 from trapper_client import TrapperClient, err
 from trapper_client.schemas import ClassificationProjectCreate
 from trapper_client.schemas.classifications import ClassificationProjectMember
@@ -226,7 +226,7 @@ print('ORM_JSON:' + json.dumps({{'classificator': cl.pk, 'project': p.pk}}))
     print(f"classificator {classificator}, classification project {project}", flush=True)
 
     # ── the collection package: one package per collection, both in the same project ──
-    present = {c.name: c.pk for c in client.collections.where(search="primavera 2024")}
+    present = {name: pk for name, (pk, _) in stored_collections(args.container, COLLECTIONS.values()).items()}
     if not all(name in present for name in COLLECTIONS.values()):
         uploader = client.get_uploader()
         for key, name in COLLECTIONS.items():
@@ -256,12 +256,10 @@ print('ORM_JSON:' + json.dumps({{'classificator': cl.pk, 'project': p.pk}}))
                     time.sleep(2)
 
         def processed() -> bool:
-            names = {c.name: c.pk for c in client.collections.where(search="primavera 2024")}
-            return all(n in names for n in COLLECTIONS.values()) and sum(
-                client.resources.get_by_collection(names[n], page_size=1).pagination.count
-                for n in COLLECTIONS.values()) >= len(IMAGES)
+            stored = stored_collections(args.container, COLLECTIONS.values())
+            return len(stored) == len(COLLECTIONS.values()) and sum(n for _, n in stored.values()) >= len(IMAGES)
         wait("the collection packages", processed, timeout=900)
-        present = {c.name: c.pk for c in client.collections.where(search="primavera 2024")}
+        present = {name: pk for name, (pk, _) in stored_collections(args.container, COLLECTIONS.values()).items()}
     print(f"collections {present}", flush=True)
 
     # ── classifications: the final ones of each image, found by the image name ──

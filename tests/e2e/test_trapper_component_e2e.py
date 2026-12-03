@@ -1,6 +1,6 @@
 """
 End-to-end tests for TrapperComponent against a real Trapper server
-using /geomap/api/locations as the test endpoint.
+using the list of locations as the test endpoint.
 
 Requires environment variables:
     WILDINTEL_BASE_URL         — base URL of the Trapper server
@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel
 
-from trapper_client.components.base import TrapperComponent
+from trapper_client.components.base import TrapperComponent, versioned
 from trapper_client.api_query import APIQuery
 from trapper_client.schemas import PaginatedResult
 
@@ -27,10 +27,11 @@ from tests.base_component_tests import assert_reads_every_row
 # ── componente real ───────────────────────────────────────────────────────────
 
 class LocationsComponent(TrapperComponent[Location]):
-    endpoint = "/geomap/api/locations"
+    endpoint = versioned("/geomap/api/locations", ninja="api/v2/locations/")
     schema = Location
     export_schema = LocationExport
-    export_endpoint = "/geomap/api/locations/export/"
+    export_endpoint = versioned("/geomap/api/locations/export/", ninja="api/v2/locations/export/")
+    export_is_file_on_ninja = True
 
 
 # ── fixture de componente ─────────────────────────────────────────────────────
