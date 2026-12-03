@@ -5755,7 +5755,7 @@ lists), `bboxes` is `has_bboxes`, `ftype` is `resource_type`, `ignore_DST` is `i
 say so. The SDK still gives `pk` and sends the old names of the filters, translated.
 
 
-Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026; entries marked 1, 2 or 3 Dec were rechecked on the image of 1 Dec, 2 Dec or 3 Dec, the last one being the one of the branch at `107a948d`): 27 open, 15 partly, 0 worse, 42
+Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026; entries marked 1, 2 or 3 Dec were rechecked on the image of 1 Dec, 2 Dec or 3 Dec, the last one being the one of the branch at `107a948d`): 27 open, 14 partly, 0 worse, 43
 solved, 0 not checked, 5 dropped. Each entry is complete on its own, with an example taken from a live server (the test
 instances with dataset 1; the token header is left out).
 
@@ -5841,7 +5841,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 74 | Do not drop rows from a list when its cached count is stale (v1) | media_classification | solved | partly | partly |
 | 75 | Check the shape of `bboxes` on import, so that it cannot break every export of the project (v2) | media_classification | partly | yes | yes |
 | 76 | Let the experts and collaborators of a classification project import their classifications, or say why not | media_classification | solved | partly | partly |
-| 77 | Page the lists of sequences, the classifications map and the resources of a location | cross-cutting | partly | partly | partly |
+| 77 | Page the lists of sequences, the classifications map and the resources of a location | cross-cutting | solved | partly | partly |
 | 78 | Refresh the cached count of a list when rows are added | cross-cutting | yes | partly | partly |
 | 79 | Page large lists with a cursor | cross-cutting | yes | partly | partly |
 | 80 | Give clients a transition when routes are removed, and version the API | cross-cutting | yes | partly | partly |
@@ -8624,36 +8624,29 @@ those names there. *(No workaround for the permission itself: an admin has to im
 
 **Labels:** api, performance  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Partly**
+**On the new API:** **Solved** (checked on 3 Dec 2026)
 
-**Problem (new API).** The sequences are paged now. `resources/location/<pk>/` is gone. `classifications/map/` still
-answers one plain list with every row (26 with `page_size=3`), documented as unpaginated.
+**Problem (new API, 27 Nov build).** The sequences were paged. `resources/location/<pk>/` was gone, and `classifications/map/` still answered one plain list with every row (26 with `page_size=3`), documented as unpaginated.
 
-**Example (ninja, 27 Nov build).**
+**Now (image of 3 Dec 2026).** No list is unpaginated any more:
 
-```text
-GET /api/v2/sequences/?page_size=3
-→ 200 application/json  paged, count 26, row keys: ['created_at', 'pk', 'resources', 'sequence_id', 'sequence_uuid']
+| Request | Answer |
+|---|---|
+| `GET /api/v2/sequences/?page_size=3&page=2` | `200`, `{"page": 2, "pages": 9, "count": 26}` |
+| `GET /api/v2/resources/?page_size=3&page=2` | `200`, `{"page": 2, "pages": 9, "count": 26}` |
+| `GET /api/v2/classifications/map/`, with or without `page_size` | `404` (the route is gone; `classifications/` is the paged list with the same rows and filters, #54) |
+| `GET /api/v2/resources/location/1/`, `GET /api/v2/locations/1/resources/` | `404` (the resources of a location are those of its deployments: `resources/?deployments=...`, #35) |
 
-GET /api/v2/classifications/map/?page_size=3
-→ 200 application/json  a plain list of 26; first: {"pk": 22, "resource": {"pk": 22, "name": "sm02-2024a_0003", "resource_type": "I", "thumbnail_url": "/storage/resource/media/22/tfile/", "date_recorded": "2024-03-10T20:49:43+01:00", "deployment": "sm
+**Proposal.** Nothing more on this issue.
 
-GET /api/v2/resources/location/1/
-→ 404 text/html  (HTML page: Page not found (404))
-```
-
-**Proposal.** Use the same paginator as the other lists.
-
-**In the SDK.** The plain list is read as one page (`get()`, `get_all()` and `where()` give every row); the `page_size`
-asked for cannot be honoured, and the e2e tests skip the paging check on them. *(On the new API: the SDK reads
-`/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API
-yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** On the new API `client.classifications_map` raises `UnsupportedVersionError` (use `classification_results.where(project=...)`, which is paged), and `resources.where_by_location()`, `get_by_location()`, `get_all_by_location()` and `find_by_location()` read the
+resources of the deployments of the location, through `?deployments=` (checked against ninja on 3 Dec 2026: location 1 gives its 7 resources, one that does not exist none, and a resource of another location is a `NotFoundError`); on v1 and v2 they use their own routes, and the map is read as one page, as before.
 
 #### 78. Refresh the cached count of a list when rows are added
 
 **Labels:** bug, cache, cross-cutting  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open**
+**On the new API:** **Open** (checked on 3 Dec 2026)
 
 **Problem (new API).** Seen on 29 Nov: after an import added a user classification, `user-classifications/` answered
 `count: 6` and returned 7 rows (the page is sliced with the real queryset, as on v2). Lists have a `clear_cache`
@@ -8668,6 +8661,17 @@ GET /api/v2/user-classifications/?page_size=50   (just after an import added one
 Today, with the cache expired: GET /api/v2/locations/ → count 6, rows read 6.
 ```
 
+**Checked again on 3 Dec 2026 (image of `107a948d`)**, with a location created with the ORM while the list was cached (`GET /api/v2/locations/?page_size=3`): the rows are right and the count is not.
+
+| Request | Answer |
+|---|---|
+| before | page 1 `{"pages": 2, "count": 6}`, `[6, 5, 4]` |
+| after creating location 7 | page 1 `{"pages": 2, "count": 6}`, `[7, 6, 5]`; **page 3** `{"pages": 2, "count": 6}`, `[1]` |
+| the same list as `luis` | `{"pages": 2, "count": 6}` |
+| `?clear_cache=true` | `{"pages": 3, "count": 7}` (the schema: "Any non-empty value recomputes the cached row count of this query for the caller") |
+
+The rows are never lost (the page is cut from the real rows, #74), so a client that reads past `pages` gets every row. What is stale is the number (`count`, `pages`): a client that trusts `pages` or shows a total says 6 when there are 7, until the cache expires or the caller passes `clear_cache`.
+
 **Proposal.** Bump a version per model (or per list) when a row is created or deleted, as the project version does, or
 do not cache counts this small; and slice the page with the real queryset, not the cached count (as v2 does).
 
@@ -8681,7 +8685,7 @@ new API yet and calls the old routes, which are gone: SDK issue #134.)*
 
 **Labels:** enhancement, api, performance  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open**
+**On the new API:** **Open** (checked on 3 Dec 2026)
 
 **Problem (new API).** The new paginator keeps page numbers (`?page=`, `page_size` capped at 500) and adds `sort_by`,
 which with `sort_by=pk` stops the repeats of an unstable order (#71), and `all_filtered=true`, which returns only the
@@ -8700,14 +8704,39 @@ GET /api/v2/species/?all_filtered=true
 → 200 [17513, 23084, 4670, 16902, 6087, 1762, ...]   (every pk at once, no rows)
 ```
 
-**Proposal.** A cursor for the lists that can be large (classifications, user and AI classifications, resources,
-species, sequences): `?after=<pk>&limit=<n>` (or an opaque `cursor`), answered with the rows of `pk > after` in `pk`
-order and a `next` link to the following page, or none at the end. It costs the same at any depth, it cannot repeat or
-skip a row when rows are added or deleted while a client reads, and it needs no `count` (#78). Keep `page` for the web
-grids if they need it, and give the limit a documented maximum (#83).
+**Checked again on 3 Dec 2026 (image of `107a948d`).** Same paginator, with two changes:
+
+| Request | Answer |
+|---|---|
+| `species/?page_size=500&page=1`, `page=26`, `page=53` (of 53, 26,457 species, `sort_by=id`; median of three) | `200`, 0.027 s, 0.031 s and 0.028 s: the depth does not show at this size (earlier 0.09 to 0.13 s) |
+| `?all_filtered=true` (`species/`, `locations/`) | `400`, "Unknown parameter.": **it was removed** (it returned every matching pk in one answer) |
+| `?after=100&limit=5`, `?cursor=abc`, `?limit=5`, `?offset=5` | `400`, "Unknown parameter.": there is no cursor |
+| `?page_size=501` and `?page_size=0` | `200`, silently `page_size` 500 and 10 (#83) |
+
+The shift is real. Reading `locations/?page_size=3&sort_by=id&reverse=true` (newest first): page 1 gives `[6, 5, 4]`; a location is created; page 2 gives `[4, 3, 2]`: row 4 is **read twice** (and the new one is never read). The same happens in the other direction when a row is deleted: one row is skipped.
+
+**Proposal.** A **cursor by key** for the lists that can be large (classifications, user and AI classifications, resources, species, sequences): `?after=<id>&limit=<n>`, answered with the rows with `id` greater than `after`, in `id` order, and a `next`
+link to the following page (or none at the end). Keep `page` for the web grids if they need it, and give the limit a documented maximum (#83).
+
+*Why it fixes it.* The rows are asked for by what the client already read, not by position, so a row added or deleted while it reads cannot shift the next page: nothing is read twice and nothing is skipped (the case of this entry). The cursor needs no `count`
+either, which removes the stale number of #78.
+
+*Is it efficient?* Yes, and more than page numbers. The cursor is `WHERE id > <after> ORDER BY id LIMIT <n>`: the database goes straight to `<after>` in the primary-key index and reads the next `<n>` rows, so it costs the same at any depth. A page number is an `OFFSET`:
+the database has to walk and discard every row before the page, so the cost grows with the position (and `COUNT(*)`, which the paginator also needs, is expensive on a big table, which is why it is cached, #78). With the 26,457 species of the test instance the difference does not show
+(about 28 ms from page 1 to page 53); it would on a table of hundreds of thousands of rows. What the cursor keeps for sure at any size is the correctness above. Conditions:
+
+- The order must be unique and indexed: `id` is both. To order by another column that repeats (a date), the cursor has to carry the column **and** the `id` (`(date, id) > (last date, last id)`), with a composite index, or it stops being fast.
+- A filter that the index does not cover can make the database read more rows than it returns; `OFFSET` has the same cost.
+- A client cannot jump to "page 40"; for that, the page numbers stay.
+
+*Other ways, and why not.* An **opaque cursor** (the server returns a `next` token, as Stripe and GitHub do) is the same idea and lets a list be ordered by any field without the client knowing how; it is a good way to write it. A **complete export file** in one request (the `export/` routes, `csv.gz` or `parquet`) gives a
+consistent copy, but it cannot be read in parts, and those routes download the Camtrap DP schema from GitHub on each request (#57). An **`as_of`** instant that makes the server ignore what was created or deleted after it would keep the page numbers, but needs the deletion dates, which Trapper does not keep.
+Leaving the numbered pages with a unique order (`sort_by=id`, what the SDK does) works while the data does not change during the read.
+
+*This is not a bug of Django or of Django Ninja:* `OFFSET` pagination behaves like this in any framework; Trapper chose its paginator (`common/pagination.py`), and a cursor is a plain filter on the key, so Django can do it without anything special.
 
 **In the SDK.** Lists that can be long are read in pages of 500 (one request when the list fits) and the repeated rows
-of an unstable order are dropped with an `UnstableOrderWarning` (#71); on the new API it sends `sort_by=pk`. The rows a
+of an unstable order are dropped with an `UnstableOrderWarning` (#71); on the new API it sends `sort_by=id`. The rows a
 page skipped cannot be read, and the number of requests cannot be reduced. *(On the new API: the SDK reads `/api/v2/`
 since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and
 calls the old routes, which are gone: SDK issue #134.)*
@@ -9125,7 +9154,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 74 | Do not drop rows from a list when its cached count is stale (v1) | media_classification | yes | no | solved | partly | partly |
 | 75 | Check the shape of `bboxes` on import, so that it cannot break every export of the project (v2) | media_classification | partly | yes | partly | yes | yes |
 | 76 | Let the experts and collaborators of a classification project import their classifications, or say why not | media_classification | yes | yes | solved | partly | partly |
-| 77 | Page the lists of sequences, the classifications map and the resources of a location | cross-cutting | yes | yes | partly | partly | partly |
+| 77 | Page the lists of sequences, the classifications map and the resources of a location | cross-cutting | yes | yes | solved | partly | partly |
 | 78 | Refresh the cached count of a list when rows are added | cross-cutting | yes | yes | yes | partly | partly |
 | 79 | Page large lists with a cursor | cross-cutting | yes | yes | yes | partly | partly |
 | 80 | Give clients a transition when routes are removed, and version the API | cross-cutting | yes | yes | yes | partly | partly |
