@@ -29,6 +29,7 @@ import httpx
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 from trapper_client.api_client_base import APIClientBase
+from trapper_client.components._run_sync import run_sync
 
 logger = logging.getLogger(__name__)
 
@@ -230,5 +231,9 @@ class TusUploader:
         self._emit("upload_complete", path=remote_path)
 
     def upload(self, file_path: Path, remote_path: str) -> None:
-        """Synchronous wrapper around :meth:`upload_file`."""
-        asyncio.run(self.upload_file(file_path, remote_path))
+        """Synchronous wrapper around :meth:`upload_file`.
+
+        It also works where an event loop is already running (Jupyter): the upload then runs in another thread,
+        where ``progress_callback`` is called too, and the running loop is blocked until it ends.
+        """
+        run_sync(lambda: self.upload_file(file_path, remote_path))

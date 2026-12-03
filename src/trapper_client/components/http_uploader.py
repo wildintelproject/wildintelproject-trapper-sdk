@@ -14,6 +14,7 @@ from blake3 import blake3
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 from trapper_client.api_client_base import APIClientBase
+from trapper_client.components._run_sync import run_sync
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +24,15 @@ READ_CHUNK_SIZE = 4 * 1024 * 1024  # 4 MB
 
 class HTTPUploaderError(Exception):
     """Base exception for HTTP uploader errors."""
+
+
+@attr.s
+class _UploadState:
+    """The resume state of one upload: each call has its own, so one uploader can send several files at once."""
+
+    path: str = attr.ib()
+    meta: Dict[str, Any] = attr.ib(factory=dict)
+    lock: asyncio.Lock = attr.ib(factory=asyncio.Lock)
 
 
 @attr.s
@@ -44,10 +54,8 @@ class HTTPUploader:
     client: APIClientBase = attr.ib()
     max_parallel: int = attr.ib(default=4)
     progress_callback: Optional[Callable[[str, Dict[str, Any]], None]] = attr.ib(default=None)
-
-    _meta: Dict[str, Any] = attr.ib(factory=dict, init=False)
-    _meta_path: str = attr.ib(default="", init=False)
-    _meta_lock: asyncio.Lock = attr.ib(factory=asyncio.Lock, init=False)
+    #: For tests: the transport of the HTTP client.
+    transport: Optional[httpx.AsyncBaseTransport] = attr.ib(default=None, repr=False)
 
     # ── authentication ────────────────────────────────────────────────────────
 
@@ -97,17 +105,17 @@ class HTTPUploader:
 
     # ── metadata (resume state) ───────────────────────────────────────────────
 
-    async def _write_metadata(self, updater: Callable[[Dict[str, Any]], None]) -> None:
-        """Apply ``updater`` to ``_meta`` and atomically flush to disk."""
-        async with self._meta_lock:
-            updater(self._meta)
-            tmp = self._meta_path + ".tmp"
+    async def _write_metadata(self, state: _UploadState, updater: Callable[[Dict[str, Any]], None]) -> None:
+        """Apply ``updater`` to the state and atomically flush it to disk."""
+        async with state.lock:
+            updater(state.meta)
+            tmp = state.path + ".tmp"
             async with aiofiles.open(tmp, "w") as f:
-                await f.write(json.dumps(self._meta, indent=2))
-            os.replace(tmp, self._meta_path)
+                await f.write(json.dumps(state.meta, indent=2))
+            os.replace(tmp, state.path)
 
     async def _create_metadata(
-        self, file_path: Path, remote_path: str, file_hash: str, chunk_hashes: List[str]
+        self, state: _UploadState, file_path: Path, remote_path: str, file_hash: str, chunk_hashes: List[str]
     ) -> None:
         def _init(meta: Dict[str, Any]) -> None:
             meta.clear()
@@ -120,32 +128,32 @@ class HTTPUploader:
                 "chunk_hashes": chunk_hashes,
                 "completed": {},
             })
-        await self._write_metadata(_init)
+        await self._write_metadata(state, _init)
 
-    def _metadata_is_valid(self, file_path: Path, remote_path: str, size: int) -> bool:
+    def _metadata_is_valid(self, state: _UploadState, file_path: Path, remote_path: str, size: int) -> bool:
         """Return True when the persisted metadata matches the current file and target path."""
-        if self._meta.get("file") != str(file_path):
+        if state.meta.get("file") != str(file_path):
             return False
-        if self._meta.get("remote") != remote_path:
+        if state.meta.get("remote") != remote_path:
             return False
-        if self._meta.get("chunk_size") != CHUNK_SIZE:
+        if state.meta.get("chunk_size") != CHUNK_SIZE:
             return False
         expected_chunks = (size + CHUNK_SIZE - 1) // CHUNK_SIZE
-        return self._meta.get("total_chunks") == expected_chunks
+        return state.meta.get("total_chunks") == expected_chunks
 
     async def _load_or_create_metadata(
-        self, file_path: Path, remote_path: str, size: int
+        self, state: _UploadState, file_path: Path, remote_path: str, size: int
     ) -> tuple[str, List[str]]:
-        if os.path.exists(self._meta_path):
-            async with self._meta_lock:
-                async with aiofiles.open(self._meta_path, "r") as f:
-                    self._meta = json.loads(await f.read())
-            if self._metadata_is_valid(file_path, remote_path, size):
-                return self._meta["file_hash"], self._meta["chunk_hashes"]
-            os.remove(self._meta_path)
+        if os.path.exists(state.path):
+            async with state.lock:
+                async with aiofiles.open(state.path, "r") as f:
+                    state.meta = json.loads(await f.read())
+            if self._metadata_is_valid(state, file_path, remote_path, size):
+                return state.meta["file_hash"], state.meta["chunk_hashes"]
+            os.remove(state.path)
 
         file_hash, chunk_hashes = await self._compute_hashes(str(file_path))
-        await self._create_metadata(file_path, remote_path, file_hash, chunk_hashes)
+        await self._create_metadata(state, file_path, remote_path, file_hash, chunk_hashes)
         return file_hash, chunk_hashes
 
     # ── server communication ──────────────────────────────────────────────────
@@ -201,13 +209,14 @@ class HTTPUploader:
 
     async def _upload_chunks(
         self,
+        state: _UploadState,
         http: httpx.AsyncClient,
         file_path: Path,
         remote_path: str,
         size: int,
         completed: set[int],
     ) -> None:
-        total_chunks = self._meta["total_chunks"]
+        total_chunks = state.meta["total_chunks"]
         pending = [i for i in range(total_chunks) if i not in completed]
         sem = asyncio.Semaphore(self.max_parallel)
 
@@ -215,14 +224,14 @@ class HTTPUploader:
             async with sem:
                 offset = i * CHUNK_SIZE
                 chunk_size = min(CHUNK_SIZE, size - offset)
-                chunk_hash = self._meta["chunk_hashes"][i]
+                chunk_hash = state.meta["chunk_hashes"][i]
                 await self._upload_chunk(http, str(file_path), remote_path, i, offset, chunk_size, chunk_hash)
-                await self._write_metadata(lambda m: m["completed"].update({str(i): chunk_hash}))
+                await self._write_metadata(state, lambda m: m["completed"].update({str(i): chunk_hash}))
 
         await asyncio.gather(*(_worker(i) for i in pending))
 
     async def _finalize_upload(
-        self, http: httpx.AsyncClient, remote_path: str, size: int, file_hash: str
+        self, state: _UploadState, http: httpx.AsyncClient, remote_path: str, size: int, file_hash: str
     ) -> None:
         response = await http.post(
             "uploader/upload/complete",
@@ -230,14 +239,14 @@ class HTTPUploader:
                 "path": remote_path,
                 "size": size,
                 "file_hash": file_hash,
-                "chunk_hashes": self._meta["chunk_hashes"],
+                "chunk_hashes": state.meta["chunk_hashes"],
             },
         )
         response.raise_for_status()
         if self.progress_callback:
             self.progress_callback("upload_complete", {"path": remote_path})
         try:
-            os.remove(self._meta_path)
+            os.remove(state.path)
         except FileNotFoundError:
             pass
 
@@ -259,24 +268,29 @@ class HTTPUploader:
             raise HTTPUploaderError(f"File not found: {file_path}")
 
         size = os.path.getsize(file_path)
-        self._meta_path = str(file_path) + ".uploadmeta.json"
+        state = _UploadState(path=str(file_path) + ".uploadmeta.json")
 
         base_url = self.client.base_url.rstrip("/") + "/"
         async with httpx.AsyncClient(
             base_url=base_url,
             timeout=None,
             verify=self.client.verify_ssl,
+            transport=self.transport,
         ) as http:
             await self._login(http)
-            file_hash, _ = await self._load_or_create_metadata(file_path, remote_path, size)
-            completed = set(map(int, self._meta["completed"].keys()))
+            file_hash, _ = await self._load_or_create_metadata(state, file_path, remote_path, size)
+            completed = set(map(int, state.meta["completed"].keys()))
 
             if not completed:
                 await self._init_upload(http, remote_path, size, file_hash)
 
-            await self._upload_chunks(http, file_path, remote_path, size, completed)
-            await self._finalize_upload(http, remote_path, size, file_hash)
+            await self._upload_chunks(state, http, file_path, remote_path, size, completed)
+            await self._finalize_upload(state, http, remote_path, size, file_hash)
 
     def upload(self, file_path: Path, remote_path: str) -> None:
-        """Synchronous wrapper around :meth:`upload_file`."""
-        asyncio.run(self.upload_file(file_path, remote_path))
+        """Synchronous wrapper around :meth:`upload_file`.
+
+        It also works where an event loop is already running (Jupyter): the upload then runs in another thread,
+        where ``progress_callback`` is called too, and the running loop is blocked until it ends.
+        """
+        run_sync(lambda: self.upload_file(file_path, remote_path))

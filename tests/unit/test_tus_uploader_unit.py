@@ -226,3 +226,15 @@ class TestGetUploader:
         from trapper_client.trapper_client import TrapperClient
         up = TrapperClient(access_token="tok", base_url=BASE, trapper_version="v1").get_uploader()
         assert isinstance(up, HTTPUploader)
+
+
+def test_upload_works_where_an_event_loop_is_already_running(sample):
+    import asyncio
+
+    server = FakeTusd()
+
+    async def in_a_notebook():
+        make_uploader(server).upload(sample, "season1/package.zip")
+
+    asyncio.run(in_a_notebook())
+    assert next(iter(server.uploads.values()))["data"] == b"0123456789"
