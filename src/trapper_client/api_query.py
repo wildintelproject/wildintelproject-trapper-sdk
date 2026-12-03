@@ -13,6 +13,12 @@ TModel = TypeVar("TModel", bound=BaseModel)
 logger = logging.getLogger(__name__)
 
 
+def _is_not_found(exc: Exception) -> bool:
+    from trapper_client import err
+
+    return isinstance(exc, err.NotFoundError)
+
+
 def warn_unstable_order(endpoint: str, pagination: dict[str, Any]) -> None:
     """Say that the rows of a list without a stable order did not fit in one page, so some may be missing."""
     import warnings
@@ -127,7 +133,10 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
         while True:
             # Load next page if current buffer is exhausted
             if self._last_index >= len(self._last_results):
-                if self._page >= self._pages:
+                # Past the last page only when the last one came back full: Trapper's cached ``count`` (and so
+                # ``pages``) may be stale-low, with rows after the last "page" (see ``_maybe_more`` in the client).
+                beyond = self._page >= self._pages
+                if beyond and not (self._page > 0 and len(self._last_results) >= self._page_size):
                     self._exhausted = True
                     raise StopIteration
 
@@ -147,11 +156,17 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
                 try:
                     response = self.client.get(endpoint_resolved, page_query, raise_on_error=True)
                 except Exception as exc:
+                    if beyond and _is_not_found(exc):    # v1: a page past the last one is a 404
+                        self._exhausted = True
+                        raise StopIteration from None
                     if self.empty_if is not None and self.empty_if(exc):
                         self._exhausted = True
                         raise StopIteration from None
                     raise
                 raw_results = response.get("results", [])
+                if beyond and int((response.get("pagination") or {}).get("page", page_query["page"])) != page_query["page"]:
+                    self._exhausted = True
+                    raise StopIteration
 
                 if self.schema:
                     self._last_results = [parse_row(row, self.schema, self.validate) for row in raw_results]

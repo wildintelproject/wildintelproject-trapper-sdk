@@ -43,9 +43,13 @@ class ResearchProjectsCollectionsComponent(TrapperComponent[ResearchProjectColle
     """
 
     endpoint = versioned("research/api/project/{project_pk}/collections",
-                         ninja="api/v2/research/projects/{project_pk}/collections/")
+                         ninja="api/v2/research-projects/{project_pk}/collections/")
     schema = ResearchProjectCollection
-    known_filters = {"v1": _RP_COLLECTION_FILTERS, "v2": _RP_COLLECTION_FILTERS}
+    known_filters = {
+        "v1": _RP_COLLECTION_FILTERS,
+        "v2": _RP_COLLECTION_FILTERS,
+        "ninja": _RP_COLLECTION_FILTERS,
+    }
 
     @takes_pk(project_pk=ResearchProject)
     def where_project(

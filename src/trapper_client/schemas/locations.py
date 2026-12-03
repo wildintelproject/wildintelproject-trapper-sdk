@@ -37,7 +37,11 @@ def parse_lon_lat(value: object) -> tuple[float, float] | None:
 
 
 class Location(TrapperSchema):
-    """Schema for ``/geomap/api/locations`` items."""
+    """Schema for ``/geomap/api/locations`` items.
+
+    The new API (ninja) gives ``owner`` and ``research_project`` as primary keys, with ``owner_name`` and
+    ``research_project_acronym`` next to them (v1 and v2: the owner's name and the acronym).
+    """
 
     pk: int
     name: str | None = None
@@ -47,31 +51,53 @@ class Location(TrapperSchema):
     is_public: bool | None = None
     coordinates: str | None = None
 
-    owner: str | None = None
+    owner: int | str | None = None
+    owner_name: str | None = None  # new API only: ``owner`` is the pk there
     owner_profile: str | None = None
+    managers: list[int] = Field(default_factory=list)  # new API only
+    research_projects_member: list[int] = Field(default_factory=list)  # new API only
+    coordinate_uncertainty: float | None = None  # new API only
 
     city: str | None = None
     county: str | None = None
     state: str | None = None
     country: str | None = None
 
-    research_project: str | None = None
+    research_project: int | str | None = None  # the pk on the new API, the acronym on v1 and v2
+    research_project_acronym: str | None = None  # new API only
     timezone: str | None = None
+    ignore_DST: bool | None = None  # new API only
 
     update_data: str | None = None
     delete_data: str | None = None
 
+    def _exact(self, axis: str, parsed: float | None) -> float | None:
+        """The number the row itself gives (new API), when it agrees with ``coordinates`` up to its five decimals.
+
+        A payload key that disagrees with the string (or has no valid string to check against a range) does not
+        shadow it.
+        """
+        value = (self.model_extra or {}).get(axis)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return parsed
+        if parsed is None:
+            limit = 180.0 if axis == "longitude" else 90.0
+            return float(value) if -limit <= value <= limit else None
+        return float(value) if abs(round(float(value), 5) - parsed) < 1e-9 else parsed
+
     @property
     def longitude(self) -> float | None:
-        """Longitude in degrees, read from ``coordinates`` (``None`` if it cannot be read)."""
+        """Longitude in degrees: the row's own number on the new API (as stored), else read from ``coordinates``
+        (rounded to five decimals on v1 and v2); ``None`` if it cannot be read."""
         point = parse_lon_lat(self.coordinates)
-        return point[0] if point else None
+        return self._exact("longitude", point[0] if point else None)
 
     @property
     def latitude(self) -> float | None:
-        """Latitude in degrees, read from ``coordinates`` (``None`` if it cannot be read)."""
+        """Latitude in degrees: the row's own number on the new API (as stored), else read from ``coordinates``
+        (rounded to five decimals on v1 and v2); ``None`` if it cannot be read."""
         point = parse_lon_lat(self.coordinates)
-        return point[1] if point else None
+        return self._exact("latitude", point[1] if point else None)
 
 
 class LocationExport(BaseModel):
@@ -117,7 +143,7 @@ class LocationGeoJsonProperties(TrapperSchema):
     name: str | None = None
     location_id: str | None = None
     description: str | None = None
-    owner: str | None = None
+    owner: int | str | None = None
     owner_profile: str | None = None
     city: str | None = None
     county: str | None = None
@@ -125,7 +151,7 @@ class LocationGeoJsonProperties(TrapperSchema):
     country: str | None = None
     timezone: str | None = None
     is_public: bool | None = None
-    research_project: str | None = None
+    research_project: int | str | None = None
     date_created: datetime | str | None = None
     update_data: str | None = None
     delete_data: str | None = None

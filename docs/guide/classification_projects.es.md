@@ -124,12 +124,11 @@ print(project.pk, project.name, project.status)        # 12 Doñana 2026 Ongoing
 
 `create()` recibe un `ClassificationProjectCreate`, un modelo de Pydantic. Construirlo valida los datos
 antes de enviar nada: un nombre, y el research project y el clasificador, cada uno como el objeto que
-devuelve el SDK (`ResearchProject`, `Classificator`) o como su clave primaria, de modo que las
-creaciones se encadenan:
+devuelve el SDK (`ResearchProject`, `Classificator`) o como su clave primaria:
 
 ```python
-rp = client.research_projects.create(ResearchProjectCreate(name="Doñana mammals", acronym="DONMAM"))
-clf = client.classificators.create(ClassificatorCreate(name="Iberian mammals"))
+rp = client.research_projects.find(acronym="DONMAM")   # los proyectos de investigación se crean en Trapper, no con el SDK
+clf = client.classificators.find(1)   # los clasificadores se crean en Trapper, no con el SDK
 project = client.classification_projects.create(
     ClassificationProjectCreate(name="Doñana 2026", research_project=rp, classificator=clf)
 )
@@ -149,7 +148,7 @@ Devuelve el proyecto creado, o `None` si no se puede leer de vuelta (o si se rec
 
 ### Miembros
 
-Igual que en los [research projects](research_projects.md#miembros), quien crea el proyecto pasa a ser
+Quien crea el proyecto pasa a ser
 su administrador y `members` añade a los demás usuarios, cada uno con un rol:
 
 ```python

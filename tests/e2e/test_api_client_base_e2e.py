@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from trapper_client.api_client_base import APIClientBase
+from tests.base_component_tests import assert_reads_every_row
 
 
 # ── autenticación y configuración ─────────────────────────────────────────────
@@ -76,7 +77,7 @@ def test_get_all_pages_count_matches_pagination(real_api_base):
     """get_all_pages() devuelve tantos items como indica pagination.count."""
     result = real_api_base.get_all_pages("/geomap/api/locations", query={"page_size": 50})
 
-    assert len(result["results"]) == result["pagination"]["count"]
+    assert_reads_every_row(len(result["results"]), result["pagination"]["count"])
 
 
 @pytest.mark.e2e

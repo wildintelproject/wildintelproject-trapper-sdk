@@ -4,14 +4,12 @@ Component for the /research/api/projects resource.
 
 from typing import Any, Dict
 
-from trapper_client import err
 from trapper_client.api_query import APIQuery
 from trapper_client.components.base import TrapperComponent, versioned
 from trapper_client.schemas import (
     PaginatedResult,
     ResearchProject,
     ResearchProjectCollection,
-    ResearchProjectCreate,
 )
 from trapper_client.components.research_project_collections  import (
     ResearchProjectsCollectionsComponent,
@@ -19,7 +17,8 @@ from trapper_client.components.research_project_collections  import (
 from trapper_client._pk import takes_pk
 from trapper_client.schemas import Collection, ResearchProject, ResearchProjectCollection  # noqa: F401  (pk parameters)
 
-_ROLES_PREFIX = "project_roles"
+
+_RP_FILTERS = frozenset({"owner", "keywords", "acronym", "search", "pk", "no-pagination"})
 
 
 class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
@@ -40,6 +39,11 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
     - ``acronym`` (str): exact acronym filter
     - ``search`` (str): text search in name, acronym, abstract, owner username
     - ``no-pagination`` (any value): disables pagination in backend
+
+    The new API (ninja) adds ``name`` (exact, case-sensitive), ``status`` (bool) and ``keyword`` (a
+    keyword by its name, repeatable), and answers ``400`` to a parameter it does not know. On Trapper
+    v1 and v2 a parameter that is not in the list is ignored silently (an ``UnknownFilterWarning``
+    says so).
 
     Example::
 
@@ -71,84 +75,17 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
         client.research_projects.export(file="/tmp/research_projects.csv")
     """
 
-    endpoint = versioned("research/api/projects", ninja="api/v2/research/projects/")
+    endpoint = versioned("research/api/projects", ninja="api/v2/research-projects/")
     schema = ResearchProject
+    known_filters = {
+        "v1": _RP_FILTERS,
+        "v2": _RP_FILTERS,
+        "ninja": _RP_FILTERS | {"name", "status", "keyword", "pk"},
+    }
 
     def __init__(self, client):
         super().__init__(client)
         self.collections = ResearchProjectsCollectionsComponent(client)
-
-    create_endpoint = "research/project/create/"
-
-    def create(
-        self,
-        request: ResearchProjectCreate,
-        *,
-        raise_on_error: bool = True,
-    ) -> ResearchProject | None:
-        """Create a research project (**Trapper v1 only**).
-
-        Trapper's REST API is read-only for research projects, so this simulates the classic web
-        form ``research/project/create/`` with cookie/session authentication, the same workaround
-        :meth:`~trapper_client.components.locations.LocationsComponent.import_locations` uses.
-        The account that logs in becomes the project's owner and its administrator.
-
-        Warning:
-            This depends on an unversioned HTML form, not a documented API contract, and it needs
-            ``user_name``/``user_password`` (the account's *email* on servers that log in by
-            email): an access token alone cannot authenticate it.
-
-        Args:
-            request: The project to create, as a
-                :class:`~trapper_client.schemas.research_projects.ResearchProjectCreate`, which
-                validates it before anything is sent. ``name`` and ``acronym`` (3 to 10
-                characters) must be unique; the sampling design, sensor method, animal types and
-                bait use are the enumerations of :mod:`trapper_client.enums`.
-            raise_on_error: Raise ``APIError`` when the server rejects the form (the default);
-                with ``False`` return ``None`` instead.
-
-        Returns:
-            The created project. ``None`` when the project was created but cannot be read back
-            yet: Trapper only activates the projects of staff accounts at once, and hides the
-            others from the API until an administrator approves them. (Also ``None`` when the
-            server rejects the form and ``raise_on_error=False``.)
-
-        Raises:
-            TypeError: ``request`` is not a ``ResearchProjectCreate``.
-            err.UnsupportedVersionError: On Trapper v2.
-            err.APIError: The server rejected the form (a name or acronym already in use, ...) or
-                redirected to its login page.
-
-        Example::
-
-            project = client.research_projects.create(
-                ResearchProjectCreate(
-                    name="Doñana mammals",
-                    acronym="DONMAM",
-                    sampling_design=SamplingDesign.TARGETED,
-                    bait_use=BaitUse.SCENT,
-                    keywords=["camera trap", "mammals"],
-                )
-            )
-        """
-        self._require_version("v1", feature="research_projects.create()")
-        if not isinstance(request, ResearchProjectCreate):
-            raise TypeError(
-                f"create() takes a ResearchProjectCreate, not {type(request).__name__}; "
-                "build one with ResearchProjectCreate(...) or ResearchProjectCreate.model_validate(data)"
-            )
-        acronym = request.acronym
-
-        data = request.to_form()
-        data.update(
-            self._owner_role_fields(
-                self.create_endpoint, _ROLES_PREFIX, "research project", request.role_rows()
-            )
-        )
-
-        if self._submit_create_form(self.create_endpoint, data, "Research project", raise_on_error) is not None:
-            return next(iter(self.where(acronym=acronym, page_size=5)), None)
-        return None
 
     @takes_pk(project_pk=ResearchProject)
     def get_project_collections(

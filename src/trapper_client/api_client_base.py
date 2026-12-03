@@ -30,9 +30,11 @@ NINJA_PREFIX = "api/v2/"
 
 #: Public route that reports the server's release (``{"version": "v1.7.4"}``, ``{"version": "2.0.0a"}``).
 VERSION_ENDPOINT = "api/cs/version/"
+NINJA_VERSION_ENDPOINT = "api/v2/cs/version/"  # the same public route, where the new API serves it
 
 #: Route that exists only in Trapper v2 (``storage/api/upload-auth/``); fallback to tell versions apart.
 UPLOAD_AUTH_ENDPOINT = "storage/api/upload-auth/"
+NINJA_UPLOAD_AUTH_ENDPOINT = "api/v2/collections/upload-auth/"
 
 _RELEASE_MAJOR = re.compile(r"^\s*v?(\d+)")
 
@@ -148,15 +150,17 @@ class APIClientBase:
         (SPA fallback) or any other answer returns ``None`` so the caller can fall back.
         Network errors still propagate: an unreachable server is not a version question.
         """
-        r = self._send_request(VERSION_ENDPOINT, "GET", None, None)
         release = None
-        if r.status_code == 200:
-            try:
-                data = r.json()
-            except ValueError:
-                data = None
-            if isinstance(data, dict) and isinstance(data.get("version"), str):
-                release = data["version"]
+        for endpoint in (VERSION_ENDPOINT, NINJA_VERSION_ENDPOINT):
+            r = self._send_request(endpoint, "GET", None, None)
+            if r.status_code == 200:
+                try:
+                    data = r.json()
+                except ValueError:
+                    data = None
+                if isinstance(data, dict) and isinstance(data.get("version"), str):
+                    release = data["version"]
+                    break
         self._release_probed = True
         self._server_release = release
         return release
@@ -164,10 +168,10 @@ class APIClientBase:
     def detect_server_version(self) -> Literal["v1", "v2"]:
         """Tell Trapper v1 from v2.
 
-        1. Reads the public ``GET api/cs/version/`` and takes the major number of the
-           release (``v1.7.4-2-g7540e9ed`` -> v1, ``2.0.0a`` -> v2).
-        2. If that endpoint is missing or unreadable, falls back to ``GET storage/api/upload-auth/``,
-           a route that exists only in v2: ``404`` -> **v1**; ``200`` / ``401`` / ``403`` -> **v2**.
+        1. Reads the public ``GET api/cs/version/`` (``api/v2/cs/version/`` on the new API) and takes the
+           major number of the release (``v1.7.4-2-g7540e9ed`` -> v1, ``2.0.0a`` -> v2).
+        2. If neither is readable, falls back to ``GET storage/api/upload-auth/`` (``api/v2/collections/upload-auth/``
+           on the new API), a route that exists only in v2: ``404`` on both -> **v1**; ``200`` / ``401`` / ``403`` -> **v2**.
 
         Returns:
             ``"v1"`` or ``"v2"``.
@@ -184,7 +188,9 @@ class APIClientBase:
     def _detect_by_upload_auth(self) -> Literal["v1", "v2"]:
         r = self._send_request(UPLOAD_AUTH_ENDPOINT, "GET", None, None)
         if r.status_code == 404:
-            return "v1"
+            # the new API moved the route: a server that serves it there is v2 too
+            r = self._send_request(NINJA_UPLOAD_AUTH_ENDPOINT, "GET", None, None)
+            return "v2" if r.status_code in (200, 401, 403) else "v1"
         if r.status_code in (200, 401, 403):
             return "v2"
         raise err.APIError(
@@ -209,7 +215,7 @@ class APIClientBase:
                 "upload_auth() is only available in Trapper v2, "
                 f"but this server runs Trapper {self.server_version}."
             )
-        r = self.make_request(UPLOAD_AUTH_ENDPOINT, "GET")
+        r = self.make_request(NINJA_UPLOAD_AUTH_ENDPOINT if self.api_flavor == "ninja" else UPLOAD_AUTH_ENDPOINT, "GET")
         return r.json()
 
     def make_request(
@@ -402,11 +408,23 @@ class APIClientBase:
         pages = pagination.get("pages", 1)
 
         results = {k: (v[:] if isinstance(v, list) else v) for k, v in data.items()}
+        last_rows = len(data.get("results") or [])
 
-        while page < pages:
+        asked = query.get("page_size")
+        while page < pages or _maybe_more(pagination, page, last_rows, asked):
             page += 1
             query["page"] = page
-            next_page = self.get(endpoint, query=query, raise_on_error=raise_on_error)
+            beyond = page > pages
+            try:
+                next_page = self.get(endpoint, query=query, raise_on_error=raise_on_error or beyond)
+            except err.NotFoundError:
+                if beyond:          # v1 answers a page past the last one with 404
+                    break
+                raise
+            rows = next_page.get("results") if isinstance(next_page, dict) else None
+            if beyond and (not rows or int((next_page.get("pagination") or {}).get("page", page)) != page):
+                break
+            last_rows = len(rows or [])
 
             for k, v in next_page.items():
                 if isinstance(v, list) and k in results:
@@ -1275,9 +1293,12 @@ class APIClientBase:
             err.APIError: Generic API error.
             Exception: Specific mapped HTTP exception from ``HTTP_ERRORS_MAP``.
         """
+        problem = err.problem_fields(response)
         try:
             body = response.json()
             message = body.get("_error", {}).get("message", body) if isinstance(body, dict) else body
+            if problem:
+                message = err.problem_text(body)
         except Exception:
             message = self._short_text(response)
 
@@ -1286,10 +1307,8 @@ class APIClientBase:
         if not raise_on_error:
             return response
 
-        if response.status_code in err.HTTP_ERRORS_MAP:
-            raise err.HTTP_ERRORS_MAP[response.status_code](message)
-
-        raise err.APIError(message)
+        error_class = err.HTTP_ERRORS_MAP.get(response.status_code, err.APIError)
+        raise error_class(message, **problem)
 
     @staticmethod
     def _short_text(response: httpx.Response, limit: int = 300) -> str:
@@ -1331,3 +1350,14 @@ class APIClientBase:
         merged = dict(query or {})
         merged.update(extra)
         return merged or None
+
+
+def _maybe_more(pagination: Dict[str, Any], page: int, last_rows: int, asked: Any = None) -> bool:
+    """Whether a full last page may have more rows after it.
+
+    Trapper caches the ``count`` of a list (and the ``pages`` it gives) for up to an hour, by user and query, and does
+    not refresh it when rows are added: the list then has rows past its last "page". A page that came back full is
+    followed by one more request; a short or empty page, or a ``404``, ends the list.
+    """
+    size = asked or pagination.get("page_size")     # the page size asked for, as where() does; else the server's
+    return bool(size) and page >= int(pagination.get("pages", 1)) and last_rows >= int(size)

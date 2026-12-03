@@ -71,10 +71,9 @@ En la API nueva:
 | `collections.*_ondemand` | ✔ | `UnsupportedVersionError` |
 | `locations.import_locations`, `deployments.import_deployments` | ✔ (formulario web de importación) | ✔ (acción de importación del admin de Django; requiere una cuenta staff y se ejecuta de forma asíncrona) |
 | `classification_results.import_classifications(overwrite_attrs=True)` | ✔ | `UnsupportedVersionError` (v2 eliminó la opción) |
+| `bboxes` en `import_classifications` | lista de cajas por fila | una caja por fila |
 | `client.project_deployments` | `UnsupportedVersionError` | ✔ |
-| `research_projects.create()` | ✔ (formulario web) | `UnsupportedVersionError` |
 | `classification_projects.create()`, `.add_collections()`, `.remove_collection()` | ✔ (formularios web) | `UnsupportedVersionError` |
-| `classificators.create()` | ✔ (formulario web) | `UnsupportedVersionError` |
 | Todo lo demás | ✔ | ✔ |
 
 ## Subir ficheros
@@ -90,9 +89,9 @@ token puede subir ficheros (`403` = no tiene cuenta de cargador). Una subida int
 desde el último byte que conserva el servidor; su URL se guarda en un fichero auxiliar
 `<fichero>.tusmeta.json`.
 
-### Cuenta de cargador (v2)
+### Cuenta de cargador (v1 y v2)
 
-Un token válido no basta para subir ficheros en v2: el usuario necesita además una **cuenta de cargador
+Un token válido no basta para subir ficheros: el usuario necesita además una **cuenta de cargador
 HTTP** (`UserHttpUploaderAccount`), que un administrador de Trapper concede en el admin de Django
 (*Accounts → User HTTP uploader accounts → Add*, eligiendo al usuario). Sin ella, el servidor rechaza
 la subida con `403 "HTTP uploader access not granted"`.
@@ -106,5 +105,6 @@ except err.UnauthorizedError:
     ...                                     # token desconocido o ausente
 ```
 
-Compruébalo una vez antes de una subida larga en lugar de descubrirlo en el primer byte. v1 no tiene
-ese requisito (ni `upload_auth()`: lanza `UnsupportedVersionError`).
+Compruébalo una vez antes de una subida larga en lugar de descubrirlo en el primer byte. v1 también necesita la
+cuenta —sin ella el cargador responde `403` al inicio de sesión (`uploader/auth/login`)—, pero no tiene `upload_auth()`
+para comprobarlo antes (lanza `UnsupportedVersionError`).

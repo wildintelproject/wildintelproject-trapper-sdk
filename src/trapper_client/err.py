@@ -4,8 +4,41 @@ Exceptions for the Trapper API client.
 
 
 class APIError(Exception):
-    """General API error."""
-    pass
+    """General API error.
+
+    When the server answers with an RFC 9457 problem (the new API of Trapper 2, ``/api/v2/``), the
+    error also carries what it says, so the caller does not have to parse the message:
+
+    Attributes:
+        status: The HTTP status of the answer (``None`` when the error does not come from one).
+        code: The machine-readable ``code`` of the problem (``validation_error``, ``not_found``, ...).
+        title: The ``title`` of the problem (``Bad Request``).
+        detail: The ``detail`` of the problem: what happened, in a sentence.
+        errors: The ``errors`` of the problem, as the server sends them: a list of dicts with
+            ``field``, ``location`` (``query``, ``body`` or ``file``), ``message`` and, for an
+            uploaded table, ``row``. Empty when there are none.
+    """
+
+    def __init__(
+        self,
+        message: object = "",
+        *,
+        status: int | None = None,
+        code: str | None = None,
+        title: str | None = None,
+        detail: str | None = None,
+        errors: list | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.title = title
+        self.detail = detail
+        self.errors = list(errors or [])
+
+    def errors_for(self, field: str) -> list:
+        """The items of ``errors`` about one field."""
+        return [item for item in self.errors if isinstance(item, dict) and item.get("field") == field]
 
 
 class UnsupportedVersionError(APIError):
@@ -57,6 +90,57 @@ class ConflictError(APIError):
 class UnprocessableEntityError(APIError):
     """HTTP 422 Unprocessable Entity."""
     pass
+
+
+def is_problem(body: object) -> bool:
+    """Whether a JSON body is an RFC 9457 problem as the new API of Trapper 2 sends it."""
+    return (
+        isinstance(body, dict)
+        and isinstance(body.get("status"), int)
+        and "title" in body
+        and "detail" in body
+        and isinstance(body.get("errors", []), list)
+    )
+
+
+def problem_text(body: dict) -> str:
+    """The text of an RFC 9457 problem: its ``detail`` and one line per item of ``errors``.
+
+    ``400 validation_error: One or more values are not valid. [query] foo: Unknown parameter.``
+    """
+    head = f"{body.get('status')} {body.get('code') or body.get('title')}: {body.get('detail')}"
+    lines = []
+    for item in body.get("errors") or []:
+        if not isinstance(item, dict):
+            lines.append(str(item))
+            continue
+        where = f"[{item['location']}] " if item.get("location") else ""
+        row = f"row {item['row']}, " if item.get("row") is not None else ""
+        lines.append(f"{where}{row}{item.get('field') or ''}: {item.get('message')}".replace(": None", ""))
+    return head + "".join(f" {line}" for line in lines)
+
+
+def problem_fields(response: object) -> dict:
+    """The ``status``, ``code``, ``title``, ``detail`` and ``errors`` of an answer, to pass to an ``APIError``.
+
+    Empty when the answer is not an RFC 9457 problem (the old API, an HTML page, a file), so
+    ``raise error_class(message, **err.problem_fields(response))`` is always safe. A streamed
+    response is read first (an error body is small).
+    """
+    try:
+        response.read()
+        body = response.json()
+    except Exception:
+        return {}
+    if not is_problem(body):
+        return {}
+    return {
+        "status": body.get("status"),
+        "code": body.get("code"),
+        "title": body.get("title"),
+        "detail": body.get("detail"),
+        "errors": body.get("errors") or [],
+    }
 
 
 HTTP_ERRORS_MAP = {

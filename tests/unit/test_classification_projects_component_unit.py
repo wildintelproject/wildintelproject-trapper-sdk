@@ -712,3 +712,41 @@ class TestClassificationProjectMember:
         c = ClassificationProjectCreate(name="N", research_project=1, classificator=2,
                                         members=[ClassificationProjectMember(user=7, role="collaborator")])
         assert c.role_rows() == [(7, 3)]
+
+
+class TestNinjaShape:
+    """The new API: relations as primary keys with the readable value next to them."""
+
+    ROW = {
+        "pk": 1, "name": "Doñana", "owner": 1, "owner_name": "sdktest", "classificator": 1,
+        "classificator_name": "Iberian mammals", "research_project": 1, "research_project_acronym": "SDKT",
+        "status": 1, "status_label": "Ongoing", "is_active": True, "classificator_removed": False,
+        "project_roles": [
+            {"user": 4, "user_name": "ana", "is_superuser": False, "roles": [2], "roles_labels": ["Expert"]},
+        ],
+    }
+
+    def test_the_project(self):
+        from trapper_client.schemas import ClassificationProject
+        project = ClassificationProject.model_validate(self.ROW)
+        assert (project.owner, project.owner_name, project.research_project, project.research_project_acronym) == (
+            1, "sdktest", 1, "SDKT")
+        assert (project.status, project.status_label) == (1, "Ongoing")
+        member = project.project_roles[0]
+        assert (member.user, member.user_name, member.roles, member.roles_labels) == (4, "ana", [2], ["Expert"])
+
+    def test_the_old_project_still_validates(self):
+        from trapper_client.schemas import ClassificationProject
+        project = ClassificationProject.model_validate({
+            "pk": 1, "name": "N", "owner": "sdktest", "classificator": 1, "research_project": "SDK test project",
+            "status": "Ongoing", "is_active": True, "classificator_removed": False,
+            "project_roles": [{"user": "ana", "roles": ["Expert"]}],
+        })
+        assert project.research_project == "SDK test project" and project.project_roles[0].roles == ["Expert"]
+
+    def test_the_collection_link_gets_the_pk_of_the_collection(self):
+        from trapper_client.schemas import ClassificationProjectCollection
+        link = ClassificationProjectCollection.model_validate(
+            {"pk": 2, "collection": 7, "name": "C", "status": "Private", "status_label": "Private", "is_active": True}
+        )
+        assert link.collection_pk == 7

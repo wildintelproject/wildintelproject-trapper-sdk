@@ -35,7 +35,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from trapper_client import TrapperClient, err
-from trapper_client.schemas import ClassificationProjectCreate, ClassificatorCreate
+from trapper_client.schemas import ClassificationProjectCreate
 from trapper_client.schemas.classifications import ClassificationProjectMember
 
 PASSWORD = "wildintel-sdk-test"
@@ -111,7 +111,10 @@ def main() -> None:
     found = orm(args.container, f"""
 import json
 from django.contrib.auth import get_user_model
-from rest_framework.authtoken.models import Token
+try:
+    from rest_framework.authtoken.models import Token
+except ImportError:
+    from trapper.apps.accounts.models import ApiToken as Token
 from trapper.apps.research.models import ResearchProject
 User = get_user_model()
 users = {{u.username: u.pk for u in User.objects.filter(username__in=['sdktest', 'ana', 'luis', 'rp_user', 'plainuser'])}}
@@ -172,8 +175,16 @@ print('ORM_JSON:' + json.dumps(pks))
     # ── classificator and classification projects ─────────────────────────────
     if version == "v1":
         existing = {c.name: c.pk for c in client.classificators.where()}
-        classificator = existing.get("Cabañeros classificator") or client.classificators.create(ClassificatorCreate(
-            name="Cabañeros classificator", species=list(species.values()), sex=True, age=True)).pk
+        # Trapper v1's REST API is read-only for classificators: it is created in the database, as on v2.
+        classificator = existing.get("Cabañeros classificator") or orm(args.container, f"""
+import json
+from django.contrib.auth import get_user_model
+from trapper.apps.media_classification.models import Classificator
+cl, _ = Classificator.objects.get_or_create(name={"Cabañeros classificator"!r}, defaults=dict(
+    owner=get_user_model().objects.get(username={args.user!r}), sex=True, age=True))
+cl.species.set({list(species.values())!r})
+print('ORM_JSON:' + json.dumps({{'pk': cl.pk}}))
+""")["pk"]
         projects = {}
         # Looked up in the database: Trapper v1 caches its project list, so a project just created is not in it.
         made = orm(args.container, """

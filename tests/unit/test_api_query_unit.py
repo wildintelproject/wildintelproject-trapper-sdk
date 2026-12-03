@@ -327,3 +327,25 @@ def test_union_schema_is_validated_even_without_validate():
     client = make_client([single_page([{"pk": "7", "name": "Alpha"}])])
     items = list(APIQuery(client=client, endpoint="/api/items/", schema=ItemSchema | OtherSchema, validate=False))
     assert items == [ItemSchema(pk=7, name="Alpha")]
+
+
+# ── a stale cached count (Trapper caches ``count`` for an hour) ───────────────
+
+def test_reads_past_a_stale_count_while_the_last_page_is_full():
+    """18 locations listed as 15 (3 pages of 5) on v2: the fourth page has the other 3 (dataset 1)."""
+    client = make_client([
+        page([{"pk": i, "name": "x"} for i in (1, 2)], page_num=1, total_pages=2),
+        page([{"pk": i, "name": "x"} for i in (3, 4)], page_num=2, total_pages=2),
+        {"pagination": {"page": 3, "pages": 2, "page_size": 2, "count": 4}, "results": [{"pk": 5, "name": "x"}]},
+    ])
+    assert [i["pk"] for i in APIQuery(client, "/api/items/", page_size=2)] == [1, 2, 3, 4, 5]
+
+
+def test_a_404_past_the_last_page_ends_the_list():
+    from trapper_client import err
+    client = make_client([
+        page([{"pk": 1, "name": "x"}, {"pk": 2, "name": "x"}], page_num=1, total_pages=1),
+        err.NotFoundError("Invalid page."),
+    ])
+    assert len(list(APIQuery(client, "/api/items/", page_size=2))) == 2
+    assert client.get.call_count == 2

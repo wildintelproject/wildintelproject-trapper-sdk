@@ -149,3 +149,21 @@ def test_lists_without_a_stable_order_read_pages_of_500_on_the_old_api_only(name
     assert cls(_mock("legacy")).where().unique_by == "pk"
     ninja = cls(_mock("ninja")).where(page_size=10)
     assert ninja._page_size == 10 and ninja.unique_by is None and ninja.query["sort_by"] == "pk"
+
+
+def test_a_v1_upload_without_the_extra_says_how_to_install_it(monkeypatch):
+    import builtins
+
+    real_import = builtins.__import__
+
+    def no_aiofiles(name, *args, **kwargs):
+        if name == "aiofiles":
+            raise ModuleNotFoundError("No module named 'aiofiles'", name="aiofiles")
+        return real_import(name, *args, **kwargs)
+
+    import sys
+    monkeypatch.delitem(sys.modules, "trapper_client.components.http_uploader", raising=False)
+    monkeypatch.setattr(builtins, "__import__", no_aiofiles)
+    client = TrapperClient(base_url="http://x", access_token="t", trapper_version="v1")
+    with pytest.raises(ImportError, match=r"'upload' extra \(aiofiles is missing\)"):
+        client.get_uploader()

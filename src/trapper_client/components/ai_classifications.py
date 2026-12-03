@@ -10,7 +10,7 @@ from typing import Any, Dict
 
 from trapper_client import err
 from trapper_client.components._classification_filters import RequireProjectMixin, camtrapdp_param
-from trapper_client.components.base import TrapperComponent, versioned
+from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.components.user_classifications import _LIST_COMMON
 from trapper_client.schemas import AIClassification, AIClassificationRecordExport
 from trapper_client._pk import takes_pk
@@ -70,6 +70,8 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
     endpoint = versioned("/media_classification/api/ai-classifications", ninja="api/v2/ai-classifications/")
     export_endpoint = "/media_classification/api/ai-classifications/results/{project_pk}/"
     schema = AIClassification
+    #: Not ordered on the old routes (v1): pages repeat and skip rows (issue #136).
+    unstable_order = True
     export_schema = AIClassificationRecordExport
     known_filters = AI_CLASSIFICATION_FILTERS
     unknown_filter_hint = "; or the name of an attribute of the project's classificator (v1, with project)"
@@ -82,6 +84,26 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
     def _is_empty_result(self, exc: Exception) -> bool:
         """The results table answers ``400 "Empty queryset ..."`` when no row matches (or with no permission)."""
         return isinstance(exc, err.BadRequestError) and "Empty queryset" in str(exc)
+
+    #: On the new API the AI results are a CSV file, read in one request.
+    _NINJA_RESULTS = "api/v2/ai-classifications/export/observations/"
+
+    def _export_ninja(self, project_pk, query, file, validate, raw, kwargs):
+        """The AI results table on the new API: ``camtrapdp=False`` is its ``format=trapper``, and ``approved`` works there."""
+        q = self._merge_query(query, kwargs)
+        if "camtrapdp" in q:
+            q["format"] = "camtrapdp" if str(q.pop("camtrapdp")).lower() == "true" else "trapper"
+        q = {"file_type": "csv", **{k: v for k, v in q.items() if k not in ("page", "page_size")}, "project": project_pk}
+        if raw or not validate:
+            if file is None and raw:
+                raise ValueError("raw=True saves Trapper's CSV as it comes: give a file")
+            return self.client.export_all(self._NINJA_RESULTS, query=q, file=file)
+        items = [self._to_model(row, validate=True, schema=self.export_schema) for row in self._csv_rows(self._NINJA_RESULTS, q)]
+        if file is None:
+            return items
+        output_path = self.client._select_file(file)
+        self.client._write_csv([item.model_dump(mode="json") for item in items], output_path)
+        return output_path
 
     @takes_pk(classification_project_pk=ClassificationProject)
     def export(
@@ -111,6 +133,8 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
             ``Path`` when ``file`` is provided, otherwise a list of
             ``AIClassificationRecordExportCamTrap`` / ``AIClassificationRecordExportTrapper``.
         """
+        if is_ninja(self.client):
+            return self._export_ninja(classification_project_pk, query, file, validate, raw, kwargs)
         endpoint = self.export_endpoint.format(project_pk=classification_project_pk)
         if "approved" in {**(query or {}), **kwargs} and self.client.server_version == "v2":
             warnings.warn(

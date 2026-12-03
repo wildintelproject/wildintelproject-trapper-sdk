@@ -68,10 +68,9 @@ On the new API:
 | `collections.*_ondemand` | ✔ | `UnsupportedVersionError` |
 | `locations.import_locations`, `deployments.import_deployments` | ✔ (web import form) | ✔ (Django admin import action; needs a staff account, runs asynchronously) |
 | `classification_results.import_classifications(overwrite_attrs=True)` | ✔ | `UnsupportedVersionError` (v2 removed the option) |
+| `bboxes` in `import_classifications` | a list of boxes per row | one box per row |
 | `client.project_deployments` | `UnsupportedVersionError` | ✔ |
-| `research_projects.create()` | ✔ (web form) | `UnsupportedVersionError` |
 | `classification_projects.create()`, `.add_collections()`, `.remove_collection()` | ✔ (web forms) | `UnsupportedVersionError` |
-| `classificators.create()` | ✔ (web form) | `UnsupportedVersionError` |
 | Everything else | ✔ | ✔ |
 
 ## Uploading
@@ -86,9 +85,9 @@ On v2 the uploader authenticates with `Authorization: Token ...`, so the client 
 token may upload (`403` = no uploader account). An interrupted upload resumes from the last byte
 the server holds; its URL is kept in a `<file>.tusmeta.json` sidecar.
 
-### Uploader account (v2)
+### Uploader account (v1 and v2)
 
-A valid token is not enough to upload on v2: the user also needs an **HTTP uploader account**
+A valid token is not enough to upload: the user also needs an **HTTP uploader account**
 (`UserHttpUploaderAccount`), which a Trapper administrator grants in the Django admin
 (*Accounts → User HTTP uploader accounts → Add*, pick the user). Without it the server refuses the
 upload with `403 "HTTP uploader access not granted"`.
@@ -102,5 +101,6 @@ except err.UnauthorizedError:
     ...                                     # unknown or missing token
 ```
 
-Check it once before a long upload instead of finding out at the first byte. v1 has no such
-requirement (and no `upload_auth()`: it raises `UnsupportedVersionError`).
+Check it once before a long upload instead of finding out at the first byte. v1 needs the account too —
+without it the uploader answers `403` to the login (`uploader/auth/login`) — but has no `upload_auth()` to check it
+first (it raises `UnsupportedVersionError`).

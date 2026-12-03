@@ -2,6 +2,8 @@
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field, model_validator
+
+from .species import Species
 from trapper_client._deprecated import deprecated_getattr
 
 
@@ -43,6 +45,16 @@ class UserObservationAttr(BaseModel):
     species: Optional[str] = None
     count: Optional[str] = None
     classification_confidence: Optional[str] = None
+    #: New API only: the species as an object (``species`` is then its latin name) and the other attributes as
+    #: they are stored (``count`` stays the text of the number, as on v1 and v2).
+    species_ref: Optional[Species] = None
+    count_new: Optional[int] = None
+    sex: Optional[str] = None
+    age: Optional[str] = None
+    behaviour: Optional[str] = None
+    individual_id: Optional[str] = None
+    bbox: Optional[List[float]] = None
+    confidence: Optional[float] = None
 
     @model_validator(mode="before")
     @classmethod
@@ -50,6 +62,14 @@ class UserObservationAttr(BaseModel):
         if not isinstance(data, dict):
             return data
         data = dict(data)
+        species = data.get("species")
+        if isinstance(species, dict) and "latin_name" in species:  # the new API: an object, not text
+            data["species_ref"] = species
+            data["species"] = species.get("latin_name")
+        if isinstance(data.get("count"), int) and not isinstance(data.get("count"), bool):
+            data["count"] = str(data["count"])
+        if data.get("confidence") is not None and data.get("classification_confidence") in (None, ""):
+            data["classification_confidence"] = data["confidence"]
         confidence = None
         for name in ("species", "observation_type"):
             value = data.get(name)
@@ -76,9 +96,11 @@ class UserClassification(BaseModel):
     """
 
     pk: int
-    owner: str
+    owner: int | str
+    owner_name: Optional[str] = None  # new API only: ``owner`` is the pk there
     owner_profile: Optional[str] = None
     classification: Optional[int] = None
+    final_classification: Optional[int] = None  # new API only
     resource: ResourceUser
 
     collection: Optional[int] = None
@@ -89,13 +111,16 @@ class UserClassification(BaseModel):
     is_feedback: Optional[bool] = None
     bboxes: Optional[bool] = None
     classification_project: Optional[str] = None
+    project: Optional[int] = None  # new API only: the pk, with ``project_name``
+    project_name: Optional[str] = None
+    project_collection: Optional[int] = None
 
     static_attrs: Dict[str, Any] = Field(default_factory=dict)
     dynamic_attrs: List[UserObservationAttr] = Field(default_factory=list)
 
     detail_data: Optional[str] = None
     delete_data: Optional[str] = None
-    ai_provider: Optional[str] = None
+    ai_provider: int | str | None = None
 
 
 __getattr__ = deprecated_getattr(__name__)

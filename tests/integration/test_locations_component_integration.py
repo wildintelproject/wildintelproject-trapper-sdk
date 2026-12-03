@@ -58,6 +58,11 @@ def _json_response(data: dict, status: int = 200) -> httpx.Response:
     )
 
 
+def _not_found() -> httpx.Response:
+    """What Trapper answers to a page past the last one (v1; v2 gives an empty page)."""
+    return _json_response({"detail": "Invalid page."}, status=404)
+
+
 def _paginated(
     results: list[dict],
     page: int = 1,
@@ -175,7 +180,7 @@ class TestLocationsComponentIntegration:
         page2 = _paginated([LOCATION_2], page=2, pages=2, count=2)
 
         with patch.object(api_client._client, "request", side_effect=[
-            _json_response(page1), _json_response(page2)
+            _json_response(page1), _json_response(page2), _not_found(),   # the last page was full: one more
         ]):
             result = component.get_all(page_size=1)
 
@@ -188,7 +193,7 @@ class TestLocationsComponentIntegration:
         page2 = _paginated([LOCATION_2], page=2, pages=2, count=2)
 
         with patch.object(api_client._client, "request", side_effect=[
-            _json_response(page1), _json_response(page2)
+            _json_response(page1), _json_response(page2), _not_found(),   # the last page was full: one more
         ]):
             result = component.get_all(page_size=1)
 

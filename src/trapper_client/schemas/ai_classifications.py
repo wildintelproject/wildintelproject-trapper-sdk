@@ -37,9 +37,11 @@ class AIClassification(BaseModel):
     """
 
     pk: int
-    owner: Optional[str] = None
+    owner: int | str | None = None
+    owner_name: Optional[str] = None  # new API only: ``owner`` is the pk there
     owner_profile: Optional[str] = None
     classification: Optional[int] = None
+    final_classification: Optional[int] = None  # new API only
 
     resource: ResourceAI
     collection: Optional[int] = None
@@ -50,13 +52,18 @@ class AIClassification(BaseModel):
     is_setup: Optional[bool] = None
     bboxes: Optional[bool] = None
     classification_project: Optional[str] = None
+    project: Optional[int] = None  # new API only: the pk, with ``project_name``
+    project_name: Optional[str] = None
+    project_collection: Optional[int] = None
 
     static_attrs: Dict[str, Any] = Field(default_factory=dict)
     dynamic_attrs: List[AIObservationAttr] = Field(default_factory=list)
 
     detail_data: Optional[str] = None
     delete_data: Optional[str] = None
-    ai_provider: Optional[str] = None
+    ai_provider: int | str | None = None
+    ai_provider_name: Optional[str] = None  # new API only
+    ai_run: Optional[str] = None  # new API only
 
 
 class AIClassificationRecordExportCamTrap(ClassificationResultRecordCamtrapDP):

@@ -14,7 +14,7 @@ import os
 
 import pytest
 
-from tests.base_component_tests import ComponentE2ETestBase
+from tests.base_component_tests import ComponentE2ETestBase, assert_reads_every_row
 from trapper_client.api_query import APIQuery
 from trapper_client.components.research_projects import ResearchProjectsComponent
 from trapper_client.schemas import PaginatedResult, ResearchProject, ResearchProjectCollection
@@ -127,7 +127,7 @@ class TestResearchProjectCollectionsE2E:
 
         result = projects.get_all_project_collections(project_pk=int(pk), page_size=50)
 
-        assert len(result.results) == result.pagination.count
+        assert_reads_every_row(len(result.results), result.pagination.count)
 
     @pytest.mark.e2e
     def test_get_all_project_collections_returns_correct_schema(self, projects):

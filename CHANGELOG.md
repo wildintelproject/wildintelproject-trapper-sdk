@@ -91,25 +91,35 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   English, `page.es.md` Spanish; the API reference stays English-only). Every guide now states which
   Trapper versions it supports, `deployments.geojson()` is documented in the deployments guide, and
   the home page says the SDK covers Trapper v1 and v2.
-- `research_projects.create(ResearchProjectCreate(...))` (Trapper v1): creates a research project
-  through the classic web form, since the REST API is read-only for it. `ResearchProjectCreate` is a
-  Pydantic model with every field of the form, validated before anything is sent. Returns the project, or `None` when the account is
-  not staff and the project awaits approval. Form errors now name the invalid field
-  (`name: ... already exists`) instead of the generic banner, for every form-based write.
-- `trapper_client.SamplingDesign`, `SensorMethod`, `AnimalTypes` and `BaitUse`: enumerations of the
-  fixed choices of the research project form; the request model accepts a member, its number or its label.
+- Form errors now name the invalid field (`name: ... already exists`) instead of the generic banner, for every form-based write.
+- The routes of the new API for `locations.export()` and `deployments.export()` (a CSV file the SDK reads in one request, with `file_type=csv` as the default is a gzip), `deployments.geojson()` and the resources of a collection (`where_by_collection()`, `get_by_collection()`, `get_all_by_collection()` and `find_by_collection()` use the `collections` filter of the list there).
+- `classification_package.get_project_package()` and `download_project_package()` use `classification-projects/<pk>/packages/` on the new API of Trapper 2.
+- `ai_classifications.export()` on the new API reads `ai-classifications/export/observations/` (a CSV in one request): `camtrapdp=False` is its `format=trapper`, `raw=True` saves it as Trapper sends it, and `approved` works there (it warned that v2 answers `500`).
+- Results of a project on the new API: `camtrapdp=False` is its `format=trapper` (the one `import_classifications()` reads, with `_id`), `export_project_results(raw=True)` saves the CSV as Trapper sends it, and `import_classifications(overwrite=True)` (new API only) replaces the results the file has new versions of.
+- `Classification`, `UserClassification` and `AIClassification` (new API of Trapper 2): `owner` as the pk with `owner_name`, `project` with `project_name`, `final_classification`, `ai_provider_name` and `ai_run`; an observation gives its species as `species` (the latin name, as before) and `species_ref` (the object), with `count` as text and the rest (`sex`, `age`, `bbox`, `confidence`, ...) as fields.
+- `classification_results.get_project_results()`, `where_project_results()` and `export_project_results()` (new API of Trapper 2) read `classifications/export/observations/`, a CSV in one request; `observationID` is an `int` or, for a media with no classification, `"final-<pk>"`.
+- `classification_media` (new API of Trapper 2): the media table of a project is `classifications/export/media/` there, a CSV file read in one request; `get_project_media()`, `where_project_media()`, `export_project_media()`, `get_project_media_by_id()`, the collection variants and the two `download_*_media_files()` work on it (the collection is the storage collection's pk there, and `private_species` is applied).
+- `collections.trigger_collection()` and `upload_auth()` use the routes of the new API (`api/v2/collections/process/` and `api/v2/collections/upload-auth/`), so a package can be uploaded and processed there.
+- `collections.where_map()`, `get_map()`, `where_append()`, `get_append()` and their `get_all_*` raise `UnsupportedVersionError` on the new API, whose collections have only the list (`where(owner=True)` for the ones the user owns or manages).
+- `Collection` (new API of Trapper 2): `resources_count`, `total_size`, `date_created`, `period_begin`, `period_end`, `research_projects`, `managers`, `is_derived` and `status_label` are typed fields.
+- `Resource` (new API of Trapper 2): `deployment` and `deployment_id`, `collections`, `managers`, `status` and `status_label`, `date_uploaded`, `file_size`, `file_checksum_hash`, `humans_blurred` and `resource_type_label` are typed fields.
+- `deployments.by_collection()`, `by_collection_with_counts()` and `export_by_collection()` use the `collections` filter of the new API, so only the deployments with a resource in the collection are asked for their count (the resources route they used no longer exists there).
+- `deployments.export()` asks the new API for its `trapper` format, as the default one (Camtrap DP) has no `_id`, `timezone` or `ignoreDST`, and so cannot be imported back, and leaves out the deployments with no dates.
+- `locations.in_area()` sends a circle to the new API as its `radius` filter (`longitude,latitude,metres`, 1 % larger), as it already sent the box as `in_bbox`; the client still decides.
+- `Location.longitude` and `latitude` give the number of the row on the new API (as stored, not rounded to the five decimals of `coordinates`) when it agrees with the string; on v1 and v2 they are read from it as before.
+- `Location`, `Deployment`, `Collection` and `Resource` (new API of Trapper 2): `owner` and `research_project` as the pk, with `owner_name` and `research_project_acronym` next to them (v1 and v2: the names); `managers`, `ignore_DST` and, for collections, `status_label`. `resource.species` holds the `Species` objects there.
+- `ClassificationProject` and its members and collections (new API of Trapper 2): `owner`, `research_project` and `status` as the pk or code, with `owner_name`, `classificator_name`, `research_project_acronym` and `status_label` next to them; members carry `user_name`, `roles_labels` and `is_superuser`; a collection link has `collection_pk` (the API calls it `collection`). v1 and v2 read as before.
+- `research_projects.where()` warns (`UnknownFilterWarning`) about a filter the server does not apply: on Trapper v1 and v2 it is ignored and every project comes back (`name`, `status` and `keyword` among them); the new API has `name`, `status` and `keyword` and answers `400` to the others, which the warning now says.
+- `Classificator` (new API of Trapper 2): `species` and `tracked_species` as `Species` objects (which gain `taxon_id` and `taxon_rank`), the standard attributes as booleans, `custom_attributes`, `created_date` and `owner_name`; `owner` is an `int` there and a name on v1 and v2.
+- The version detection (`trapper_version="auto"`) also tries the routes of the new API, `api/v2/cs/version/` and `api/v2/collections/upload-auth/`: the 1 Dec 2026 image of `refactor-api-ninja` serves them only there, and a client took it for v1.
+- `APIError` (and so every error of the client) carries `status`, `code`, `title`, `detail` and `errors` when the server answers with an RFC 9457 problem, as the new API of Trapper 2 does; `errors_for(field)` gives the items about one field, and the message reads `400 validation_error: <detail> [query] foo: Unknown parameter.` The classification import and package and the resource, media and package downloads carry them too.
+- `trapper_client.SamplingDesign`, `SensorMethod`, `AnimalTypes` and `BaitUse`, `ResearchProjectRoleType`: enumerations of fixed Trapper choices; they accept a member, its number or its label.
 - `classification_projects.create()`, `.add_collections()` and `.remove_collection()` (Trapper v1):
   create a classification project, link storage collections to it and unlink them, through the
   classic web forms (the REST API is read-only for them). `create()` takes a
   `ClassificationProjectCreate` model. A project can only use the collections of its research
   project; unlinking deletes the classifications made on that collection in the project.
-- `classificators.create(ClassificatorCreate(...))` (Trapper v1): creates a classificator through the
-  classic web form: layout (`ClassificatorTemplate`), the species it offers and the ones Trapper
-  watches, and the optional attributes. Custom and predefined attributes are not covered.
-- `ResearchProjectCreate(members=[ResearchProjectMember(user, role)])` (Trapper v1): the users that
-  join a research project when it is created, with the role they have in it
-  (`ResearchProjectRoleType`: admin, expert or collaborator). `user` is a `User` or its primary key.
-  Enumeration labels are now matched in any case.
+- Enumeration labels are now matched in any case.
 - `ClassificationProjectCreate(members=[ClassificationProjectMember(user, role)])` (Trapper v1): the
   users that join a classification project when it is created, with their role
   (`ClassificationProjectRoleType`: admin, expert, collaborator, error proof or citizen).

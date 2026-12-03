@@ -61,10 +61,10 @@ class TestResourcesByCollection:
         query = component.where_by_collection(COLLECTION_PK)
         assert query.endpoint == self._expected_endpoint(component)
 
-    def test_where_by_collection_passes_page_size(self, component):
-        """where_by_collection() pasa page_size al APIQuery."""
+    def test_where_by_collection_reads_pages_of_500(self, component):
+        """where_by_collection() pide páginas de 500: la ruta comparte el orden inestable de la lista (issue #132)."""
         query = component.where_by_collection(COLLECTION_PK, page_size=25)
-        assert query._page_size == 25
+        assert query._page_size == 500
 
     def test_where_by_collection_passes_filter_fn(self, component):
         """where_by_collection() pasa filter_fn al APIQuery."""
@@ -147,14 +147,14 @@ class TestResourcesByCollection:
 
         assert client.get_all.call_args[0][0] == self._expected_endpoint(component)
 
-    def test_get_all_by_collection_sends_page_size(self, component, client):
-        """get_all_by_collection() envía page_size al cliente."""
+    def test_get_all_by_collection_reads_pages_of_500(self, component, client):
+        """get_all_by_collection() pide páginas de 500: la ruta comparte el orden inestable de la lista (issue #132)."""
         client.get_all.return_value = paginated_response([])
 
         component.get_all_by_collection(COLLECTION_PK, page_size=100)
 
         params = client.get_all.call_args[1]["query"]
-        assert params["page_size"] == 100
+        assert params["page_size"] == 500
 
     # ── find_by_collection ────────────────────────────────────────────────────
 
@@ -210,7 +210,7 @@ class TestResourcesByLocation:
         assert query.endpoint == self._expected_endpoint(component)
 
     def test_where_by_location_passes_page_size(self, component):
-        """where_by_location() pasa page_size al APIQuery."""
+        """where_by_location() pasa page_size al APIQuery (la ruta no pagina: devuelve una lista plana)."""
         query = component.where_by_location(LOCATION_PK, page_size=25)
         assert query._page_size == 25
 
@@ -296,7 +296,7 @@ class TestResourcesByLocation:
         assert client.get_all.call_args[0][0] == self._expected_endpoint(component)
 
     def test_get_all_by_location_sends_page_size(self, component, client):
-        """get_all_by_location() envía page_size al cliente."""
+        """get_all_by_location() envía page_size al cliente (la ruta no pagina: devuelve una lista plana)."""
         client.get_all.return_value = paginated_response([])
 
         component.get_all_by_location(LOCATION_PK, page_size=100)

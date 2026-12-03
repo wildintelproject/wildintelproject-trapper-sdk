@@ -18,6 +18,8 @@ class Species(BaseModel):
 
     pk: int
     display_name: Optional[str] = Field(default=None, alias="__str__")
+    taxon_id: Optional[str] = None  # new API only
+    taxon_rank: Optional[str] = None  # new API only
     english_name: Optional[str] = None
     latin_name: Optional[str] = None
     taxon_class: Optional[str] = None  # Trapper v2 only

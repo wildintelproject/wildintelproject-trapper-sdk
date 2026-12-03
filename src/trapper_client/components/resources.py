@@ -13,7 +13,7 @@ from typing import Any, Callable, Dict, Iterable, Literal
 import httpx
 
 from trapper_client import err
-from trapper_client.components.base import TrapperComponent, versioned
+from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.retry_utils import retrying_for_download
 from trapper_client.schemas import PaginatedResult, Resource
 from trapper_client.api_query import APIQuery
@@ -152,8 +152,10 @@ class ResourcesComponent(TrapperComponent[Resource]):
     """
 
     endpoint = versioned("storage/api/resources", ninja="api/v2/resources/")
-    #: Ordered by a key that is not unique on the old routes (issue #132).
+    #: Ordered by a key that is not unique on the old routes (issue #132), also by collection (a collection of 540
+    #: resources paged by 10 gave 517 different ones on v1). The list by location is not paged: one plain list.
     unstable_order = True
+    unstable_sub_routes = ("collection/",)
     schema = Resource
 
     # What each version applies (checked live on v1 and v2): a parameter that is not here is ignored.
@@ -166,6 +168,14 @@ class ResourcesComponent(TrapperComponent[Resource]):
     known_filters = {
         "v1": _COMMON_FILTERS | {"locations_map"},
         "v2": _COMMON_FILTERS,       # v2 ignores locations_map: it has no maps
+        # the new API answers 400 to any other parameter, and has dropped ``token``, ``file_size``, ``temperature``,
+        # ``pressure`` and ``file_width`` (model fields that were filters)
+        "ninja": frozenset({
+            "pk", "name", "search", "owner", "managers", "resource_type", "status", "mime_type", "extra_mime_type",
+            "file_checksum_hash", "humans_blurred", "deployment", "deployments", "deployment__isnull", "collections",
+            "tags", "species", "observation_type", "timestamp_error", "rdate_from", "rdate_to", "udate_from",
+            "udate_to", "rtime_from", "rtime_to",
+        }),
     }
     broken_filters = {"deployment__isnull": "answers 500 (a server error) whatever the value"}
 
@@ -280,14 +290,25 @@ class ResourcesComponent(TrapperComponent[Resource]):
             raise err.NotFoundError(
                 f"resource {pk} ({kind}): not found. The file does not exist (a preview or thumbnail may not "
                 "have been generated), or the account has no permission to see the resource: Trapper answers "
-                "404 in both cases"
+                "404 in both cases",
+                **err.problem_fields(response),
             )
         if status in (301, 302, 303, 307, 308):
             raise err.UnauthorizedError(f"resource {pk}: redirected to {response.headers.get('location')}: the web session is not valid")
         error = err.HTTP_ERRORS_MAP.get(status, err.APIError)
-        raise error(f"resource {pk} ({kind}): the server answered {status}")
+        raise error(f"resource {pk} ({kind}): the server answered {status}", **err.problem_fields(response))
 
     # ── collection sub-endpoint ───────────────────────────────────────────────
+
+    def _in_collection(self, collection_pk: int, query: Dict[str, Any] | None) -> tuple[str, Dict[str, Any] | None]:
+        """The endpoint and query that list the resources of one collection.
+
+        Trapper v1 and v2 have a route for it (``.../collection/<pk>``); the new API filters the list
+        (``?collections=<pk>``).
+        """
+        if is_ninja(self.client):
+            return self.endpoint, {**(query or {}), "collections": collection_pk}
+        return f"{self.endpoint.rstrip('/')}/collection/{collection_pk}", query
 
     @takes_pk(collection_pk=Collection)
     def where_by_collection(
@@ -320,7 +341,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
             for res in client.resources.where_by_collection(5, status="Public"):
                 print(res.pk, res.name)
         """
-        endpoint = f"{self.endpoint.rstrip('/')}/collection/{collection_pk}"
+        endpoint, query = self._in_collection(collection_pk, query)
 
         return self.where(
             query=query,
@@ -360,7 +381,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
             page = client.resources.get_by_collection(5, page=2, page_size=25)
             print(page.pagination.count, len(page.results))
         """
-        endpoint = f"{self.endpoint.rstrip('/')}/collection/{collection_pk}"
+        endpoint, query = self._in_collection(collection_pk, query)
         return self.get(
             query=query,
             page=page,
@@ -396,7 +417,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
             page = client.resources.get_all_by_collection(5)
             print(page.pagination.count, len(page.results))
         """
-        endpoint = f"{self.endpoint.rstrip('/')}/collection/{collection_pk}"
+        endpoint, query = self._in_collection(collection_pk, query)
         return self.get_all(
             query=query,
             page_size=page_size,
@@ -429,6 +450,12 @@ class ResourcesComponent(TrapperComponent[Resource]):
             res = client.resources.find_by_collection(collection_pk=5, resource_pk=123)
             print(res.pk, res.name)
         """
+        if is_ninja(self.client):
+            resource = self.find(pk=resource_pk, validate=validate)
+            collections = resource.get("collections") if isinstance(resource, dict) else getattr(resource, "collections", None)
+            if collection_pk not in (collections or []):
+                raise err.NotFoundError(f"resource {resource_pk} is not in collection {collection_pk}")
+            return resource
         endpoint = f"{self.endpoint.rstrip('/')}/collection/{collection_pk}/"
 
         return self.find(

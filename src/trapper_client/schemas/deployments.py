@@ -9,7 +9,11 @@ from .base import TrapperSchema, read_datetime
 
 
 class Deployment(TrapperSchema):
-    """Schema for ``/geomap/api/deployments`` items."""
+    """Schema for ``/geomap/api/deployments`` items.
+
+    The new API (ninja) gives ``owner`` and ``research_project`` as primary keys, with ``owner_name`` and
+    ``research_project_acronym`` next to them, and every choice as its stored code plus ``<field>_label``.
+    """
 
     pk: int
     deployment_code: str | None = None
@@ -26,11 +30,25 @@ class Deployment(TrapperSchema):
     def _dates_as_datetimes(cls, v):
         return read_datetime(v)
 
-    owner: str | None = None
+    owner: int | str | None = None
+    owner_name: str | None = None  # new API only: ``owner`` is the pk there
     owner_profile: str | None = None
-    research_project: str | None = None
+    managers: list[int] = Field(default_factory=list)  # new API only
+    research_project: int | str | None = None  # the pk on the new API, the acronym on v1 and v2
+    research_project_acronym: str | None = None  # new API only
 
     tags: list[str] = Field(default_factory=list)
+
+    timezone: str | None = None  # new API only: the location's
+    ignore_DST: bool | None = None  # new API only: the location's
+    status: int | str | None = None  # new API only; ``status_label`` is its text
+    status_label: str | None = None
+    is_incomplete: bool | None = None
+    comments: str | None = None
+    session: str | None = None
+    array: str | None = None
+    habitat: str | None = None
+    setup_by: str | None = None
 
     correct_setup: bool | None = None
     correct_tstamp: bool | None = None

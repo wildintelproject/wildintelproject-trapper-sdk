@@ -298,6 +298,7 @@ def test_get_all_pages_merges_multiple_pages(token_client):
         side_effect=[
             make_response(200, json_data=page1),
             make_response(200, json_data=page2),
+            make_response(404, json_data={"detail": "Invalid page."}),   # the last page was full: one more request
         ]
     )
 
@@ -305,6 +306,32 @@ def test_get_all_pages_merges_multiple_pages(token_client):
 
     assert len(result["results"]) == 4
     assert result["results"][-1]["pk"] == 4
+
+
+def _page(n, pks, pages=2, size=2, count=4):
+    return make_response(200, json_data={"pagination": {"page": n, "pages": pages, "page_size": size, "count": count},
+                                         "results": [{"pk": pk} for pk in pks]})
+
+
+def test_get_all_pages_reads_past_a_stale_count(token_client):
+    """Trapper caches ``count`` for an hour: 5 rows said to be 4 (2 pages of 2) have a third page (v2, dataset 1)."""
+    token_client._client.request = MagicMock(side_effect=[
+        _page(1, [1, 2]), _page(2, [3, 4]), _page(3, [5]),
+    ])
+    result = token_client.get_all_pages("/api/locations/")
+    assert [r["pk"] for r in result["results"]] == [1, 2, 3, 4, 5]
+    assert token_client._client.request.call_count == 3
+
+
+def test_get_all_pages_stops_after_a_short_last_page(token_client):
+    token_client._client.request = MagicMock(side_effect=[_page(1, [1, 2], count=3), _page(2, [3], count=3)])
+    assert len(token_client.get_all_pages("/api/locations/")["results"]) == 3
+    assert token_client._client.request.call_count == 2
+
+
+def test_get_all_pages_stops_when_the_page_past_the_last_is_empty(token_client):
+    token_client._client.request = MagicMock(side_effect=[_page(1, [1, 2]), _page(2, [3, 4]), _page(3, [])])
+    assert len(token_client.get_all_pages("/api/locations/")["results"]) == 4
 
 
 def test_get_all_pages_does_not_include_page_in_initial_query(token_client):
@@ -1040,6 +1067,7 @@ class TestServerVersion:
         assert client.server_version == "v2"
         assert [c.args[0] for c in client._send_request.call_args_list] == [
             "api/cs/version/",
+            "api/v2/cs/version/",
             "storage/api/upload-auth/",
         ]
 
@@ -1078,9 +1106,21 @@ class TestServerVersion:
         client = APIClientBase(access_token="tok")
         html = make_response(status_code=200)
         html.json.side_effect = ValueError("not json")
-        client._send_request = MagicMock(side_effect=[html, make_response(status_code=404)])
+        client._send_request = MagicMock(side_effect=[html, html, make_response(status_code=404), make_response(status_code=404)])
         assert client.server_version == "v1"
         assert client.server_release is None
+
+    def test_the_new_api_serves_the_release_on_its_own_route(self):
+        client = APIClientBase(access_token="tok")
+        client._send_request = MagicMock(side_effect=[
+            make_response(status_code=404), make_response(status_code=200, json_data={"version": "2.0.0a4"}),
+        ])
+        assert client.server_version == "v2" and client.server_release == "2.0.0a4"
+
+    def test_the_new_api_serves_upload_auth_on_its_own_route(self):
+        client = APIClientBase(access_token="tok")
+        client._send_request = MagicMock(side_effect=[make_response(status_code=404)] * 3 + [make_response(status_code=401)])
+        assert client.server_version == "v2"
 
     def test_server_release_is_cached(self):
         client = self._client(release="2.0.0a", trapper_version="v2")
@@ -1138,3 +1178,89 @@ def test_extract_form_field_errors_keeps_only_the_wanted_form(token_client):
 
 def test_extract_form_field_errors_finds_nothing_in_a_plain_page(token_client):
     assert token_client._extract_form_field_errors("<p>nothing</p>") is None
+
+
+class TestProblemErrors:
+    """The new API answers with RFC 9457 problems: the error keeps what they say."""
+
+    PROBLEM = {
+        "status": 400, "title": "Bad Request", "detail": "One or more values are not valid.",
+        "code": "validation_error",
+        "errors": [{"field": "foo", "location": "query", "message": "Unknown parameter."},
+                   {"field": "count", "location": "file", "row": 3, "message": "Not a number."}],
+    }
+
+    def _response(self, status, body):
+        import httpx
+        return httpx.Response(status, json=body, request=httpx.Request("GET", "http://x/api/v2/y/"))
+
+    def _client(self):
+        from trapper_client.api_client_base import APIClientBase
+        client = APIClientBase.__new__(APIClientBase)
+        client.logger = MagicMock()
+        return client
+
+    def test_the_error_carries_the_problem(self):
+        with pytest.raises(err.BadRequestError) as caught:
+            self._client()._handle_error(self._response(400, self.PROBLEM), True)
+        e = caught.value
+        assert (e.status, e.code, e.title) == (400, "validation_error", "Bad Request")
+        assert e.detail == "One or more values are not valid."
+        assert e.errors_for("count") == [self.PROBLEM["errors"][1]]
+        assert str(e) == ("400 validation_error: One or more values are not valid. "
+                          "[query] foo: Unknown parameter. [file] row 3, count: Not a number.")
+
+    def test_a_problem_without_items(self):
+        body = {"status": 500, "title": "Internal Server Error", "detail": "Server error.",
+                "code": "server_error", "errors": []}
+        with pytest.raises(err.ServerError) as caught:
+            self._client()._handle_error(self._response(500, body), True)
+        assert caught.value.code == "server_error" and caught.value.errors == []
+        assert str(caught.value) == "500 server_error: Server error."
+
+    def test_other_bodies_keep_the_old_message(self):
+        with pytest.raises(err.NotFoundError) as caught:
+            self._client()._handle_error(self._response(404, {"detail": "Not found."}), True)
+        assert caught.value.code is None and caught.value.errors == []
+        assert "Not found." in str(caught.value)
+
+    def test_without_raise_on_error_the_response_comes_back(self):
+        response = self._response(400, self.PROBLEM)
+        assert self._client()._handle_error(response, False) is response
+
+
+class TestProblemFields:
+    """``err.problem_fields`` gives the attributes of a problem to the errors built outside ``_handle_error``."""
+
+    def test_a_problem(self):
+        import httpx
+        body = TestProblemErrors.PROBLEM
+        fields = err.problem_fields(httpx.Response(400, json=body))
+        assert fields["code"] == "validation_error" and len(fields["errors"]) == 2
+        assert str(err.BadRequestError("x", **fields)) == "x" and err.BadRequestError("x", **fields).status == 400
+
+    def test_anything_else_gives_nothing(self):
+        import httpx
+        assert err.problem_fields(httpx.Response(400, json={"data": {"message": "m", "errors": None}})) == {}
+        assert err.problem_fields(httpx.Response(500, text="<html>")) == {}
+        assert err.problem_fields(MagicMock()) == {}
+
+    def test_a_streamed_answer_is_read(self):
+        import httpx
+        body = TestProblemErrors.PROBLEM
+
+        def handler(request):
+            return httpx.Response(400, json=body)
+
+        with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+            with client.stream("GET", "http://x/") as response:
+                assert err.problem_fields(response)["status"] == 400
+
+    def test_the_package_and_import_details_read_a_problem(self):
+        import httpx
+        from trapper_client.components.classification_package import ClassificationPackageComponent
+        from trapper_client.components.classifications import ClassificationsComponent
+        response = httpx.Response(400, json=TestProblemErrors.PROBLEM)
+        text = "400 validation_error: One or more values are not valid. [query] foo: Unknown parameter. [file] row 3, count: Not a number."
+        assert ClassificationPackageComponent._error_detail(MagicMock(), response) == text
+        assert ClassificationsComponent._import_error_detail(MagicMock(), response) == text

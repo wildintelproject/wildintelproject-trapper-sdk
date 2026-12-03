@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Dict
 
 from trapper_client import err
-from trapper_client.components.base import TrapperComponent
+from trapper_client.components.base import TrapperComponent, versioned
 from trapper_client.retry_utils import retrying_for_download
 from trapper_client.schemas import ResultsDataPackageResponse
 from trapper_client._pk import takes_pk
@@ -83,7 +83,8 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
         )
     """
 
-    endpoint = "media_classification/api/package/{project_pk}/"
+    endpoint = versioned("media_classification/api/package/{project_pk}/",
+                         ninja="api/v2/classification-projects/{project_pk}/packages/")
     schema = ResultsDataPackageResponse
     known_filters = {"v1": _PACKAGE_PARAMS, "v2": _PACKAGE_PARAMS | {"split_custom_attrs"}}
 
@@ -161,7 +162,8 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
                 detail = self._error_detail(response)
                 error_cls = err.HTTP_ERRORS_MAP.get(response.status_code, err.APIError)
                 raise error_cls(
-                    f"Classification package request failed (status {response.status_code}): {detail}"
+                    f"Classification package request failed (status {response.status_code}): {detail}",
+                    **err.problem_fields(response),
                 )
             try:
                 return response.json()
@@ -204,6 +206,9 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
             payload = response.json()
         except ValueError:
             return f"non-JSON response (likely an unhandled server error): {response.text[:1000]}"
+
+        if err.is_problem(payload):
+            return err.problem_text(payload)
 
         block = payload.get("data", {}) if isinstance(payload, dict) else {}
         message = block.get("message") or "Classification package request failed"
@@ -268,9 +273,14 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
             if status in (502, 503, 504):
                 raise err.TransientDownloadError(f"package: the server answered {status}")
             if status == 404:
-                raise err.NotFoundError("package: not found; the URL is no longer valid once the package is rebuilt")
+                raise err.NotFoundError(
+                    "package: not found; the URL is no longer valid once the package is rebuilt",
+                    **err.problem_fields(response),
+                )
             if status != 200:
-                raise err.HTTP_ERRORS_MAP.get(status, err.APIError)(f"package: the server answered {status}")
+                raise err.HTTP_ERRORS_MAP.get(status, err.APIError)(
+                    f"package: the server answered {status}", **err.problem_fields(response)
+                )
             if response.headers.get("x-accel-redirect") and response.headers.get("content-length") == "0":
                 raise err.APIError(
                     "package: the server answered 200 with no body and an X-Accel-Redirect header: it is not behind "

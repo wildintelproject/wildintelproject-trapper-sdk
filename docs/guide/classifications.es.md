@@ -214,6 +214,17 @@ Por defecto, `check_table=True` comprueba la tabla en local antes de enviarla (c
 problema, en lugar de dejar que Trapper responda con un HTTP 500 sin explicación. Usa
 `check_table=False` para omitir la comprobación.
 
+La columna `bboxes` (con `import_bboxes=True`) es una lista JSON cuya forma **depende de la versión**:
+
+| Versión | Una fila con dos cajas |
+|---|---|
+| v1 | `[[0.1, 0.2, 0.3, 0.4], [0.5, 0.5, 0.1, 0.1]]` en una sola fila |
+| v2 | dos filas, cada una con su caja: `[0.1, 0.2, 0.3, 0.4]` y `[0.5, 0.5, 0.1, 0.1]` |
+
+Trapper v2 guarda sin protestar la forma de v1, y a partir de ahí **todas** las exportaciones del proyecto fallan
+(los resultados con un 500 y el paquete con un 400). Por eso `check_table` comprueba también esta columna según la
+versión del servidor, y que cada celda sea JSON válido (Trapper descarta en silencio la que no lo es).
+
 ### Dividir CSV grandes
 
 Igual que `import_locations`/`import_deployments`, acepta `split`/`delay`/`chunk_size` para dividir un

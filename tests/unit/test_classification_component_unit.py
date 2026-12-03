@@ -358,7 +358,7 @@ class TestImportClassifications:
         client.post_multipart.assert_not_called()
 
     def test_default_import_does_not_probe_the_version(self, component, client, csv_file):
-        """Without overwrite_attrs the call is the same on both versions: no probe needed."""
+        """Without overwrite_attrs or boxes the call is the same on both versions: no probe needed."""
         type(client).server_version = property(lambda self: (_ for _ in ()).throw(AssertionError("probed")))
         self._mock_response(client, {"data": {}})
         component.import_classifications(project_id=PROJECT_PK, file=csv_file)
@@ -884,6 +884,37 @@ class TestCheckTable:
             C._check_table(self._write(tmp_path, "_id,sex\n1,macho\n"))
         assert "classificationMethod" in str(e.value) and "row 2" in str(e.value)
 
+    BOXES = ('_id,classificationMethod,bboxes\n'
+             '1,human,"[0.1, 0.2, 0.3, 0.4]"\n'
+             '2,human,"[[0.1, 0.2, 0.3, 0.4], [0.5, 0.5, 0.1, 0.1]]"\n'
+             '3,human,\n'
+             '4,human,not json\n')
+
+    def test_bboxes_follow_the_shape_of_each_version(self, tmp_path):
+        """v2 keeps one flat box per row and fails to export a project with a list of boxes; v1 the reverse."""
+        import pytest
+        from trapper_client.components.classifications import ClassificationsComponent as C
+        f = self._write(tmp_path, self.BOXES)
+        with pytest.raises(ValueError) as e:
+            C._check_table(f, flat_bboxes=True)
+        msg = str(e.value)
+        assert "2 wrong bboxes" in msg and "row 3" in msg and "row 5" in msg and "row 2:" not in msg
+        with pytest.raises(ValueError) as e:
+            C._check_table(f, flat_bboxes=False)
+        msg = str(e.value)
+        assert "row 2:" in msg and "row 3" not in msg and "row 5" in msg
+        C._check_table(f)  # not checked when the version is unknown or import_bboxes=False
+
+    def test_import_checks_the_boxes_for_the_server_version(self, tmp_path):
+        import pytest
+        from unittest.mock import MagicMock
+        from trapper_client.components.classifications import ClassificationsComponent as C
+        f = self._write(tmp_path, '_id,classificationMethod,bboxes\n1,human,"[[0.1, 0.2, 0.3, 0.4]]"\n')
+        client = MagicMock(); client.server_version = "v2"
+        with pytest.raises(ValueError, match="one box"):
+            C(client).import_classifications(project_id=1, file=f)
+        client.post.assert_not_called()
+
 
 
 # ── the list has no stable order (issue #108) ─────────────────────────────────
@@ -932,3 +963,45 @@ class TestUnstableOrder:
     def test_project_results_are_not_touched(self, client):
         client.get.return_value = {"pagination": {"page": 1, "pages": 1}, "results": []}
         assert ClassificationsComponent(client).where_project_results(2, page_size=50)._page_size == 50
+
+    def test_the_sub_routes_of_the_list_drop_repeats_too(self, client):
+        """``resources/collection/<pk>`` shares the list's order: 540 resources paged by 10 repeated 23 (dataset 2)."""
+        from trapper_client.components.resources import ResourcesComponent
+        client.get_all.return_value = {"pagination": {"page": 2, "pages": 2, "page_size": 500, "count": 4},
+                                       "results": [_row(1), _row(2), _row(2), _row(4)]}
+        with pytest.warns(_err.UnstableOrderWarning):
+            result = ResourcesComponent(client).get_all_by_collection(5, page_size=10, validate=False)
+        assert [r.pk for r in result.results] == [1, 2, 4]
+        assert client.get_all.call_args[1]["query"]["page_size"] == 500
+
+    def test_another_endpoint_is_not_touched(self, client):
+        from trapper_client.components.resources import ResourcesComponent
+        client.get_all.return_value = {"pagination": {"page": 1, "pages": 2}, "results": [_row(1), _row(1)]}
+        with _w.catch_warnings():
+            _w.simplefilter("error", _err.UnstableOrderWarning)
+            result = ResourcesComponent(client).get_all(page_size=10, validate=False, overwrite_endpoint="/other/")
+        assert len(result.results) == 2
+
+
+def test_an_import_refused_for_the_project_says_only_an_admin_may_import():
+    """v1 and v2 answer an expert's import with ``project: Select a valid choice`` (dataset 1, ana and luis)."""
+    response = MagicMock(status_code=400)
+    response.json.return_value = {"data": {"message": "Bad request", "task_id": None, "errors": {
+        "project": ["Select a valid choice. That choice is not one of the available choices."]}}}
+    detail = ClassificationsComponent(MagicMock())._import_error_detail(response)
+    assert "only from an admin of the classification project" in detail and "Select a valid choice" in detail
+
+
+class TestExportReadsTheListLikeGetAll:
+    """``export()`` of a component with no export endpoint read the list in the server's pages of 10: 3623 requests
+    (203 s) for the 36228 species of v2, which repeat and skip rows (no stable order)."""
+
+    def test_pages_of_500_and_no_repeats(self):
+        from trapper_client.components.species import SpeciesComponent
+        client = MagicMock(); client.server_version = "v2"
+        client.get_all.return_value = {"pagination": {"page": 2, "pages": 2, "page_size": 500, "count": 3},
+                                       "results": [{"pk": 1}, {"pk": 2}, {"pk": 2}]}
+        with pytest.warns(_err.UnstableOrderWarning):
+            rows = SpeciesComponent(client).export(validate=False)
+        assert [r.pk for r in rows] == [1, 2]
+        assert client.get_all.call_args[1]["query"]["page_size"] == 500

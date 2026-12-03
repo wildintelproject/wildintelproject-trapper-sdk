@@ -207,6 +207,21 @@ print(result.data.message, result.data.task_id)
 If the server runs the import as a Celery task, `result.data.task_id` is set and the message tells
 you it's running asynchronously; otherwise the message reflects the synchronous result.
 
+By default, `check_table=True` checks the table locally before sending it (columns `_id` and
+`classificationMethod` present, `sex` only `female`/`male`) and raises a `ValueError` naming the problem,
+instead of letting Trapper answer with a bare HTTP 500. Pass `check_table=False` to skip the check.
+
+The `bboxes` column (with `import_bboxes=True`) is a JSON list whose shape **depends on the version**:
+
+| Version | A row with two boxes |
+|---|---|
+| v1 | `[[0.1, 0.2, 0.3, 0.4], [0.5, 0.5, 0.1, 0.1]]` in one row |
+| v2 | two rows, each with its box: `[0.1, 0.2, 0.3, 0.4]` and `[0.5, 0.5, 0.1, 0.1]` |
+
+Trapper v2 stores the v1 shape without complaint, and from then on **every** export of the project fails (the
+results with a 500, the package with a 400). So `check_table` also checks this column for the server's version,
+and that each cell is valid JSON (Trapper drops one that is not without a word).
+
 ### Splitting large CSVs
 
 Like `import_locations`/`import_deployments`, this accepts `split`/`delay`/`chunk_size` to break a

@@ -200,7 +200,13 @@ class TrapperClient(APIClientBase):
         if self.server_version == "v2":
             from trapper_client.components.tus_uploader import TusUploader
             return TusUploader(client=self, **kwargs)
-        from trapper_client.components.http_uploader import HTTPUploader
+        try:
+            from trapper_client.components.http_uploader import HTTPUploader
+        except ImportError as exc:
+            raise ImportError(
+                f"Uploading to Trapper v1 needs the 'upload' extra ({exc.name} is missing): "
+                'pip install "wildintel-trapper-sdk[upload]"'
+            ) from exc
         return HTTPUploader(client=self, **kwargs)
 
     # ── Generic helper ────────────────────────────────────────────────────────

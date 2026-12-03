@@ -5,11 +5,16 @@ run again: what exists is updated (the passwords are set again), nothing is dupl
 ``SEED_JSON:{...}``, which the command reads (tokens and the primary key of the research project).
 """
 import json
+import secrets
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.utils import timezone
-from rest_framework.authtoken.models import Token
+
+try:  # Trapper v1, v2 and the first ninja images; gone since DRF was removed from refactor-api-ninja (2026-11-27)
+    from rest_framework.authtoken.models import Token
+except ImportError:
+    Token = None
 
 from trapper.apps.research.models import ResearchProject, ResearchProjectRole
 
@@ -36,7 +41,8 @@ for username, staff, superuser, _ in ACCOUNTS:
     user.set_password(PASSWORD)
     user.save()
     users[username] = user
-    tokens[username] = Token.objects.get_or_create(user=user)[0].key
+    if Token is not None:
+        tokens[username] = Token.objects.get_or_create(user=user)[0].key
 
 # the research project: approved, owned by sdktest (the fields that a version does not have are left out)
 fields = {f.name for f in ResearchProject._meta.get_fields() if getattr(f, "concrete", False)}
@@ -74,7 +80,10 @@ try:
 except LookupError:
     ApiToken = None
 if ApiToken is not None:
-    for username, key in tokens.items():
-        ApiToken.objects.update_or_create(user=users[username], defaults={"key": key})
+    for username, user in users.items():
+        if username in tokens:
+            ApiToken.objects.update_or_create(user=user, defaults={"key": tokens[username]})
+        else:  # no DRF: the ApiToken is the only token
+            tokens[username] = ApiToken.objects.get_or_create(user=user, defaults={"key": secrets.token_hex(20)})[0].key
 
 print("SEED_JSON:" + json.dumps({"password": PASSWORD, "tokens": tokens, "research_project": project.pk}))
