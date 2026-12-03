@@ -3507,6 +3507,8 @@ POST /admin/geomap/location/import-locations/  research_project="", timezone="Eu
 → 200 text/html  (the form again, with "You have to select a research project.")
 ```
 
+**Checked again on 3 Dec 2026** (the admin import form, with a staff session): a blank `timezone` is accepted and the location gets the default one (`Europe/Madrid`); a blank `research_project` gives `200` with the form and the message about the research project, and nothing is imported. The test locations were deleted.
+
 **Proposal.** Nothing more on this issue. The import has no API route yet (#8); its proposal says how that route should
 declare both fields.
 
@@ -3550,6 +3552,8 @@ GET /admin/geomap/location/import-locations/
 → 302 → /admin/login/?next=/admin/geomap/location/import-locations/
 ```
 
+**Checked again on 3 Dec 2026:** the admin forms still need a session; the token is sent to the login page (`GET /admin/geomap/location/import-locations/` with `Authorization: Token ...` gives `302` to `/admin/login/`). The table of operations above is still right; the dropped ones (#1, #2, #7, #17) stay out of it.
+
 **Proposal.** Give each operation marked as wanted its `/api/v2/` route, as its entry describes, so that a token is
 enough. The table is updated as the entries are reviewed.
 
@@ -3563,7 +3567,7 @@ for v1; both routes are tried now.
 
 **Labels:** bug, security  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Solved** (checked on 1 and 2 Dec 2026)
+**On the new API:** **Solved** (checked on 1, 2 and 3 Dec 2026)
 
 **Solved.** Nothing deletes or changes data on a `GET` any more (checked in the source and on the server on 1 Dec; on 2 Dec the 65 `GET` routes of the OpenAPI were requested and no row was deleted or changed, and the old delete routes answer `404`):
 
@@ -3574,6 +3578,8 @@ for v1; both routes are tried now.
   from an e-mail link, are `POST` now.
 - The admin's delete views answer a `GET` with the confirmation page, and delete only on the `POST` of its form, which
   carries the CSRF token.
+
+**Checked again on 3 Dec 2026:** the 65 `GET` routes of the schema were requested with the token and the counts of the models of research, media classification, storage, geomap, accounts and teams did not change, except the `UserDataPackage` below.
 
 **One thing to note.** `GET /api/v2/classification-projects/<pk>/packages/` writes a row (`UserDataPackage`, the record of
 the package it builds). It deletes nothing and touches no user data, but it is a write on a `GET` (see #5 and #67).
@@ -3676,6 +3682,8 @@ GET /api/v2/deployments/1/
 
 **Image of 3 Dec 2026.** The rule is kept and the key is now `id` (no longer `pk`) in every row and nested object (`resource.id`, `species.id`, `owner` stays the pk with `owner_name`). The filter `owner` (a boolean, and the point 18 of this list asked to rename it) is `is_mine`, as the entry proposed, in the lists of research projects, locations, deployments, resources, collections, classifications and the user and AI lists; the filters `owners` (pks) are kept where there were. Still no `owner_username`.
 
+**Checked again on 3 Dec 2026** (image of `107a948d`): the pk and the readable name next to it are in every row (classification project: `classificator`/`classificator_name`, `research_project`/`research_project_acronym`; location and deployment: `research_project`/`research_project_acronym`; deployment: `location`/`location_id`; resource: `deployment`/`deployment_id`; every row: `owner`/`owner_name`; the members of a project: `user`/`user_name`). Still missing: `owner_username`, and the filters `classificator` and `owners` of `classification-projects/` (`400 Unknown parameter.`; `research_project=1` works there).
+
 **Proposal (kept for what is left).** One rule for every relation of every row, the one the deployment already follows for its location: the
 relation's own name carries the **primary key**, and a field next to it carries a **readable identifier**, named
 `<relation>_<field>` after the field it shows:
@@ -3694,7 +3702,7 @@ relation's own name carries the **primary key**, and a field next to it carries 
 }
 ```
 
-- The pk is what the client sends back: to fetch the object (`GET /api/v2/research/projects/1/`), to filter
+- The pk is what the client sends back: to fetch the object (`GET /api/v2/research-projects/1/`), to filter
   (`?research_project=1`) and in writes. The readable field is for people, and for logs.
 - The readable field of an entity is always the same one wherever it appears: `research_project_acronym`,
   `owner_username`, `location_id` (the Camtrap DP `locationID`, not a pk), `classificator_name`, ...
@@ -3746,7 +3754,9 @@ in pages; it is worth it only for classificators with very many species.
 as booleans, `custom_attributes` and `created_date`; on v1 and v2 they stay at their defaults, as the old API does not
 return them. `classificators.find()`, `where()` and `export()` checked against ninja and v1. The SDK does not read the
 species of a classificator on v1 and v2 (the API does not return them), so an import cannot be checked against them
-there (#85).
+there (#85).**Checked again on 3 Dec 2026:** `GET /api/v2/classificators/1/` has 22 keys: the nine species (`species`), the standard attributes (`observation_type`, `count`, `sex`, `age`, `behaviour`, `classification_confidence`, `individual_id`...), `static_attrs_order`, `dynamic_attrs_order`, `custom_attributes`, `tracked_species`, `owner`/`owner_name`, `created_at` and `updated_at`.
+
+
 
 #### 16. Reject unknown species when saving a classificator
 
@@ -3770,6 +3780,8 @@ ClassificatorAdmin form for classificator 1, species=[1130, 999999], tracked_spe
 species=[999999] only → the same error; the classificator keeps its 9 species.
 ```
 
+**Checked again on 3 Dec 2026** (the admin's form for classificator 1, `species=[<a valid pk>, 999999]`, `tracked_species=[999998]`, validated in the shell without saving): `is_valid()` is `False`, with "Select a valid choice. 999999 is not one of the available choices." for `species` and the same for `tracked_species`; the classificator keeps its 9 species.
+
 **Proposal.** Keep it.
 
 **In the SDK.** None. The SDK does not create classificators in any version (`classificators.create()` was removed on 2 Dec 2026),
@@ -3789,11 +3801,13 @@ the admin.
 **Example (ninja, 27 Nov build; on 2 Dec the route is a `404 application/problem+json`).**
 
 ```text
-POST /api/v2/research/projects/1/approve/
-→ 404 text/html  (HTML page: Page not found (404))
+POST /api/v2/research-projects/1/approve/
+→ 404 application/problem+json
 ```
 
-**Proposal.** `POST /api/v2/research/projects/<pk>/approve/` and `.../reject/` for administrators, or a writable
+**Checked again on 3 Dec 2026:** `POST /api/v2/research-projects/1/approve/` is a `404 application/problem+json`; the project's `status` is read-only (`true`, `false` or `null`, with `status_label` and `status_changed_at`). **Dropped.**
+
+**Proposal.** `POST /api/v2/research-projects/<pk>/approve/` and `.../reject/` for administrators, or a writable
 `status` in the `PATCH` of #2.
 
 **In the SDK.** None, and none planned: *decision (2 Dec 2026): the SDK does not approve or reject research projects, in any Trapper
@@ -3835,7 +3849,20 @@ All the errors are in the format of #5 (the position of a bad `keywords` value i
 - **`keywords` (by keyword pk) is redundant.** No route lists the keywords, so nobody can know a pk, and `keyword`
   (by name) does the job.
 
-**Image of 3 Dec 2026.** The boolean `owner` is now **`is_mine`** (`true`: the projects the caller owns or holds a role in), as the proposal asked, so the name `owner` is free for the filter by owner; the list has no filter by owner pk (`owners`) yet. `keyword` is `keyword_names` (by name) and `keywords` (by pk) is still there.
+**Image of 3 Dec 2026** (checked the same day, with `keyword_names` of the test project set to `mammals` for the test and removed after):
+
+| Request | Answer | |
+|---|---|---|
+| `?name=zzz` | `200`, count 0 | exact |
+| `?status=true` / `?status=zzz` | `200`, count 1 / `400` "Must be a valid boolean." | |
+| `?foo=bar`, `?pk=abc` | `400` "Unknown parameter." | `pk` is gone, the key is `id` (`?id=1` works) |
+| `?keyword_names=mammals` | `200`, count 1 | by keyword name, exact and case-sensitive (`Mammals`: 0); it was `keyword` |
+| `?keywords=1` | `200`, count 1 | by keyword pk, still there; `?keywords=999` gives 0 |
+| `?is_mine=true` | `200`, count 1 | the boolean that was `owner`: the projects the caller owns or holds a role in |
+| `?owner=1`, `?owners=1`, `?owner_name=sdktest` | `400` "Unknown parameter." | there is **no filter by owner** at all now |
+| `?search=SDK`, `?acronym=SDKT` | `200`, count 1 | |
+
+So the name `owner` is free, as the entry proposed, but the filter by the owner's pk (`owners`, as locations and deployments have it) was not added to the research projects.
 
 **Proposal.**
 
@@ -3893,6 +3920,8 @@ The other apps have their enums too: `CollectionStatus`, `ResourceStatus`, `Reso
    Trapper's code are the same (checked on 2 Dec). The test data does not tell more, every deployment has `none`. The
    values should follow one convention before clients start depending on them.
 
+**Checked again on 3 Dec 2026:** the schema has the same **22 enums**; `sampling_design` is `anyOf [ResearchProjectSamplingDesign, integer]` with the meaning of each value in the description, `status` is `boolean | null` ("`true` approved, `false` rejected, `null` not yet decided") and `DeploymentFeatureType` still mixes spaces and underscores (`road paved`, `road_dirt`, `trail hiking`, `trail game`, `road underpass`, `road overpass`, `road bridge`, `nest site`, `water source`, `fruiting tree`...). The three points above stay open.
+
 **Proposal.** Keep declaring every field with a fixed set of choices as an enumeration in its Pydantic schema (`Literal[...]`
 or an `Enum`): Django Ninja publishes the valid domain as `enum` in the OpenAPI schema, with no extra endpoint. On top
 of it, close the enums (point 1), give `status` a named three-state type or document it as such in the schema (point
@@ -3929,6 +3958,8 @@ GET /api/v2/classification-projects/1/
 - `role` is **one** stored value (`1` admin, `2` expert, `3` collaborator; classification projects also `5`, citizen science) with `role_label` (the text in the request's language): a user has one role per project, so there is no list.
 - `is_error_proof` (classification projects) is returned: the user's classifications are approved at once. "Error proof" is not a role.
 - The schema declares them (`ResearchProjectRole`, `ClassificationProjectRole`) with the enums of #19.
+
+**Checked again on 3 Dec 2026:** `GET /api/v2/research-projects/1/` gives the five members with `{"id": 4, "user": 4, "user_name": "ana", "role": 2, "role_label": "Expert"}`: the pk of the assignment (`id`), the user's pk (`user`), the name, the stored role and its label. Solved.
 
 **Proposal.** Nothing more on this issue (a separate `user_username` was not asked for; it would be needed only by the role routes of #6).
 
