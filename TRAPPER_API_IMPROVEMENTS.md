@@ -252,8 +252,8 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 
 | # | Title | Area | On v1 | SDK can | SDK does |
 |---|---|---|---|---|---|
-| 1 | Add an endpoint to create research projects | research | yes | yes | yes |
-| 2 | Add update and delete endpoints for research projects | research | yes | yes | no |
+| 1 | Add an endpoint to create research projects | research | yes | yes | ~~yes~~ **no, by decision** |
+| 2 | Add update and delete endpoints for research projects | research | yes | yes | no, by decision |
 | 3 | Return every research project field from the API | research | yes | partly | no |
 | 4 | Let owners see their own pending research projects | research | yes | partly | partly |
 | 5 | Answer rejected create/update requests with a JSON `400` | cross-cutting | yes | partly | partly |
@@ -268,7 +268,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 14 | Return primary keys, not names, for the related objects of a classification project | media_classification | yes | yes | yes |
 | 15 | Return the species and standard attributes of a classificator | media_classification | yes | partly | no |
 | 16 | Reject unknown species when saving a classificator | media_classification | yes | yes | no |
-| 17 | Approve or reject a pending research project through the API | research | yes | partly | no |
+| 17 | Approve or reject a pending research project through the API | research | yes | partly | no, by decision |
 | 18 | Filter research projects by name, status and keyword, and reject unknown filters | research | yes | yes | partly |
 | 19 | Expose the valid values of the research project choice fields | research | yes | yes | yes |
 | 20 | Return the primary keys of the owner and the members of a research project | research | yes | partly | partly |
@@ -378,7 +378,7 @@ that a project and its team are created in one call, and answer `400` for a repe
  "project_roles": [{"user": 7, "name": "expert"}, {"user": 9, "name": "collaborator"}]}
 ```
 
-**In the SDK.** `research_projects.create()` simulates the form with a cookie session and a CSRF token. It needs
+**In the SDK.** *Decision (2 Dec 2026): the SDK does not support creating research projects, in any Trapper version; `research_projects.create()` was removed from the SDK.* It used to simulate the form with a cookie session and a CSRF token. It needs
 `user_name`/`user_password` (the *email* on servers that log in by email), so a token alone cannot create a project.
 Members can be sent with it, but only when the project is created: there is no way to change them afterwards (see #6).
 
@@ -405,7 +405,7 @@ DELETE /research/api/projects/1
 **Proposal.** `PATCH`/`PUT`/`DELETE research/api/projects/<pk>`, honouring the existing role permissions (administrators
 only).
 
-**In the SDK.** None: the SDK cannot update or delete a research project.
+**In the SDK.** None, and none planned: *decision (2 Dec 2026): the SDK does not update or delete research projects, in any Trapper version, as it does not create them.*
 
 #### 3. Return every research project field from the API
 
@@ -452,7 +452,7 @@ GET /research/api/projects?search=Pending  (as rp_user)
 **Proposal.** Include, for the owner and the project's administrators, the projects that are not yet approved, and
 return their `status` so a client can tell them apart.
 
-**In the SDK.** `research_projects.create()` returns `None` when the new project cannot be read back.
+**In the SDK.** None: `research_projects.create()`, which returned `None` when the new project could not be read back, was removed (decision of 2 Dec 2026: the SDK does not create research projects).
 
 #### 5. Answer rejected create/update requests with a JSON `400`
 
@@ -536,8 +536,8 @@ JSON representation (species, tracked species, the dynamic attributes and the fo
 must already be linked to the research project. An API should take the storage collection primary keys and say clearly
 when one is not part of the research project.
 
-**In the SDK.** `classification_projects.create()`, `.add_collections()` and `.remove_collection()` and
-`classificators.create()` simulate the forms.
+**In the SDK.** `classification_projects.create()`, `.add_collections()` and `.remove_collection()`
+simulate the forms. `classificators.create()` did too and was removed on 2 Dec 2026: the SDK does not create classificators in any version.
 
 #### 8. Import locations and deployments through the API
 
@@ -3043,8 +3043,8 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 
 | # | Title | Area | On v2 | SDK can | SDK does |
 |---|---|---|---|---|---|
-| 1 | Add an endpoint to create research projects | research | yes | yes | yes |
-| 2 | Add update and delete endpoints for research projects | research | yes | yes | no |
+| 1 | Add an endpoint to create research projects | research | yes | yes | ~~yes~~ **no, by decision** |
+| 2 | Add update and delete endpoints for research projects | research | yes | yes | no, by decision |
 | 3 | Return every research project field from the API | research | yes | partly | no |
 | 4 | Let owners see their own pending research projects | research | yes | partly | partly |
 | 5 | Answer rejected create/update requests with a JSON `400` | cross-cutting | ? | partly | partly |
@@ -3059,7 +3059,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 14 | Return primary keys, not names, for the related objects of a classification project | media_classification | yes | yes | yes |
 | 15 | Return the species and standard attributes of a classificator | media_classification | yes | partly | no |
 | 16 | Reject unknown species when saving a classificator | media_classification | ? | yes | no |
-| 17 | Approve or reject a pending research project through the API | research | yes | partly | no |
+| 17 | Approve or reject a pending research project through the API | research | yes | partly | no, by decision |
 | 18 | Filter research projects by name, status and keyword, and reject unknown filters | research | yes | yes | partly |
 | 19 | Expose the valid values of the research project choice fields | research | yes | yes | yes |
 | 20 | Return the primary keys of the owner and the members of a research project | research | yes | partly | partly |
@@ -3170,7 +3170,7 @@ that a project and its team are created in one call, and answer `400` for a repe
  "project_roles": [{"user": 7, "name": "expert"}, {"user": 9, "name": "collaborator"}]}
 ```
 
-**In the SDK.** `research_projects.create()` simulates the form with a cookie session and a CSRF token. It needs
+**In the SDK.** *Decision (2 Dec 2026): the SDK does not support creating research projects, in any Trapper version; `research_projects.create()` was removed from the SDK.* It used to simulate the form with a cookie session and a CSRF token. It needs
 `user_name`/`user_password` (the *email* on servers that log in by email), so a token alone cannot create a project.
 Members can be sent with it, but only when the project is created: there is no way to change them afterwards (see #6).
 
@@ -3197,7 +3197,7 @@ DELETE /research/api/projects/1
 **Proposal.** `PATCH`/`PUT`/`DELETE research/api/projects/<pk>`, honouring the existing role permissions (administrators
 only).
 
-**In the SDK.** None: the SDK cannot update or delete a research project.
+**In the SDK.** None, and none planned: *decision (2 Dec 2026): the SDK does not update or delete research projects, in any Trapper version, as it does not create them.*
 
 #### 3. Return every research project field from the API
 
@@ -3244,7 +3244,7 @@ GET /research/api/projects?search=Pending  (as rp_user)
 **Proposal.** Include, for the owner and the project's administrators, the projects that are not yet approved, and
 return their `status` so a client can tell them apart.
 
-**In the SDK.** `research_projects.create()` returns `None` when the new project cannot be read back.
+**In the SDK.** None: `research_projects.create()`, which returned `None` when the new project could not be read back, was removed (decision of 2 Dec 2026: the SDK does not create research projects).
 
 #### 5. Answer rejected create/update requests with a JSON `400`
 
@@ -3317,8 +3317,8 @@ JSON representation (species, tracked species, the dynamic attributes and the fo
 must already be linked to the research project. An API should take the storage collection primary keys and say clearly
 when one is not part of the research project.
 
-**In the SDK.** `classification_projects.create()`, `.add_collections()` and `.remove_collection()` and
-`classificators.create()` simulate the forms.
+**In the SDK.** `classification_projects.create()`, `.add_collections()` and `.remove_collection()`
+simulate the forms. `classificators.create()` did too and was removed on 2 Dec 2026: the SDK does not create classificators in any version.
 
 #### 8. Import locations and deployments through the API
 
@@ -5747,8 +5747,8 @@ upload, then the tus upload, then `collections/process/`.
 
 ### Issues on the new API
 
-Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026; entries marked 1 or 2 Dec were rechecked on the image of 1 Dec): 40 open, 23 partly, 1 worse, 15
-solved, 5 not checked, 5 dropped. Each entry is complete on its own, with an example taken from a live server (the test
+Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026; entries marked 1 or 2 Dec were rechecked on the image of 1 Dec): 30 open, 16 partly, 0 worse, 38
+solved, 0 not checked, 5 dropped. Each entry is complete on its own, with an example taken from a live server (the test
 instances with dataset 1; the token header is left out).
 
 *On <version>*: **yes**, the problem is there; **partly**; **no**, it does not happen on this version; **solved**, fixed
@@ -5757,8 +5757,8 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 
 | # | Title | Area | On ninja | SDK can | SDK does |
 |---|---|---|---|---|---|
-| 1 | ~~Add an endpoint to create research projects~~ | research | ~~yes~~ **dropped** | ~~yes~~ | ~~yes~~ |
-| 2 | ~~Add update and delete endpoints for research projects~~ | research | ~~yes~~ **dropped** | ~~yes~~ | ~~no~~ |
+| 1 | ~~Add an endpoint to create research projects~~ | research | ~~yes~~ **dropped** | ~~yes~~ | **no, by decision** |
+| 2 | ~~Add update and delete endpoints for research projects~~ | research | ~~yes~~ **dropped** | ~~yes~~ | **no, by decision** |
 | 3 | Return every research project field from the API | research | **solved** | partly | no |
 | 4 | ~~Let owners see their own pending research projects~~ | research | ~~yes~~ **dropped** | ~~partly~~ | ~~partly~~ |
 | 5 | Answer rejected create/update requests with a JSON `400` | cross-cutting | partly | partly | partly |
@@ -5771,10 +5771,10 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 11 | Reject a blank `timezone` and `research_project` on import | geomap | solved | yes | yes |
 | 12 | Accept token authentication for every write operation | cross-cutting | partly | yes | yes |
 | 13 | Do not delete on a `GET` request | media_classification | solved | partly | partly |
-| 14 | Return primary keys, not names, for the related objects of a classification project | media_classification | yes | yes | yes |
+| 14 | Return primary keys, not names, for the related objects of a classification project | media_classification | partly | yes | yes |
 | 15 | Return the species and standard attributes of a classificator | media_classification | **solved** | partly | no |
 | 16 | Reject unknown species when saving a classificator | media_classification | solved | yes | no |
-| 17 | ~~Approve or reject a pending research project through the API~~ | research | ~~yes~~ **dropped** | ~~partly~~ | ~~no~~ |
+| 17 | ~~Approve or reject a pending research project through the API~~ | research | ~~yes~~ **dropped** | ~~partly~~ | **no, by decision** |
 | 18 | Filter research projects by name, status and keyword, and reject unknown filters | research | partly | yes | partly |
 | 19 | Expose the valid values of the research project choice fields | research | partly | yes | yes |
 | 20 | Return the primary keys of the owner and the members of a research project | research | partly | partly | partly |
@@ -5783,55 +5783,55 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 23 | Return every field of a location, and its related objects as keys | geomap | **solved** | yes | no |
 | 24 | Return the coordinates of a location as numbers | geomap | partly | yes | yes |
 | 25 | Filter the list of locations by area | geomap | solved | yes | yes |
-| 26 | Reject the filters and the ordering the list does not apply | cross-cutting | partly | partly | partly |
+| 26 | Reject the filters and the ordering the list does not apply | cross-cutting | **solved** | partly | partly |
 | 27 | Create, update and delete deployments through the API | geomap | yes | partly | partly |
-| 28 | Return every field of a deployment, and its related objects as keys | geomap | partly | yes | no |
-| 29 | Give `session`, `array` and the bait type their own columns in the deployment export | geomap | partly | yes | yes |
-| 30 | Write the dates of a deployment in one format | geomap | partly | yes | yes |
-| 31 | Answer an empty export with an empty CSV, not a `400` | cross-cutting | yes | partly | partly |
-| 32 | Filter the list of deployments by collection | geomap | yes | yes | yes |
+| 28 | Return every field of a deployment, and its related objects as keys | geomap | **solved** | yes | no |
+| 29 | Give `session`, `array` and the bait type their own columns in the deployment export | geomap | **solved** | yes | yes |
+| 30 | Write the dates of a deployment in one format | geomap | solved | yes | yes |
+| 31 | Answer an empty export with an empty CSV, not a `400` | cross-cutting | solved | partly | partly |
+| 32 | Filter the list of deployments by collection | geomap | partly | yes | yes |
 | 33 | Filter the list of deployments by area in every version | geomap | solved | yes | yes |
 | 34 | Create, update and delete resources through the API | storage | yes | partly | no |
-| 35 | Return every field of a resource, and its related objects as keys | storage | yes | partly | partly |
+| 35 | Return every field of a resource, and its related objects as keys | storage | solved | partly | partly |
 | 36 | Serve the files of a resource with the API token | storage | yes | yes | yes |
 | 37 | Do not answer `deployment__isnull` with a `500` | storage | solved | yes | yes |
 | 38 | Read every list filter of a resource the same way | storage | partly | yes | yes |
-| 39 | Do not turn every model field of a resource into a filter | storage | yes | partly | no |
+| 39 | Do not turn every model field of a resource into a filter | storage | partly | partly | no |
 | 40 | Add an export endpoint for resources | storage | yes | yes | yes |
 | 41 | Download a set of resources through the API, asynchronously and by filters | storage | yes | partly | partly |
 | 42 | Create, update and delete collections, and add or remove their resources, through the API | storage | yes | partly | no |
-| 43 | Return every field of a collection, and how many resources it has | storage | partly | partly | partly |
+| 43 | Return every field of a collection, and how many resources it has | storage | solved | partly | partly |
 | 44 | Give the collection endpoints one shape | storage | solved | yes | yes |
-| 45 | Reject a collection `status` that does not exist | storage | yes | yes | yes |
+| 45 | Reject a collection `status` that does not exist | storage | solved | yes | yes |
 | 46 | Create a collection from a package through the API, and follow the task | storage | partly | partly | partly |
-| 47 | Read the boolean parameters of the media table as booleans | media_classification | ? | yes | yes |
-| 48 | Answer an empty media or results table with an empty list, not a `400` | media_classification | yes | partly | partly |
-| 49 | Let the media table be read in pages | media_classification | yes | partly | partly |
+| 47 | Read the boolean parameters of the media table as booleans | media_classification | solved | yes | yes |
+| 48 | Answer an empty media or results table with an empty list, not a `400` | media_classification | solved | partly | partly |
+| 49 | Let the media table be read in pages | media_classification | partly | partly | partly |
 | 50 | Say in the media table what each image shows, and fill `exifData` | media_classification | yes | yes | no |
-| 51 | Filter by the collection's own pk, not by its link to the classification project | media_classification | partly | yes | yes |
-| 52 | Make `private_species` of the media table work | media_classification | partly | yes | no |
+| 51 | Filter by the collection's own pk, not by its link to the classification project | media_classification | solved | yes | yes |
+| 52 | Make `private_species` of the media table work | media_classification | solved | yes | yes |
 | 53 | Create, update and approve classifications through the API | media_classification | yes | partly | partly |
-| 54 | Return in the classification list the fields the results table has | media_classification | partly | yes | no |
-| 55 | Document the format of the results table that can be imported, and what `observationID` is | media_classification | partly | yes | yes |
-| 56 | Use one shape for `bboxes` in both versions, and do not fail the whole results table for one row | media_classification | ? | yes | yes |
+| 54 | Return in the classification list the fields the results table has | media_classification | solved | yes | yes |
+| 55 | Document the format of the results table that can be imported, and what `observationID` is | media_classification | solved | yes | yes |
+| 56 | Use one shape for `bboxes` in both versions, and do not fail the whole results table for one row | media_classification | solved | yes | yes |
 | 57 | Do not fetch the Camtrap DP schema from the internet in every classification import | media_classification | yes | no | no |
 | 58 | Answer `classified` and `classified_ai` in the results and media tables | media_classification | solved | yes | no |
 | 59 | Call the filter for an approved classification the same in v1 and v2 | media_classification | solved | yes | yes |
 | 60 | Make `approved` work in the AI results table of v2 | media_classification | solved | yes | partly |
-| 61 | Return the same fields in the AI classification list of v1 and v2 | media_classification | yes | partly | partly |
-| 62 | Use one scale for the confidence of an AI classification | media_classification | yes | yes | yes |
-| 63 | Filter the user and AI lists by deployment or collection without the project | media_classification | partly | partly | partly |
-| 64 | Apply the same filters to the user and AI lists in v1 and v2 | media_classification | worse | partly | partly |
-| 65 | Read `camtrapdp` (and every boolean) as a boolean, and say "no species" with `null` | cross-cutting | yes | yes | yes |
+| 61 | Return the same fields in the AI classification list of v1 and v2 | media_classification | solved | partly | partly |
+| 62 | Use one scale for the confidence of an AI classification | media_classification | solved | yes | yes |
+| 63 | Filter the user and AI lists by deployment or collection without the project | media_classification | solved | partly | partly |
+| 64 | Apply the same filters to the user and AI lists in v1 and v2 | media_classification | solved | partly | partly |
+| 65 | Read `camtrapdp` (and every boolean) as a boolean, and say "no species" with `null` | cross-cutting | solved | yes | yes |
 | 66 | Read the list parameters of the data package (`keywords`, `licenses`, `private_species`) | media_classification | yes | partly | partly |
 | 67 | Make `release` and `get_released` of the data package work, and never cache two packages for one key | media_classification | yes | partly | partly |
-| 68 | Do not fail the data package of a project with no admin | media_classification | ? | partly | partly |
+| 68 | Do not fail the data package of a project with no admin | media_classification | yes | partly | partly |
 | 69 | Limit the sequences to what the user can see, and fix their `search` | media_classification | solved | partly | partly |
-| 70 | Do not show every account and its email to every user, and let the user list be filtered | accounts | partly | partly | partly |
-| 71 | Order every list by a unique key, so that its pages do not repeat or skip rows | cross-cutting | partly | partly | partly |
-| 73 | Link each collection of a package to its own classification project | storage | ? | yes | no |
-| 74 | Do not drop rows from a list when its cached count is stale (v1) | media_classification | ? | partly | partly |
-| 75 | Check the shape of `bboxes` on import, so that it cannot break every export of the project (v2) | media_classification | yes | yes | yes |
+| 70 | Do not show every account and its email to every user, and let the user list be filtered | accounts | solved | partly | partly |
+| 71 | Order every list by a unique key, so that its pages do not repeat or skip rows | cross-cutting | solved | partly | partly |
+| 73 | Link each collection of a package to its own classification project | storage | yes | yes | no |
+| 74 | Do not drop rows from a list when its cached count is stale (v1) | media_classification | solved | partly | partly |
+| 75 | Check the shape of `bboxes` on import, so that it cannot break every export of the project (v2) | media_classification | partly | yes | yes |
 | 76 | Let the experts and collaborators of a classification project import their classifications, or say why not | media_classification | yes | partly | partly |
 | 77 | Page the lists of sequences, the classifications map and the resources of a location | cross-cutting | partly | partly | partly |
 | 78 | Refresh the cached count of a list when rows are added | cross-cutting | yes | partly | partly |
@@ -5852,7 +5852,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 **Labels:** enhancement, api  
 **Fixed by the SDK:** yes  
 **On the new API:** ~~**Open**~~ **Dropped**  
-**Decision (1 Dec 2026):** dropped on the new API: ninja will not support creating or updating research projects. The entry is kept for the record.  
+**Decision (1 Dec 2026):** dropped on the new API: ninja will not support creating or updating research projects. The entry is kept for the record. The SDK does not support it in any version (see *In the SDK*).  
 
 **Problem (new API).** Still no route to create a research project: `/api/v2/research/projects/` has only `GET` (list
 and detail, and the project's collections). Outside citizen science, teams and accounts the only writes of `/api/v2/`
@@ -5871,7 +5871,7 @@ POST /api/v2/research/projects/
 approved. Fields and the members list as described for v1 (`project_roles` in the same request, a `400` for a repeated
 user).
 
-**In the SDK.** `research_projects.create()` simulates the form with a cookie session and a CSRF token. It needs
+**In the SDK.** *Decision (2 Dec 2026): the SDK does not support creating research projects, in any Trapper version; `research_projects.create()` was removed from the SDK.* It used to simulate the form with a cookie session and a CSRF token. It needs
 `user_name`/`user_password` (the *email* on servers that log in by email), so a token alone cannot create a project.
 Members can be sent with it, but only when the project is created: there is no way to change them afterwards (see #6).
 *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov
@@ -5901,7 +5901,7 @@ DELETE /api/v2/research/projects/1/
 
 **Proposal.** `PATCH`/`PUT`/`DELETE /api/v2/research/projects/<pk>/` with the role permissions the admin checks.
 
-**In the SDK.** None: the SDK cannot update or delete a research project. *(On the new API: the SDK reads `/api/v2/`
+**In the SDK.** None, and none planned: *decision (2 Dec 2026): the SDK does not update or delete research projects, in any Trapper version, as it does not create them.* *(On the new API: the SDK reads `/api/v2/`
 since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and
 calls the old routes, which are gone: SDK issue #134.)*
 
@@ -5959,7 +5959,7 @@ GET /api/v2/research/projects/?search=Pending  (as rp_user)
 **Proposal.** Include, for the owner and the project's administrators, the projects that are not yet approved, and
 return their `status` so a client can tell them apart.
 
-**In the SDK.** `research_projects.create()` returns `None` when the new project cannot be read back.
+**In the SDK.** None: `research_projects.create()`, which returned `None` when the new project could not be read back, was removed (decision of 2 Dec 2026: the SDK does not create research projects).
 
 
 #### 5. Answer rejected create/update requests with a JSON `400`
@@ -6003,11 +6003,12 @@ POST /api/v2/classifications/import/   (project_id=1, two bad cells)
 3. **An invalid token says that no credentials were sent.** `Authorization: Token bad` answers the same `401`
    (`not_authenticated`, "Authentication credentials were not provided.") as no header at all; it should be a different
    `code` (for example `authentication_failed`).
-4. **The data package fails with a generic `400`.** `GET /classification-projects/1/packages/` answers
+4. **A server failure of the data package is answered as a `400`.** `GET /classification-projects/1/packages/` answers
    `400 bad_request` ("The data package could not be built with these options.", empty `errors`). The log shows the real
    cause: `UserDataPackage.objects.get(...)` finds three rows for the same user and project
-   (`MultipleObjectsReturned`), so the lookup should be a `filter().first()` or the table needs a unique constraint; an
-   unexpected failure is a `500`, not a `400`. The original case (a project with nothing approved) could not be
+   (`MultipleObjectsReturned`). The request is valid and the caller can do nothing about it, so it must be a **`500`**
+   (`server_error`), not a `400`; and the lookup should be a `filter().first()` or the table needs a unique constraint.
+   A `400` is right only when the options themselves are wrong. The original case (a project with nothing approved) could not be
    retested because this one fails first.
 
 Smaller points: the `errors` items have no `code` of their own (the proposal had one); the `308` has an HTML body; the
@@ -6115,8 +6116,8 @@ POST /api/v2/classificators/
 **Proposal.** `POST /api/v2/classification-projects/`, `POST /api/v2/classification-projects/<pk>/collections/` (taking
 the storage collection pks) and `POST /api/v2/classificators/`, answering `201`.
 
-**In the SDK.** `classification_projects.create()`, `.add_collections()` and `.remove_collection()` and
-`classificators.create()` simulate the forms. *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1,
+**In the SDK.** `classification_projects.create()`, `.add_collections()` and `.remove_collection()`
+simulate the forms. `classificators.create()` did too and was removed on 2 Dec 2026: the SDK does not create classificators in any version. *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1,
 written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the old routes, which
 are gone: SDK issue #134.)*
 
@@ -6199,46 +6200,51 @@ gone: SDK issue #134.)*
 
 **Labels:** bug, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Solved**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Solved.** An invalid table answers `400` with the validation report: each bad cell with its row, field and the rule it
-breaks (`constraint "enum" is "['female', 'male']"`). (The 18 Nov image rejected even a valid table with `400
-{"observations_csv": []}`; fixed in this one.)
+**Problem (new API, 27 Nov build).** An invalid table answered `400` with the raw *frictionless* report nested four
+levels down, in `data.errors.tasks[0].errors[]`, while the top-level `data.errors.errors` of the same answer was an empty
+list, so a client that looked there saw no error at all. (The 18 Nov image rejected even a valid table with `400
+{"observations_csv": []}`.)
 
-**Example (ninja, 27 Nov build).**
-
-```text
-POST /api/v2/classifications/import/
-→ 400 application/json
-{"data":{"message":"Your table could not be imported; correct all the errors and try again.","errors":{"valid":false,"stats":{"tasks":1,"errors":2,"warnings":0,"seconds":0.026},"warnings":[],"errors":[],"tasks":[{"name":"memory","type":"table","valid":false,"place":"<memory>","labels":["observationType","scientificName","count","_id","sex","lifeStage","classificationMethod","bboxes"],"stats":{"errors":2,"warnings":0,"seconds":0.026,"fields":8,"rows":2},"warnings":[],"errors":[{"type":"constraint-error","title":"Constraint Error","description":"A field value does not conform to a constraint.","message":"The cell \"Unicornus fakeus\" in row at position \"2\" and field \"scientificName\" at pos
-```
-
-The report is hard to read, though: the failing cells are nested four levels down, in
-`data.errors.tasks[0].errors[]`, while the top-level `data.errors.errors` of the same answer is an empty list, so a
-client that looks there sees no error at all. It is the raw *frictionless* report, with its own `stats`, `labels` and
-`place`, passed through as it is.
-
-**Proposal.** Keep it, and add the unknown `_id` and the shape of `bboxes` to what the validation checks (#75). Return
-the report in the single error format of #5: one item of the top-level `errors` list per failing cell, with `location`
-`file`, `field` the column, the row in the item, and the rule as `code`/`message`, for example:
+**Now (2 Dec 2026 image).** The report is in the single error format of #5: one item of `errors` per failing cell, with
+`location: file`, `field` the column, `row` and the rule in `message`. The unknown `_id` and the shape of `bboxes` (#75)
+are checked too. Valid tables answer `201` with the `task_id`.
 
 ```text
-POST /api/v2/classifications/import/
-→ 400 {"status": 400, "code": "validation_error", "detail": "The table could not be imported; correct all the errors and try again.",
-       "errors": [{"field": "scientificName", "location": "file", "row": 2, "code": "constraint_error",
-                   "message": "The cell \"Unicornus fakeus\" does not conform to a constraint."}]}
+POST /api/v2/classifications/import/   (project_id=1, sex=unknown, count=abc)
+→ 400 application/problem+json
+  {"status": 400, "title": "Bad Request", "code": "validation_error",
+   "detail": "Your table could not be imported; correct all the errors and try again.",
+   "errors": [{"field": "count", "location": "file", "row": 2,
+               "message": "Type error in the cell \"abc\" in row \"2\" and field \"count\" at position \"3\": type is \"integer/default\""},
+              {"field": "sex", "location": "file", "row": 2,
+               "message": "The cell \"unknown\" in row at position \"2\" and field \"sex\" ... constraint \"enum\" is \"['female', 'male']\""}]}
+
+POST /api/v2/classifications/import/   (_id=99999)
+→ 400 {"errors": [{"field": "_id", "location": "file", "row": 2,
+       "message": "Type error in the cell \"99999\" ... Not an approved result of this project. Import a file from this project's approved-results export (Trapper format); ..."}]}
 ```
 
-**In the SDK.** `import_classifications(check_table=True)` checks the table locally first (`_id` and
-`classificationMethod` columns, `sex` only `female`/`male`), and the `APIError` for a `500` lists what to check. *(On
-the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it
-does not detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**Remaining (minor).**
+
+- The items have no `code` of their own: the rule that is broken (`enum`, `type`) is only in the text of `message`.
+- The messages are the raw *frictionless* texts, with gaps such as `in row ""` or `at position ""` in the `_id` error.
+- An unknown `scientificName` is reported as `constraint "enum" is "['Homo sapiens']"`, as if that were the only value
+  allowed, although other species of the project are accepted when they are valid: the list in the message is
+  misleading. Not investigated.
+
+**In the SDK.** Works on the new API (checked on 2 Dec 2026): a valid table answers with the `task_id`, an invalid one raises
+`BadRequestError` with `status=400`, `code="validation_error"` and `errors` (one item per cell, with `row` and
+`field`; `e.errors_for("sex")` gives the ones of a column), and the message lists them
+(`[file] row 2, count: Type error ...`). `import_classifications(check_table=True)` still checks the table locally first
+(`_id` and `classificationMethod` columns, `sex` only `female`/`male`).
 
 #### 11. Reject a blank `timezone` and `research_project` on import
 
 **Labels:** bug, geomap  
 **Fixed by the SDK:** yes  
-**On the new API:** **Solved** (checked on 1 Dec 2026)
+**On the new API:** **Solved** (checked on 1 and 2 Dec 2026)
 
 **Solved.** The location import is still the admin action (`/admin/geomap/location/import-locations/`, with a staff
 session), and `LocationImportForm` still declares both fields with `required=False`, but neither leaves a corrupt row
@@ -6270,9 +6276,10 @@ POST /admin/geomap/location/import-locations/  research_project="", timezone="Eu
 declare both fields.
 
 **In the SDK.** `import_locations()` makes both arguments mandatory. On ninja the timezone could be optional (the server
-infers it), but the SDK keeps it mandatory so the call behaves the same on v1, v2 and ninja. *(On the new API: the SDK reads `/api/v2/` since
-its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls
-the old routes, which are gone: SDK issue #134.)*
+infers it), but the SDK keeps it mandatory so the call behaves the same on v1, v2 and ninja. Checked on 2 Dec 2026 against
+the ninja instance: with `research_project=1` and a timezone, and with an empty timezone, the import is accepted and
+returns `True`. With no research project it raises `APIError`, but the message is the admin page's text (scripts and
+styles included) with the form error lost in it: the SDK scrapes the old forms' markup, not the admin's (SDK issue #134).
 
 #### 12. Accept token authentication for every write operation
 
@@ -6311,17 +6318,19 @@ GET /admin/geomap/location/import-locations/
 **Proposal.** Give each operation marked as wanted its `/api/v2/` route, as its entry describes, so that a token is
 enough. The table is updated as the entries are reviewed.
 
-**In the SDK.** `session_login()` and `session_post_multipart()`. *(On the new API: the SDK reads `/api/v2/` since its
-ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the
-old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `session_login()` and `session_post_multipart()` open the session the admin forms need (the location
+import works with them on ninja, checked on 2 Dec 2026). The SDK detects the new API by itself since 2 Dec 2026: the
+1 Dec image moved the routes it probed for the version (`api/cs/version/` is now `api/v2/cs/version/`,
+`storage/api/upload-auth/` is `api/v2/collections/upload-auth/`) and without that change an `auto` client took the server
+for v1; both routes are tried now. Everything else of the SDK still reads the old routes (SDK issue #134).
 
 #### 13. Do not delete on a `GET` request
 
 **Labels:** bug, security  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Solved** (checked on 1 Dec 2026)
+**On the new API:** **Solved** (checked on 1 and 2 Dec 2026)
 
-**Solved.** Nothing deletes or changes data on a `GET` any more (checked in the source and on the server on 1 Dec):
+**Solved.** Nothing deletes or changes data on a `GET` any more (checked in the source and on the server on 1 Dec; on 2 Dec the 65 `GET` routes of the OpenAPI were requested and no row was deleted or changed, and the old delete routes answer `404`):
 
 - The web views that did it are gone: `BaseDeleteView` and the routes built on it (`project/collection/delete/<pk>/`,
   `project/delete/<pk>/`, ...) no longer exist; the only `get()` views left serve files.
@@ -6331,11 +6340,14 @@ old routes, which are gone: SDK issue #134.)*
 - The admin's delete views answer a `GET` with the confirmation page, and delete only on the `POST` of its form, which
   carries the CSRF token.
 
-**Example (ninja, 27 Nov build).**
+**One thing to note.** `GET /api/v2/classification-projects/<pk>/packages/` writes a row (`UserDataPackage`, the record of
+the package it builds). It deletes nothing and touches no user data, but it is a write on a `GET` (see #5 and #67).
+
+**Example (ninja, 2 Dec 2026).**
 
 ```text
 GET /api/v2/teams/invitations/1/approve/
-→ 405 text/html  (HTML page)
+→ 404 application/problem+json
 
 GET /admin/media_classification/classificationproject/1/delete/   (staff session)
 → 200 text/html  the confirmation page ("Are you sure...?", a POST form); the project is still there
@@ -6343,22 +6355,22 @@ GET /admin/media_classification/classificationproject/1/delete/   (staff session
 
 **Proposal.** Keep it.
 
-**In the SDK.** Nothing to do on the new API. On v1 and v2, `remove_collection()` issues the `GET` and then checks
-through the API that the link is gone; on the new API there is no route to unlink a collection from a classification
-project, and it will not be added (#7 is dropped). *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1,
-written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the old routes, which
-are gone: SDK issue #134.)*
+**In the SDK.** Nothing to do on the new API. `classification_projects.remove_collection()` exists only for Trapper v1
+(it raises `UnsupportedVersionError` on v2): it opens a web session and issues the `GET` to
+`media_classification/project/collection/delete/<pk>/`, which is the very defect of this entry, and then checks through
+the API that the link is gone. On the new API there is no route to unlink a collection from a classification project and
+none will be added (#7 is dropped), so the SDK cannot do it there.
 
 #### 14. Return primary keys, not names, for the related objects of a classification project
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Open**
+**On the new API:** **Partly** (checked on 2 Dec 2026)
 
 *(On the new API this entry covers every relation of every row, not only those of a classification project; decided
 on 1 Dec 2026.)*
 
-**Problem (new API).** As on v1 and v2: `classificator` is a pk but `research_project` is the research project's
+**Problem (new API, 27 Nov build).** As on v1 and v2: `classificator` is a pk but `research_project` is the research project's
 **name** (`"SDK test project"`), while locations and deployments give the same relation as its **acronym** (`"SDKT"`).
 And it is not only this row: each relation comes as a pk, a name or an acronym depending on the endpoint, so a client
 cannot use it to fetch the related object or to filter by it without one more request to translate it.
@@ -6379,7 +6391,7 @@ The test accounts have no first and last name, so it shows `"sdktest"`; a user c
 García"`. So it is not unique (two users can share a name), it changes when the user edits their profile, and it
 cannot be used to fetch the user or to filter by it.
 
-**Example (ninja, 27 Nov build).**
+**Example (ninja, 27 Nov build, before).**
 
 ```text
 GET /api/v2/classification-projects/1/
@@ -6392,7 +6404,42 @@ GET /api/v2/deployments/1/
 → 200 {"pk": 1, "deployment_id": "don01-2024a-don-01", "location": 1, "location_id": "don-01", "research_project": "SDKT", "owner": "sdktest", ...}
 ```
 
-**Proposal.** One rule for every relation of every row, the one the deployment already follows for its location: the
+**Now (2 Dec 2026 image).** The rule is applied to every row: the relation's own name carries the **primary key** and a
+field next to it carries the readable value, named `<relation>_<field>`.
+
+| Row | Relation | Comes as |
+|---|---|---|
+| classification project | `classificator` + `classificator_name` | pk and name |
+| classification project, location, deployment | `research_project` + `research_project_acronym` | pk and acronym |
+| deployment | `location` + `location_id` | pk and the readable id |
+| resource | `deployment` + `deployment_id` | pk and the readable id |
+| classifications, user and AI classifications | `project` + `project_name`, `collection`, `project_collection` | pks and the project's name |
+| AI classification | `ai_provider` + `ai_provider_name` | pk and name |
+| every row | `owner` + `owner_name` | pk and display name |
+| members of a project | `user` + `user_name`, `roles` + `roles_labels` | pk and name |
+| collections of a project | `pk` + `collection` | the link's pk and the collection's pk |
+
+`owner` is an integer now, so the transition of #80 applies to it. The pks work as filters: `?research_project=1`,
+`?location=1`, `?deployment=7`, `?ai_provider=1` and `?owners=1` answer with rows, so a client can fetch and filter without
+translating a name first.
+
+```text
+GET /api/v2/deployments/1/
+→ 200 {"pk": 1, "deployment_id": "don01-2024a", "location": 1, "location_id": "don-01",
+       "research_project": 1, "research_project_acronym": "SDKT", "owner": 1, "owner_name": "sdktest", ...}
+```
+
+**What is still wrong.**
+
+1. **There is no `owner_username`.** `owner_name` is the display name (`get_full_name() or username`): not unique, and it
+   changes when the user edits their profile, so it cannot identify the user. The proposal asked for `owner_username`
+   (unique and stable) to identify and `owner_name` only to show; the field is nowhere in the OpenAPI. The same goes for
+   `user_name` of the members of a project (#20).
+2. **`classification-projects/` has no `classificator` or `owners` filter** (`400 Unknown parameter.`), while the lists of
+   locations, deployments, resources, collections and AI classifications take their relations. Whether that list should
+   filter by classificator is to be decided.
+
+**Proposal (kept for what is left).** One rule for every relation of every row, the one the deployment already follows for its location: the
 relation's own name carries the **primary key**, and a field next to it carries a **readable identifier**, named
 `<relation>_<field>` after the field it shows:
 
@@ -6419,9 +6466,12 @@ relation's own name carries the **primary key**, and a field next to it carries 
 - `owner` changes from a string to an integer, so clients that read it break: do it with the transition of #80. The
   owner and the members of a research project are the same case (#20).
 
-**In the SDK.** The research project's primary key is looked up by its name, which is unique. *(On the new API: the SDK
-reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the
-new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** On v1 and v2 the research project's primary key is still looked up by its name, which is unique
+(`_research_project_pk()`). On the new API the relation comes as the pk, so that lookup is not needed, but the SDK schemas
+declared `owner` as text, so the lists failed to validate on ninja. On 2 Dec 2026 the research projects, classificators,
+classification projects (with their members and collections), locations, deployments, collections and resources were
+adapted (`owner: int | str`, `owner_name`, the readable values next to the pks). The SDK schemas of the classifications and
+the AI classifications still fail for the same reason.
 
 #### 15. Return the species and standard attributes of a classificator
 
@@ -6454,21 +6504,25 @@ GET /api/v2/classificators/1/
 A `classificator` filter on `GET /api/v2/species/` (today `400 Unknown parameter`) would only repeat the `species` list
 in pages; it is worth it only for classificators with very many species.
 
-**In the SDK.** None needed once the SDK reads the new routes. *(SDK issue #134.)*
-
+**In the SDK.** Works on the new API since 2 Dec 2026: `Classificator` takes `owner` as the pk (`owner_name` next to it),
+`species` and `tracked_species` as lists of `Species` (which gain `taxon_id` and `taxon_rank`), the standard attributes
+as booleans, `custom_attributes` and `created_date`; on v1 and v2 they stay at their defaults, as the old API does not
+return them. `classificators.find()`, `where()` and `export()` checked against ninja and v1. The SDK does not read the
+species of a classificator on v1 and v2 (the API does not return them), so an import cannot be checked against them
+there (#85).
 
 #### 16. Reject unknown species when saving a classificator
 
 **Labels:** bug, media_classification  
 **Fixed by the SDK:** no (it could do it fully)  
-**On the new API:** **Solved** (checked on 1 Dec 2026)
+**On the new API:** **Solved** (checked on 1 and 2 Dec 2026)
 
 **Solved.** A classificator can only be saved in the admin (the API does not create or edit classificators: #7 is
 dropped), and the admin no longer uses the v1 form that parsed a comma-separated list of pks: `ClassificatorAdmin` uses
 the model form, with `species` and `tracked_species` as autocomplete fields. Those are `ModelMultipleChoiceField`s,
 which check every pk against the database and reject the form if one does not exist; nothing is saved.
 
-**Example (ninja, 27 Nov build: the admin's own form, validated in `manage.py shell` without saving).**
+**Example (ninja, 27 Nov build, repeated on 2 Dec: the admin's own form, validated in `manage.py shell` without saving).**
 
 ```text
 ClassificatorAdmin form for classificator 1, species=[1130, 999999], tracked_species=[999998]
@@ -6481,22 +6535,21 @@ species=[999999] only → the same error; the classificator keeps its 9 species.
 
 **Proposal.** Keep it.
 
-**In the SDK.** None: the docs ask the user to check the keys with `client.species`. On the new API there is nothing to
-check on the client, since the SDK cannot save a classificator there. *(On the new API: the SDK reads
-`/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API
-yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** None. The SDK does not create classificators in any version (`classificators.create()` was removed on 2 Dec 2026),
+so there is nothing to check on the client. On 2 Dec the classificator route also answers `405` to `POST`, `PATCH`, `PUT`
+and `DELETE`.
 
 #### 17. ~~Approve or reject a pending research project through the API~~ (dropped)
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** no (it could do it partly)  
 **On the new API:** ~~**Open**~~ **Dropped**  
-**Decision (1 Dec 2026):** dropped on the new API, as a consequence of #1 and #2: the API will not create or update research projects, so no pending project is created through it, and the projects created in the admin are approved there too. The entry is kept for the record.  
+**Decision (1 Dec 2026, rechecked 2 Dec):** dropped on the new API, as a consequence of #1 and #2: the API will not create or update research projects, so no pending project is created through it, and the projects created in the admin are approved there too. The entry is kept for the record.  
 
 **Problem (new API).** No route to approve or reject a research project (`POST .../approve/` is a `404`); it is done in
 the admin.
 
-**Example (ninja, 27 Nov build).**
+**Example (ninja, 27 Nov build; on 2 Dec the route is a `404 application/problem+json`).**
 
 ```text
 POST /api/v2/research/projects/1/approve/
@@ -6506,21 +6559,21 @@ POST /api/v2/research/projects/1/approve/
 **Proposal.** `POST /api/v2/research/projects/<pk>/approve/` and `.../reject/` for administrators, or a writable
 `status` in the `PATCH` of #2.
 
-**In the SDK.** None: an integration that creates projects for non-staff accounts cannot finish the job. *(On the new
-API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not
-detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** None, and none planned: *decision (2 Dec 2026): the SDK does not approve or reject research projects, in any Trapper
+version, as it does not create or update them (#1, #2).* The SDK has no such method. On 2 Dec, `POST` and `PATCH` on
+`/api/v2/research-projects/1/approve/` answer `404`, and on `/api/v2/research-projects/1/` `405`.
 
 #### 18. Filter research projects by name, status and keyword, and reject unknown filters
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** partly (it could do it fully)  
-**On the new API:** **Partly** (checked on the 1 Dec 2026 image)
+**On the new API:** **Partly** (checked on 1 and 2 Dec 2026)
 
 **Problem (new API, 27 Nov build).** The list documented and applied `acronym`, `keywords`, `search`, `owner` and `pk`,
 and a malformed value was a `400`; but `name` and `status` were not filters and were **ignored silently** (`?name=zzz`
 returned every project), and `keywords` took a tag pk that no route lists.
 
-**Now (1 Dec 2026 image).** Most of it is fixed:
+**Now (1 and 2 Dec 2026).** Most of it is fixed (repeated on 2 Dec, same answers):
 
 | Request | Answer | |
 |---|---|---|
@@ -6532,14 +6585,15 @@ returned every project), and `keywords` took a tag pk that no route lists.
 | `?keyword=mammals` | `200`, count 1 | new filter by keyword name: exact, case-sensitive, repeatable |
 | `?keywords=mammals` | `400`, `field: keywords.0` "A valid integer is required." | the old filter takes a keyword pk |
 | `?owner=sdktest` | `400` "Must be a valid boolean." | `owner` is still a boolean |
-| `?owner=1` | `200`, count 2 | read as `true` |
+| `?owner=1` | `200`, count 2 (1 on 2 Dec, with one project) | read as `true` |
 
 All the errors are in the format of #5 (the position of a bad `keywords` value is now `field: keywords.0`).
 
 **What is still open.**
 
 - **`owner` does not filter by owner.** It is a boolean: "`true`: only the projects the caller owns or holds a role
-  in", which does not narrow a superuser's listing. So `?owner=1` is read as `true` and returns every project, where
+  in", which does not narrow a superuser's listing. (On 2 Dec, `luis`, a collaborator, got the one project with `owner=true`
+  and with `owner=false` alike.) So `?owner=1` is read as `true` and returns every project, where
   anyone would expect, with the rule of #14, the projects of the user with pk 1.
 - **`keywords` (by keyword pk) is redundant.** No route lists the keywords, so nobody can know a pk, and `keyword`
   (by name) does the job.
@@ -6550,15 +6604,17 @@ All the errors are in the format of #5 (the position of a bad `keywords` value i
 - Make `owner` filter by owner, taking the user's pk (`?owner=1`, as #14 returns it), and rename today's boolean to
   `mine` (`?mine=true`: the projects the caller owns or holds a role in).
 
-**In the SDK.** `search=` and a comparison of the name in the client; it can use the `name`, `status` and `keyword`
-filters once it reads the new routes. *(SDK issue #134.)*
-
+**In the SDK.** Works on the new API since 2 Dec 2026: `where(name=..., status=..., keyword=..., acronym=..., search=...)`
+return the rows (checked against ninja), and an unknown parameter raises `BadRequestError` with `code="validation_error"` and
+the item `foo: Unknown parameter.` in `errors`. On v1 and v2 `where()` now warns (`UnknownFilterWarning`) about a filter the
+server ignores, `name`, `status` and `keyword` among them, as every project comes back; the SDK did not warn before.
+`search=` and a comparison of the name in the client remain the way to look a project up by name there.
 
 #### 19. Expose the valid values of the research project choice fields
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Partly** (checked on the 1 Dec 2026 image)
+**On the new API:** **Partly** (checked on 1 and 2 Dec 2026)
 
 *(Reworded on 1 Dec 2026: the v1 proposal hung on the create endpoint of #1, which is dropped on the new API. The
 valid values are still needed to read (#3), to grant roles (#6) and to filter (#18).)*
@@ -6568,7 +6624,7 @@ valid values are still needed to read (#3), to grant roles (#6) and to filter (#
 OpenAPI schema had **one** enum, the `status` of a team invitation; none of Trapper's own choice fields was declared as
 one.
 
-**Now (1 Dec 2026 image).** The schema has **22 enums**. The choice fields of the research project are declared and
+**Now (1 and 2 Dec 2026).** The OpenAPI schema of 2 Dec is identical to the one of 1 Dec. It has **22 enums**. The choice fields of the research project are declared and
 documented, and each is returned with its stored code and a `<field>_label` (#3):
 
 | Field | In the schema today |
@@ -6594,7 +6650,8 @@ The other apps have their enums too: `CollectionStatus`, `ResourceStatus`, `Reso
 2. **`status` is not an enum.** It is `boolean | null` with three states (approved, rejected, not yet decided); only
    the description and `status_label` say what each means.
 3. **`DeploymentFeatureType` has inconsistent values.** Its enum mixes `road paved`, `trail hiking` and `nest site` (a
-   space) with `road_dirt` (an underscore). It was not investigated whether the stored data has the same mix; the
+   space) with `road_dirt` (an underscore). The mix comes from the model: the `choices` of `Deployment.feature_type` in
+   Trapper's code are the same (checked on 2 Dec). The test data does not tell more, every deployment has `none`. The
    values should follow one convention before clients start depending on them.
 
 **Proposal.** Keep declaring every field with a fixed set of choices as an enumeration in its Pydantic schema (`Literal[...]`
@@ -6648,15 +6705,16 @@ GET /api/v2/classification-projects/1/
 *(Decided on 2 Dec 2026: the pk of the role assignment and a separate `user_username` are not asked for; they would be
 needed only by the role routes of #6, which are not decided yet.)*
 
-**In the SDK.** Members are matched by user name today; with the pk in `user` the SDK can match them by pk once it reads
-the new routes. *(SDK issue #134.)*
-
+**In the SDK.** Works on the new API since 2 Dec 2026, for research projects and for classification projects: a member reads as
+`user` (the pk), `user_name`, `roles` (the stored values), `roles_labels` and, for classification projects, `is_superuser`;
+on v1 and v2 they stay the names and labels of the old API. Members are matched by user name today; with the pk in `user`
+the SDK can match them by pk.
 
 #### 21. Use one URL convention, and answer API paths with JSON
 
 **Labels:** bug, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Partly** (checked on 2 Dec 2026, image of 1 Dec)
+**On the new API:** **Partly** (checked on 2 Dec 2026, image of 1 Dec, twice)
 
 **Problem (new API, 27 Nov build).** One prefix and one convention: every path is under `/api/v2/` and ends with a slash;
 without it the answer was a `301` to the slashed URL, which works for a `GET` but loses the body of a `POST`. A missing
@@ -6698,28 +6756,32 @@ it makes two spellings of every path work.
 3. **Optional:** `GET /api/v2/` answers something useful, such as the version of the API and the link to its OpenAPI
    schema, instead of a `404` (see #80).
 
-**In the SDK.** Each component spells its endpoint with the final slash, so it is not affected. *(SDK issue #134.)*
-
+**In the SDK.** Not affected, and it will not be when the redirect goes: checked on 2 Dec 2026 against ninja, every request of
+`find()`, the lists, the exports, the geojson, the collections of a project and the resources of a collection goes out with the
+final slash (`/api/v2/locations/1/`) and is answered at once, with no redirect.
 
 #### 22. Create, update and delete locations through the API
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open**
+**On the new API:** **Open** (checked on 2 Dec 2026)
 
 **Problem (new API).** No `POST` on `/api/v2/locations/` and no `PATCH`/`PUT`/`DELETE` on `/api/v2/locations/<pk>/`
-(`405`, an HTML page). Locations are created by the admin import (#8) and edited in the admin. Outside citizen science,
+(`405`). Locations are created by the admin import (#8) and edited in the admin. Outside citizen science,
 teams and accounts the only writes of `/api/v2/` are `collections/process/`, `classifications/import/` and
-`open-notebook/`; an unknown method answers `405` with an **HTML** page.
+`open-notebook/`; an unknown method answers `405` (a JSON problem since the 1 Dec image).
 
-**Example (ninja, 27 Nov build).**
+**Example (ninja, 2 Dec 2026; on the 27 Nov build the `405` was an HTML page).**
 
 ```text
 POST /api/v2/locations/
-→ 405 text/html  (HTML page)
+→ 405 application/problem+json  {"status": 405, "code": "method_not_allowed", ...}
 
-PATCH /api/v2/locations/6/
-→ 405 text/html  (HTML page)
+PATCH /api/v2/locations/6/      (and PUT, DELETE)
+→ 405 application/problem+json
+
+OPTIONS /api/v2/locations/
+→ Allow: GET, HEAD
 ```
 
 **Proposal.** `POST /api/v2/locations/` and `PATCH`/`PUT`/`DELETE /api/v2/locations/<pk>/`, with token authentication
@@ -6736,7 +6798,7 @@ not like changing any other field of a location, because other data depends on t
 - To show or export them as the camera's clock time, the same two fields are applied the other way
   (`to_clock_time()`).
 - Today the admin lets them be changed, and changes only the field: `LocationAdmin.save_model()` saves it and nothing
-  recomputes the stored times. So every time of the location's deployments and media is then shown and exported as a
+  recomputes the stored times (still so on the 1 Dec image: it only sets the owner of a new location). So every time of the location's deployments and media is then shown and exported as a
   **different clock time**, no longer the camera's, and nothing records that it happened.
 - The admin already does the opposite in a similar case: when a deployment is moved to another location,
   `CameraTimeFormMixin` turns its dates into UTC again with the new location's timezone, keeping the camera's clock
@@ -6758,15 +6820,14 @@ The options for the API:
 
 Whichever is chosen, the admin should do the same, so that the API and the admin do not leave different data.
 
-**In the SDK.** `locations.import_locations()` creates locations from a CSV, one row or many. There is no way to correct
-or delete one. *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on
-the 27 Nov image it does not detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `locations.import_locations()` creates locations from a CSV, one row or many (it works on ninja through the admin,
+see #11). There is no way to correct or delete one, and none can be added until the API has the routes.
 
 #### 23. Return every field of a location, and its related objects as keys
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** no (it could do it fully)  
-**On the new API:** **Solved** (checked on 2 Dec 2026, image of 1 Dec)
+**On the new API:** **Solved** (checked on 2 Dec 2026, image of 1 Dec, twice)
 
 **Problem (new API, 27 Nov build).** The JSON row did not carry every field of the model (`ignore_DST`,
 `coordinate_uncertainty`, `managers` and `research_projects_member` were missing), gave the owner as a display name and
@@ -6808,15 +6869,16 @@ GET /api/v2/locations/?research_project=SDKT
 - `owner` is a boolean in the filters of the list ("the rows the caller owns or manages"), next to `owners`, which
   takes pks: the same naming problem as in #18.
 
-**In the SDK.** `locations.export(file=None)` returns `ignore_dst`, `habitat` and `research_project_id`; with the full
-row the SDK can read `coordinate_uncertainty`, `managers` and the rest from the JSON. *(SDK issue #134.)*
-
+**In the SDK.** Reads the full row on the new API since 2 Dec 2026: `Location` has `owner` (pk) and `owner_name`,
+`research_project` (pk) and `research_project_acronym`, `managers`, `research_projects_member`, `coordinate_uncertainty` and
+`ignore_DST`. `locations.export()` still returns `ignore_dst`, `habitat` and `research_project_id` as before (checked against
+ninja, whose export agrees with the row).
 
 #### 24. Return the coordinates of a location as numbers
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Partly** (checked on 2 Dec 2026, image of 1 Dec)
+**On the new API:** **Partly** (checked on 2 Dec 2026, image of 1 Dec, twice)
 
 **Problem (new API, 27 Nov build).** `coordinates` was one string, longitude first (`"-6.1995, 38.221"`), each half
 rounded to five decimals, so a client had to split it, convert each half and know the order. And the same point came in
@@ -6826,8 +6888,8 @@ in the export, and GeoJSON in `deployments/geojson/`, so the JSON and the export
 **Now (1 Dec 2026 image).** The list and the detail have `longitude` and `latitude` as **numbers**, "WGS 84 degrees, as
 stored" according to the OpenAPI schema, not rounded. The string `coordinates` stays next to them, rounded to five
 decimals. Checked with the six locations of the test instance (four decimals at most): `longitude` and `latitude` of
-the row are the same values as the columns of the export. Checked also with a temporary location of nine decimals
-(`-6.123456789, 38.987654321`):
+the row are the same values as the columns of the export. Checked also, twice, with a temporary location of nine decimals
+(`-6.123456789, 38.987654321`; the second time on a fresh instance, the same values):
 
 | Where | Value |
 |---|---|
@@ -6857,140 +6919,114 @@ GET /api/v2/locations/6/
 - There is no GeoJSON `geometry` in the row (optional in the proposal), and the GeoJSON route exists only for
   deployments (`/api/v2/deployments/geojson/`, `[lon, lat]`), not for locations.
 
-**In the SDK.** `Location.coordinates` is the raw string; the SDK's `Location` gets `longitude` and `latitude` from it,
-and can read them from the row once it reads the new routes. The GeoJSON endpoint of locations (`client.locations_geojson`)
-works on Trapper v1 only. *(SDK issue #134.)*
-
+**In the SDK.** `Location.longitude` and `latitude` (properties) now give the row's own number on the new API, which is as stored
+(`-6.123456789`), and read them from `coordinates` (rounded to five decimals) on v1 and v2, or when the row's number does not
+agree with the string. Before, they were always read from the string, so on the new API they lost the decimals the row has.
+The GeoJSON endpoint of locations (`client.locations_geojson`) works on Trapper v1 only. `locations.export()` still gives the
+export's rounded columns (the server's rounding, see above).
 
 #### 25. Filter the list of locations by area
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Solved**
+**On the new API:** **Solved** (checked on 1 and 2 Dec 2026)
 
-**Solved.** The list applies `in_bbox` (`-7,36,-5,37.2` gives 4 of the 6 locations), as v2 did; it is documented in the
-schema. (`radius` is not a filter.)
-
-**Example (ninja, 27 Nov build).**
-
-```text
-GET /api/v2/locations/?in_bbox=-7,36,-5,37.2
-→ 200 application/json  count 4
-
-GET /api/v2/locations/
-→ 200 application/json  count 6
-```
-
-Checked again on 1 Dec 2026. The schema documents it ("Bounding box `west,south,east,north` ... Any other format
-answers 400"), and it does what it says:
+**Solved.** The list applies `in_bbox` as v2 did, and, new in the image of 1 Dec, `radius`; both are documented in the
+schema. Checked again on 2 Dec 2026 with the six locations of the test instance:
 
 | `in_bbox` | Answer |
 |---|---|
 | `-6.6,36.9,-6.3,37.2` (Doñana) | `200`, the 4 `don-*` locations |
 | `-6.3,38.1,-6.1,38.3` (Sierra Morena) | `200`, the 2 `sm-*` locations |
 | `0,0,1,1` | `200`, count 0 |
-| `-7,36,-5` (three numbers), `abc`, five numbers, separated by spaces | `400 {"detail": "Invalid bbox string supplied for parameter in_bbox"}` |
+| `-7,36,-5` (three numbers), `abc`, five numbers, separated by spaces | `400 problem+json`, `code: bad_request`, "Invalid bbox string supplied for parameter in_bbox" |
 | `-5,39,-7,36` (corners swapped: west > east, south > north) | `200`, count 6: the corners are put in order, silently |
 
-Two small things, neither a reason to reopen it: the swapped corners are accepted without a word (a box with west >
-east could also mean one that crosses the antimeridian, which this one does not), and the error is the `{"detail":
-...}` shape, one of the three of #5.
+| `radius` (`longitude,latitude,metres`, centre `-6.4,37.05`) | Answer |
+|---|---|
+| `20000` | `200`, the 4 `don-*` (12.7 km the farthest) |
+| `100` | `200`, count 0 |
+| `300000` | `200`, the 6 locations (`sm-01` is 128 km away) |
+| `0`, `200,37,100`, `a,b,c`, only two numbers | `400`, `field: radius`, "Use lon,lat,metres: lon in -180..180, lat in -90..90, metres above 0." |
+| `radius` with `in_bbox` | `200`, both apply (AND) |
 
-**Proposal.** Keep `in_bbox`; add `radius` if a circle is wanted.
+The distances are measured on the spheroid; the schema says a point exactly at the distance is included.
 
-**In the SDK.** `client.locations.in_area(bbox=..., center=..., radius=...)` filters on the client, in both versions (on
-v2 it also sends the box as `in_bbox`, to read fewer pages), and the SDK warns when a filter the list does not apply is
-passed (see entry 26). `client.locations_geojson.get(in_bbox=..., radius=...)` still works on Trapper v1. *(On the new
-API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not
-detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**Left over, minor.**
+
+- The swapped corners are accepted without a word (a box with west > east could also mean one that crosses the antimeridian,
+  which this one does not).
+- The `in_bbox` error has the format of #5 but an empty `errors` list: the detail names the parameter, the item does not
+  (`field: in_bbox` would be like the other filters, and like `radius`).
+
+**Proposal.** Keep both filters; give the `in_bbox` error an `errors` item with `field: in_bbox`.
+
+**In the SDK.** `client.locations.in_area(bbox=..., center=..., radius=...)` filters on the client, in every version, so its
+result does not depend on the server: on v2 and the new API it also sends the box as `in_bbox`, and on the new API the
+circle as `radius` (1 % larger, so that the client's own distance decides at the edge), to read fewer pages. Checked against
+ninja: box, circle (9 km: 3 locations; 300 km: all six) and both together. The SDK warns when a filter the list does not
+apply is passed (see entry 26). `client.locations_geojson.get(in_bbox=..., radius=...)` still works on Trapper v1 only.
 
 #### 26. Reject the filters and the ordering the list does not apply
 
 **Labels:** enhancement, api, cross-cutting  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Partly**
+**On the new API:** **Solved** (checked on 2 Dec 2026, image of 1 Dec, twice)
 
-**Problem (new API).** Half of it is solved: a bad `sort_by` is a `400 {"sort_by": ["Unknown ordering field."]}` and a
-malformed value of a known filter is a `400` keyed by parameter. But a parameter the list does not know is still
-**ignored silently**: `?foo=bar` returns every location.
+**Problem (new API, 27 Nov build).** A bad `sort_by` was a `400`, but a parameter the list does not know was **ignored
+silently** (`?foo=bar` returned every row on all 13 paged lists). Several lists read filters by hand that were not in
+the OpenAPI schema, and a malformed value had three behaviours: a `400`, all the rows (a date or a flag that does not
+parse was ignored) or none (a time that does not parse matched nothing).
 
-**Example (ninja, 27 Nov build).**
-
-```text
-GET /api/v2/locations/?foo=bar
-→ 200 application/json  count 6
-
-GET /api/v2/locations/?sort_by=bogus
-→ 400 application/json
-{"sort_by":["Unknown ordering field."]}
-
-GET /api/v2/locations/?is_public=maybe
-→ 400 application/json
-{"is_public":["Must be a valid boolean."]}
-```
-
-Checked again on 1 Dec 2026 on every paged list of `/api/v2/` (users, species, research projects, resources,
+**Now (1 Dec 2026 image).** Checked on every paged list of `/api/v2/` (repeated on 2 Dec with the 15 paged routes of the schema: users, species, research projects, resources,
 collections, locations, deployments, classifications, user and AI classifications, classificators, classification
-projects and sequences): `?sort_by=bogus` is a `400` on all 13, and `?foo=bar` is a `200` with **every row** on all 13.
-Two more things:
+projects, sequences and teams):
 
-- **Hidden filters.** Several lists read filters that are not in the OpenAPI schema; only the operation's description
-  mentions them ("Besides the parameters below, it reads ..."). Ninja does not validate them and a generated client
-  does not know them; the `500` of `?research_project=SDKT` on the locations (#23) comes from one of them.
+- `?foo=bar` is a `400` on all of them (`"message": "Unknown parameter."`), and `?sort_by=bogus` too (`"Unknown
+  ordering field."`; `teams` has no ordering, so it says "Unknown parameter."). `cs/inbox` answers `403` to the test
+  user and was not checked.
+- Every filter the lists read by hand is **declared in the OpenAPI schema** now: `research_project`, `owners`,
+  `managers` and `research_projects_member` of the locations; `location`, `tags`, `sdate_*` and `edate_*` of the
+  deployments; `project`, `deployment`, `collection`, `locations_map`, `rdate_*`, `rtime_*`, `ftype` and
+  `avg_confidence_*` of the classifications; `owners` of the classificators.
+- A malformed value is always a `400`, in the format of #5:
 
-  | List | Filters read by hand, not in the schema |
-  |---|---|
-  | locations | `research_project`, `owners`, `managers`, `research_projects_member` |
-  | deployments | `location`, `research_project`, `managers`, `tags`, `sdate_from`/`sdate_to`, `edate_from`/`edate_to` |
-  | classifications | `project`, `deployment`, `collection`, `locations_map`, `rdate_from`/`rdate_to`, `rtime_from`/`rtime_to`, `ftype`, the boolean flags, `avg_confidence_min`/`avg_confidence_max`, and the custom attributes of the project's classificator |
-  | classificators | `owners` |
+| Request | Answer |
+|---|---|
+| `?sdate_from=notadate` (deployments), `?rdate_from=notadate` (classifications) | `400` "Date has wrong format. Use YYYY-MM-DD." (before: ignored) |
+| `?rtime_from=zz` | `400` "Time has wrong format. Use HH:MM." (before: matched nothing) |
+| `?is_approved=maybe`, `?is_blank=maybe` | `400` "Must be a valid boolean." (before: ignored) |
+| `?ftype=zzz` | `400` "Input should be 'V', 'I' or 'A'" |
+| `?project=abc`, `?avg_confidence_min=abc`, `?owners=abc` | `400` "A valid integer/number is required." |
+| `?sdate_from=2024-01-01`, `?rtime_from=10:00` | `200` |
 
-- **Malformed values, three behaviours.** A declared filter answers `400` for a bad value (`?is_public=maybe`). The
-  hidden ones, by their own descriptions: a date that does not parse (`rdate_from`, `sdate_from`, ...) **is ignored**,
-  so every row comes back; a flag that is not `true`/`false`/`1`/`0` **is ignored**; and a time that does not parse
-  (`rtime_from`) **matches nothing**, so no row comes back. The same mistake gives a `400`, all the rows or none,
-  depending on the filter.
+- The filters on the custom attributes of a classificator: an attribute that the classificator does not have
+  (`?project=1&nonexistent_attr=1`) is a `400` "Unknown parameter." The malformed value of an attribute that exists was
+  not checked: the test dataset has no custom attributes.
 
-**Proposal.**
-
-- Answer `400`, in the format of #5, naming the parameters the list does not know, on **every** list, as `sort_by`
-  already does.
-- Declare in the Pydantic schema of each list every filter it reads by hand, so that Ninja validates it and the
-  OpenAPI schema shows it (#89).
-- A malformed value is always a `400`: never ignored, never turned into "nothing matches".
-- The filters on the custom attributes of a classificator depend on the project and cannot be in a static schema:
-  validate them against the classificator of the `project` given, and answer `400` for an attribute or a value it
-  does not have.
-
-**In the SDK.** For locations and deployments, `UnknownFilterWarning` names the filters the server would ignore; the
-filters each version applies are listed in their guides (checked live on v1 and v2: `colls`, `collections`, `ordering`,
-`radius`, `bait_use` and a typo are ignored on the deployment list too), and for resources (`ordering`, `in_bbox`,
-`radius` and a typo; `locations_map` on v2) and collections (`ordering`, `description`, `date_created`, a typo;
-`locations_map` on v2). The media table of a classification project (and the classification list and results) are
-described in #47 to #51; the other endpoints are not checked yet. *(On the new API: the SDK reads `/api/v2/` since its
-ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the
-old routes, which are gone: SDK issue #134.)*
+**In the SDK.** On the new API the server rejects an unknown filter with a `400`, so the SDK shows that error: `BadRequestError` with
+`code="validation_error"` and the item `foo: Unknown parameter.` in `errors` (since 2 Dec 2026). Where it knows the filters of
+the new API (research projects, their collections and classification projects) `UnknownFilterWarning` also names them before the
+request, saying that the server "answers 400"; on v1 and v2 it says that the server "ignores" them.
 
 #### 27. Create, update and delete deployments through the API
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open**
+**On the new API:** **Open** (checked on 2 Dec 2026)
 
 **Problem (new API).** No `POST` on `/api/v2/deployments/` and no `PATCH`/`PUT`/`DELETE` on `/api/v2/deployments/<pk>/`
 (`405`). The only deployment writes are those of citizen-science projects (`PATCH`/`DELETE
-/api/v2/cs-deployments/<slug>/<pk>/`), which need a CS project slug. Outside citizen science, teams and accounts the
+/api/v2/cs/projects/<slug>/deployments/<pk>/`), which need a CS project slug. Outside citizen science, teams and accounts the
 only writes of `/api/v2/` are `collections/process/`, `classifications/import/` and `open-notebook/`; an unknown method
-answers `405` with an **HTML** page.
+answers `405` (a JSON problem since the 1 Dec image).
 
-**Example (ninja, 27 Nov build).**
+**Example (ninja, 2 Dec 2026; on the 27 Nov build the `405` was an HTML page).**
 
 ```text
-PATCH /api/v2/deployments/1/
-→ 405 text/html  (HTML page)
-
-POST /api/v2/deployments/
-→ 405 text/html  (HTML page)
+POST /api/v2/deployments/        → 405 application/problem+json
+PUT|PATCH|DELETE /api/v2/deployments/1/  → 405 application/problem+json
+OPTIONS /api/v2/deployments/1/   → Allow: GET, HEAD
 ```
 
 **Proposal.** `POST /api/v2/deployments/` and `PATCH`/`PUT`/`DELETE /api/v2/deployments/<pk>/` for every project, with
@@ -7000,13 +7036,13 @@ the permissions of the admin; apply an explicit `0`. *(Wanted on the new API: de
 **Start from the citizen-science routes, which already do most of it** (checked in the source on 1 Dec 2026,
 `geomap/api_cs.py` and `geomap/services.py`), and extend them to every project instead of designing new ones:
 
-| CS route (`/api/v2/cs-deployments/<slug>/<pk>/`) | What it does |
+| CS route (`/api/v2/cs/projects/<slug>/deployments/<pk>/`) | What it does |
 |---|---|
 | `PATCH` | Changes the fields sent (`deployment_code`, dates, camera, bait, habitat, comments, ...), and can **move** the deployment to another location (`location_id`) or edit its own (`location`). Checks the permissions (superuser, owner, manager, admin of a classification project of the research project), and refuses a clock time that does not exist at the camera (spring forward). |
 | `DELETE` | Deletes the deployment **with its resources**, then every collection they leave empty (with its links to classification and research projects), and the location when no other deployment uses it. Refused while one of its classifications is approved. |
-| `PUT .../update_timestamps/` | Adds `time_offset` seconds to the recording time of every resource of the deployment (or of one media type); a background task then re-dates their classifications and rebuilds the sequences. |
+| `PUT .../timestamps/` (it was `update_timestamps/` on the 27 Nov build) | Adds `time_offset` seconds to the recording time of every resource of the deployment (or of one media type); a background task then re-dates their classifications and rebuilds the sequences. |
 
-`update_timestamps` is also the kind of explicit operation that recomputes stored times which #22 (option 2) talks
+`timestamps` is also the kind of explicit operation that recomputes stored times which #22 (option 2) talks
 about: there is a precedent.
 
 **To discuss:**
@@ -7023,77 +7059,68 @@ about: there is a precedent.
 3. **Creating.** CS has no `POST` of a single deployment: they are made by the upload (`create-upload/`). Other
    projects need a `POST /api/v2/deployments/`.
 
-**In the SDK.** `deployments.import_deployments(update=True)` with the CSV that `deployments.export(raw=True)` gives (it
-keeps `_id`), and `deployments.wait_for_update()` to know when the new values are there. There is no way to create or
-delete a single deployment, and a `0` cannot be written. *(On the new API: the SDK reads `/api/v2/` since its ninja
-phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the old
-routes, which are gone: SDK issue #134.)*
+**In the SDK.** `deployments.import_deployments(update=True)` with the CSV that `deployments.export(raw=True)` gives (it keeps `_id`),
+and `deployments.wait_for_update()` to know when the new values are there. Checked against ninja on 2 Dec 2026: the round
+trip works (export, import with `update=True`, nothing changes). For that the SDK now asks the new API for `format=trapper`,
+because its default export (`camtrapdp`) leaves out `_id`, `timezone` and `ignoreDST`, which the import needs, and the
+deployments without a start or end date. There is no way to create or delete a single deployment, and a `0` cannot be
+written.
 
 #### 28. Return every field of a deployment, and its related objects as keys
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** no (it could do it fully)  
-**On the new API:** **Partly**
+**On the new API:** **Solved** (checked on 2 Dec 2026, image of 1 Dec, twice)
 
-**Problem (new API).** The JSON row has the same 16 keys as v1 and v2 (code, ids, location pk, dates, owner name,
-research project acronym, tags, the two `correct_*` flags and the web-page keys). The export now has 27 columns, the
-Camtrap DP ones plus `_id`, `timezone` and `ignoreDST`, but not the owner or the research project. The JSON is still the
-poorer shape.
+**Problem (new API, 27 Nov build).** A deployment had three shapes, each with its own subset of the about 30 fields of
+the model: a JSON of 16 keys (with the web-page keys), a CSV of 27 columns and a citizen-science JSON of 35 keys. The
+fields `view_quality`, `capture_method`, `status` and `managers` were in none of them, the relations followed a mixed
+rule (`location` a pk, `research_project` an acronym, `owner` a name), and the timestamp flag had three names.
 
-**Example (ninja, 27 Nov build).**
+**Now (1 Dec 2026 image).** `GET /api/v2/deployments/<pk>/` and the list rows have **42 keys** (39 when it was first counted: the `*_label` of `capture_method`, `feature_type` and `view_quality` are there too), every field of the model:
+
+- The fields that were missing: `date_created`, `comments`, `setup_by`, `camera_id`, `camera_model`, `camera_interval`,
+  `camera_height`, `camera_depth`, `camera_tilt`, `camera_heading`, `session`, `array`, `habitat`,
+  `detection_distance`, `is_incomplete` and `managers`, plus `timezone` and `ignore_DST` of the location.
+- The fields with a fixed set of choices as value and `<field>_label`: `status` (`2`, `"Private"`), `capture_method`,
+  `bait_type` (`1`, `"none"`), `feature_type` and `view_quality` (`"Good"`), with their enums in the schema (#19).
+- The relations follow #14: `owner` and `research_project` are pks, with `owner_name` and `research_project_acronym`
+  next to them; `location` is the pk with `location_id`.
+- The web-page keys are gone, and `start_date` and `end_date` are in the location's time zone (`+01:00`, `+02:00`), the
+  same as in the export (#30).
 
 ```text
 GET /api/v2/deployments/1/
-→ 200 application/json  keys: ['correct_setup', 'correct_tstamp', 'delete_data', 'deployment_code', 'deployment_id', 'detail_data', 'end_date', 'location', 'location_id', 'owner', 'owner_profile', 'pk', 'research_project', 'start_date', 'tags', 'update_data']
-
-GET /api/v2/deployments/export/?pk=1
-→ 200 text/csv  (27 columns)
-deploymentID,locationID,locationName,latitude,longitude,coordinateUncertainty,deploymentStart,deploymentEnd,setupBy,cameraID,cameraModel,cameraDelay,cameraHeight,cameraDepth,cameraTilt,cameraHeading,detectionDistance,timestampIssues,baitUse,featureType,habitat,deploymentGroups,deploymentTags,deploymentComments,_id,timezone,ignoreDST
+→ 200 application/json
+{"pk": 1, "deployment_code": "don01-2024a", "deployment_id": "don01-2024a-don-01", "location": 1, "location_id": "don-01",
+ "start_date": "2024-03-01T10:00:00+01:00", "end_date": "2024-04-15T09:30:00+02:00", "timezone": "Europe/Madrid",
+ "ignore_DST": false, "owner": 1, "owner_name": "sdktest", "managers": [], "research_project": 1,
+ "research_project_acronym": "SDKT", "status": 2, "status_label": "Private", "capture_method": 1, "bait_type": 1,
+ "bait_type_label": "none", "view_quality": "Good", "feature_type": "none", ...}
 ```
 
-Checked again on 1 Dec 2026, against the model. On the new API a deployment has **three** shapes, each with its own
-subset of the about 30 fields of the model:
+**Left over.**
 
-| Shape | What it has |
-|---|---|
-| JSON, `GET /api/v2/deployments/<pk>/` | **16 keys**: code, ids, location, dates, owner, research project, tags, `correct_setup`, `correct_tstamp`, and the web-page keys (always `null`) |
-| CSV, `GET /api/v2/deployments/export/` | **27 columns**, the Camtrap DP ones (camera, bait, habitat, distance, comments, ...) plus `_id`, `timezone` and `ignoreDST`; **no owner and no research project** |
-| Citizen-science JSON, `GET /api/v2/cs-deployments/<slug>/<pk>/` | **35 keys**: most camera fields, `ignore_DST`, `timezone`, `is_incomplete`, `is_private`, counts and thumbnails; only for citizen-science projects |
+- **The export is not built from the same representation.** It has two formats: `format=camtrapdp` (the default: the
+  Camtrap DP columns, 24, without the deployments that have no start or end date) and `format=trapper`, which adds
+  `_id`, `timezone` and `ignoreDST` (27 columns). Neither has the owner, the research project, `status`, `view_quality`,
+  `capture_method`, `managers`, `is_incomplete`, `session` or `array`, and `baitUse` is a boolean (`false`) where
+  `bait_type` is `1` (`none`), so the bait type is lost (#29).
+- **The timestamp flag still has two names, with opposite values:** `correct_tstamp: true` in the JSON is
+  `timestampIssues: false` in the CSV (the Camtrap DP name).
+- **The citizen-science shape was not checked again:** its route is now `/cs/projects/<slug>/deployments/` and it answers
+  `403` until the account accepts the GDPR terms (the consent gate of every citizen-science route); it would have to be
+  compared with the normal JSON (35 keys before).
 
-Fields of the model that the normal JSON does not return: `date_created`, `comments`, `setup_by`, `camera_id`,
-`camera_model`, `camera_interval`, `camera_height`, `camera_depth`, `camera_tilt`, `camera_heading`, `session`,
-`array`, `feature_type`, `habitat`, `detection_distance`, `capture_method`, `bait_type`, `view_quality`,
-`is_incomplete`, `status` and `managers`. Of those, `view_quality`, `capture_method`, `status` and `managers` are in
-**none** of the three shapes.
-
-The shapes also disagree:
-
-- The timestamp flag has three names, and one of them the other way round: `correct_tstamp: true` in the JSON is
-  `timestampIssues: false` in the CSV and `timestamp_issues` in the citizen-science JSON.
-- The relations follow the mixed rule of #14: `location` as a pk with `location_id` next to it, but `research_project`
-  as an acronym and `owner` as a display name.
-- The dates: `+01:00` in the JSON, `+0100` in the CSV (#30).
-
-**Proposal.**
-
-- Make the JSON detail the **complete representation** of a deployment: every field of the model, the relations with
-  the rule of #14 (`owner`, `research_project`, `managers`), and the fields with a fixed set of choices (`bait_type`,
-  `capture_method`, `feature_type`, `status`, ...) as value and label, with their enum (#19).
-- Build the CSV and the citizen-science JSON **from that representation**, instead of a field list of their own, so that
-  the same piece of data cannot change name or value with the format.
-- One name and one direction for the timestamp flag in every shape (for example `timestamp_issues`).
-- Leave the web-page keys out of the API: they are always `null` (#88).
-
-**In the SDK.** The guide lists the fields of each shape and gives the join by `pk` that gets all of them; the fields
-that are in neither cannot be read. *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against
-the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the old routes, which are gone: SDK
-issue #134.)*
+**In the SDK.** `Deployment` reads the full row on the new API since 2 Dec 2026: `timezone`, `ignore_DST`, `status` and
+`status_label`, `is_incomplete`, `comments`, `session`, `array`, `habitat` and `setup_by` are typed, and the rest (camera
+fields, `*_label`, `managers`) stay available as extra attributes. The guide gives the join by `pk` between the shapes.
 
 #### 29. Give `session`, `array` and the bait type their own columns in the deployment export
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Partly** (checked on 1 Dec 2026; was marked solved)
+**On the new API:** **Solved** (decided on 2 Dec 2026; the export is left as it is, see below)
 
 **Problem (new API).** The export is the Camtrap DP `deployments` table, which has no `session`, `array` or bait type
 columns, so they are still packed into other columns: `session` and `array` into `deploymentGroups`
@@ -7123,6 +7150,24 @@ DeploymentImporter(update=False), the same file as a new deployment
 (`timestampIssues`, which the export writes as the opposite of `correct_tstamp`, is turned back correctly by the
 import.)
 
+**Decision (2 Dec 2026).** Marked solved: the deployment JSON of #28 returns `session`, `array` and the bait type
+(`bait_type: 1`, `bait_type_label: "none"`) as fields of their own, so a client no longer needs the export to read them.
+Checked again on the 1 Dec image, and once more on 2 Dec (same answers), with `session=S1`, `array=A1` and bait `food` set on deployment 1 (restored afterwards):
+
+```text
+GET /api/v2/deployments/1/
+→ {"session": "S1", "array": "A1", "bait_type": 3, "bait_type_label": "food", ...}
+
+GET /api/v2/deployments/export/?pk=1&format=trapper&file_type=csv
+→ ...,baitUse,featureType,habitat,deploymentGroups,deploymentTags,deploymentComments,_id,timezone,ignoreDST
+  ...,true,"","",session:S1 | array:A1,baitType:food,"",1,Europe/Madrid,false
+```
+
+What is **not** changed, and stays as a known limit of the export: `session` and `array` are still packed into
+`deploymentGroups` and the bait type into `deploymentTags`, and the importer (`DeploymentImporter`, `geomap/tasks.py`)
+still does not take `baitType:<value>` out of the tags, so a deployment exported and imported again loses its bait type
+and gets a `baitType:food` tag.
+
 **Proposal.**
 
 - Make the round trip work: either the import recognises a `baitType:<value>` tag in `deploymentTags`, sets the bait
@@ -7132,414 +7177,428 @@ import.)
 - Say in the docs how `session`, `array` and the bait type are written into `deploymentGroups` and `deploymentTags`,
   as long as they are.
 
-**In the SDK.** `DeploymentExport` splits them: `session`, `array`, `tags` and `bait_type`. Re-importing an export with
-`deployments.import_deployments()` hits the bait-type problem above. *(On the new API: the SDK reads `/api/v2/` since
-its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls
-the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `deployments.find()` and `where()` give `session`, `array`, `bait_type` and `bait_type_label` on the new API (the
+row of #28). `DeploymentExport` splits the packed columns: `session`, `array`, `tags` and `bait_type` (checked against ninja on
+2 Dec 2026: `S1`, `A1`, `food`, and the tags without the bait). Re-importing an export with `deployments.import_deployments()`
+still hits the bait-type problem above, which only Trapper can fix.
 
 #### 30. Write the dates of a deployment in one format
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Partly**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Problem (new API).** Unchanged: the JSON writes `2024-03-01T10:00:00+01:00` and the export `2024-03-01T10:00:00+0100`
-(no colon); `date_created` is in UTC with `Z`. The export now has the timezone name (`timezone`), the JSON does not.
+**Problem (new API, 27 Nov build).** The JSON wrote `2024-03-01T10:00:00+01:00` and the export `2024-03-01T10:00:00+0100`
+(no colon), and the GeoJSON feed, which is JSON too, also `+0100`, which is not RFC 3339 and which JavaScript's `Date` and
+other strict parsers reject. `date_created` is in UTC with `Z`. Only the citizen-science JSON gave the location's `timezone`.
 
-**Example (ninja, 27 Nov build).**
-
-```text
-GET /api/v2/deployments/1/
-→ 200 application/json
-{"start_date": "2024-03-01T10:00:00+01:00", "end_date": "2024-04-15T09:30:00+02:00"}
-
-GET /api/v2/deployments/export/?pk=1
-→ 200 text/csv  (1 rows)
-deploymentStart,deploymentEnd
-2024-03-01T10:00:00+0100,2024-04-15T09:30:00+0200
-```
-
-Checked again on 1 Dec 2026 on every place that gives the dates of deployment 1:
+**Now (1 and 2 Dec 2026).** Every place that gives the dates of deployment 1 writes the same, with the colon:
 
 | Endpoint | `start` / `end` |
 |---|---|
-| `GET /api/v2/deployments/1/` (JSON) | `2024-03-01T10:00:00+01:00` |
-| `GET /api/v2/cs-deployments/<slug>/1/` (JSON) | `2024-03-01T10:00:00+01:00` |
-| `GET /api/v2/deployments/export/` (CSV) | `2024-03-01T10:00:00+0100` |
-| `GET /api/v2/deployments/geojson/` (**JSON**) | `2024-03-01T10:00:00+0100` |
+| `GET /api/v2/deployments/1/` and the list (JSON) | `2024-03-01T10:00:00+01:00` / `2024-04-15T09:30:00+02:00` |
+| `GET /api/v2/deployments/export/` (CSV, both formats) | `2024-03-01T10:00:00+01:00` / `2024-04-15T09:30:00+02:00` |
+| `GET /api/v2/deployments/geojson/` | `2024-03-01T10:00:00+01:00` / `2024-04-15T09:30:00+02:00` |
 
-So the colon does not follow the format but the endpoint: the GeoJSON feed is JSON and still writes `+0100`, which is
-not RFC 3339 and which JavaScript's `Date` and other strict parsers reject. The rest is sensible and worth keeping: the
-camera times (a deployment's dates, a resource's `date_recorded`, `2024-03-19T13:30:31+01:00`) carry the offset of the
-camera location, and the system times (`date_created`, `2026-11-25T17:30:01.344168Z`) are UTC with `Z`. Only the
-citizen-science JSON gives the location's `timezone` next to the dates; the normal JSON does not.
+The camera times (a deployment's dates, a resource's `date_recorded`: `2024-03-10T20:49:43+01:00`) carry the offset of the
+camera location, and the system times (`date_created`, `date_uploaded`: `2026-12-02T21:31:04.431076Z`) are UTC with `Z`. The
+schema says so: "Start of the deployment: the clock time at the camera, ISO 8601 with the offset of the location's time
+zone" and "When the deployment was created, ISO 8601". The deployment JSON has the location's `timezone` (`Europe/Madrid`) next to
+the dates, so the offset can be told from the name. The citizen-science route was not compared (it answers `403` until the
+account accepts the GDPR terms).
 
-**Proposal.** ISO 8601 / RFC 3339, with the colon in the offset, in every JSON answer (the GeoJSON feed included) and
-in the export; keep the offset of the camera location on camera times and `Z` on system times, and say so in the
-schema; and the timezone name as a field of the deployment, as the citizen-science JSON already has it.
+**Proposal.** Nothing more on this issue.
 
-**In the SDK.** The dates of `Deployment` and `DeploymentExport` are read as timezone-aware `datetime`. *(On the new
-API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not
-detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** The dates of `Deployment` and `DeploymentExport` are read as timezone-aware `datetime` (checked against ninja on 2 Dec
+2026 with the export, which now has the colon, and with the JSON).
 
 #### 31. Answer an empty export with an empty CSV, not a `400`
 
 **Labels:** bug, api, cross-cutting  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Problem (new API).** Unchanged: an export with no rows answers `400 {"non_field_errors": ["Empty queryset or you have
-no permission to access the requested objects."]}` while the list with the same filter answers `count 0`. Checked
-again on 1 Dec 2026, it is the same on both exports of the new API, deployments and locations:
+**Problem (new API, 27 Nov build).** An export with no rows answered `400 {"non_field_errors": ["Empty queryset or you have
+no permission to access the requested objects."]}` while the list with the same filter answered `count 0`, and the message
+joined two different cases, "empty" and "no permission".
+
+**Now (2 Dec 2026).** An export with no rows is a `200` with the header row only, as the proposal asked, on both exports:
 
 | Request | Answer |
 |---|---|
-| `GET /api/v2/deployments/export/?pk=99999` | `400 {"non_field_errors": ["Empty queryset or you have no permission ..."]}` |
-| `GET /api/v2/locations/export/?pk=99999` | `400`, the same message |
-| `GET /api/v2/locations/export/?pk=1` | `200 text/csv` |
-| `GET /api/v2/locations/?pk=99999` | `200`, count 0 |
+| `GET /api/v2/deployments/export/?pk=99999` (and `format=trapper`) | `200 text/csv`, the header row only |
+| `GET /api/v2/deployments/export/?deployment_code=nothing` | `200 text/csv`, the header row only |
+| `GET /api/v2/locations/export/?pk=99999` | `200 text/csv`, `locationID,longitude,latitude,timezone,ignoreDST,habitat,comments,_id,researchProject` |
+| `GET /api/v2/locations/export/?pk=99999` (default `file_type`) | `200 application/gzip`, the same header row |
+| `GET /api/v2/locations/export/?pk=1` | `200 text/csv`, the header and one row |
+| `GET /api/v2/locations/export/?pk=1` as `plainuser`, who sees nothing | `200`, the header row only: no `403`, so the export does not say that the object exists |
 
-The message also joins two different cases, "empty" and "no permission", so a client cannot tell which one it is.
+The export and the list agree on the same filter: what the user may not see is not in either of them.
 
-**Example (ninja, 27 Nov build).**
+**Proposal.** Nothing more on this issue. The export of resources (#40) should follow the same policy when it is added.
 
-```text
-GET /api/v2/deployments/?deployment_code=nothing
-→ 200 application/json  count 0
-
-GET /api/v2/deployments/export/?deployment_code=nothing
-→ 400 application/json
-{"non_field_errors":["Empty queryset or you have no permission to access the requested objects."]}
-```
-
-**Proposal.** Answer `200` with the header row only when there are no rows, on both exports and on any other that is
-added (the one of resources, #40). **No `403` for a missing permission:** the list already hides, without a word, what
-the user may not see (it answers `count 0`), so an export that answered `403` for a pk the user cannot see would tell
-that the object exists. What the user may not see is simply not in the export, as it is not in the list, and the
-export and the list then give the same result for the same filter. The citizen-science routes follow the same policy:
-a deployment that the listing does not show to the caller is a `404`, even when it exists. A missing or invalid
-authentication is already a `401`.
-
-**In the SDK.** The guide warns about the `BadRequestError`, and `deployments.wait_for_update()` counts it as "not there
-yet". *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27
-Nov image it does not detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `locations.export()` and `deployments.export()` give an empty list for an export with no rows (checked against
+ninja on 2 Dec 2026), and with `raw=True` they write the header row only. On v1 and v2 the `400` is still there: the SDK
+turns it into an empty result, and `deployments.wait_for_update()` counts it as "not there yet".
 
 #### 32. Filter the list of deployments by collection
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Open**
+**On the new API:** **Partly** (checked on 2 Dec 2026)
 
-**Problem (new API).** The deployment list documents no collection filter and **ignores** `?collection=2` (7 of 7). It
-has `classification_project` instead.
+**Problem (new API, 27 Nov build).** The deployment list documented no collection filter and **ignored** `?collection=2` (7 of 7).
+A deployment is linked to a collection only through its resources (`resource.deployment`, and a resource belongs to
+collections), so a client could not get "the deployments of this collection" from the deployments API.
 
-**Example (ninja, 27 Nov build).**
-
-```text
-GET /api/v2/deployments/?collection=2
-→ 200 application/json  count 7
-
-GET /api/v2/deployments/
-→ 200 application/json  count 7
-```
-
-Checked again on 1 Dec 2026. The list documents 25 filters, most of them fields of the model (`deployment_code`,
-`camera_model`, `habitat`, `bait_type`, ...), `in_bbox` and `classification_project`, but none for the collection, and
-whatever is passed as one is ignored, with any value (all seven deployments come back every time):
+**Now (1 Dec 2026 image).** The list and the export have a **`collections`** filter (plural), documented in the schema:
+"Primary keys of collections, the `pk` of `GET /api/v2/collections/`: the deployments with a resource in any of them.
+Repeated or comma-separated". It answers `400` for a value that is not a pk and an empty list for one that does not exist
+(#26):
 
 | Request | Answer |
 |---|---|
-| `?collection=1` (Doñana) | `200`, count 7 |
-| `?collection=2` (Sierra Morena) | `200`, count 7 |
-| `?collection=99999`, `?collection=abc` | `200`, count 7 |
-| `?collections=1`, `?colls=1` | `200`, count 7 |
+| `GET /api/v2/deployments/?collections=1` (Doñana) | `200`, deployments 1 to 5 |
+| `GET /api/v2/deployments/?collections=2` (Sierra Morena) | `200`, deployments 6 and 7 (the resources of the collection are in those two) |
+| `?collections=1&collections=2`, `?collections=1,2` | `200`, the seven |
+| `?collections=99999` | `200`, count 0 |
+| `?collections=abc` | `400`, `field: collections.0`, "A valid integer is required." |
+| `GET /api/v2/deployments/export/?collections=2` | `200`, `_id` 6 and 7 (`?collections=99999`: the header only; `abc`: `400`) |
+| `?collection=2` (singular) | `400`, `field: collection`, "Unknown parameter." (before: ignored) |
 
-A deployment is linked to a collection only through its resources (`resource.deployment`, and a resource belongs to
-collections), so a client cannot get "the deployments of this collection" from the deployments API; the only route
-that knows the collection is `GET /api/v2/resources/collection/<pk>/`, which lists resources, 18 for the Doñana one,
-and each of them has to be mapped to its deployment.
+**What is still open.**
 
-**Proposal.** Ship a `collection` filter (the collection's pk, which can be given more than once) and apply it to the
-list and to the export (`deployments/export/`), which already share their other filters. The GeoJSON feed documents
-that "the listing's filters do not apply here" and has its own (`classification_project`, `observation_type`,
-`species`); it should get the `collection` filter too, so that the three give the same deployments for the same
-collection. A collection that does not exist, or a value that is not a pk, is a `400` (#26), not the whole list.
+- **The GeoJSON feed has no `collections` filter** (`GET /api/v2/deployments/geojson/?collections=2` is a `400` "Unknown
+  parameter."), so the list, the export and the feed do not give the same deployments for the same collection. The feed has
+  its own filters (`classification_project`, `observation_type`, `species`).
+- **The name is `collections`, not `collection`**, as the proposal wrote it: it is the name the resources and the
+  locations use for the same relation (`resources/?collections=`), so it is consistent, and `?collection=` is rejected
+  instead of ignored. Only worth saying in the docs.
 
-**In the SDK.** `deployments.by_collection()`, `by_collection_with_counts()` and `export_by_collection()` ask the
-resources API, one request per candidate deployment. *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1,
-written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the old routes, which
-are gone: SDK issue #134.)*
+**Proposal.** Give the GeoJSON feed the same `collections` filter as the list and the export.
+
+**In the SDK.** `deployments.by_collection()`, `by_collection_with_counts()` and `export_by_collection()` use the `collections`
+filter of the new API since 2 Dec 2026: only the deployments with a resource in the collection are asked for their count
+(checked against ninja: deployments 6 and 7 with 3 and 5 resources, and the export of both). On v1 and v2 they ask the
+resources API, one request per candidate deployment, as before (checked on v1).
 
 #### 33. Filter the list of deployments by area in every version
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Solved**
+**On the new API:** **Solved** (checked on 1 and 2 Dec 2026)
 
-**Solved.** `in_bbox` is applied to the deployment list (`-7,36,-5,37.2` gives 5 of 7); the `deployments/geojson/` feed
-has coordinates and a bounding box.
+**Solved.** `in_bbox` is applied to the deployment list and to the export, and, new in the image of 1 Dec, `radius` too
+(`longitude,latitude,metres`, as on the locations of #25). Checked on 2 Dec 2026 with the seven deployments of the test
+instance:
 
-**Example (ninja, 27 Nov build).**
+| Request | List | Export (`format=trapper`, `_id`) |
+|---|---|---|
+| `in_bbox=-7,36,-5,37.2` | 5 deployments (1 to 5) | |
+| `in_bbox=-6.6,36.9,-6.3,37.2` (Doñana) | 1 to 5 | 1 to 5 |
+| `in_bbox=-6.3,38.1,-6.1,38.3` (Sierra Morena) | 6 and 7 | 6 and 7 |
+| `in_bbox=0,0,1,1` | none | |
+| `in_bbox=abc` | `400` "Invalid bbox string supplied for parameter in_bbox" | |
+| `radius=-6.4,37.05,20000` | 1 to 5 | 1 to 5 |
+| `radius=-6.4,37.05,300000` | all seven | |
 
-```text
-GET /api/v2/deployments/?in_bbox=-7,36,-5,37.2
-→ 200 application/json  count 5
+**Still open: the GeoJSON feed.** `deployments/geojson/` has coordinates (`Point`, `[lon, lat]`) but accepts neither `in_bbox` nor
+`radius`: it answers `400` "Unknown parameter." (on the 27 Nov build it ignored them and gave all 7 features). Its own filters
+are `classification_project`, `observation_type`, `species`, dates and `refresh`, and its description says that "the
+listing's filters do not apply here". So a map client cannot ask the feed for the deployments of an area, and the list, the
+export and the feed give different deployments for the same area.
 
-GET /api/v2/deployments/
-→ 200 application/json  count 7
-```
+**Proposal.** Keep it; accept `in_bbox` and `radius` on the GeoJSON feed too, so that the list, the export and the feed give the
+same deployments for the same area (as asked for `collections` in #32).
 
-Checked again on 1 Dec 2026: the list answers `-6.3,38.1,-6.1,38.3` with the 2 `sm-*` deployments and
-`-6.6,36.9,-6.3,37.2` with the 5 `don-*` ones; `abc` is a `400`; and the export (`deployments/export/`) applies the
-same box (2 and 5 rows). The GeoJSON feed (`deployments/geojson/`) does **not**: it answers all 7 features for any
-box, because its description says that "the listing's filters do not apply here", and its own filters are
-`classification_project`, `observation_type` and `species`. So a map client cannot ask the feed for the deployments of
-an area.
-
-**Proposal.** Keep it; add `radius` if wanted; and accept `in_bbox` on the GeoJSON feed too, so that the list, the
-export and the feed give the same deployments for the same area.
-
-**In the SDK.** `deployments.in_area()` finds the locations in the area and asks for their deployments; the SDK warns
-when a filter the list does not apply is passed (see entry 26). *(On the new API: the SDK reads `/api/v2/` since its
-ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the
-old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `deployments.in_area()` finds the locations in the area and asks for their deployments; checked against ninja on
+2 Dec 2026: the Sierra Morena box gives deployments 6 and 7, and a circle of 9 km around `-6.4,37.05` gives 1 to 4. The SDK
+warns when a filter the list does not apply is passed (see entry 26).
 
 #### 34. Create, update and delete resources through the API
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** no (it could do it partly)  
-**On the new API:** **Open**
+**On the new API:** **Open** (checked on 2 Dec 2026)
 
 **Problem (new API).** No `PATCH`/`PUT`/`DELETE` on `/api/v2/resources/<pk>/` (`405`). Resources are created by a
 package upload and edited in the admin. Outside citizen science, teams and accounts the only writes of `/api/v2/` are
-`collections/process/`, `classifications/import/` and `open-notebook/`; an unknown method answers `405` with an **HTML**
-page.
+`collections/process/`, `classifications/import/` and `open-notebook/`; an unknown method answers `405` (a JSON problem since
+the 1 Dec image).
 
-**Example (ninja, 27 Nov build).**
+**Example (ninja, 2 Dec 2026; on the 27 Nov build the `405` was an HTML page).**
 
 ```text
-PATCH /api/v2/resources/1/
-→ 405 text/html  (HTML page)
-
-DELETE /api/v2/resources/1/
-→ 405 text/html  (HTML page)
+POST /api/v2/resources/                       → 405 application/problem+json
+PUT|PATCH|DELETE /api/v2/resources/1/         → 405 application/problem+json
+OPTIONS /api/v2/resources/1/                  → Allow: GET, HEAD
 ```
 
 **Proposal.** `PATCH`/`PUT`/`DELETE /api/v2/resources/<pk>/` with the admin's permissions.
 
-**In the SDK.** None: resources can be read and downloaded, not changed. *(On the new API: the SDK reads `/api/v2/`
-since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and
-calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** None: resources can be read and downloaded, not changed, and there is nothing to call until the API has the routes. The
+resources are created by the package upload (`collections/process/`, #46), which the SDK still reaches through the old routes
+on the new API (SDK issue #134).
 
 #### 35. Return every field of a resource, and its related objects as keys
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Problem (new API).** The resource row has the same 18 keys as v2: still no deployment, no collections, no status, no
-upload date, size or checksum. And `resources/location/<pk>/`, the one route that gave the deployment of a resource (as
-its text id), was **removed** in this image. The classification row has the resource's deployment, so a resource that is
-classified can be placed; one that is not cannot.
+**Problem (new API, 27 Nov build).** The resource row had the same 18 keys as v2: no deployment, no collections, no status, no
+upload date, size or checksum, and `resources/location/<pk>/`, the one route that gave the deployment of a resource (as its text
+id), was removed. A resource that was not classified could not be placed.
 
-**Example (ninja, 27 Nov build).**
+**Now (1 and 2 Dec 2026).** `GET /api/v2/resources/<pk>/` and the list rows have **34 keys**:
+
+- The relations as pks, with the readable value next to them (#14): `deployment` (`1`) and `deployment_id` (`"don01-2024a"`),
+  `collections` (`[1]`), `managers`, `owner` (`1`) and `owner_name` (`"sdktest"`).
+- What was missing: `status` and `status_label` (`"Private"`), `date_uploaded`, `file_size`, `file_checksum_hash`,
+  `humans_blurred`, `description`, the image and video fields (`file_width`, `file_height`, `file_duration`, `file_fps`) and
+  `temperature` and `pressure`.
+- The choices as stored value plus label: `resource_type` (`"I"`) with `resource_type_label` (`"Image"`), and
+  `observation_type` with `observation_type_labels`; `species` as objects (#15).
+- The list filters `deployment` and `collections` take pks (`?deployment=7` gives 5, `?collections=2` gives 8), so the route
+  that was removed is not needed: from a resource to its deployment is a field, and from a deployment to its resources is a
+  filter. `resources/location/<pk>/` is still gone (`404`).
 
 ```text
 GET /api/v2/resources/1/
 → 200 application/json
-{"pk":1,"name":"don01-2024a_0004","owner":"sdktest","owner_profile":null,"resource_type":"I","date_recorded":"2024-03-19T13:30:31+01:00","observation_type":[],"species":[],"tags":[],"url":"/storage/resource/media/1/pfile/","url_original":"/storage/resource/media/1/file/","mime":"image/jpeg","preview_url":"/storage/resource/media/1/pfile/","thumbnail_url":"/storage/resource/media/1/tfile/","update_data":null,"detail_data":null,"delete_data":null,"date_recorded_correct":true}
+{"pk": 1, "name": "don01-2024a_0004", "deployment": 1, "deployment_id": "don01-2024a", "collections": [1],
+ "owner": 1, "owner_name": "sdktest", "status": "Private", "status_label": "Private", "date_uploaded": "2026-12-02T21:31:19.817562Z",
+ "file_size": 322, "file_checksum_hash": "48d65aa5...", "resource_type": "I", "resource_type_label": "Image", ...}
 ```
 
-**Proposal.** One serializer with the whole resource, the related objects as primary keys (`deployment`, `collections`,
-`owner`), and the other shapes built from it. Leave the web-page fields out.
+**Left over, minor.**
 
-**In the SDK.** `resources.where(deployments=...)` and `where_by_collection()` go the other way: from a deployment or a
-collection to its resources. The deployment of one resource cannot be read. *(On the new API: the SDK reads `/api/v2/`
-since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and
-calls the old routes, which are gone: SDK issue #134.)*
+- `resources/` has no `owners` filter (`400` "Unknown parameter."), while the locations, deployments, collections and classificators
+  have one; so the resources of a user cannot be asked for.
+- `status` is the text (`"Private"`), not a stored code with its `_label` as the deployments have (`status: 2`); the same text is
+  in `status_label`.
+
+**Proposal.** Nothing more on this issue; add `owners` to the resources' filters.
+
+**In the SDK.** `Resource` reads the full row on the new API since 2 Dec 2026: `deployment` and `deployment_id`, `collections`,
+`managers`, `status` and `status_label`, `date_uploaded`, `file_size`, `file_checksum_hash`, `humans_blurred` and
+`resource_type_label` are typed (checked against ninja: resource 1 gives deployment 1, collections `[1]` and `Private`). On v1 and v2 they stay
+empty, as the old API does not return them. `resources.where(deployments=...)` and `where_by_collection()` go from a
+deployment or a collection to its resources.
 
 #### 36. Serve the files of a resource with the API token
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Open**
+**On the new API:** **Open** (checked on 2 Dec 2026)
 
 **Problem (new API).** Unchanged: the `url`/`url_original` of the row (`/storage/resource/media/1/file/`) answer `404`
-with the token. The media table's signed URLs (`?rt=<resource token>`) answer the file to **anyone** who has the URL,
-with no credentials, and only for the resources of a classification project.
+with the token, and so do `pfile/` (preview) and `tfile/` (thumbnail). The media table's signed URLs (`?rt=<resource token>`)
+answer the file to **anyone** who has the URL, with no credentials, and only for the resources of a classification project.
 
-**Example (ninja, 27 Nov build).**
+**Example (ninja, 2 Dec 2026).** The media table moved to `GET /api/v2/classifications/export/media/?project=<pk>`:
 
 ```text
-GET /storage/resource/media/1/file/
+GET /storage/resource/media/1/file/        (with the token; also without credentials)
 → 404 text/html  (HTML page: Page not found (404))
 
-GET /api/v2/classifications/media/1/?deployment=1
-→ 200 text/csv  (4 rows)
-mediaID,filePath
-1,http://localhost:11280/storage/resource/media/1/file/?rt=S3cr_7LhPBrrhoxvAqYfECfS4-2u0N39BzjjQeMSTLA
-2,http://localhost:11280/storage/resource/media/2/file/?rt=9kjc6w7rmaGVRSXOMM7WyliGT63_5Qwk4BZSG1SAqHQ
-3,http://localhost:11280/storage/resource/media/3/file/?rt=kAvNZKJLKMHzSigYyD4fqiYGFMQeweqdazN9r3jq6g0
+GET /api/v2/classifications/export/media/?project=1&file_type=csv
+→ 200 text/csv
+mediaID,deploymentID,...,filePath,filePublic,fileName,fileMediatype,...
+1,don01-2024a,...,http://localhost:11280/storage/resource/media/1/file/?rt=fu5nqoo0IvEWPYYo9VLeLupmdZI1P9rh0EdD8J2GU90,true,...
+
+GET <that filePath>                         with no credentials  → 200 image/jpeg, 322 bytes
+GET <that filePath>                         with the token       → 200 image/jpeg, 322 bytes
+GET <that filePath> with a wrong rt         → 404
+GET /api/v2/resources/1/file/ (and preview/, thumbnail/)  → 404 application/problem+json: the routes of the proposal are not there
 ```
 
 **Proposal.** `GET /api/v2/resources/<pk>/file/` (and `preview/`, `thumbnail/`) with token authentication, and
 `401`/`403`/`404` told apart; signed URLs with an expiry if they stay.
 
-**In the SDK.** For the resources of a classification project, `classification_media.download_project_media_files()`
-uses those URLs: only a token, in parallel, with a ZIP if wanted. For any other, `resources.download()` logs in with a
-web session (`user_name`/`user_password`), streams the file to disk and retries network failures with tenacity. *(On the
-new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does
-not detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `resources.download()` logs in with a web session (`user_name`/`user_password`) and streams the file to disk,
+retrying network failures with tenacity: checked against ninja on 2 Dec 2026, it saved resource 1 (a 322-byte JPEG). The
+download of a project's media with only a token (`classification_media.download_project_media_files()` and
+`download_collection_media_files()`) uses those signed URLs, and since 2 Dec 2026 reads the media table from
+`classifications/export/media/` on the new API (a CSV, read in one request): checked against ninja, a collection of 8 images
+was downloaded whole, in parallel, and the project's 26 media gave 24 files, the same ones as on v1: the 2 left out are the
+private ones (humans or vehicles), which the table hides by default (`private_human`, `private_vehicle`).
 
 #### 37. Do not answer `deployment__isnull` with a `500`
 
 **Labels:** bug, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Solved**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Solved.** `?deployment__isnull=true` answers `200` (with 0 rows on the test data) instead of an HTML `500`.
-
-**Example (ninja, 27 Nov build).**
+**Solved.** `?deployment__isnull=true` answers `200` (with 0 rows) instead of an HTML `500`. Checked on 2 Dec 2026:
 
 ```text
-GET /api/v2/resources/?deployment__isnull=true
-→ 200 application/json  count 0
+GET /api/v2/resources/?deployment__isnull=true   → 200 application/json  count 0
+GET /api/v2/resources/?deployment__isnull=false  → 200 application/json  count 26 (every resource)
+GET /api/v2/resources/?deployment__isnull=zzz    → 400 problem+json, field deployment__isnull
+GET /api/v2/resources/?deployment__isnull=       → 200 count 26 (an empty value is not a filter)
 ```
 
-**Proposal.** Keep it.
+The filter is documented in the schema ("`true`: only resources without a deployment; `false`: only resources with one"). The
+count of `true` is always 0 because the `deployment` field of a resource is not nullable in the model (checked in the
+database): a resource always has a deployment, so there is nothing to find with it.
 
-**In the SDK.** `UnknownFilterWarning` names it, and the guide no longer lists it. *(On the new API: the SDK reads
-`/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API
-yet and calls the old routes, which are gone: SDK issue #134.)*
+**Proposal.** Keep it. Since it cannot match anything, the filter could be dropped from the schema.
+
+**In the SDK.** `resources.where(deployment__isnull=True)` goes through without a warning on the new API and answers 0 rows (checked
+against ninja on 2 Dec 2026); on v1 and v2 `UnknownFilterWarning` names it, and the guide no longer lists it.
 
 #### 38. Read every list filter of a resource the same way
 
 **Labels:** bug, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Partly**
+**On the new API:** **Partly** (checked on 2 Dec 2026)
 
-**Problem (new API).** The resource list now has `deployment` (one pk per parameter): repeated parameters work
-(`deployment=1&deployment=2` → 3) and a comma list is a clear `400 {"deployment": ["A valid integer is required."]}`
-instead of being ignored. The sequences read comma lists; the two conventions still coexist across lists.
+**Problem (new API, 27 Nov build).** The resource list read `deployment` as one pk per parameter and a comma list as a clear `400`,
+while the sequences read comma lists: two conventions coexisted across lists.
 
-**Example (ninja, 27 Nov build).**
+**Now (1 and 2 Dec 2026).** The lists that take several pks read them **both ways**, repeated or comma-separated, and a value that
+is not a pk is a `400` naming the position (`tags.0`, `deployment`). Checked on the new API:
 
-```text
-GET /api/v2/resources/?deployment=1,2
-→ 400 application/json
-{"deployment":["A valid integer is required."]}
+| Request | Answer |
+|---|---|
+| `resources/?collections=1&collections=2`, `?collections=1,2` | `200`, count 26 both |
+| `resources/?pk=1&pk=2`, `?pk=1,2` | `200`, count 2 both |
+| `resources/?deployments=1&deployments=7`, `?deployments=1,7` | `200`, count 9 both (4 + 5) |
+| `locations/?owners=1&owners=2`, `?owners=1,2`; `?pk=1,2` | `200`, 6 and 2 both ways |
+| `deployments/?collections=1&collections=2`, `?collections=1,2`; `?pk=1,2` | `200`, 7 and 2 both ways |
+| `classification-projects/?pk=1,2`, `sequences/?pk=1,2` (and repeated) | `200`, the same both ways |
+| `resources/?tags=a,b`, `deployments/?tags=a&tags=b` | `400`, `field: tags.0`, "A valid integer is required." (`tags` takes pks) |
 
-GET /api/v2/resources/?deployment=1&deployment=2
-→ 200 application/json  count 3
+**What is still open: `deployment` (singular) in the resources.** It takes **one** pk, and a repeated parameter is not refused
+or added up: the **last one wins**, silently.
 
-GET /api/v2/resources/
-→ 200 application/json  count 26
-```
+| Request | Answer |
+|---|---|
+| `resources/?deployment=1` | `200`, count 4 |
+| `resources/?deployment=7` | `200`, count 5 |
+| `resources/?deployment=1&deployment=7` | `200`, count **5** (only the last) |
+| `resources/?deployment=7&deployment=1` | `200`, count **4** |
+| `resources/?deployment=1,7` | `400`, `field: deployment`, "A valid integer is required." |
 
-**Proposal.** One convention (repeated parameters or commas) for all of them, and a `400` for a value that cannot be
-read instead of ignoring it.
+The list has both `deployment` (one pk) and `deployments` (a list), so the same relation has two names and two conventions in
+one list (and the 27 Nov build counted `deployment=1&deployment=2` as 3: it added up).
 
-**In the SDK.** The list filters accept a list or a comma-separated string and are sent the way Trapper reads each one;
-the SDK warns about `locations_map` on v2. *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written
-against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the old routes, which are
-gone: SDK issue #134.)*
+**Proposal.** Drop `deployment` from the resource list and keep `deployments`, as `collections`, `tags` and `managers` are
+(plural, a list, repeated or comma-separated); or make the singular one refuse a repeated parameter with a `400`.
+
+**In the SDK.** The list filters accept a list or a comma-separated string and are sent the way Trapper reads each one; on the
+new API `resources.where(deployments=[1, 7])` gives the 9 resources, and `where(collections=[1, 2])` and `where(pk="1,2")` work
+(checked against ninja on 2 Dec 2026). With the singular `deployment` a list gives only the last (the server's way): use
+`deployments` for several. The SDK warns about `locations_map` on v2.
 
 #### 39. Do not turn every model field of a resource into a filter
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** no (it could do it partly)  
-**On the new API:** **Open**
+**On the new API:** **Partly** (checked on 2 Dec 2026)
 
-**Problem (new API).** Unchanged: the list documents and applies every model field as a filter: `file_size`,
-`file_checksum_hash`, `mime_type`, `temperature`, `pressure`, `file_width` and **`token`**, the secret of the signed
-file URLs.
+**Problem (new API, 27 Nov build).** The list documented and applied every model field as a filter: `file_size`,
+`file_checksum_hash`, `mime_type`, `temperature`, `pressure`, `file_width` and **`token`**, the secret of the signed file URLs.
 
-**Example (ninja, 27 Nov build).**
+**Now (1 and 2 Dec 2026).** The list documents **30 parameters**, and the ones that were never meant to be filters are gone. They
+are a `400` "Unknown parameter." (#26), the secret one included:
 
-```text
-GET /api/v2/resources/?file_size=322
-→ 200 application/json  count 18
+| Request | Answer |
+|---|---|
+| `?token=<the rt of a signed URL>`, `?token=abc` | `400`, `field: token`, "Unknown parameter." (before: `200`, a filter on the secret) |
+| `?file_size=322`, `?temperature=1`, `?pressure=1`, `?file_width=1` | `400`, "Unknown parameter." |
+| `?mime_type=image/jpeg` | `200`, count 26 (kept, with `extra_mime_type`) |
+| `?file_checksum_hash=48d65aa5...` | `200`, count 1 (kept) |
 
-GET /api/v2/resources/?token=x
-→ 200 application/json  count 0
-```
+What the list filters by now: `name`, `search`, `pk`, `owner`, `managers`, `resource_type`, `status`, `mime_type`, `extra_mime_type`,
+`file_checksum_hash`, `humans_blurred`, `deployment`, `deployments`, `deployment__isnull`, `collections`, `tags`, `species`,
+`observation_type`, `timestamp_error`, and the date and time ranges (`rdate_*`, `udate_*`, `rtime_*`).
 
-**Proposal.** List the filters that are meant to exist, drop `token` and `file_checksum_hash`, and answer `400` to the
-rest of the parameters (see entry 26).
+**What is left.** `file_checksum_hash` is still a filter: the proposal asked to drop it, next to `token`. It is not a secret (a
+client that knows a checksum can ask which resource has it, which is how a duplicate is found), so it may stay if that is the
+intent; the schema should then say so.
 
-**In the SDK.** The guide lists the filters each version applies. *(On the new API: the SDK reads `/api/v2/` since its
-ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the
-old routes, which are gone: SDK issue #134.)*
+**Proposal.** Say in the schema what `file_checksum_hash` and `mime_type` are for (finding duplicates, filtering by type), or drop
+them; nothing else.
+
+**In the SDK.** On the new API the SDK knows the filters of the list (`known_filters["ninja"]`): `where(token=...)` or
+`where(file_size=...)` raise the server's `BadRequestError` (`code="validation_error"`, `errors` with the field) and a warning
+says that the new API "answers 400" to them, naming the ones it applies (checked against ninja on 2 Dec 2026). On v1 and v2
+the guide lists the filters each version applies.
 
 #### 40. Add an export endpoint for resources
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Open**
+**On the new API:** **Open** (checked on 2 Dec 2026)
 
 **Problem (new API).** No resources export: `/api/v2/resources/export/` is a `404`.
 
-**Example (ninja, 27 Nov build).**
+**Example (ninja, 2 Dec 2026; the same as on the 27 Nov build, except that the `404` is now JSON).**
 
 ```text
 GET /api/v2/resources/export/
-→ 404 text/html  (HTML page: Page not found (404))
+→ 404 application/problem+json  {"status": 404, "code": "not_found", ...}
 ```
 
 **Proposal.** `GET /api/v2/resources/export/` with the filters and columns of the list.
 
-**In the SDK.** `resources.export()` builds the CSV from the JSON list, so it reads every page. *(On the new API: the
-SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect
-the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `resources.export()` builds the CSV from the JSON list, so it reads every page; it works on the new API (checked on 2 Dec
+2026: all the resources, those of one deployment, and none for a deployment that does not exist). The columns are those of the
+list, not an export format. With the route of the proposal, the exports of locations and deployments show how it would be read
+(`file_type=csv`, one request): see #31.
 
 #### 41. Download a set of resources through the API, asynchronously and by filters
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open**
+**On the new API:** **Open** (checked on 2 Dec 2026)
 
 **Problem (new API).** No route to download a set of resources (the v1 *data package* of resources is gone too). The
 only way is the media table of a classification project and one request per file.
 
-**Example (ninja, 27 Nov build).**
+**Example (ninja, 2 Dec 2026; the same as on the 27 Nov build, except that the `404` is now JSON).**
 
 ```text
 POST /api/v2/resources/download/
-→ 404 text/html  (HTML page: Page not found (404))
+→ 404 application/problem+json  {"status": 404, "code": "not_found", ...}
+(the same for GET and POST on `resources/package/`, `resources/data-package/` and `collections/1/download/`; the only
+ package route of the schema is `classification-projects/<pk>/packages/`)
 ```
 
 **Proposal.** `POST /api/v2/resources/download/` taking the list's filters (or pks), answering a task id; the ZIP
 downloadable with the token when ready.
 
 **In the SDK.** For the resources of a classification project, `classification_media.download_project_media_files()` and
-`download_collection_media_files()`: only a token, in parallel (`parallel=True`), with a ZIP (`compress=True`), choosing
-with the filters of the media table. For any deployment or collection, `deployments.download_resources()` and
-`collections.download_resources()` (and `resources.download_many()`): one file at a time with a web session, choosing
-with the filters of the resource list or a `filter_fn`, skipping what is already on disk, and reporting what failed;
-sequential, so slow for thousands of files. *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written
-against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the old routes, which are
-gone: SDK issue #134.)*
+`download_collection_media_files()`: only a token, in parallel (`parallel=True`), with a ZIP (`compress=True`), choosing with the
+filters of the media table; they work on the new API since 2 Dec 2026 (#36). For any deployment or collection,
+`deployments.download_resources()` and `collections.download_resources()` (and `resources.download_many()`): one file at a time with a
+web session, choosing with the filters of the resource list or a `filter_fn`, skipping what is already on disk, and reporting what
+failed; sequential, so slow for thousands of files. Checked against ninja on 2 Dec 2026: the 5 files of a deployment, the 8 of a
+collection and the 5 of `download_many`, 18 in all, none failed.
 
 #### 42. Create, update and delete collections, and add or remove their resources, through the API
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** no (it could do it partly)  
-**On the new API:** **Open**
+**On the new API:** **Open** (checked on 2 Dec 2026)
 
 **Problem (new API).** No `POST` on `/api/v2/collections/`, no `PATCH`/`PUT`/`DELETE` on its detail, and no way to add
-or remove resources (`405`). A collection with data can only come from a package (#46). Outside citizen science, teams
+or remove resources (`405` or `404`). A collection with data can only come from a package (#46). Outside citizen science, teams
 and accounts the only writes of `/api/v2/` are `collections/process/`, `classifications/import/` and `open-notebook/`;
-an unknown method answers `405` with an **HTML** page.
+an unknown method answers `405` (a JSON problem since the 1 Dec image).
 
-**Example (ninja, 27 Nov build).**
+**Example (ninja, 2 Dec 2026; on the 27 Nov build the `405` was an HTML page).**
 
 ```text
-POST /api/v2/collections/
-→ 405 text/html  (HTML page)
-
-DELETE /api/v2/collections/1/
-→ 405 text/html  (HTML page)
+POST /api/v2/collections/                       → 405 application/problem+json
+PUT|PATCH|DELETE /api/v2/collections/1/         → 405 application/problem+json
+POST /api/v2/collections/1/resources/           → 404 application/problem+json  (no such route)
+OPTIONS /api/v2/collections/1/                  → Allow: GET, HEAD
 ```
+
+The only write of the schema about collections is `POST /api/v2/collections/process/`.
 
 The API is lopsided: it **creates** collections (`POST /api/v2/collections/process/` turns an uploaded package into one,
 #46, and the citizen-science upload makes its own), but cannot **delete** one. A client that creates a collection by
@@ -7561,392 +7620,473 @@ of `collections/process/`. What it should do follows the models (checked in the 
 - Only the collection's owner, its managers and the staff can delete it; anyone else gets `403`. Answer `204` on
   success.
 
-**In the SDK.** None for these. A collection with resources can be created from a package (`get_uploader()` and
-`collections.trigger_collection()`, see entry 46). *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1,
-written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the old routes, which
-are gone: SDK issue #134.)*
+**In the SDK.** None for these: there is no method to create, change or delete a collection, and none can be added until the API has the
+routes. A collection with resources can be created from a package (`get_uploader()` and `collections.trigger_collection()`, see
+entry 46).
 
 #### 43. Return every field of a collection, and how many resources it has
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Partly**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Problem (new API).** The row has the same nine keys (no dates, no bbox, no managers, no resource count). The list
-filters by `resources_count` and `total_size`, which the row does not return.
+**Problem (new API, 27 Nov build).** The row had nine keys (no dates, no managers, no resource count), while the list filtered by
+`resources_count` and `total_size`, which the row did not return.
 
-**Example (ninja, 27 Nov build).**
+**Now (1 and 2 Dec 2026).** `GET /api/v2/collections/<pk>/` and the list rows have **20 keys**:
+
+- `resources_count` (`18`) and `total_size` (`5796`, bytes), the two the list filters by.
+- The dates: `date_created`, and `period_begin` and `period_end` (the earliest and the latest recording, in UTC), plus the
+  citizen-science ones (`date_start_cs_collection_upload`, `date_complete_cs_collection_upload`).
+- The relations as pks (#14): `owner` (`1`) with `owner_name`, `managers`, `research_projects` (`[1]`) and `derived_from_project`;
+  `status` with `status_label`; `is_derived`, `cs_deployment` and `is_complete_cs_collection`.
+- The web-page keys (`update_data`, `detail_data`, `delete_data`) and `owner_profile` are gone.
 
 ```text
 GET /api/v2/collections/1/
 → 200 application/json
-{"pk":1,"name":"Doñana primavera 2024","owner":"sdktest","owner_profile":null,"status":"Private","description":"","update_data":null,"detail_data":null,"delete_data":null}
-
-GET /api/v2/collections/?resources_count=18
-→ 200 application/json  count 1
+{"pk": 1, "name": "Doñana primavera 2024", "owner": 1, "owner_name": "sdktest", "managers": [], "status": "Private",
+ "status_label": "Private", "description": "", "resources_count": 18, "total_size": 5796,
+ "date_created": "2026-12-02T21:31:19.704232Z", "period_begin": "2024-03-12T18:19:34Z", "period_end": "2024-06-01T04:45:57Z",
+ "research_projects": [1], "is_derived": false, "derived_from_project": null, "cs_deployment": null, ...}
 ```
 
-**Proposal.** Return the fields of the model, the related objects as primary keys, and a `resources_count`, and leave
-the web-page fields out.
+The list filters (24 parameters, all declared, `foo=1` is a `400`): `resources_count=18` and `total_size=5796` give the collection
+with those values, `research_projects=1`, `owners=1` and `status=Private` give both collections, and `name` is exact (`name=Sierra` finds
+none).
 
-**In the SDK.** The number of resources is `resources.get_by_collection(pk, page_size=1).pagination.count`; the other
-fields cannot be read. *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov
-image; on the 27 Nov image it does not detect the new API yet and calls the old routes, which are gone: SDK issue
-#134.)*
+**Left over, minor.** There is no bounding box of the collection's resources (the first entry asked for one with the dates). A
+collection could have `period_begin`/`period_end` as dates in the cameras' local time; they are UTC.
+
+**Proposal.** Nothing more on this issue.
+
+**In the SDK.** `Collection` reads the full row on the new API since 2 Dec 2026: `resources_count`, `total_size`, `date_created`,
+`period_begin`, `period_end`, `research_projects`, `managers`, `is_derived` and the status label are typed (checked against
+ninja: collection 1 gives 18 resources and 5796 bytes). On v1 and v2 they stay empty, and the number of resources there is
+`resources.get_by_collection(pk, page_size=1).pagination.count`.
 
 #### 44. Give the collection endpoints one shape
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Solved**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Solved.** `collections/map/` was removed and `collections_ondemand` is gone; the list and `collections/append/` remain
-(`append/` a plain list of `pk` and `name`, documented as unpaginated).
+**Solved.** The collections have **one** route, the list (`GET /api/v2/collections/`, paged, with the detail at
+`collections/<pk>/`). The other shapes are gone, and the schema has no more: `collections/map/`, `collections/ondemand/` and, new in
+the image of 1 Dec, `collections/append/` (a plain list of `pk` and `name`, unpaginated) answer `404 problem+json`.
 
-**Example (ninja, 27 Nov build).**
+**Example (ninja, 2 Dec 2026).**
 
 ```text
-GET /api/v2/collections/
-→ 200 application/json  paged, count 2, row keys: ['delete_data', 'description', 'detail_data', 'name', 'owner', 'owner_profile', 'pk', 'status', 'update_data']
-
-GET /api/v2/collections/append/
-→ 200 application/json  a plain list of 2; first: {"pk": 1, "name": "Doñana primavera 2024"}
-
-GET /api/v2/collections/map/
-→ 404 text/html  (HTML page: Page not found (404))
+GET /api/v2/collections/            → 200 application/json  paged, count 2, 20 keys per row (#43)
+GET /api/v2/collections/append/     → 404 application/problem+json   (it was a plain list of {"pk", "name"})
+GET /api/v2/collections/map/        → 404 application/problem+json
+GET /api/v2/collections/ondemand/   → 404 application/problem+json
 ```
 
-**Proposal.** Keep one shape; `append/` could be a filter of the list (`?can_append=true`).
+The collections the user may append to are not a route of their own any more; the list has `owner` ("owned or managed by the caller"),
+`managers` and `owners` to ask for them.
 
-**In the SDK.** `where_map()`, `get_append()` and the others wrap the plain list as one page, and `where_ondemand()`
-raises `UnsupportedVersionError` on v2. *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written
-against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the old routes, which are
-gone: SDK issue #134.)*
+**Proposal.** Nothing more on this issue.
+
+**In the SDK.** `collections.where_map()`, `get_map()`, `where_append()`, `get_append()` and the ones of the on-demand list raise
+`UnsupportedVersionError` on the new API, saying to use `where(owner=True)` (checked against ninja on 2 Dec 2026: the list with
+`owner=True` gives the 2 collections); on v1 they still wrap the plain list as one page, and `where_ondemand()` raises
+`UnsupportedVersionError` on v2.
 
 #### 45. Reject a collection `status` that does not exist
 
 **Labels:** bug, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Open**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Problem (new API).** Unchanged: `?status=Bogus` is an empty `200`, not a `400`; only `Private` (exact case) matches,
-and the valid values are not in the schema as an enum.
+**Problem (new API, 27 Nov build).** `?status=Bogus` was an empty `200`, not a `400`; only `Private` (exact case) matched, and the valid
+values were not in the schema as an enum.
 
-**Example (ninja, 27 Nov build).**
+**Now (1 and 2 Dec 2026).** `status` is a declared choice: the schema has the enum `CollectionStatus` (`Private`, `OnDemand`, `Public`,
+`Archived`) and says "in any letter case". A value that is not one is a `400` naming the valid ones:
 
-```text
-GET /api/v2/collections/?status=Bogus
-→ 200 application/json  count 0
+| Request | Answer |
+|---|---|
+| `?status=Private`, `private`, `PRIVATE` | `200`, count 2 (any letter case) |
+| `?status=Public`, `?status=OnDemand` | `200`, count 0 |
+| `?status=Bogus`, `?status=1`, `?status=2` | `400`, `field: status`, "Input should be 'Private', 'OnDemand', 'Public' or 'Archived'" |
+| `?status=` | `200`, count 2 (an empty value is not a filter) |
 
-GET /api/v2/collections/?status=Private
-→ 200 application/json  count 2
-```
+**Proposal.** Nothing more on this issue.
 
-**Proposal.** A `ChoiceFilter` for `status` (a `400` with the valid ones), and one convention for the lists.
-
-**In the SDK.** `CollectionStatus` resolves `status` in any case and raises `ValueError` listing the valid values; `pk`,
-`owners`, `research_projects` and `locations_map` accept a list or a comma-separated string and are sent the way Trapper
-reads each one; `UnknownFilterWarning` names what the list ignores (`locations_map` is ignored on v2). *(On the new API:
-the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not
-detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `CollectionStatus` resolves `status` in any case and raises `ValueError` listing the valid values before the request;
+`pk`, `owners` and `research_projects` accept a list or a comma-separated string and are sent the way Trapper reads each one
+(checked against ninja on 2 Dec 2026: `where(status="private")` gives the 2 collections and `"Public"` none). `UnknownFilterWarning`
+names what the list ignores on v1 and v2 (`locations_map` is ignored on v2).
 
 #### 46. Create a collection from a package through the API, and follow the task
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Partly**
+**On the new API:** **Partly** (checked on 2 Dec 2026)
 
-**Problem (new API).** Improved message: missing files answer `404` "The requested files were not found in your upload
-directory. Check the file names, and that the upload finished." Still no way to follow the task once it starts (#9).
+**Problem (new API, 27 Nov build).** `POST /api/v2/collections/process/` started the task but there was no way to follow it (#9), and the
+errors came in the `{"data": ...}` envelope.
 
-**Example (ninja, 27 Nov build).**
+**Now (1 and 2 Dec 2026).** The two steps work through the API with only a token (the upload through `tusd`, then the process), and the errors
+are RFC 9457 problems (#5). Checked end to end on 2 Dec 2026 with a package of one collection and one image (`project_id: 1`):
 
 ```text
-POST /api/v2/collections/process/
-→ 404 application/json
-{"data":{"message":"The requested files were not found in your upload directory. Check the file names, and that the upload finished.","errors":null,"task_id":null}}
+POST /api/v2/collections/process/   {}
+→ 400 problem+json  errors: [{"field": "yaml_file", "location": "body", "message": "This field is required."},
+                             {"field": "zip_file", "location": "body", "message": "This field is required."}]
+
+POST /api/v2/collections/process/   {"yaml_file": "nope.yaml", "zip_file": "nope.zip"}
+→ 404 problem+json  "The requested files were not found in your upload directory. Check the file names, and that the upload finished."
+
+POST /api/v2/collections/process/   (both files uploaded)
+→ 200 {"data": {"message": "The Celery task has been started successfully. Your data package is now being processed.",
+                "task_id": "5b1e62d2-4ac4-46dd-8aa5-190fd2641062"}}
 ```
 
-**Proposal.** `GET .../tasks/<id>/` with the state and the per-file errors, an upload that is complete (and visible)
-when its last request answers, and the schema of the YAML served by the API.
+and `GET /api/v2/collections/?name=tmp46` found the collection, with its resource, a few seconds later. Without a token it is a `401`.
 
-**In the SDK.** The guide describes the YAML and the requirements; `get_uploader()` and
-`collections.trigger_collection()` do the two steps, and an e2e test tries again for a few seconds on v2. *(On the new
-API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not
-detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**What is still open.**
+
+- **No way to follow the task:** the schema has no route with the state of a task (`task_id` is a bare id), so the client polls the
+  list for the collection (#9).
+- **The success answer keeps the old envelope** (`{"data": {"message", "task_id"}}`), while the errors are problems.
+- **The request is not declared in the schema:** the operation has no `requestBody`, so `yaml_file`, `zip_file`, `remove_zip`,
+  `extract_metadata` and `trigger_ai_pipeline` are only in the description. An invalid `trigger_ai_pipeline` is not reported while the
+  files do not exist.
+- **The schema of the YAML** is not served by the API.
+
+**Proposal.** `GET .../tasks/<id>/` with the state and the per-file errors, the request declared in the schema (with the flags as booleans),
+and the schema of the YAML served by the API.
+
+**In the SDK.** The guide describes the YAML and the requirements; `get_uploader()` and `collections.trigger_collection()` do the two
+steps. Since 2 Dec 2026 both work on the new API: `trigger_collection()` posts to `api/v2/collections/process/` and `upload_auth()`
+reads `api/v2/collections/upload-auth/` (before, the first answered `404` and the SDK could not start the task). Checked against ninja
+with the package above: the upload with `TusUploader`, the process and the collection with its resource. An e2e test tries
+again for a few seconds, because the collection appears after the task ends.
 
 #### 47. Read the boolean parameters of the media table as booleans
 
 **Labels:** bug, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Not checked**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Problem (new API).** Not checkable on the test data of this image: no final classification of dataset 1 is a human
-here, so no file is private whatever `private_human` says (26 public with `True` and with `true`). The schema documents
-the parameter as a string.
+**Problem (new API, 27 Nov build).** Not checkable on the test data of that image: no final classification was a human, so no file was
+private whatever `private_human` said. The legacy table read the booleans with `== "True"`: `true` was false.
 
-**Example (ninja, 27 Nov build).**
+**Now (2 Dec 2026).** The test data has two private media (7 and 8, human classifications), so the parameters can be checked. The
+table is `GET /api/v2/classifications/export/media/?project=1&file_type=csv`, and the parameters are booleans, in any case:
 
-```text
-GET /api/v2/classifications/media/1/?private_human=True
-→ 200 text/csv  (26 rows: filePublic true 26, false 0)
+| Request | Rows | Private (`filePublic` false) |
+|---|---|---|
+| (none), `private_human=True`, `true`, `TRUE`, `1` | 26 | 7 and 8 |
+| `private_human=False`, `false` | 26 | none: the humans are shown |
+| `private_vehicle=true` or `false` alone | 26 | 7 and 8 (they are humans, not vehicles) |
+| `private_human=false&private_vehicle=false` | 26 | none |
+| `private_human=zzz` | `400`, `field: private_human`, "Must be a valid boolean." | |
+| `trapper_url=false` | `400`, "Unknown parameter." (the parameter was dropped: the URLs are always absolute) | |
+| `trapper_url_token=false` | 26 | all, as the URL has no `rt` token to open the file |
 
-GET /api/v2/classifications/media/1/?private_human=true
-→ 200 text/csv  (26 rows: filePublic true 26, false 0)
-```
+**Proposal.** Nothing more on this issue.
 
-**Proposal.** Read them like the filters of the same endpoint (`true`/`false`, any case), answer `400` for a value that
-is neither, and drop `trapper_url` or make it work.
-
-**In the SDK.** `private_human`, `private_vehicle`, `trapper_url` and `trapper_url_token` are sent as the text
-`True`/`False` whatever boolean (or `true`/`false` text) the caller gives, and anything else is a `ValueError`. *(On the
-new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does
-not detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `private_human`, `private_vehicle` and `trapper_url_token` take a boolean (or the text `true`/`false`, in any case); on v1 and
+v2 they are sent as the text `True`/`False`, the only one those servers read as true, and on the new API as booleans, and anything else
+is a `ValueError` before the request. `trapper_url` is not sent on the new API. Checked on 2 Dec 2026 against ninja and v1: the same 2
+private media by default, none with `private_human=False`.
 
 #### 48. Answer an empty media or results table with an empty list, not a `400`
 
 **Labels:** bug, api, cross-cutting  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Problem (new API).** Unchanged: an empty media or results table answers `400 {"non_field_errors": ["Empty queryset or
-you have no permission to access the requested objects."]}`, while the list answers `count 0`.
+**Problem (new API, 27 Nov build).** An empty media or results table answered `400 {"non_field_errors": ["Empty queryset or you have no
+permission to access the requested objects."]}`, while the list answered `count 0`, and the message joined "empty" and "no permission".
 
-**Example (ninja, 27 Nov build).**
+**Now (2 Dec 2026).** An empty table is a `200` with the header row only, on every export of the new API, and a missing permission is a `403`,
+as #31 and the proposal asked:
 
-```text
-GET /api/v2/classifications/?rdate_from=2030-01-01
-→ 200 application/json  count 0
+| Request (`project=1`, `file_type=csv`) | Answer |
+|---|---|
+| `classifications/export/media/?deployment=99999`, `?species=99999` | `200 text/csv`, the header only |
+| `classifications/export/observations/?deployment=99999` | `200`, the header only |
+| `classifications/export/trap-rates/?deployment=99999` | `200`, the header only |
+| `user-classifications/export/observations/?deployment=99999`, `ai-classifications/export/observations/?deployment=99999` | `200`, the header only |
+| `classifications/export/media/?project=999` (a project that does not exist) | `404 problem+json`, "No ClassificationProject matches..." |
+| `classifications/export/media/` and `.../observations/` as `plainuser` (no role in the project) | `403 problem+json`, "You do not have permission to perform this action." |
+| the same as `luis` (a collaborator) | `200`, the table (26 media rows, 26 observations) |
 
-GET /api/v2/classifications/media/1/?rdate_from=2030-01-01
-→ 400 application/json
-{"non_field_errors":["Empty queryset or you have no permission to access the requested objects."]}
-```
+**Proposal.** Nothing more on this issue.
 
-**Proposal.** As in #31: `200` with the header row only, and `403` for a missing permission.
-
-**In the SDK.** The results and media components read this `400` as an empty result (`get_*`, `where_*`, `export_*` and
-the downloads), which hides a missing permission too: the two cannot be told apart. *(On the new API: the SDK reads
-`/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API
-yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** On the new API the results and media components get the header-only answer as an empty result (`export_project_media()` gives `[]`,
+`get_project_media()` a page with count 0 and `download_project_media_files()` downloads nothing and reports `ok`: checked against ninja on 2 Dec
+2026), and a missing permission is a `ForbiddenError` with `status=403` and the problem in `errors`, so the two can be told apart. On v1 and v2
+the `400` is still read as an empty result, which hides a missing permission too.
 
 #### 49. Let the media table be read in pages
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open**
+**On the new API:** **Partly** (checked on 2 Dec 2026)
 
-**Problem (new API).** Unchanged: the media table (and the results tables) ignore `page`/`page_size`: page 2 of 5 rows
-is the whole table (26 rows).
+**Problem (new API, 27 Nov build).** The media table (and the results tables) ignored `page`/`page_size`: page 2 of 5 rows was the whole
+table (26 rows).
 
-**Example (ninja, 27 Nov build).**
+**Now (1 and 2 Dec 2026).** The tables are downloads, `GET /api/v2/classifications/export/media/` and `.../export/observations/`, as
+`media.<file_type>` (`csv.gz` by default, `csv` or `parquet`), and they say so: they are not paged and **no longer pretend to be**.
 
-```text
-GET /api/v2/classifications/media/1/?page_size=5&page=2
-→ 200 text/csv  (26 rows)
-```
+| Request | Answer |
+|---|---|
+| `export/media/?project=1&page=2`, `?page_size=5`, `?limit=5` | `400 problem+json`, `field: page` (or `page_size`, `limit`), "Unknown parameter." (before: ignored, the whole table) |
+| `export/observations/?project=1&page_size=5` | `400`, the same |
+| `export/media/?project=1&file_type=csv` | `200 text/csv`, the whole table (26 rows) |
+| `GET /api/v2/classifications/?project=1&page_size=5&page=2` | `200`, a **paged** JSON list: `pagination {"page": 2, "pages": 6, "count": 26}`, 14 keys per row (no `filePath`) |
 
-**Proposal.** Paginate it like the other lists (with `count`), or document a limit and give a `Link`/`next` header.
+So the rows of the classifications can be read in pages, but the media table (the one with `filePath`, the URL of the file) can only be read whole;
+the schema says that it takes the filters of the classifications list, so a big project is split with `deployment`, `collection` or the date
+ranges.
 
-**In the SDK.** Filtering by `deployment` and by `collection` makes the answer smaller, one deployment at a time. The
-guide says that paging is ignored. *(Not checked: how long a table of tens of thousands of rows takes.)* *(On the new
-API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not
-detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**What is still open.** The media table cannot be read in pages, and nothing says how big it can get. The `parquet` and `csv.gz` formats make
+the file smaller but not paged.
+
+**Proposal.** Paginate the media table like the other lists (with `count`), or add `filePath` to the paged list of the classifications, or
+document a limit and say how to split a project.
+
+**In the SDK.** `classification_media.get_project_media(page, page_size)` downloads the whole table (one request, as a CSV) and cuts the page on the
+client, so the page is right but it does not save anything; filtering by `deployment` and by `collection` makes the answer smaller. *(Not
+checked: how long a table of tens of thousands of rows takes.)*
 
 #### 50. Say in the media table what each image shows, and fill `exifData`
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** no (it could do it fully)  
-**On the new API:** **Open**
+**On the new API:** **Open** (checked on 2 Dec 2026)
 
-**Problem (new API).** Unchanged: the same eleven columns, `exifData` empty, nothing about what the file shows.
+**Problem (new API).** Unchanged: the same eleven columns (`mediaID`, `deploymentID`, `captureMethod`, `timestamp`, `filePath`, `filePublic`, `fileName`,
+`fileMediatype`, `exifData`, `favorite`, `mediaComments`), `exifData` and `mediaComments` empty in the 26 rows of the test project, and nothing about
+what the file shows.
 
-**Example (ninja, 27 Nov build).**
+**Example (ninja, 2 Dec 2026).**
 
 ```text
-GET /api/v2/classifications/media/1/?deployment=1
+GET /api/v2/classifications/export/media/?project=1&file_type=csv&deployment=1
 → 200 text/csv
 mediaID,deploymentID,captureMethod,timestamp,filePath,filePublic,fileName,fileMediatype,exifData,favorite,mediaComments
-1,don01-2024a-don-01,activityDetection,2024-03-19T13:30:31+0100,http://localhost:11280/storage/resource/media/1/file/?rt=S3cr_7LhPBrrhoxvAqYfECfS4-2u0N39BzjjQeMSTLA,true,don01-2024a_0004,image/jpeg,,false,""
+1,don01-2024a,activityDetection,2024-03-19T13:30:31+01:00,http://localhost:11280/storage/resource/media/1/file/?rt=fu5nqoo0IvEWPYYo9VLeLupmdZI1P9rh0EdD8J2GU90,true,don01-2024a_0004,image/jpeg,,false,""
 ```
 
-**Proposal.** An option to add `observationType` and `scientificName` to the media rows, or one table with the media and
-its observations, and either fill `exifData` or drop the column.
+The timestamp has the colon now (#30). What each image shows is in the paged JSON list `GET /api/v2/classifications/?project=1` (the `dynamic_attrs`
+of each row: `observation_type`, `species`, `count`, `sex`, `age`, `bbox`, ...) and in the observations export, which are joined to the media table by the
+resource's pk (`mediaID`), but the media table itself says nothing about it.
 
-**In the SDK.** The guide has the join by `mediaID` (the media table with `where_project_media()`, and the results with
-`where_project_results()`). *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18
-Nov image; on the 27 Nov image it does not detect the new API yet and calls the old routes, which are gone: SDK issue
-#134.)*
+**Proposal.** An option to add `observationType` and `scientificName` to the media rows, or one table with the media and its observations, and either fill
+`exifData` or drop the column.
+
+**In the SDK.** The guide has the join by `mediaID` (the media table with `where_project_media()`, and the results with `where_project_results()`).
+Both read the new API since 2 Dec 2026 (#36 for the media; the results from `classifications/export/observations/`, a CSV read in one request,
+with the same `ClassificationRecordExport` models): checked against ninja, the 26 media and the 26 observation rows join by `mediaID` with nothing left
+over. One thing to know there: a media with no classification has a row of its own, with `observationID: "final-<pk>"` and
+`observationType: unclassified` (4 of the 26 rows), so the id is an `int` or that text, and the SDK takes both.
 
 #### 51. Filter by the collection's own pk, not by its link to the classification project
 
 **Labels:** bug, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Partly**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Problem (new API).** The lists now filter by collection directly (`classifications/?collection=2` → 8 rows). The
-project's collection sub-route still keys its rows by the **link** pk (`classification-projects/<pk>/collections/
-<project_collection_pk>/`), next to `collection_pk`; on the test data both are equal.
+**Problem (new API, 27 Nov build).** The lists filtered by collection, but the project's collection sub-route keyed its rows by the **link** pk
+(`classification-projects/<pk>/collections/<project_collection_pk>/`) next to `collection_pk`; on the test data both were equal, so the
+filters could not be told apart.
 
-**Example (ninja, 27 Nov build).**
+**Now (1 and 2 Dec 2026).** Both pks are named and filterable, each by its own parameter. Checked with the two pks **different** (a temporary
+second classification project, `tmp51`, linked to collection 2: the link has pk 4, the collection pk 2; removed afterwards):
 
-```text
-GET /api/v2/classification-projects/1/collections/
-→ 200 application/json
-{"pagination":{"page":1,"page_size":10,"pages":1,"count":2},"results":[{"pk":2,"collection_pk":2,"name":"Sierra Morena primavera 2024","status":"Private","is_active":true,"detail_data":null,"approved_count":0,"classified_count":1,"classified_ai_count":0,"total_count":8},{"pk":1,"collection_pk":1,"name":"Doñana primavera 2024","status":"Private","is_active":true,"detail_data":null,"approved_count":…
+| Request | Answer |
+|---|---|
+| `classifications/?project=2&collection=2` (the collection's pk) | `200`, count 8 |
+| `classifications/?project=2&project_collection=4` (the link's pk) | `200`, count 8 |
+| `classifications/?project=2&project_collection=2` (the collection's pk, as a link) | `200`, count 0 |
+| `classifications/?project=2&collection=4` (the link's pk, as a collection) | `200`, count 0 |
+| `classifications/export/media/?project=2&collection=2`, `...&project_collection=4` | 8 rows each |
+| `classification-projects/2/collections/` | `[{"pk": 4, "collection": 2, "name": "Sierra Morena primavera 2024", ...}]` |
+| `classification-projects/2/collections/4/` (the link's pk) | `200`, the row |
+| `classification-projects/2/collections/2/` (the collection's pk) | `404 problem+json`, "No ClassificationProjectCollection matches..." |
 
-GET /api/v2/classifications/?collection=2
-→ 200 application/json  count 8
-```
+So `collection` is the storage collection's pk everywhere, as in the rest of the API, and `project_collection` is the link's; the sub-route's `pk` is
+the link's and the row names the collection in `collection` (the `collection_pk` of the old API).
 
-**Proposal.** Accept the collection's pk, which is what the rest of the API calls `collection`, and put the project in
-the message of the `400`.
+**Proposal.** Nothing more on this issue.
 
-**In the SDK.** `where_collection_media()` and `get_collection_media()` translate the collection's pk into its link;
-`where_project_media(collection=...)` and `where_project_results(collection=...)` take the link's pk as they are given.
-*(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov
-image it does not detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `where_collection_media()` and `get_collection_media()` take the collection's pk and, on the new API, send it as `collection` without
+looking up the link; `find_collection_in_project()` gives the link's pk from the collection's (checked against ninja on 2 Dec 2026 with the temporary
+project: 8 media for collection 2, link 4). On v1 and v2 they translate the collection's pk into its link, as before; `where_project_media(collection=...)`
+and `where_project_results(collection=...)` take the pk that the server reads (the link's on v1 and v2, the collection's on the new API).
 
 #### 52. Make `private_species` of the media table work
 
 **Labels:** bug, api  
 **Fixed by the SDK:** no (it could do it fully)  
-**On the new API:** **Partly**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Problem (new API).** No `500` any more: `?private_species=3140` answers the table (26 rows). Whether it hides the
-files of that species could not be seen: no final classification is approved with that species in this image's data.
+**Problem (new API, 27 Nov build).** No `500` any more, but whether `?private_species=3140` hid the files of that species could not be seen: no final
+classification was approved with that species in that image's data.
 
-**Example (ninja, 27 Nov build).**
+**Now (2 Dec 2026).** The test project now has final classifications of nine species, so it can be seen. `private_species` takes primary keys of
+species (repeated or comma-separated), the schema says "the same for media with an observation of one of them", and a pk that names no species is a `400`.
+On `classifications/export/media/?project=1&file_type=csv` (26 rows; media 7 and 8 are private by default, they are humans; media 2, 17, 20 and 24 have a
+lynx, `Lynx pardinus`, pk 632):
 
-```text
-GET /api/v2/classifications/media/1/?private_species=3140
-→ 200 text/csv  (26 rows)
-```
+| Request | Private (`filePublic` false) |
+|---|---|
+| (none) | 7, 8 |
+| `private_species=632` | 2, 7, 8, 17, 20, 24: the four of the lynx |
+| `private_species=632&private_species=3136` (lynx and rabbit), `private_species=632,3136` | 1, 2, 3, 7, 8, 9, 17, 20, 24 |
+| `private_species=706` (a species with no media) | 7, 8 |
+| `private_species=` | 7, 8 (an empty value is not a filter) |
+| `private_species=999999` | `400`, `field: private_species`, "Invalid pk "999999" - object does not exist." |
+| `private_species=abc` | `400`, `field: private_species.0`, "A valid integer is required." |
 
-**Proposal.** Convert the values to the type of the column, reject a value that is not a species pk with a `400`, and
-answer the table.
+**Proposal.** Nothing more on this issue.
 
-**In the SDK.** The guide says not to use it. To hide a species, filter the rows on the client with the results table
-(the observation type and the species of each `mediaID`) and leave those files out of the download. *(On the new API:
-the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not
-detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `private_species` takes a list or a comma-separated string of pks (checked against ninja on 2 Dec 2026: `[632]` leaves 2, 7, 8, 17, 20 and
+24 private, and `"632,3136"` the nine of the table above); the files of those media are then left out of `download_project_media_files()`. On v1 and v2 the
+server answers `500` with any value (the SDK warns), so there it is not usable: filter the rows on the client with the results table.
 
 #### 53. Create, update and approve classifications through the API
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open**
+**On the new API:** **Open** (checked on 2 Dec 2026)
 
-**Problem (new API).** No `POST`/`PATCH` on `/api/v2/classifications/` or its detail (`405`). Classifying, correcting
+**Problem (new API).** No `POST`/`PATCH` on `/api/v2/classifications/` or its detail (`405`, a JSON problem since the 1 Dec image). Classifying, correcting
 and approving exist only in citizen-science projects (`/api/v2/cs-classifications/<slug>/classify/...`, `.../approve/`)
 and in the admin; for any other project the CSV import is the only write.
 
-**Example (ninja, 27 Nov build).**
+**Example (ninja, 2 Dec 2026; on the 27 Nov build the `405` was an HTML page).**
 
 ```text
-PATCH /api/v2/classifications/1/
-→ 405 text/html  (HTML page)
-
-POST /api/v2/classifications/
-→ 405 text/html  (HTML page)
+POST /api/v2/classifications/                     → 405 application/problem+json
+PUT|PATCH|DELETE /api/v2/classifications/22/      → 405 application/problem+json
+POST /api/v2/user-classifications/                → 405;  PATCH /api/v2/user-classifications/1/ → 405
+POST /api/v2/classifications/22/approve/          → 404;  POST /api/v2/ai-classifications/22/approve/ → 404
+OPTIONS /api/v2/classifications/                  → Allow: GET, HEAD
 ```
+
+The writes of the schema about classifications are the citizen-science ones (`cs-classifications/<slug>/classify/`, `feedback/`, `.../approve/`,
+`group-annotations/`, and their `DELETE`s) and `POST /api/v2/classifications/import/`.
 
 **Proposal.** `POST`/`PATCH /api/v2/classifications/<pk>/` (observations and approval) for every project, with the
 permissions of the admin, and bulk approval by ids or filters.
 
-**In the SDK.** `classification_results.import_classifications()`: the guide describes the export, edit and import
-cycle. It cannot create a classification for a resource that has none. *(On the new API: the SDK reads `/api/v2/` since
-its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls
-the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `classification_results.import_classifications()`: the guide describes the export, edit and import cycle, and it works on the new API since 2 Dec 2026
+(the export of the results is read from `classifications/export/observations/`, and the import posts to `classifications/import/`, #10). It cannot create a
+classification for a resource that has none (those appear in the results as `final-<pk>` rows, #50).
 
 #### 54. Return in the classification list the fields the results table has
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** no (it could do it fully)  
-**On the new API:** **Partly**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Problem (new API).** The list row gained `classified`, `classified_ai` and `bboxes`, and its resource now has
-`deployment`. The observations are still `{"value": <text>}` (the count `"1"`, the species a text `"Vulpes vulpes (Red
-Fox) [species]"`), with no pk of the species or of the project (`classification_project` is a name).
+**Problem (new API, 27 Nov build).** The list row gained `classified`, `classified_ai` and `bboxes`, but its observations were still `{"value": <text>}` (the count
+`"1"`, the species a text `"Vulpes vulpes (Red Fox) [species]"`), with no pk of the species or of the project (`classification_project` was a name).
 
-**Example (ninja, 27 Nov build).**
+**Now (1 and 2 Dec 2026).** `GET /api/v2/classifications/?project=1` (14 keys per row) and the lists of user and AI classifications give typed values:
+
+- **The project as a pk** with its name: `project: 1` and `project_name: "Mamíferos de Doñana y Sierra Morena"`, plus `collection` and `project_collection`
+  (#51); `owner` as a pk with `owner_name` in the user and AI lists (#14).
+- **The observations as typed values**, the fields of the results table: `observation_type`, `observation_level`, `species` (an object:
+  `{"pk": 15, "taxon_id": "T56G", "latin_name": "Cervus elaphus", "english_name": "Red Deer", "taxon_rank": "species"}`, or `null`), `count` and `count_new`
+  (numbers), `sex`, `age`, `behaviour`, `individual_id`, `bbox` (`[0.1, 0.1, 0.3, 0.3]` or `null`), `first_frame_index`, `distance`, `confidence`
+  (a fraction, `0.93`), `attr_confidence` and `attrs` (the custom attributes).
+- **The state:** `approved`, `classified`, `classified_ai`, `bboxes` and `is_setup`; the user rows have `is_feedback` and `final_classification`, the AI rows
+  `ai_provider` (a pk) with `ai_provider_name`, `ai_run` and `created_at`.
+- The web-page keys are gone.
 
 ```text
-GET /api/v2/classifications/2/
-→ 200 application/json
-{"pk":2,"resource":{"pk":2,"name":"don01-2024a_0003","resource_type":"I","thumbnail_url":"/storage/resource/media/2/tfile/","url":"/storage/resource/media/2/pfile/","mime":"image/jpeg","date_recorded":"2024-03-22T21:33:29+01:00","deployment":1,"deployment_id":"don01-2024a-don-01"},"collection":1,"updated_at":"2026-11-29T16:40:41.367992Z","is_setup":false,"static_attrs":{},"dynamic_attrs":[{"observation_type":{"value":"animal"},"species":{"value":"Vulpes vulpes (Red Fox) [species]"},"count":{"value":"1"},"sex":{"value":"unknown"},"age":{"value":"unknown"}}],"approved":true,"classified":true,"classified_ai":true,"classification_project":"Mamíferos de Doñana y Sierra Morena","detail_data":null,"delete_data":null,"classify_data":null,"update_data":null,"bboxes":false}
+GET /api/v2/classifications/?project=1&page_size=1
+→ 200 {"pk": 22, "resource": {"pk": 22, "deployment": 7, "deployment_id": "sm02-2024a", ...}, "collection": 2, "project_collection": 2,
+       "project": 1, "project_name": "...", "approved": true, "classified": true, "classified_ai": false, "bboxes": false,
+       "dynamic_attrs": [{"id": 2, "observation_type": "animal", "species": {"pk": 15, "latin_name": "Cervus elaphus", ...},
+                          "count": 1, "sex": "female", "age": "adult", "bbox": null, "confidence": null, ...}], ...}
 ```
 
-**Proposal.** The attributes as typed values (the count a number, the species with its pk), the fields the results table
-has, and the pk of the project.
+**Proposal.** Nothing more on this issue.
 
-**In the SDK.** The guide says which one to use for what: the results table to know what an image shows. *(On the new
-API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not
-detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** The three lists (`classification_results`, `user_classifications`, `ai_classifications`) read the new API since 2 Dec 2026 (checked against ninja:
+26, 27 and 2 rows): an observation gives `species` (the latin name, as on v1 and v2) and `species_ref` (the object), `count` as the text of the number, and
+`sex`, `age`, `bbox` and `confidence` as fields; `owner` is the pk with `owner_name`, and `project` with `project_name` replace `classification_project`. The
+guide says which one to use for what: the results table to know what an image shows.
 
 #### 55. Document the format of the results table that can be imported, and what `observationID` is
 
 **Labels:** bug, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Partly**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Problem (new API).** The import is documented in the schema (fields, roles, flags), and `_id` is the pk of an
-**approved** final classification ("Not an approved result of this project" otherwise). The two formats of the results
-table remain (28 columns by default, 32 with `camtrapdp=False`), and `observationID` is still a row counter.
+**Problem (new API, 27 Nov build).** The import was documented (fields, roles, flags), and `_id` is the pk of an **approved** final classification, but the results table
+had two formats (28 columns by default, 32 with `camtrapdp=False`), nothing said which one is imported, and `observationID` was a row counter.
 
-**Example (ninja, 27 Nov build).**
+**Now (1 and 2 Dec 2026).** The schema says it, and the table agrees:
 
-```text
-GET /api/v2/classifications/results/1/?camtrapdp=True
-→ 200 text/csv  (28 columns)
-observationID,deploymentID,mediaID,eventID,eventStart,eventEnd,observationLevel,observationType,cameraSetupType,scientificName,count,lifeStage,sex,behavior,individualID,individualPositionRadius,individualPositionAngle,individualSpeed,bboxX,bboxY,bboxWidth,bboxHeight,classificationMethod,classifiedBy,classificationTimestamp,classificationProbability,observationTags,observationComments
+- **Two named formats**, `?format=camtrapdp` (the default: 28 columns, the Camtrap DP observations table, without the rows of deployments that lack a start or an end
+  date) and `?format=trapper` (32 columns: the same plus `countNew`, `englishName`, `bboxes` and `_id`). "In TRAPPER's format it is the file
+  `POST /api/v2/classifications/import/` reads, with `_id` the final classification's primary key." The flag `camtrapdp=False` is gone (`400` "Unknown parameter.").
+- **`observationID` is the observation's own pk**, "the `id` of the observation in the classification listings" (checked: media 1, 2 and 3 have the
+  observations 6, 7 and 11 in `classifications/?project=1`, and the same ids in the table), and "a classification without an observation has one row with the id
+  `final-<_id>`" (#50).
+- `split_custom_attrs=true` puts each custom attribute in a column of its own (Trapper's format only; with Camtrap DP it is a `400`) and the import cannot read it back.
+- The import documents its form: `project_id`, `approve`, `import_bboxes`, `import_expert_classifications`, `import_ai_classifications`, `overwrite` and
+  `ai_provider_id`, who may import, and the errors (#10).
 
-GET /api/v2/classifications/results/1/?camtrapdp=False
-→ 200 text/csv  (32 columns)
-observationID,deploymentID,mediaID,eventID,eventStart,eventEnd,observationLevel,observationType,cameraSetupType,scientificName,count,lifeStage,sex,behavior,individualID,individualPositionRadius,individualPositionAngle,individualSpeed,bboxX,bboxY,bboxWidth,bboxHeight,classificationMethod,classifiedBy,classificationTimestamp,classificationProbability,observationTags,observationComments,countNew,englishName,bboxes,_id
-```
+**The cycle works** (checked on 2 Dec 2026): `export?format=trapper&file_type=csv` (26 rows), the same file posted to `classifications/import/` with
+`overwrite=true` (`201`, a task), and the table afterwards has the same 26 observations (same media, species, counts and sexes). One thing to know: the import
+with `overwrite` creates the observations again, so their `observationID`s change (6, 7, 11 became 30, 31, 32...): the id is stable between two exports, not across an import.
 
-**Proposal.** Say which format is the one to import (or give a single format that serves to read and to import), explain
-the two identifiers (or do not put a row counter in a column called `observationID`), and paginate it.
+**Proposal.** Nothing more on this issue.
 
-**In the SDK.** `ClassificationResultRecordCamtrapDP` and `ClassificationResultRecordTrapper` are the two formats, and
-the guide says to use `camtrapdp=False` for the cycle of exporting, editing and importing. *(On the new API: the SDK
-reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the
-new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `ClassificationResultRecordCamtrapDP` and `ClassificationResultRecordTrapper` are the two formats. On the new API, since 2 Dec 2026, `camtrapdp=False`
+is sent as `format=trapper` and `camtrapdp=True` as `format=camtrapdp`, `export_project_results(raw=True)` saves the CSV exactly as Trapper sends it (the file to import,
+with `_id`), and `import_classifications(overwrite=True)` sends the new API's `overwrite` flag (it raises `UnsupportedVersionError` elsewhere; v1 has
+`overwrite_attrs`). The guide says to use `camtrapdp=False` and `raw=True` for the cycle of exporting, editing and importing.
 
 #### 56. Use one shape for `bboxes` in both versions, and do not fail the whole results table for one row
 
 **Labels:** bug, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Not checked**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Problem (new API).** Not checked with a bad row: the AI table gives one row per box (`bboxX..bboxHeight`), as v2. A
-row in the v1 shape can still be imported (#75), so whether it breaks the export here was not tried.
+**Problem (new API, 27 Nov build).** Not checked with a bad row: the AI table gives one row per box (`bboxX..bboxHeight`), as v2, but a row in the v1 shape could still be imported
+(#75), so whether it broke the export was not known.
 
-**Example (ninja, 27 Nov build).**
+**Now (1 and 2 Dec 2026).** Both parts of the proposal are met:
 
-```text
-GET /api/v2/ai-classifications/results/1/
-→ 200 text/csv  (2 rows)
-mediaID,bboxX,bboxY,bboxWidth,bboxHeight
-1,0.1,0.1,0.3,0.3
-2,0.5,0.5,0.2,0.2
-```
+- **One shape, enforced when it is saved.** The table of the observations (`media_classification_classificationdynamicattrs`) has a database check on `bboxes`: a value
+  that is not one flat box of four numbers is refused by the database itself (`IntegrityError`, "violates check constraint"). Tried on 2 Dec with an observation of the
+  test project, inside a rolled-back transaction:
 
-**Proposal.** One shape, documented, in both versions; reject a wrong one when it is saved; and give the row with a bad
-value as an error of its own instead of a `500` for every other row of the project.
+| `bboxes` written | Result |
+|---|---|
+| `[[0.1, 0.1, 0.2, 0.2]]` (the v1 shape, nested), `"abc"`, `[0.1, 0.1]`, `[0.1, 0.1, 0.2, 0.2, 0.3]`, `{"x": 1}` | refused by the database |
+| `[0.1, 0.1, 0.2, 0.2]` (flat), `null` | accepted |
+| `[2, 2, 2, 2]` (out of range) | **accepted**: the check does not look at the range (#75) |
 
-**In the SDK.** The guide has the table of boxes per version. `ClassificationResultRecordTrapper` reads both shapes (the
-v1 list and the v2 box) as a list of `BBox`, and the row class is picked by the `_id` column, so a row it cannot read is
-an error and not a row of the wrong class. *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written
-against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the old routes, which are
-gone: SDK issue #134.)*
+- **One bad row does not fail the table.** With the observation set to the out-of-range box `[2, 2, 2, 2]`, every table kept answering `200` with all its rows: the observations
+  (`format=camtrapdp` and `trapper`, 26 rows), the media (26), the user observations (27), the AI observations (2) and the trap rates; the observation was restored afterwards.
+
+**Left over (see #75).** The range of the box (0 to 1) is not checked, neither in the database nor in the import.
+
+**Proposal.** Nothing more on this issue.
+
+**In the SDK.** The guide has the table of boxes per version. `ClassificationResultRecordTrapper` reads both shapes (the v1 list and the v2 box) as a list of `BBox`, and the row class is picked by the `_id`
+column, so a row it cannot read is an error and not a row of the wrong class. On the new API the table has one flat box per row, as v2.
 
 #### 57. Do not fetch the Camtrap DP schema from the internet in every classification import
 
 **Labels:** bug, api  
 **Fixed by the SDK:** no (only Trapper can fix it)  
-**On the new API:** **Open**
+**On the new API:** **Open** (checked on 2 Dec 2026)
 
 **Problem (new API).** Unchanged in spirit: building the data package downloads the Camtrap DP profile from GitHub (the
 server log shows `https://raw.githubusercontent.com/tdwg/camtrap-dp/1.0.2/camtrap-dp-profile.json` on each build). A
@@ -7959,6 +8099,18 @@ GET /api/v2/classifications/package/1/
 → 200 {"data": {"message": "Package successfully generated and saved to cache...", "package": "http://.../accounts/data-package/1/?rt=..."}}
 server log: https://raw.githubusercontent.com/tdwg/camtrap-dp/1.0.2/camtrap-dp-profile.json
 ```
+
+**Checked again on 2 Dec 2026**, blocking `raw.githubusercontent.com` and `github.com` in the container's `/etc/hosts` (removed afterwards; the exports answered `200` again):
+
+| Request (GitHub unreachable) | Answer |
+|---|---|
+| `GET /api/v2/deployments/export/`, `GET /api/v2/deployments/geojson/` | `500` |
+| `GET /api/v2/classifications/export/observations/?project=1`, `.../export/media/?project=1` | `500` |
+| `POST /api/v2/classifications/import/` | `500` |
+| `GET /api/v2/classification-projects/1/packages/?clear_cache=true` | `400` "The data package could not be built with these options." (a server failure answered as a `400`, #5) |
+| `GET /api/v2/locations/export/`, `GET /api/v2/locations/` | `200` (they do not use the schema) |
+
+So the **observations and media exports** also need GitHub, not only the deployments one, and the answer is a bare `500` with no `errors`.
 
 **It is not only the import and the package** (checked on 1 Dec 2026, with the container unable to resolve DNS after a
 change of network): every operation that touches a Camtrap DP table reads its schema from GitHub on each request, and
@@ -7989,31 +8141,37 @@ which are gone: SDK issue #134.)*
 
 **Labels:** bug, api  
 **Fixed by the SDK:** no (it could do it fully)  
-**On the new API:** **Solved**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Solved.** `classified=true` and `classified_ai=true` answer the results, media and trap-rate tables (`200`).
+**Solved.** `classified` and `classified_ai` are filters of the list and of the three tables (observations, media, trap rates), and a value that is not a boolean is a `400`.
+Checked on 2 Dec 2026 with the 26 media of the test project (`project=1`, the tables as `file_type=csv`):
 
-**Example (ninja, 27 Nov build).**
+| Filter | List | Observations | Media | Trap rates |
+|---|---|---|---|---|
+| `classified=true` | 25 | 25 | 25 | 17 |
+| `classified=false` | 1 | 1 | 1 | 1 |
+| `classified_ai=true` | 2 | 2 | 2 | 2 |
+| `classified_ai=false` | 24 | 24 | 24 | 16 |
+| `classified=maybe` | `400` | `400` | `400` | `400` |
 
-```text
-GET /api/v2/classifications/results/1/?classified=true
-→ 200 text/csv
-```
+The list and the tables agree on the same filter, and the error is "Must be a valid boolean." (`field: classified`).
 
 **Proposal.** Keep it.
 
-**In the SDK.** The guides say it. *(No workaround: filter on the client with the list, which has them.)* *(On the new
-API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not
-detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** The guides say it. *(No workaround needed: the filters work on the new API; on v1 and v2 filter on the client with the list, which has them.)*
 
 #### 59. Call the filter for an approved classification the same in v1 and v2
 
 **Labels:** bug, api, cross-cutting  
 **Fixed by the SDK:** yes  
-**On the new API:** **Solved**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
 **Solved.** One name: `approved` and its alias `is_approved` both filter (1 approved row in this image's data); `status`
 is not a filter (it is ignored, #26).
+
+**Checked again on 2 Dec 2026** (`classifications/?project=1`, 26 rows): `approved=true` and `is_approved=true` both give 22, `approved=false` and `is_approved=false` give
+4, `approved=maybe` is a `400` ("Must be a valid boolean."), and `status=true` and `status_ai=true` are now a `400` "Unknown parameter." (on the 27 Nov build they were ignored: 26 rows).
+One thing to watch: on the user classifications `approved=true` gives 22 but `is_approved=true` gives 0, not an error, so the alias does not mean the same there (why was not investigated); the AI classifications give 0 for both, none being approved.
 
 **Example (ninja, 27 Nov build).**
 
@@ -8039,168 +8197,159 @@ calls the old routes, which are gone: SDK issue #134.)*
 
 **Labels:** bug, api  
 **Fixed by the SDK:** partly (it could do it fully)  
-**On the new API:** **Solved**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Solved.** `approved` answers the AI results table (`200`).
+**Solved.** `approved` answers the AI results table (`200`) and agrees with the list. Checked on 2 Dec 2026 (`project=1`, 2 AI classifications, none approved):
 
-**Example (ninja, 27 Nov build).**
-
-```text
-GET /api/v2/ai-classifications/results/1/?approved=false
-→ 200 text/csv
-```
+| Request | AI results table (`ai-classifications/export/observations/`) | List (`ai-classifications/`) |
+|---|---|---|
+| (none), `approved=false` | 2 rows | 2 |
+| `approved=true` | 0 rows | 0 |
+| `approved=maybe` | `400`, "Must be a valid boolean." | `400`, the same |
 
 **Proposal.** Keep it.
 
-**In the SDK.** `export(approved=...)` on v2 emits an `UnknownFilterWarning` before the request. *(No workaround for the
-filter itself: filter the list.)* *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against
-the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the old routes, which are gone: SDK
-issue #134.)*
+**In the SDK.** `ai_classifications.export(approved=...)` works on the new API since 2 Dec 2026 (the table is read from `ai-classifications/export/observations/`; `camtrapdp=False` is its
+`format=trapper` and `raw=True` saves the CSV as it comes: checked against ninja, 2 rows with `approved=False` and none with `True`). It still emits an `UnknownFilterWarning` on Trapper v2 (the
+old API answers `500`), where there is no workaround for the filter itself: filter the list.
 
 #### 61. Return the same fields in the AI classification list of v1 and v2
 
 **Labels:** api, consistency  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Problem (new API).** As on v2: the AI row has no `owner`, `owner_profile`, `classification` or `created_at`. And
-`ai_provider` is now the provider's **name** (`"DeepFaune Classifier v1.2"`), not a pk, while the list filters
-`ai_provider` by pk; no model version and no AI run either.
+**Problem (new API, 27 Nov build).** The AI row had no `owner`, `owner_profile`, `classification` or `created_at`, and `ai_provider` was the provider's **name**
+(`"DeepFaune Classifier v1.2"`) while the list filtered `ai_provider` by pk; no AI run either.
 
-**Example (ninja, 27 Nov build).**
+**Now (1 and 2 Dec 2026).** `GET /api/v2/ai-classifications/?project=1` has **19 keys** per row, with the relations as pks and the readable value next to them (#14):
 
-```text
-GET /api/v2/ai-classifications/
-→ 200 application/json  keys: ['ai_provider', 'approved', 'bboxes', 'classification_project', 'classify_data', 'collection', 'delete_data', 'detail_data', 'dynamic_attrs', 'is_setup', 'pk', 'resource', 'static_attrs', 'update_data', 'updated_at']
-```
+- `owner` (`1`) and `owner_name` (`"sdktest"`): who requested the run.
+- `created_at` (`"2026-12-02T21:32:55.728864Z"`) and `updated_at`.
+- `ai_provider` (`1`, the pk) and `ai_provider_name` (`"DeepFaune Classifier v1.2"`), so the pk is what `?ai_provider=1` filters by (it gives the 2 rows; `zzz` is a `400`
+  in `ai_provider.0`), and `ai_run` (`"c50da90a-c144-4c0b-b33b-566720bec64a"`), the run that made the row.
+- `final_classification` (the pk of the final classification it belongs to), `project` and `project_name`, `collection` and `project_collection`.
+- The observations as typed values with `confidence` as a fraction (#54, #62); the web-page keys are gone.
 
-**Proposal.** Return `owner` (who requested the run), `created_at`, the provider's pk and name, the model version and
-the run (`ai_run`).
+**Left over, minor.** There is no model version of its own: it is inside the provider's name (`... v1.2`).
 
-**In the SDK.** Those fields are optional (`None` on v2). *(On the new API: the SDK reads `/api/v2/` since its ninja
-phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and calls the old
-routes, which are gone: SDK issue #134.)*
+**Proposal.** Nothing more on this issue; a `model_version` next to `ai_provider_name` if clients need it apart.
+
+**In the SDK.** `AIClassification` reads the new row since 2 Dec 2026: `owner` (pk) and `owner_name`, `ai_provider` (a pk) and `ai_provider_name`, `ai_run`, `final_classification`, `project` and
+`project_name` are typed; on v1 and v2 the fields that version does not send stay `None` (checked against ninja: 2 rows, provider 1, `DeepFaune Classifier v1.2`).
 
 #### 62. Use one scale for the confidence of an AI classification
 
 **Labels:** api, consistency  
 **Fixed by the SDK:** yes  
-**On the new API:** **Open**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Problem (new API).** As on v2: the list gives the confidence as a **percentage** inside each attribute (`{"value":
-"animal", "confidence": 93.0}`), the AI results table as a fraction (`classificationProbability` `0.93`) and the
-`confidence` filter reads a fraction.
+**Problem (new API, 27 Nov build).** The list gave the confidence as a **percentage** inside each attribute (`{"value": "animal", "confidence": 93.0}`), the AI results table as a
+fraction (`classificationProbability` `0.93`), and the `confidence` filter read a fraction.
 
-**Example (ninja, 27 Nov build).**
+**Now (1 and 2 Dec 2026).** One scale, a fraction from 0 to 1, as a number, everywhere:
 
-```text
-GET /api/v2/ai-classifications/
-→ 200 application/json
-{"dynamic_attrs": [{"observation_type": {"value": "animal", "confidence": 93.0}, "species": {"value": "Oryctolagus cuniculus (European Rabbit) [species]", "confidence": 93.0}, "count": {"value": "1"}, "sex": {"value": "unknown"}, "age": {"value": "unknown"}}]}
+| Where | Value (the two AI classifications of the test project) |
+|---|---|
+| list, `dynamic_attrs[].confidence` | `0.93` and `0.41`, with `attr_confidence {"species": 0.93}` and `{"species": 0.41}` |
+| AI results table, `classificationProbability` | `0.93` and `0.41` |
+| filter `?confidence=0.9` | 1 row (the 0.93 one); `0.95` gives 0, `90` gives 0, `1` gives 0, `zzz` a `400` "A valid number is required." |
 
-GET /api/v2/ai-classifications/results/1/
-→ 200 text/csv  (2 rows)
-mediaID,classificationProbability
-1,0.93
-2,0.41
-```
+The schema says it: `confidence` is "from 0 to 1" ("only classifications with an observation whose confidence is at least this value"), as are `avg_confidence_min` and `avg_confidence_max`.
 
-**Proposal.** One scale (a fraction, as the filter and the Camtrap DP `classificationProbability`) and a number, not a
-string.
+**Proposal.** Nothing more on this issue.
 
-**In the SDK.** `classification_confidence` is the fraction as text (`"0.93"`) on both versions. *(On the new API: the
-SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect
-the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `classification_confidence` is the fraction as text (`"0.93"`) on both versions: on the new API it reads `confidence` (`0.93`), on v2 it divides the percentage by 100, and on v1 it takes the text
+as it comes (checked against ninja on 2 Dec 2026 with the two AI rows).
 
 #### 63. Filter the user and AI lists by deployment or collection without the project
 
 **Labels:** api, usability  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Partly**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Problem (new API).** The lists accept `deployment` and `collection` without `project` (`user-classifications/
-?deployment=3` answers, with 0 rows on this data). The tables have the project in their path, so the question does not
-arise there.
+**Problem (new API, 27 Nov build).** The lists took `deployment` and `collection` without `project` and answered (0 rows on the data of then), while the tables had the project in their path; the
+proposal was to check them against what the user can see, or to answer a `400` naming `project`.
 
-**Example (ninja, 27 Nov build).**
+**Now (2 Dec 2026).** Without `project` the three lists answer with what the user can see, and nothing else:
 
-```text
-GET /api/v2/user-classifications/?deployment=3
-→ 200 application/json  count 0
+| Request | `classifications/` | `user-classifications/` | `ai-classifications/` |
+|---|---|---|---|
+| (no filter) | 26 | 27 | 2 |
+| `?deployment=1` | 4 | 4 | 2 |
+| `?collection=1` | 18 | 20 | 2 |
+| `?deployment=1` as `plainuser` (no role in any project) | 0 | 0 | 0 |
 
-GET /api/v2/classifications/results/1/?deployment=3
-→ 200 text/csv  (3 rows)
-```
+So the filters are checked against the caller's own rows: a user with no role gets none, as with the list without filters, and no row of another project is given away.
 
-**Proposal.** Check them against what the user can see when there is no `project`, or answer a `400` that names
-`project`.
+**Proposal.** Nothing more on this issue.
 
-**In the SDK.** A `ValueError` that asks for `project`, before the request. *(On the new API: the SDK reads `/api/v2/`
-since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API yet and
-calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** On the new API the SDK does not ask for `project` (it raises a `ValueError` that asks for it only on v1 and v2, where the server answers an error that reads as if the deployment did not exist):
+checked against ninja, `where(deployment=1)` gives 4, 4 and 2 rows in the three lists.
 
 #### 64. Apply the same filters to the user and AI lists in v1 and v2
 
 **Labels:** api, consistency  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Worse**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Problem (new API).** Worse in the documentation: the schema of the AI list documents only `confidence`, `owner`,
-`search`, `pk` and `dynamic_attrs`, while the code also applies `ai_provider`, `species`, `project`, the dates...
-(`ai_provider=99` gives 0). A client generated from the schema cannot use them. The two lists do apply the date filters
-(`rdate_from=2030-01-01` → 0 on both).
+**Problem (new API, 27 Nov build).** Worse in the documentation: the schema of the AI list documented only `confidence`, `owner`, `search`, `pk` and `dynamic_attrs`, while the code also applied
+`ai_provider`, `species`, `project`, the dates..., so a client generated from the schema could not use them.
 
-**Example (ninja, 27 Nov build).**
+**Now (2 Dec 2026).** The three lists (`classifications/`, `user-classifications/`, `ai-classifications/`) declare **the same filters** in the schema, 47 in the classifications list, and each of the other two adds only
+what is its own:
 
-```text
-GET /api/v2/ai-classifications/?rdate_from=2030-01-01
-→ 200 application/json  count 0
+| List | Parameters | What it adds to the 47 |
+|---|---|---|
+| `classifications/` | 47 | |
+| `user-classifications/` | 49 | `user`, `feedback` |
+| `ai-classifications/` | 51 | `ai_provider`, `confidence`, `user`, `feedback` |
 
-GET /api/v2/user-classifications/?rdate_from=2030-01-01
-→ 200 application/json  count 0
-```
+An undeclared parameter is a `400` "Unknown parameter." (#26): `user-classifications/?ai_provider=99` and `?is_feedback=true` on the AI list are refused, not ignored. The shared ones work on both: with `project=1`,
+`species=15` gives 3 user rows and 0 AI rows, `sex=female` 3 and 0, `deployment=1` 4 and 2, `rdate_from=2030-01-01` 0 and 0, `owner=true` 27 and 2; `ai-classifications/?ai_provider=99` gives 0.
 
-**Proposal.** The same filters in both (v2's set), or a `400` for an unknown one.
+**Proposal.** Nothing more on this issue.
 
-**In the SDK.** `UnknownFilterWarning` for a filter the server's version does not apply. *(On the new API: the SDK reads
-`/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API
-yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `UnknownFilterWarning` for a filter the server's version does not apply; on the new API the server answers the `400`, with the field in `errors`.
 
 #### 65. Read `camtrapdp` (and every boolean) as a boolean, and say "no species" with `null`
 
 **Labels:** api, cross-cutting  
 **Fixed by the SDK:** yes  
-**On the new API:** **Open**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Problem (new API).** Unchanged: only the exact text `True` gives Camtrap DP (28 columns); `camtrapdp=true` gives
-Trapper's format (32 columns). The schema documents the parameter as a string.
+**Problem (new API, 27 Nov build).** Only the exact text `True` gave Camtrap DP (28 columns); `camtrapdp=true` gave Trapper's format (32 columns), and the schema documented the parameter as a string.
 
-**Example (ninja, 27 Nov build).**
+**Now (2 Dec 2026).** The flag is gone and the table has a named choice, `format` (#55):
 
-```text
-GET /api/v2/classifications/results/1/?camtrapdp=true
-→ 200 text/csv  (32 columns: observationID,deploymentID,mediaID,eventID,eventStart,eventEnd,observationLevel,observationType,cameraSetupType,scientificName,count,lifeStage,sex,behavior,indi…)
+| Request (`classifications/export/observations/?project=1&file_type=csv`) | Answer |
+|---|---|
+| `format=camtrapdp` (the default) | `200`, 28 columns |
+| `format=trapper` | `200`, 32 columns |
+| `format=zzz`, `format=TRAPPER` | `400`, `field: format`, "Input should be 'camtrapdp' or 'trapper'" |
+| `camtrapdp=true`, `camtrapdp=True` | `400`, "Unknown parameter." |
 
-GET /api/v2/classifications/results/1/?camtrapdp=True
-→ 200 text/csv  (28 columns: observationID,deploymentID,mediaID,eventID,eventStart,eventEnd,observationLevel,observationType,cameraSetupType,scientificName,count,lifeStage,sex,behavior,indi…)
-```
+The other booleans of the tables are read as booleans in any case (`private_human`, `classified`, `approved`: #47, #58, #59, with a `400` for a value that is not one). "No species" is `null`
+in the JSON (the observations of a blank or a human classification have `species: null`) and an empty cell in the CSV, not the text `"None"`.
 
-**Proposal.** Read booleans with the same parser as the filters (`true`/`false`/`1`/`0`), and send `null` for no
-species.
+**Proposal.** Nothing more on this issue (`format` is case-sensitive, which the schema says by listing the two values).
 
-**In the SDK.** `camtrapdp` is sent as `True`/`False`; `"None"` is read as `None`. *(On the new API: the SDK reads
-`/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the new API
-yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `camtrapdp=True` or `False` is sent as `format=camtrapdp` or `format=trapper` on the new API, and as `True`/`False` on v1 and v2 (checked on 2 Dec 2026); `"None"` is read as `None` there.
 
 #### 66. Read the list parameters of the data package (`keywords`, `licenses`, `private_species`)
 
 **Labels:** bug, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open**
+**On the new API:** **Open** (checked on 2 Dec 2026)
 
 **Problem (new API).** Unchanged: a list of keywords fails (`keywords=a&keywords=b` → the package is rejected with `'b'
 is not of type 'array'`: only the last value is read, as a string), and `private_species=3` answers a polars error text
 (`'is_in' cannot check for List(String) values in Int32 data`).
+
+**Checked again on 2 Dec 2026** on `GET /api/v2/classification-projects/1/packages/` (the route moved from `classifications/package/<pk>/`), which declares **only** `project_pk` in the schema: every option of the
+package is undeclared (`keywords`, `licenses`, `private_species`, `format`...). A package with no option is built (`200`, `clear_cache=true` rebuilds it) and every option I tried answers the same bare `400`
+"The data package could not be built with these options." with an empty `errors`: `keywords=a&keywords=b`, `keywords=a,b`, `licenses=CC0-1.0`, `licenses=zzz`, `private_species=632`, `private_species=632,3136`, `private_species=abc`,
+`private_species=999999`. Only `format=camtrapdp` answers (`200`, "Package available in the cache"). So the list parameters still do not work, and a bad value, an undeclared one and a valid one cannot be told apart (#5).
 
 **Example (ninja, 27 Nov build).**
 
@@ -8225,12 +8374,16 @@ old routes, which are gone: SDK issue #134.)*
 
 **Labels:** bug, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open**
+**On the new API:** **Open** (checked on 2 Dec 2026)
 
 **Problem (new API).** Unchanged, reproduced on 29 Nov: two requests with `get_released=true` built packages 2 and 3
 next to the cached package 1, with the same cache key, and from then on **every** request for the package answers `400
 "get() returned more than one UserDataPackage -- it returned 3!"`, `clear_cache=true` included. Only deleting rows in
 the admin repairs it.
+
+**Checked again on 2 Dec 2026** (`classification-projects/1/packages/`, a project with no package): `clear_cache=true` builds the first one (`200`); two requests with `get_released=true` build two more (`200` both: three `UserDataPackage` rows for the
+same user and project); and from then on the plain request answers `400` "The data package could not be built with these options.", `clear_cache=true` included. Only deleting the rows (here with the ORM) repairs it, which I did
+at the end. The log of the earlier build says `get() returned more than one UserDataPackage`; the answer no longer says it (a server failure answered as a `400`, #5).
 
 **Example (ninja, 27 Nov build).**
 
@@ -8256,163 +8409,181 @@ the new API yet and calls the old routes, which are gone: SDK issue #134.)*
 
 **Labels:** bug, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Not checked**
+**On the new API:** **Open** (checked on 2 Dec 2026)
 
-**Problem (new API).** Not checked: the project of the test data has an admin.
+**Problem (new API).** The package lists as contributors the admins of the classification project; a project with no admin has none, and the package cannot be built. Not checked on the 1 Dec image: the project of the test data has an admin.
 
-**Proposal.** Fall back to the project's owner (or the research project's), or answer a `400` that names the cause.
+**Example (ninja, 2 Dec 2026).** The roles of classification project 1 were `(sdktest, Admin)`, `(ana, Expert)` and `(luis, Collaborator)`; with the admin role deleted (and restored afterwards):
 
-**In the SDK.** The error adds "give the project an admin role"; the download says when there is no proxy. *(On the new
-API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not
-detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+```text
+GET /api/v2/classification-projects/1/packages/?clear_cache=true
+→ 400 application/problem+json
+{"status": 400, "title": "Bad Request", "detail": "The data package could not be built with these options.", "code": "bad_request", "errors": []}
+```
+
+With the admin back, the same request is a `200` ("Package successfully generated and saved to cache."). The answer says nothing about the cause (in the earlier build the log said `FrictionlessException ... [] should be non-empty at property 'contributors'`),
+and "with these options" points to the options, when the request had none: a server-side failure answered as a `400` (#5).
+
+**Proposal.** Fall back to the project's owner (or the research project's) when there is no admin, or answer a `400` that names the cause (the project has no admin), in the format of #5.
+
+**In the SDK.** The error adds "give the project an admin role"; the download says when there is no proxy. On the new API `classification_package.get_project_package()` and `download_project_package()` use `classification-projects/<pk>/packages/` since 2 Dec 2026 (checked: the package is built and its ZIP downloaded; `keywords=[...]` is refused
+before the request, as the server cannot read lists, #66).
 
 #### 69. Limit the sequences to what the user can see, and fix their `search`
 
 **Labels:** bug, security, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Solved**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Solved.** A user with no role sees no sequence (`count 0`), `search` answers (`200`), `deployment` takes one pk or a
-comma list, and the list is paged.
+**Solved.** A user sees only the sequences of the projects where they have a role, the list is paged, and `deployment` takes pks. Checked on 2 Dec 2026 with the 26 sequences of the test project:
 
-**Example (ninja, 27 Nov build).**
+| Request | Answer |
+|---|---|
+| `GET /api/v2/sequences/` as `sdktest` (admin) and as `luis` (collaborator) | `200`, count 26 |
+| the same as `plainuser` (no role in any project) | `200`, count 0 |
+| `?deployment=1` | `200`, count 4 |
+| `?deployment=1,7`, `?deployment=1&deployment=7` | `200`, count 9 both |
+| `?deployment=abc` | `400`, `field: deployment.0`, "A valid integer is required." |
+| `?search=x` | `400`, "Unknown parameter." |
+| `?page_size=2&page=2` | `200`, `{"page": 2, "pages": 13, "count": 26}` |
 
-```text
-GET /api/v2/sequences/  (as plainuser)
-→ 200 application/json  count 0
-
-GET /api/v2/sequences/?search=x
-→ 200 application/json  count 26
-```
+The row has `pk`, `sequence_id`, `sequence_uuid`, `created_at` and `resources` (the pks). The `search` of the list is gone: it was the broken filter of the entry, and it is refused now instead of ignored (#26).
 
 **Proposal.** Keep it.
 
-**In the SDK.** `search` is warned about; `deployment` is sent comma-separated; `resources` without repeats. *(On the
-new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does
-not detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** `deployment` is sent comma-separated and `resources` without repeats; `search` is warned about on v1 and v2, and on the new API the server refuses it with a `400`.
 
 #### 70. Do not show every account and its email to every user, and let the user list be filtered
 
 **Labels:** security, privacy, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Partly**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Problem (new API).** Better: a user who is not staff gets `"email": null` for the others, and the list has `username`
-and `search` filters. But it still lists **every account** of the server to every user (6 of 6 for a user in no
-project).
+**Problem (new API, 27 Nov build).** A user who is not staff got `"email": null` for the others and the list had `username` and `search` filters, but it still listed **every account** of the server to every user
+(6 of 6 for a user in no project).
 
-**Example (ninja, 27 Nov build).**
+**Now (1 and 2 Dec 2026).** The list no longer enumerates the accounts for an ordinary user (the schema says so):
 
-```text
-GET /api/v2/users/  (as plainuser)
-→ 200 application/json  6 rows; first: {"pk": 4, "username": "ana", "first_name": "Ana", "last_name": "", "email": null, "name": "ana"}
+- **Staff and superusers** get the full listing (`sdktest`: 6 accounts, with their e-mail addresses, "ordered by username").
+- **Any other caller must send `search` or `username`**, else `400` ("This field is required.", `field: search`), and gets **at most 20 active accounts other than their own**, the exact username first and then the others by username.
+- **`email` is `null` except on the caller's own row** (a superuser gets every address).
+- **`search`** is "a case-insensitive substring of the username" for them; "a term of one or two characters matches a whole user" only (no browsing by a single letter); **`username`** is the exact username.
 
-GET /api/v2/users/?username=ana  (as plainuser)
-→ 200 application/json  count 1
-```
+Checked as `plainuser`:
 
-**Proposal.** Show the email only to the user itself and to admins (or the members of shared projects); add `username`
-and `search` filters.
+| Request | Answer |
+|---|---|
+| `GET /api/v2/users/` | `400`, `field: search`, "This field is required." |
+| `?search=ana`, `?search=Ana` | `200`, `ana` with `email: null` |
+| `?search=rp_` | `200`, `rp_staff` and `rp_user`, `email: null` |
+| `?search=an`, `?search=a`, `?search=@` | `200`, count 0 (a term this short finds nothing) |
+| `?search=ana@example.org` | `200`, count 0 (the e-mail is not searched) |
+| `?username=ana` | `200`, 1 row, `email: null` |
+| `?username=plainuser` (their own) | `200`, count 0 (their own row is left out) |
+| `?foo=1` | `400`, "Unknown parameter." |
 
-**In the SDK.** `UnknownFilterWarning` for any filter; the docs show a client-side lookup. *(On the new API: the SDK
-reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the
-new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**Proposal.** Nothing more on this issue.
+
+**In the SDK.** `users.where()` without `search` or `username` raises the server's `BadRequestError` for an ordinary user (it gives the 6 accounts to staff); `where(search="ana")` and `where(username="ana")` work for everyone (checked against ninja
+as `sdktest` and as `plainuser`). The docs show the client-side lookup for v1 and v2, where the list is complete.
 
 #### 71. Order every list by a unique key, so that its pages do not repeat or skip rows
 
 **Labels:** bug, api, cross-cutting  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Partly**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Problem (new API).** `?sort_by=pk` pages without repeats. The **default** order is still not unique (the recording
-time): with the 26 rows of this image's data pages of 3 happened to give 26 different, but the cause is the same as on
-v2, where 36 rows gave 35 different.
+**Problem (new API, 27 Nov build).** `?sort_by=pk` paged without repeats, but the **default** order was still not unique (the recording time), so ties could repeat or skip rows when paging, as on v2 (36 rows gave 35 different).
 
-**Example (ninja, 27 Nov build).**
+**Now (1 and 2 Dec 2026).** Every `sort_by` of the schema says "Rows that tie are ordered by `pk`", and it is true. Checked on 2 Dec 2026:
 
-```text
-GET /api/v2/classifications/
-→ 200 application/json  count 26; read in pages of 3: 26 rows, 26 different
+- Every list of the new API read in pages of 3 gives each row once: locations (6), deployments (7), resources (26), collections (2), classifications (26), user classifications (27), AI classifications (2), classificators (1), research projects (1),
+  classification projects (1), sequences (26), users (6) and species (a page of the search, 180 rows read, 180 different).
+- **With ties forced:** `date_recorded` of 20 of the 26 resources set to the same value (and restored afterwards), the resources read in pages of 3 give 26 different rows with the default order, with `sort_by=date_recorded` and with
+  `sort_by=date_recorded&reverse=true`.
 
-GET /api/v2/classifications/?sort_by=pk
-→ 200 application/json  count 26; read in pages of 3: 26 rows, 26 different
-```
+**Proposal.** Nothing more on this issue.
 
-**Proposal.** Order every list by a unique key, or add `pk` as the last key of its ordering. The new API's `sort_by`
-already lets a client do it (`?sort_by=pk` pages without repeats).
-
-**In the SDK.** These lists (classifications, resources and the resources of a collection, species, user and AI
-classifications) are read in pages of 500 (one request when it fits), also by `export()`; a longer one drops the
-repeated rows and warns (`UnstableOrderWarning`): the rows a page skipped cannot be read. *(On the new API: the SDK
-reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not detect the
-new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**In the SDK.** The lists of v1 and v2 (classifications, resources and the resources of a collection, species, user and AI classifications) are read in pages of 500 (one request when it fits), also by `export()`; a longer one drops the
+repeated rows and warns (`UnstableOrderWarning`): the rows a page skipped cannot be read. On the new API the SDK sends `sort_by=pk` where the default order is not unique, which is no longer needed.
 
 #### 73. Link each collection of a package to its own classification project
 
 **Labels:** bug  
 **Fixed by the SDK:** no (it could do it fully)  
-**On the new API:** **Not checked**
+**On the new API:** **Open** (checked on 2 Dec 2026)
 
-**Problem (new API).** Not checked: no package with two collections was uploaded to this image.
+**Problem (new API).** A package can define several collections, each with its own `project_id`; the process links **every** collection of the package to the project of the **last** one (the `project_id` of the others is checked but not used).
 
-**Proposal.** Keep the project per collection definition.
+**Example (ninja, 2 Dec 2026).** One package (`tmp73_pkg.yaml` and `.zip`) with two collections, uploaded with `TusUploader` and processed with `POST /api/v2/collections/process/` (`200`, a task), in a test instance with two classification projects (1, the
+real one, and a temporary one, 3):
 
-**In the SDK.** The docstring of `collections.trigger_collection()` says to put one collection per package. *(On the new
-API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not
-detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+```text
+collections:
+  - name: tmp73 A   project_id: 1   (deployment don01-2024a, one image)
+  - name: tmp73 B   project_id: 3   (deployment sm02-2024a, one image)
+
+ClassificationProjectCollection rows after the task:
+  (link 5, project 3, "tmp73 A")      <- should be project 1
+  (link 6, project 3, "tmp73 B")
+```
+
+Both collections were created, and both linked to project 3. The temporary project, the two collections and their resources were deleted afterwards.
+
+**Proposal.** Keep the `project_id` per collection definition: link each collection to its own project (and refuse the package, with an error naming the collection, when a project does not exist or the user may not use it).
+
+**In the SDK.** The docstring of `collections.trigger_collection()` says to put one collection per package, which avoids it (the SDK itself builds packages of one collection).
 
 #### 74. Do not drop rows from a list when its cached count is stale (v1)
 
 **Labels:** bug, cache  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Not checked**
+**On the new API:** **Solved** (checked on 2 Dec 2026)
 
-**Problem (new API).** Not checked with stale data: on this image the count of the location list matched the rows it
-returned (6 and 6). The paginator is a new one (`common/pagination.py`).
+**Problem (new API, 27 Nov build).** Not checked with stale data: the count of the location list matched its rows. The paginator is a new one (`common/pagination.py`). (On v1 a stale count cut the list: the rows past the cached number of pages were never given.)
 
-**Example (ninja, 27 Nov build).**
+**Now (2 Dec 2026).** Checked with a stale cache: a seventh location created with the ORM while the list was cached (6 rows, 2 pages of 3):
 
-```text
-GET /api/v2/locations/   (read to the end in pages of 100)
-→ 200  count 6, rows read 6
-```
+| Request (`locations/?page_size=3`) | Answer |
+|---|---|
+| before | page 1 `[6, 5, 4]`, page 2 `[3, 2, 1]`, `count: 6`, `pages: 2` |
+| after creating location 11 (cached) | page 1 `[11, 6, 5]`, page 2 `[4, 3, 2]`, **page 3 `[1]`**; the pagination still says `count: 6`, `pages: 2` |
+| `clear_cache=true` | `count: 7`, `pages: 3` |
+| after deleting it (cached) | `count: 7`, `pages: 3`, page 3 `[]`; with `clear_cache=true`, `count: 6`, `pages: 2` |
 
-**Proposal.** Slice the page with the real queryset, not the cached count, and bump the cache version when a row is
-created (as the collection upload does). See #78.
+So **no row is dropped**: the page is cut from the real rows, and the one past the cached last page is still given. What stays stale is the `count` and `pages` (#78).
 
-**In the SDK.** `classification_projects.create()` returns the project it created; the docs say not to look it up in the
-list right after. A project already cut from the list cannot be read through it until the cache expires. *(On the new
-API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image; on the 27 Nov image it does not
-detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**Proposal.** Nothing more on this issue; see #78 for the count.
+
+**In the SDK.** `where()` and `get_all()` read all 7 rows with the stale count (checked against ninja on 2 Dec 2026). `classification_projects.create()` returns the project it created; on v1 the docs say not to look it up in the list right after.
 
 #### 75. Check the shape of `bboxes` on import, so that it cannot break every export of the project (v2)
 
 **Labels:** bug, data integrity  
 **Fixed by the SDK:** yes  
-**On the new API:** **Open**
+**On the new API:** **Partly** (checked on 2 Dec 2026)
 
-**Problem (new API).** Unchanged: the import validates the table, but not the shape of `bboxes`. A row with the v1 shape
-(`[[0.1,0.1,0.2,0.2]]`) and a bad `sex` is reported only for its `sex`; without the bad `sex` it would be imported, and
-the box would break every export of the project as on v2.
+**Problem (new API, 27 Nov build).** The import validated the table but not the shape of `bboxes`: a row in the v1 shape (`[[0.1,0.1,0.2,0.2]]`) was imported, and the box broke every export of the project as on v2.
 
-**Example (ninja, 27 Nov build).**
+**Now (1 and 2 Dec 2026).** The shape is validated, and the database refuses a wrong one (#56). Imported on 2 Dec 2026 as `POST /api/v2/classifications/import/` (`project_id=1`, `overwrite=true`) with one row whose `bboxes` is:
 
-```text
-POST /api/v2/classifications/import/   (project_id=1; one row: _id 2, sex "unknownsex", bboxes "[[0.1,0.1,0.2,0.2]]")
-→ 400 {"data": {"message": "Your table could not be imported; correct all the errors and try again.", "errors": {...
-   only one error:
-   sex | The cell "unknownsex" in row at position "2" and field "sex" at position "5" does not conform to a constraint:
-         constraint "enum" is "['female', 'male']"
-   (nothing about the box)
-```
+| `bboxes` | Answer |
+|---|---|
+| `abc` | `400`, `field: bboxes`, `row: 2`, `location: file`, "Type error in the cell "abc" in row "2" and field "bboxes"..." |
+| `{"x":1}`, `[0.1, 0.1]` | `400`, the same, per cell |
+| `[[0.1,0.1,0.2,0.2],[0.3,0.3,0.1,0.1]]` (two boxes in one row) | `400`, the same |
+| `[[0.1,0.1,0.2,0.2]]` (one box, nested) | `201`: accepted and stored **flat**, `[0.1, 0.1, 0.2, 0.2]` |
+| `[0.1,0.1,0.2,0.2]` (flat) | `201`, stored |
+| `[2,2,2,2]`, `[-1,0,0.1,0.1]` | `201`: **accepted**, the range is not checked |
 
-**Proposal.** Validate the shape of each cell on import (and reject the row, or split a list of boxes into
-observations), fix the comment, and make the export skip or report a bad row instead of failing the project.
+All the tables still answered `200` with such a box stored (#56). The imported rows were replaced by the original table afterwards (same 26 observations).
 
-**In the SDK.** `classification_results.import_classifications()` checks the `bboxes` column before sending
-(`check_table=True`): one flat box per row on v2, a list of boxes on v1, valid JSON on both; otherwise `ValueError`
-naming the rows. *(On the new API: the SDK reads `/api/v2/` since its ninja phase 1, written against the 18 Nov image;
-on the 27 Nov image it does not detect the new API yet and calls the old routes, which are gone: SDK issue #134.)*
+**What is still open.** The range of a box (0 to 1, "normalised") is not checked: a box of `[2,2,2,2]` or with a negative value is stored. It is the one case the database check does not catch either.
+
+**Proposal.** Reject a value outside 0 to 1 on import (and in the database check).
+
+**In the SDK.** `classification_results.import_classifications()` checks the `bboxes` column before sending (`check_table=True`): one flat box per row on v2 and the new API, a list of boxes on v1, valid JSON on both; otherwise `ValueError`
+naming the rows. It does not check the range.
 
 #### 76. Let the experts and collaborators of a classification project import their classifications, or say why not
 
@@ -8875,8 +9046,8 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 
 | # | Title | Area | v1 | v2 | ninja | SDK can | SDK does |
 |---|---|---|---|---|---|---|---|
-| 1 | Add an endpoint to create research projects | research | yes | yes | **dropped** | yes | yes |
-| 2 | Add update and delete endpoints for research projects | research | yes | yes | **dropped** | yes | no |
+| 1 | Add an endpoint to create research projects | research | yes | yes | **dropped** | yes | **no, by decision** |
+| 2 | Add update and delete endpoints for research projects | research | yes | yes | **dropped** | yes | no, by decision |
 | 3 | Return every research project field from the API | research | yes | yes | **solved** | partly | no |
 | 4 | Let owners see their own pending research projects | research | yes | yes | **dropped** | partly | partly |
 | 5 | Answer rejected create/update requests with a JSON `400` | cross-cutting | yes | ? | partly | partly | partly |
@@ -8888,10 +9059,10 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 11 | Reject a blank `timezone` and `research_project` on import | geomap | yes | ? | solved | yes | yes |
 | 12 | Accept token authentication for every write operation | cross-cutting | yes | yes | partly | yes | yes |
 | 13 | Do not delete on a `GET` request | media_classification | yes | ? | solved | partly | partly |
-| 14 | Return primary keys, not names, for the related objects of a classification project | media_classification | yes | yes | yes | yes | yes |
+| 14 | Return primary keys, not names, for the related objects of a classification project | media_classification | yes | yes | partly | yes | yes |
 | 15 | Return the species and standard attributes of a classificator | media_classification | yes | yes | **solved** | partly | no |
 | 16 | Reject unknown species when saving a classificator | media_classification | yes | ? | solved | yes | no |
-| 17 | Approve or reject a pending research project through the API | research | yes | yes | **dropped** | partly | no |
+| 17 | Approve or reject a pending research project through the API | research | yes | yes | **dropped** | partly | no, by decision |
 | 18 | Filter research projects by name, status and keyword, and reject unknown filters | research | yes | yes | partly | yes | partly |
 | 19 | Expose the valid values of the research project choice fields | research | yes | yes | partly | yes | yes |
 | 20 | Return the primary keys of the owner and the members of a research project | research | yes | yes | partly | partly | partly |
@@ -8900,55 +9071,55 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 23 | Return every field of a location, and its related objects as keys | geomap | yes | yes | **solved** | yes | no |
 | 24 | Return the coordinates of a location as numbers | geomap | yes | yes | partly | yes | yes |
 | 25 | Filter the list of locations by area | geomap | yes | partly | solved | yes | yes |
-| 26 | Reject the filters and the ordering the list does not apply | cross-cutting | yes | yes | partly | partly | partly |
+| 26 | Reject the filters and the ordering the list does not apply | cross-cutting | yes | yes | **solved** | partly | partly |
 | 27 | Create, update and delete deployments through the API | geomap | yes | yes | yes | partly | partly |
-| 28 | Return every field of a deployment, and its related objects as keys | geomap | yes | yes | partly | yes | no |
-| 29 | Give `session`, `array` and the bait type their own columns in the deployment export | geomap | ? | yes | partly | yes | yes |
-| 30 | Write the dates of a deployment in one format | geomap | yes | yes | partly | yes | yes |
-| 31 | Answer an empty export with an empty CSV, not a `400` | cross-cutting | yes | yes | yes | partly | partly |
-| 32 | Filter the list of deployments by collection | geomap | yes | yes | yes | yes | yes |
+| 28 | Return every field of a deployment, and its related objects as keys | geomap | yes | yes | **solved** | yes | no |
+| 29 | Give `session`, `array` and the bait type their own columns in the deployment export | geomap | ? | yes | **solved** | yes | yes |
+| 30 | Write the dates of a deployment in one format | geomap | yes | yes | solved | yes | yes |
+| 31 | Answer an empty export with an empty CSV, not a `400` | cross-cutting | yes | yes | solved | partly | partly |
+| 32 | Filter the list of deployments by collection | geomap | yes | yes | partly | yes | yes |
 | 33 | Filter the list of deployments by area in every version | geomap | yes | partly | solved | yes | yes |
 | 34 | Create, update and delete resources through the API | storage | yes | yes | yes | partly | no |
-| 35 | Return every field of a resource, and its related objects as keys | storage | yes | yes | yes | partly | partly |
+| 35 | Return every field of a resource, and its related objects as keys | storage | yes | yes | solved | partly | partly |
 | 36 | Serve the files of a resource with the API token | storage | yes | yes | yes | yes | yes |
 | 37 | Do not answer `deployment__isnull` with a `500` | storage | yes | yes | solved | yes | yes |
 | 38 | Read every list filter of a resource the same way | storage | yes | yes | partly | yes | yes |
-| 39 | Do not turn every model field of a resource into a filter | storage | yes | yes | yes | partly | no |
+| 39 | Do not turn every model field of a resource into a filter | storage | yes | yes | partly | partly | no |
 | 40 | Add an export endpoint for resources | storage | yes | yes | yes | yes | yes |
 | 41 | Download a set of resources through the API, asynchronously and by filters | storage | yes | yes | yes | partly | partly |
 | 42 | Create, update and delete collections, and add or remove their resources, through the API | storage | yes | yes | yes | partly | no |
-| 43 | Return every field of a collection, and how many resources it has | storage | yes | yes | partly | partly | partly |
+| 43 | Return every field of a collection, and how many resources it has | storage | yes | yes | solved | partly | partly |
 | 44 | Give the collection endpoints one shape | storage | yes | yes | solved | yes | yes |
-| 45 | Reject a collection `status` that does not exist | storage | yes | yes | yes | yes | yes |
+| 45 | Reject a collection `status` that does not exist | storage | yes | yes | solved | yes | yes |
 | 46 | Create a collection from a package through the API, and follow the task | storage | yes | yes | partly | partly | partly |
-| 47 | Read the boolean parameters of the media table as booleans | media_classification | yes | yes | ? | yes | yes |
-| 48 | Answer an empty media or results table with an empty list, not a `400` | media_classification | yes | yes | yes | partly | partly |
-| 49 | Let the media table be read in pages | media_classification | yes | yes | yes | partly | partly |
+| 47 | Read the boolean parameters of the media table as booleans | media_classification | yes | yes | solved | yes | yes |
+| 48 | Answer an empty media or results table with an empty list, not a `400` | media_classification | yes | yes | solved | partly | partly |
+| 49 | Let the media table be read in pages | media_classification | yes | yes | partly | partly | partly |
 | 50 | Say in the media table what each image shows, and fill `exifData` | media_classification | yes | yes | yes | yes | no |
-| 51 | Filter by the collection's own pk, not by its link to the classification project | media_classification | yes | ? | partly | yes | yes |
-| 52 | Make `private_species` of the media table work | media_classification | yes | yes | partly | yes | no |
+| 51 | Filter by the collection's own pk, not by its link to the classification project | media_classification | yes | ? | solved | yes | yes |
+| 52 | Make `private_species` of the media table work | media_classification | yes | yes | solved | yes | yes |
 | 53 | Create, update and approve classifications through the API | media_classification | yes | yes | yes | partly | partly |
-| 54 | Return in the classification list the fields the results table has | media_classification | yes | yes | partly | yes | no |
-| 55 | Document the format of the results table that can be imported, and what `observationID` is | media_classification | yes | yes | partly | yes | yes |
-| 56 | Use one shape for `bboxes` in both versions, and do not fail the whole results table for one row | media_classification | yes | yes | ? | yes | yes |
+| 54 | Return in the classification list the fields the results table has | media_classification | yes | yes | solved | yes | yes |
+| 55 | Document the format of the results table that can be imported, and what `observationID` is | media_classification | yes | yes | solved | yes | yes |
+| 56 | Use one shape for `bboxes` in both versions, and do not fail the whole results table for one row | media_classification | yes | yes | solved | yes | yes |
 | 57 | Do not fetch the Camtrap DP schema from the internet in every classification import | media_classification | ? | yes | yes | no | no |
 | 58 | Answer `classified` and `classified_ai` in the results and media tables | media_classification | no | yes | solved | yes | no |
 | 59 | Call the filter for an approved classification the same in v1 and v2 | media_classification | yes | yes | solved | yes | yes |
 | 60 | Make `approved` work in the AI results table of v2 | media_classification | no | yes | solved | yes | partly |
-| 61 | Return the same fields in the AI classification list of v1 and v2 | media_classification | no | yes | yes | partly | partly |
-| 62 | Use one scale for the confidence of an AI classification | media_classification | yes | yes | yes | yes | yes |
-| 63 | Filter the user and AI lists by deployment or collection without the project | media_classification | yes | yes | partly | partly | partly |
-| 64 | Apply the same filters to the user and AI lists in v1 and v2 | media_classification | yes | yes | worse | partly | partly |
-| 65 | Read `camtrapdp` (and every boolean) as a boolean, and say "no species" with `null` | cross-cutting | yes | yes | yes | yes | yes |
+| 61 | Return the same fields in the AI classification list of v1 and v2 | media_classification | no | yes | solved | partly | partly |
+| 62 | Use one scale for the confidence of an AI classification | media_classification | yes | yes | solved | yes | yes |
+| 63 | Filter the user and AI lists by deployment or collection without the project | media_classification | yes | yes | solved | partly | partly |
+| 64 | Apply the same filters to the user and AI lists in v1 and v2 | media_classification | yes | yes | solved | partly | partly |
+| 65 | Read `camtrapdp` (and every boolean) as a boolean, and say "no species" with `null` | cross-cutting | yes | yes | solved | yes | yes |
 | 66 | Read the list parameters of the data package (`keywords`, `licenses`, `private_species`) | media_classification | yes | yes | yes | partly | partly |
 | 67 | Make `release` and `get_released` of the data package work, and never cache two packages for one key | media_classification | ? | yes | yes | partly | partly |
-| 68 | Do not fail the data package of a project with no admin | media_classification | yes | ? | ? | partly | partly |
+| 68 | Do not fail the data package of a project with no admin | media_classification | yes | ? | yes | partly | partly |
 | 69 | Limit the sequences to what the user can see, and fix their `search` | media_classification | yes | yes | solved | partly | partly |
-| 70 | Do not show every account and its email to every user, and let the user list be filtered | accounts | yes | yes | partly | partly | partly |
-| 71 | Order every list by a unique key, so that its pages do not repeat or skip rows | cross-cutting | yes | yes | partly | partly | partly |
-| 73 | Link each collection of a package to its own classification project | storage | yes | yes | ? | yes | no |
-| 74 | Do not drop rows from a list when its cached count is stale (v1) | media_classification | yes | no | ? | partly | partly |
-| 75 | Check the shape of `bboxes` on import, so that it cannot break every export of the project (v2) | media_classification | partly | yes | yes | yes | yes |
+| 70 | Do not show every account and its email to every user, and let the user list be filtered | accounts | yes | yes | solved | partly | partly |
+| 71 | Order every list by a unique key, so that its pages do not repeat or skip rows | cross-cutting | yes | yes | solved | partly | partly |
+| 73 | Link each collection of a package to its own classification project | storage | yes | yes | yes | yes | no |
+| 74 | Do not drop rows from a list when its cached count is stale (v1) | media_classification | yes | no | solved | partly | partly |
+| 75 | Check the shape of `bboxes` on import, so that it cannot break every export of the project (v2) | media_classification | partly | yes | partly | yes | yes |
 | 76 | Let the experts and collaborators of a classification project import their classifications, or say why not | media_classification | yes | yes | yes | partly | partly |
 | 77 | Page the lists of sequences, the classifications map and the resources of a location | cross-cutting | yes | yes | partly | partly | partly |
 | 78 | Refresh the cached count of a list when rows are added | cross-cutting | yes | yes | yes | partly | partly |
@@ -9009,17 +9180,17 @@ For each entry, what the SDK does about it today (the columns *SDK can* and *SDK
 
 | # | What the SDK does |
 |---|---|
-| 1 | `research_projects.create()` through the web form (needs the password, not only a token) |
+| 1 | **none, by decision**: creating research projects is not supported in any version (`research_projects.create()` was removed) |
 | 4 | `create()` returns `None` when the project cannot be read back |
 | 5 | the HTML error is scraped into the exception |
-| 7 | `classification_projects.create()`, `add_collections()`, `remove_collection()`, `classificators.create()` (forms) |
+| 7 | `classification_projects.create()`, `add_collections()`, `remove_collection()` (forms); `classificators.create()` was removed (2 Dec 2026) |
 | 8 | `import_locations()`, `import_deployments()` (forms) |
 | 9 | `wait_for_import()` polls; a failed import looks like a slow one |
-| 10 | `check_table=True` catches the usual causes before sending; the `500` lists what to check |
+| 10 | `check_table=True` catches the usual causes before sending; on the new API the error carries `code` and one item per bad cell (`e.errors_for("sex")`), on v1/v2 the `500` lists what to check |
 | 11 | both arguments are mandatory |
 | 12 | a web session where a token is refused |
 | 13 | the `GET` is sent and the link checked afterwards |
-| 14 | the research project's pk is looked up by name |
+| 14 | the research project's pk is looked up by name (v1, v2); the new API gives the pk |
 | 16 | the docs say to check the keys with `client.species` |
 | 18 | `search=` and a comparison on the client |
 | 19 | `trapper_client.enums` |
@@ -9050,7 +9221,7 @@ For each entry, what the SDK does about it today (the columns *SDK can* and *SDK
 | 45 | `CollectionStatus` |
 | 46 | upload and trigger; the task cannot be followed |
 | 47 | booleans sent as Trapper reads them |
-| 48 | an empty table is an empty list; a missing permission looks the same |
+| 48 | an empty table is an empty list; on v1 and v2 a missing permission looks the same, on the new API it is a `403` |
 | 49 | narrower requests by deployment or collection |
 | 50 | the guide gives the join by `mediaID` |
 | 51 | the collection's pk is translated into its link |
