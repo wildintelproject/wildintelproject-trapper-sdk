@@ -94,5 +94,5 @@ __pycache__/
 build/
 dist/
 
-# Trapper test instances (uv run cli trapper up): secrets, ports and credentials
+# Trapper test instances (uv run python cli.py trapper up): secrets, ports and credentials
 /dev/trapper/.state/

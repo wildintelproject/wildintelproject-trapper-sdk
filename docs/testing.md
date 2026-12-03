@@ -13,7 +13,7 @@ The repository also ships a small `cli.py` that wraps `pytest` with these marker
 <div class="termy">
 
 ```console
-$ uv run cli test unit
+$ uv run python cli.py test unit
 ╭──────────── wildintel-trapper-sdk — tests ────────────╮
 │ Suite: unit   Marcador: -m "unit"                      │
 ╰─────────────────────────────────────────────────────────╯
@@ -28,7 +28,7 @@ $ uv run cli test unit
 <div class="termy">
 
 ```console
-$ uv run cli test all
+$ uv run python cli.py test all
 // Equivalent to:
 $ uv run pytest tests -m "unit or integration" -q
 ```
@@ -40,7 +40,7 @@ $ uv run pytest tests -m "unit or integration" -q
 <div class="termy">
 
 ```console
-$ uv run cli test unit
+$ uv run python cli.py test unit
 // Equivalent to:
 $ uv run pytest tests/unit -q
 ```
@@ -66,7 +66,7 @@ Then run:
 <div class="termy">
 
 ```console
-$ uv run cli test e2e
+$ uv run python cli.py test e2e
 // Equivalent to:
 $ uv run pytest tests/e2e -m e2e -q
 ```
@@ -77,7 +77,7 @@ You can also copy `tests/env.example` to `tests/.env` and fill in the values —
 
 ## Deploy Trapper v1 and v2, seed a dataset and run the e2e tests
 
-`uv run cli trapper` gives the end-to-end tests something to run against: it deploys Trapper with Docker Compose, always
+`uv run python cli.py trapper` gives the end-to-end tests something to run against: it deploys Trapper with Docker Compose, always
 with the same accounts, seeds it with a test dataset and runs `tests/e2e` with the variables that dataset needs. It needs
 Docker and (the first time) a network to the registry. It does **not** deploy Trapper AI or the citizen science
 frontend: those are other containers.
@@ -87,18 +87,17 @@ frontend: those are other containers.
 | `v1` | `trapper:latest` (1.7.4) | `8080` | the old one (Django REST Framework) |
 | `v2` | `trapper:refactor-api-ninja` (2.0.0a4) | `8280` | the new one (`/api/v2/`, Django Ninja); `ninja` is another name of `v2` |
 
-The intermediate `2.0.0a2` (DRF) was never released and is not deployed. Run the command as `uv run python cli.py trapper ...` if
-`uv run cli` runs an old copy of the script (`uv sync --reinstall-package wildintel-trapper-sdk` refreshes it).
+The intermediate `2.0.0a2` (DRF) was never released and is not deployed.
 
 <div class="termy">
 
 ```console
-$ uv run cli trapper up                            // both (or: up v1 | up v2)
-$ uv run cli trapper seed v2 --dataset 1           // or --dataset 2, or --dataset all
-$ uv run cli trapper e2e v2 --dataset 1            // tests/e2e against it
-$ uv run cli trapper e2e v2 --dataset 1 -- -k species -x    // after --: options for pytest
-$ eval "$(uv run cli trapper env v2 --dataset 1)"  // or the variables, to run pytest yourself
-$ uv run cli trapper status | logs v2 trapper-celery | down | destroy
+$ uv run python cli.py trapper up                            // both (or: up v1 | up v2)
+$ uv run python cli.py trapper seed v2 --dataset 1           // or --dataset 2, or --dataset all
+$ uv run python cli.py trapper e2e v2 --dataset 1            // tests/e2e against it
+$ uv run python cli.py trapper e2e v2 --dataset 1 -- -k species -x    // after --: options for pytest
+$ eval "$(uv run python cli.py trapper env v2 --dataset 1)"  // or the variables, to run pytest yourself
+$ uv run python cli.py trapper status | logs v2 trapper-celery | down | destroy
 ```
 
 </div>
@@ -117,7 +116,7 @@ $ uv run cli trapper status | logs v2 trapper-celery | down | destroy
   that need them run instead of skipping. Without `--dataset`, `env` gives only the URL and the credentials.
 - **One dataset per instance** keeps the results apart: both can be seeded in one instance, but some tests read the
   whole server. Use `--name` for another instance of the same version, with its own `--port-offset`:
-  `uv run cli trapper up v1 --name ds1 --port-offset 3000`, then the same options for `seed`, `env` and `e2e`.
+  `uv run python cli.py trapper up v1 --name ds1 --port-offset 3000`, then the same options for `seed`, `env` and `e2e`.
 - **The branch** (`--branch`, or `--v1-branch`, `--v2-branch`) is the tag of the image
   `registry.gitlab.com/trapper-project/trapper:<branch>`: the name as you give it (`latest`, `refactor-api-ninja`) or the one the
   Trapper CI gives to a branch (`refactor/api-ninja` is `refactor-api-ninja`). The command checks that the image exists.
@@ -140,7 +139,7 @@ $ uv run cli trapper status | logs v2 trapper-celery | down | destroy
 <div class="termy">
 
 ```console
-$ uv run cli test unit -k import_locations -v
+$ uv run python cli.py test unit -k import_locations -v
 ```
 
 </div>

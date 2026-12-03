@@ -6495,7 +6495,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 
 ### Checked with the test datasets (2026-11-25)
 
-The e2e suite (`tests/e2e`, with the writes enabled) was run on four local instances made by `uv run cli trapper up`:
+The e2e suite (`tests/e2e`, with the writes enabled) was run on four local instances made by `uv run python cli.py trapper up`:
 Trapper v1 (`latest`, v1.7.4) and the intermediate 2.0.0a2 (DRF, no longer supported), each with each test dataset. The datasets are built by
 `dev/trapper/seed/dataset1.py` and `dataset2.py`, and `dev/trapper/seed/e2e_env.py` gives the tests their variables.
 

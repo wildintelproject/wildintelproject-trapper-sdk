@@ -59,7 +59,7 @@ Figures (88 issues, numbered #1-#89 without #72; new API = the 27 Nov image): �
 ## Sandbox
 
 ```bash
-uv run cli trapper up ninja --name ninja-ds1 --port-offset 3000    # http://localhost:11280, dataset 1 (Doñana)
+uv run python cli.py trapper up ninja --name ninja-ds1 --port-offset 3000    # http://localhost:11280, dataset 1 (Doñana)
 export T=http://localhost:11280
 export H="Authorization: Token $(jq -r .tokens.sdktest ../../dev/trapper/.state/v2-ninja-ds1/seed.json)"
 alias tget='curl -s -H "$H"'
@@ -68,7 +68,7 @@ tget $T/api/v2/openapi.json > openapi-v2.json       # the schema needs a token
 
 - Accounts (password `wildintel-sdk-test`): `sdktest` (superuser, admin of the project), `rp_staff`, `ana` (expert),
   `luis` and `rp_user` (collaborators), `plainuser` (no role). Tokens in `seed.json`.
-- The seed scripts (`uv run cli trapper seed`) **do not work on this build** (they use DRF and the old routes);
+- The seed scripts (`uv run python cli.py trapper seed`) **do not work on this build** (they use DRF and the old routes);
   dataset 1 was seeded on 25 Nov and migrated. Dataset 2 cannot be seeded until the SDK gets ninja phase 2 (#134).
 - The package cache of project 1 is left broken on purpose (#67, `get() returned more than one`): it shows the bug.
   Fix it in the admin (delete the extra *User data packages*) before Wednesday's checks.

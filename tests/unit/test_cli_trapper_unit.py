@@ -1,4 +1,4 @@
-"""``uv run cli trapper``: image of a branch, the .env of an instance, and the commands that call Docker."""
+"""``uv run python cli.py trapper``: image of a branch, the .env of an instance, and the commands that call Docker."""
 from __future__ import annotations
 
 import json
@@ -149,7 +149,7 @@ def test_env_prints_the_variables_of_the_e2e_tests(state):
 
 def test_env_without_accounts_says_how_to_get_them(state):
     result = CliRunner().invoke(cli.app, ["trapper", "env", "v1"])
-    assert result.exit_code != 0 and "cli trapper up" in result.output
+    assert result.exit_code != 0 and "cli.py trapper up" in result.output
 
 
 def test_a_port_that_is_in_use_stops_up_before_docker(state, monkeypatch):

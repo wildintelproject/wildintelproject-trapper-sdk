@@ -34,7 +34,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   zip (streamed, retried, `.part` file), instead of calling `make_request` on the URL.
 - `ClassificationResultsComponent` (issue #100): the class of `client.classification_results`, under a name that says what it reads. It is
   the same class as `ClassificationsComponent`, which stays.
-- `uv run cli trapper up|down|destroy|status|logs|env` (issue #101): deploys a Trapper v1 and a Trapper v2 with Docker Compose (the files are
+- `uv run python cli.py trapper up|down|destroy|status|logs|env` (issue #101): deploys a Trapper v1 and a Trapper v2 with Docker Compose (the files are
   in `dev/trapper/`), always with the same accounts (`sdktest`, `rp_staff`, `rp_user`, `ana`, `luis`, `plainuser`, with tokens) and the
   research project `SDKT`. `--branch` is the tag of the image of Trapper (`latest`, `development`, `refactor-api-ninja`...), also
   `--v1-branch` and `--v2-branch`; `--port-offset N` makes another instance next to the others; `env` prints the `WILDINTEL_*` variables
@@ -173,9 +173,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   nothing changes; it needs `file`.
 
 ### Changed
+- Installing the SDK no longer installs `mkdocstrings` (with `mkdocs` and the rest it brings): it is in the `docs`
+  extra. The package no longer ships the development CLI nor its `cli` command, which failed without `typer`; in a
+  checkout of the repository it is `uv run python cli.py`.
 - `trapper_version="drf"` is gone: the intermediate Trapper 2 (`2.0.0a2`, DRF) was never released and is not
   supported. `auto` still refuses it with an `UnsupportedVersionError` that says so.
-- The test instances (`uv run cli trapper`): `v2` is the new API (image `refactor-api-ninja`, ports 8200/8280/8288) and
+- The test instances (`uv run python cli.py trapper`): `v2` is the new API (image `refactor-api-ninja`, ports 8200/8280/8288) and
   `ninja` is another name of `v2`; the `2.0.0a2` image is not deployed any more. Both datasets are seeded on that image
   directly (checked on a fresh instance: 18 locations, 21 deployments, 666 resources, 3 classification projects, and a
   second run adds nothing), with the SDK on the new API instead of a client for the old routes.

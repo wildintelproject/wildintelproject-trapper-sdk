@@ -1,6 +1,6 @@
 # Trapper v1 for the SDK tests: the app, its workers and the services it needs.
 # Without Trapper AI and the citizen science frontend (other containers).
-# Used by `uv run cli trapper up v1`, which writes the .env this file reads.
+# Used by `uv run python cli.py trapper up v1`, which writes the .env this file reads.
 
 name: ${COMPOSE_PROJECT_NAME}
 

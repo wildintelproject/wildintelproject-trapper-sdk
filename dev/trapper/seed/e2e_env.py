@@ -3,7 +3,7 @@
 The primary keys are read through the SDK (the first row of each list), so they are the ones the API shows; the
 classification project and the collection are the dataset's own. Usage::
 
-    eval "$(uv run cli trapper env v2 --dataset 1)"      # through the CLI
+    eval "$(uv run python cli.py trapper env v2 --dataset 1)"      # through the CLI
     eval "$(uv run python dev/trapper/seed/e2e_env.py --instance v2 --dataset 1)"
 
 ``--instance`` is the folder of ``dev/trapper/.state`` (``v1-ds1``, ``v2-p2000``, ...); its ``seed.json`` and ``.env``

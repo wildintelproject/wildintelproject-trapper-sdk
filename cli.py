@@ -3,11 +3,11 @@
 wildintel-trapper-sdk — CLI de gestión.
 
 Uso:
-    uv run cli test [unit|integration|e2e|all] [-k keyword] [-v]
-    uv run cli docs serve [--port 8000]
-    uv run cli docs build
-    uv run cli trapper up [v1|v2|all] [--branch RAMA] [--port-offset N]
-    uv run cli trapper status|logs|env|down|destroy [v1|v2|all]
+    uv run python cli.py test [unit|integration|e2e|all] [-k keyword] [-v]
+    uv run python cli.py docs serve [--port 8000]
+    uv run python cli.py docs build
+    uv run python cli.py trapper up [v1|v2|all] [--branch RAMA] [--port-offset N]
+    uv run python cli.py trapper status|logs|env|down|destroy [v1|v2|all]
 """
 import json
 import os
@@ -28,26 +28,9 @@ from rich.console import Console
 from rich.panel import Panel
 
 
-def _find_root() -> Path:
-    """Locate the project root by walking up from the current directory.
-
-    `cli.py` is force-included into the built distribution so that the
-    `cli` entry point script works (see pyproject.toml). That means when
-    invoked as `uv run cli`, this file is executed from a copy inside
-    site-packages and `Path(__file__).parent` no longer points at the repo
-    — so the root is located from the CWD instead, which is where `uv run`
-    is expected to be invoked from.
-    """
-    current = Path.cwd()
-    for directory in (current, *current.parents):
-        if (directory / "pyproject.toml").exists() and (directory / "mkdocs.yml").exists():
-            return directory
-    return current
-
-
 # ── Constantes ────────────────────────────────────────────────────────────────
 
-ROOT_DIR   = _find_root()
+ROOT_DIR   = Path(__file__).resolve().parent
 MKDOCS_CFG = ROOT_DIR / "mkdocs.yml"
 
 console = Console()
@@ -287,7 +270,7 @@ def _write_env(stack: Stack, image: str) -> Path:
         **{k: old.get(k) or secrets.token_urlsafe(24)
            for k in ("POSTGRES_PASSWORD", "RABBITMQ_PASSWORD", "TRAPPER_SECRET_KEY", "TUS_HOOK_SECRET")},
     }
-    path.write_text("# Generado por `uv run cli trapper up`; no lo edites (los secretos se conservan).\n"
+    path.write_text("# Generado por `uv run python cli.py trapper up`; no lo edites (los secretos se conservan).\n"
                     + "".join(f"{k}={v}\n" for k, v in env.items()))
     return path
 
@@ -367,14 +350,14 @@ def trapper_up(
         url = f"http://localhost:{_ports(stack)['NGINX_PORT']}/"
         console.print(f"Esperando a {url} (hasta {timeout} s)...")
         if not _wait_for(url, timeout):
-            console.print(f"[red]La app no contestó en {timeout} s.[/red] Mira: uv run cli trapper logs {stack.key}")
+            console.print(f"[red]La app no contestó en {timeout} s.[/red] Mira: uv run python cli.py trapper logs {stack.key}")
             raise typer.Exit(1)
         if seed:
             data = _seed_accounts(stack)
             console.print(f"[green]✔  {stack.name}: cuentas y proyecto SDKT (pk {data['research_project']}) listos[/green]")
         console.print(f"[green]✔  {stack.name} en {url}[/green]  (estado: {env_path.parent})\n")
-    console.print("Siguiente:  [bold]uv run cli trapper seed v1|v2 --dataset 1|2[/bold], y luego "
-                  "[bold]uv run cli trapper e2e v1|v2 --dataset 1|2[/bold]")
+    console.print("Siguiente:  [bold]uv run python cli.py trapper seed v1|v2 --dataset 1|2[/bold], y luego "
+                  "[bold]uv run python cli.py trapper e2e v1|v2 --dataset 1|2[/bold]")
 
 
 @trapper_app.command("down")
@@ -410,7 +393,7 @@ def trapper_status(which: StackChoice = typer.Argument(StackChoice.all), port_of
         if (stack.state / ".env").exists():
             _compose(stack, "ps")
         else:
-            console.print("  sin desplegar (uv run cli trapper up)")
+            console.print("  sin desplegar (uv run python cli.py trapper up)")
 
 
 @trapper_app.command("logs")
@@ -437,7 +420,7 @@ def _ready(stack: Stack) -> dict:
     """El ``seed.json`` de la instancia (cuentas y tokens); termina con un error claro si no se desplegó."""
     seed_file = stack.state / "seed.json"
     if not seed_file.exists():
-        console.print(f"[red]{stack.name}: sin desplegar o sin cuentas; ejecuta uv run cli trapper up {stack.key}[/red]")
+        console.print(f"[red]{stack.name}: sin desplegar o sin cuentas; ejecuta uv run python cli.py trapper up {stack.key}[/red]")
         raise typer.Exit(1)
     return json.loads(seed_file.read_text())
 
@@ -455,7 +438,7 @@ def _e2e_variables(stack: Stack, dataset: str) -> dict[str, str | None]:
 
     if not (stack.state / f"dataset{dataset}.json").exists():
         console.print(f"[yellow]{stack.name}: el dataset {dataset} no consta como sembrado; "
-                      f"uv run cli trapper seed {stack.key} --dataset {dataset}[/yellow]")
+                      f"uv run python cli.py trapper seed {stack.key} --dataset {dataset}[/yellow]")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         values = variables(stack.state.name, dataset)
@@ -503,7 +486,7 @@ def trapper_env(
     port_offset: int = typer.Option(0, "--port-offset", help="El de la instancia (el mismo que le diste en up)."),
     name: str | None = NAME_OPTION,
 ) -> None:
-    """Imprime las variables WILDINTEL_* para los tests e2e (``eval "$(uv run cli trapper env v2 --dataset 1)"``)."""
+    """Imprime las variables WILDINTEL_* para los tests e2e (``eval "$(uv run python cli.py trapper env v2 --dataset 1)"``)."""
     for stack in _stacks(which, port_offset, name):
         data = _ready(stack)
         typer.echo(f"# {stack.name}" + (f", dataset {dataset}" if dataset else ""))
