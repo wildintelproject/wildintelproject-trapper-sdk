@@ -119,6 +119,7 @@ class TestCollectionOndemandE2E:
 
 # ── map sub-endpoint ──────────────────────────────────────────────────────────
 
+@pytest.mark.usefixtures("v1_only")  # the new API has only the list of collections
 class TestCollectionMapE2E:
 
     @pytest.fixture(scope="class")
@@ -181,6 +182,7 @@ class TestCollectionMapE2E:
 
 # ── append sub-endpoint ───────────────────────────────────────────────────────
 
+@pytest.mark.usefixtures("v1_only")  # the new API has only the list of collections
 class TestCollectionAppendE2E:
 
     @pytest.fixture(scope="class")

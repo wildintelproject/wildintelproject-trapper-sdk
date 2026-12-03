@@ -42,9 +42,9 @@ def test_real_client_has_authentication(real_api_base):
 # ── get ───────────────────────────────────────────────────────────────────────
 
 @pytest.mark.e2e
-def test_get_returns_paginated_response(real_api_base):
+def test_get_returns_paginated_response(real_api_base, locations_routes):
     """GET a un endpoint paginado devuelve pagination y results."""
-    result = real_api_base.get("/geomap/api/locations", page_size=5)
+    result = real_api_base.get(locations_routes[0], page_size=5)
 
     assert "pagination" in result
     assert "results" in result
@@ -52,9 +52,9 @@ def test_get_returns_paginated_response(real_api_base):
 
 
 @pytest.mark.e2e
-def test_get_pagination_fields_are_present(real_api_base):
+def test_get_pagination_fields_are_present(real_api_base, locations_routes):
     """La paginación contiene los campos page, pages y count."""
-    result = real_api_base.get("/geomap/api/locations", page_size=1)
+    result = real_api_base.get(locations_routes[0], page_size=1)
 
     pagination = result.get("pagination", {})
     assert "page" in pagination
@@ -63,9 +63,9 @@ def test_get_pagination_fields_are_present(real_api_base):
 
 
 @pytest.mark.e2e
-def test_get_page_size_is_respected(real_api_base):
+def test_get_page_size_is_respected(real_api_base, locations_routes):
     """El número de resultados no supera el page_size solicitado."""
-    result = real_api_base.get("/geomap/api/locations", page_size=3)
+    result = real_api_base.get(locations_routes[0], page_size=3)
 
     assert len(result["results"]) <= 3
 
@@ -73,17 +73,17 @@ def test_get_page_size_is_respected(real_api_base):
 # ── get_all_pages ─────────────────────────────────────────────────────────────
 
 @pytest.mark.e2e
-def test_get_all_pages_count_matches_pagination(real_api_base):
+def test_get_all_pages_count_matches_pagination(real_api_base, locations_routes):
     """get_all_pages() devuelve tantos items como indica pagination.count."""
-    result = real_api_base.get_all_pages("/geomap/api/locations", query={"page_size": 50})
+    result = real_api_base.get_all_pages(locations_routes[0], query={"page_size": 50})
 
     assert_reads_every_row(len(result["results"]), result["pagination"]["count"])
 
 
 @pytest.mark.e2e
-def test_get_all_pages_results_are_unique(real_api_base):
+def test_get_all_pages_results_are_unique(real_api_base, locations_routes):
     """get_all_pages() no devuelve items duplicados entre páginas."""
-    result = real_api_base.get_all_pages("/geomap/api/locations", query={"page_size": 10})
+    result = real_api_base.get_all_pages(locations_routes[0], query={"page_size": 10})
 
     if not result["results"]:
         pytest.skip("No results available on this server")
@@ -95,14 +95,15 @@ def test_get_all_pages_results_are_unique(real_api_base):
 # ── get_one ───────────────────────────────────────────────────────────────────
 
 @pytest.mark.e2e
-def test_get_one_returns_single_object(real_api_base):
+def test_get_one_returns_single_object(real_api_base, locations_routes):
     """get_one() devuelve un dict con el objeto solicitado."""
-    page = real_api_base.get("/geomap/api/locations", page_size=1)
+    page = real_api_base.get(locations_routes[0], page_size=1)
     if not page["results"]:
         pytest.skip("No results available on this server")
 
     pk = page["results"][0].get("pk") or page["results"][0].get("id")
-    result = real_api_base.get_one(f"/geomap/api/locations/{pk}")
+    slash = "/" if real_api_base.api_flavor == "ninja" else ""  # v1 answers 404 to a detail with it
+    result = real_api_base.get_one(f"{locations_routes[0].rstrip('/')}/{pk}{slash}")
 
     assert isinstance(result, dict)
     assert result.get("pk") == pk or result.get("id") == pk
@@ -111,35 +112,40 @@ def test_get_one_returns_single_object(real_api_base):
 # ── export ────────────────────────────────────────────────────────────────────
 
 @pytest.mark.e2e
-def test_export_file_none_returns_list(real_api_base):
+def test_export_file_none_returns_list(real_api_base, locations_routes):
     """export() sin file devuelve lista de dicts."""
-    result = real_api_base.export("/geomap/api/locations", file=None, page_size=5)
+    result = real_api_base.export(locations_routes[0], file=None, page_size=5)
 
     assert isinstance(result, list)
 
 @pytest.mark.e2e
-def test_export_to_file_writes_csv(real_api_base, tmp_path):
+def test_export_to_file_writes_csv(real_api_base, locations_routes, tmp_path):
     """export() con file escribe el CSV y devuelve un Path."""
     out = tmp_path / "export.csv"
-    result = real_api_base.export("/geomap/api/locations", file=out, page_size=5)
+    result = real_api_base.export(locations_routes[0], file=out, page_size=5)
 
     assert isinstance(result, Path)
     assert out.exists()
     assert out.stat().st_size > 0
 
 
+def _paging(api) -> dict:
+    """v2 answers 400 to a parameter its export does not have, such as ``page_size``."""
+    return {} if api.api_flavor == "ninja" else {"page_size": 5}
+
+
 @pytest.mark.e2e
-def test_export_from_csv_file_none_returns_list(real_api_base):
+def test_export_from_csv_file_none_returns_list(real_api_base, locations_routes):
     """export() sin file y llamando a un entry point que devuelve un csv devuelve lista de dicts."""
-    result = real_api_base.export("/geomap/api/locations/export/", file=None, page_size=5)
+    result = real_api_base.export(locations_routes[1], file=None, **_paging(real_api_base))
     assert isinstance(result, list)
 
 
 @pytest.mark.e2e
-def test_export_from_csv_to_file_writes_csv(real_api_base, tmp_path):
+def test_export_from_csv_to_file_writes_csv(real_api_base, locations_routes, tmp_path):
     """export() con file escribe el CSV y devuelve un Path."""
     out = tmp_path / "export.csv"
-    result = real_api_base.export("/geomap/api/locations/export/", file=out, page_size=5)
+    result = real_api_base.export(locations_routes[1], file=out, **_paging(real_api_base))
 
     assert isinstance(result, Path)
     assert out.exists()

@@ -23,6 +23,13 @@ class TestLocationsComponentE2E(ComponentE2ETestBase):
     env_pk_var = "WILDINTEL_DEPLOYMENT_PK"
 
     @pytest.mark.e2e
+    def test_get_with_overwrite_schema(self, component):
+        """As inherited, but on v1 only: a row of the list of v2 does not fit the schema of the export."""
+        if component.client.api_flavor == "ninja":
+            pytest.skip("on v2 the list gives baitType as a number and the export as text")
+        super().test_get_with_overwrite_schema(component)
+
+    @pytest.mark.e2e
     def test_export_reads_the_tags_trapper_puts_in_deploymenttags(self, component, tmp_path):
         """The tags of the export are the ones of the CSV (``deploymentTags``), on v1 and v2."""
         raw_path = component.export(file=tmp_path / "raw.csv", raw=True)

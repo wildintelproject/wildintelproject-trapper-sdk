@@ -25,10 +25,10 @@ class CollectionSchema(BaseModel):
 # ── iteración básica ──────────────────────────────────────────────────────────
 
 @pytest.mark.e2e
-def test_api_query_returns_results(real_api_base):
+def test_api_query_returns_results(real_api_base, locations_routes):
     """APIQuery itera resultados reales del servidor."""
     items = []
-    for item in APIQuery(real_api_base, "/geomap/api/locations", page_size=5):
+    for item in APIQuery(real_api_base, locations_routes[0], page_size=5):
         items.append(item)
         if len(items) >= 5:
             break
@@ -37,9 +37,9 @@ def test_api_query_returns_results(real_api_base):
 
 
 @pytest.mark.e2e
-def test_api_query_returns_dicts_without_schema(real_api_base):
+def test_api_query_returns_dicts_without_schema(real_api_base, locations_routes):
     """Sin schema, los items devueltos son dicts."""
-    query = APIQuery(real_api_base, "/geomap/api/locations", page_size=5)
+    query = APIQuery(real_api_base, locations_routes[0], page_size=5)
     first = next(query, None)
 
     if first is None:
@@ -50,11 +50,11 @@ def test_api_query_returns_dicts_without_schema(real_api_base):
 
 
 @pytest.mark.e2e
-def test_api_query_returns_models_with_schema(real_api_base):
+def test_api_query_returns_models_with_schema(real_api_base, locations_routes):
     """Con schema, los items devueltos son instancias del modelo."""
     query = APIQuery(
         real_api_base,
-        "/geomap/api/locations",
+        locations_routes[0],
         schema=CollectionSchema,
         page_size=5,
     )
@@ -68,11 +68,11 @@ def test_api_query_returns_models_with_schema(real_api_base):
 
 
 @pytest.mark.e2e
-def test_api_query_validate_false_constructs_without_validation(real_api_base):
+def test_api_query_validate_false_constructs_without_validation(real_api_base, locations_routes):
     """validate=False construye modelos sin ejecutar validación Pydantic."""
     query = APIQuery(
         real_api_base,
-        "/geomap/api/locations",
+        locations_routes[0],
         schema=CollectionSchema,
         validate=False,
         page_size=5,
@@ -88,30 +88,30 @@ def test_api_query_validate_false_constructs_without_validation(real_api_base):
 # ── paginación ────────────────────────────────────────────────────────────────
 
 @pytest.mark.e2e
-def test_api_query_iterates_all_pages(real_api_base):
+def test_api_query_iterates_all_pages(real_api_base, locations_routes):
     """APIQuery recorre todas las páginas y devuelve el total de items."""
-    items = list(APIQuery(real_api_base, "/geomap/api/locations", page_size=10))
+    items = list(APIQuery(real_api_base, locations_routes[0], page_size=10))
 
     # comprobamos que el total coincide con lo que indica la paginación
-    first_page = real_api_base.get("/geomap/api/locations", page_size=10)
+    first_page = real_api_base.get(locations_routes[0], page_size=10)
     expected_count = first_page["pagination"]["count"]
 
     assert_reads_every_row(len(items), expected_count)
 
 
 @pytest.mark.e2e
-def test_api_query_page_size_limits_items_per_request(real_api_base):
+def test_api_query_page_size_limits_items_per_request(real_api_base, locations_routes):
     """El servidor recibe el page_size indicado."""
-    query = APIQuery(real_api_base, "/geomap/api/locations", page_size=3)
+    query = APIQuery(real_api_base, locations_routes[0], page_size=3)
     next(query, None)  # fuerza la primera petición
 
     assert query._page_size == 3
 
 
 @pytest.mark.e2e
-def test_api_query_no_duplicate_items(real_api_base):
+def test_api_query_no_duplicate_items(real_api_base, locations_routes):
     """No hay items duplicados al paginar."""
-    items = list(APIQuery(real_api_base, "/geomap/api/locations", page_size=10))
+    items = list(APIQuery(real_api_base, locations_routes[0], page_size=10))
 
     if not items:
         pytest.skip("No results available on this server")
@@ -123,9 +123,9 @@ def test_api_query_no_duplicate_items(real_api_base):
 # ── filter_fn ─────────────────────────────────────────────────────────────────
 
 @pytest.mark.e2e
-def test_api_query_filter_fn_reduces_results(real_api_base):
+def test_api_query_filter_fn_reduces_results(real_api_base, locations_routes):
     """filter_fn reduce los resultados del lado del cliente."""
-    all_items = list(APIQuery(real_api_base, "/geomap/api/locations", page_size=50))
+    all_items = list(APIQuery(real_api_base, locations_routes[0], page_size=50))
 
     if not all_items:
         pytest.skip("No results available on this server")
@@ -133,7 +133,7 @@ def test_api_query_filter_fn_reduces_results(real_api_base):
     target_pk = all_items[0]["pk"]
     filtered = list(APIQuery(
         real_api_base,
-        "/geomap/api/locations",
+        locations_routes[0],
         page_size=50,
         filter_fn=lambda item: item["pk"] == target_pk,
     ))
@@ -145,9 +145,9 @@ def test_api_query_filter_fn_reduces_results(real_api_base):
 # ── context manager ───────────────────────────────────────────────────────────
 
 @pytest.mark.e2e
-def test_api_query_context_manager_iterates(real_api_base):
+def test_api_query_context_manager_iterates(real_api_base, locations_routes):
     """El context manager permite iterar y queda exhausto al salir."""
-    with APIQuery(real_api_base, "/geomap/api/locations", page_size=5) as query:
+    with APIQuery(real_api_base, locations_routes[0], page_size=5) as query:
         first = next(query, None)
 
     assert query._exhausted is True
@@ -161,18 +161,18 @@ def test_api_query_context_manager_iterates(real_api_base):
 # ── exhausted ─────────────────────────────────────────────────────────────────
 
 @pytest.mark.e2e
-def test_api_query_exhausted_after_full_iteration(real_api_base):
+def test_api_query_exhausted_after_full_iteration(real_api_base, locations_routes):
     """_exhausted es True después de iterar todos los resultados."""
-    query = APIQuery(real_api_base, "/geomap/api/locations", page_size=50)
+    query = APIQuery(real_api_base, locations_routes[0], page_size=50)
     list(query)
 
     assert query._exhausted is True
 
 
 @pytest.mark.e2e
-def test_api_query_raises_stop_iteration_when_exhausted(real_api_base):
+def test_api_query_raises_stop_iteration_when_exhausted(real_api_base, locations_routes):
     """__next__() lanza StopIteration si el iterador ya está exhausto."""
-    query = APIQuery(real_api_base, "/geomap/api/locations", page_size=50)
+    query = APIQuery(real_api_base, locations_routes[0], page_size=50)
     list(query)
 
     with pytest.raises(StopIteration):

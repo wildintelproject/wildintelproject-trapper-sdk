@@ -7,7 +7,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 import pytest
 
-from trapper_client import APIClientBase
+from trapper_client import APIClientBase, LocationsComponent
 
 load_dotenv(Path(__file__).parent / ".env")
 
@@ -92,7 +92,27 @@ def real_api_base() -> APIClientBase:
 
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
+def real_session_client(real_api_base) -> TrapperClient:
+    """A whole client, for the components that ask other components (the resources of a location, on v2)."""
+    return TrapperClient(
+        access_token=real_api_base.access_token,
+        user_name=real_api_base.user_name,
+        user_password=real_api_base.user_password,
+        verify_ssl=real_api_base.verify_ssl,
+        base_url=real_api_base.base_url,
+        timeout=int(os.getenv("WILDINTEL_TIMEOUT", "30")),
+    )
+
+
+@pytest.fixture(scope="session")
+def locations_routes(real_api_base) -> tuple[str, str]:
+    """The routes of the list and of the export of locations on this server (v1 and v2 differ)."""
+    component = LocationsComponent(real_api_base)
+    return component.endpoint, component.export_endpoint
+
+
+@pytest.fixture(scope="class")
 def v1_only(real_api_base):
     """Skip a test on Trapper v2, which removed the endpoint it exercises."""
     if real_api_base.server_version == "v2":
