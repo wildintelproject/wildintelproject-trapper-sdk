@@ -710,10 +710,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#la-nueva-api-de-trapper-2-ninja" class="md-nav__link">
+  <a href="#que-hace-el-sdk-en-v2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        La nueva API de Trapper 2 (ninja)
+        Qué hace el SDK en v2
       
     </span>
   </a>
@@ -725,6 +725,17 @@
     <span class="md-ellipsis">
       
         Qué cambia
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#la-version-intermedia-200a2-no-soportada" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        La versión intermedia 2.0.0a2 (no soportada)
       
     </span>
   </a>
@@ -744,10 +755,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#cuenta-de-cargador-v2" class="md-nav__link">
+  <a href="#cuenta-de-cargador-v1-y-v2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Cuenta de cargador (v2)
+        Cuenta de cargador (v1 y v2)
       
     </span>
   </a>
@@ -2811,10 +2822,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#la-nueva-api-de-trapper-2-ninja" class="md-nav__link">
+  <a href="#que-hace-el-sdk-en-v2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        La nueva API de Trapper 2 (ninja)
+        Qué hace el SDK en v2
       
     </span>
   </a>
@@ -2826,6 +2837,17 @@
     <span class="md-ellipsis">
       
         Qué cambia
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#la-version-intermedia-200a2-no-soportada" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        La versión intermedia 2.0.0a2 (no soportada)
       
     </span>
   </a>
@@ -2845,10 +2867,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#cuenta-de-cargador-v2" class="md-nav__link">
+  <a href="#cuenta-de-cargador-v1-y-v2" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Cuenta de cargador (v2)
+        Cuenta de cargador (v1 y v2)
       
     </span>
   </a>
@@ -2881,18 +2903,21 @@
 
 
 <h1 id="versiones-de-trapper-v1-y-v2">Versiones de Trapper (v1 y v2)</h1>
-<p>El SDK funciona tanto con Trapper v1 como con Trapper v2 (<code>2.0.0a2</code> en el momento de escribir esto).</p>
+<p>Trapper tiene dos APIs y el SDK trabaja con las dos: <strong>v1</strong> (Django REST Framework, las rutas de <code>/media_classification/api/...</code>)
+y <strong>v2</strong>, la API nueva escrita con Django Ninja (<code>/api/v2/...</code>, versión <code>2.0.0a4</code>, todavía sin liberar). No hay compatibilidad entre
+ellas ni se pretende. La imagen <code>2.0.0a2</code>, que aún servía las rutas de v1 con DRF, fue una versión intermedia que nunca se liberó: el
+SDK <strong>no la soporta</strong> (ver el final de esta página).</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">client</span> <span class="o">=</span> <span class="n">TrapperClient</span><span class="p">(</span><span class="n">access_token</span><span class="o">=</span><span class="s2">&quot;...&quot;</span><span class="p">,</span> <span class="n">base_url</span><span class="o">=</span><span class="s2">&quot;https://trapper.example.org&quot;</span><span class="p">)</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">client</span><span class="o">.</span><span class="n">server_version</span>          <span class="c1"># &quot;v1&quot; o &quot;v2&quot;: se detecta una vez y se guarda en caché</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">client</span><span class="o">.</span><span class="n">server_release</span>          <span class="c1"># versión exacta, p. ej. &quot;2.0.0a&quot; (None si el servidor no la indica)</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">client</span><span class="o">.</span><span class="n">server_release</span>          <span class="c1"># versión exacta, p. ej. &quot;2.0.0a4&quot; (None si el servidor no la indica)</span>
 </code></pre></div>
 <h2 id="deteccion-de-la-version">Detección de la versión</h2>
-<p>Con <code>trapper_version="auto"</code> (el valor por defecto) el cliente lee el endpoint público
-<code>GET api/cs/version/</code> y toma el número mayor de la versión que informa:</p>
+<p>Con <code>trapper_version="auto"</code> (el valor por defecto) el cliente lee el público <code>GET api/cs/version/</code> (<code>GET api/v2/cs/version/</code> en v2)
+y toma el número mayor de la versión que da:</p>
 <table>
 <thead>
 <tr>
-<th>Versión informada</th>
+<th>Versión que da</th>
 <th>Versión</th>
 </tr>
 </thead>
@@ -2902,60 +2927,24 @@
 <td>v1</td>
 </tr>
 <tr>
-<td><code>2.0.0a</code></td>
+<td><code>2.0.0a4</code></td>
 <td>v2</td>
 </tr>
 </tbody>
 </table>
-<p>La cadena exacta está disponible en <code>client.server_release</code>.</p>
-<p>Si ese endpoint no da una respuesta utilizable (una compilación antigua, o un token no válido: DRF
-responde <code>401</code> incluso en rutas públicas), el cliente recurre a <code>GET storage/api/upload-auth/</code>, una
-ruta que solo existe en v2:</p>
-<table>
-<thead>
-<tr>
-<th>Respuesta</th>
-<th>Significado</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>404</code></td>
-<td>v1</td>
-</tr>
-<tr>
-<td><code>200</code>, <code>401</code>, <code>403</code></td>
-<td>v2 (la ruta existe, valga lo que valga el token)</td>
-</tr>
-<tr>
-<td>cualquier otra</td>
-<td>no concluyente → <code>APIError</code>; indica tú la versión</td>
-</tr>
-</tbody>
-</table>
-<p>Para evitar la sonda, pasa <code>trapper_version="v1"</code> o <code>"v2"</code>.</p>
-<h2 id="la-nueva-api-de-trapper-2-ninja">La nueva API de Trapper 2 (<code>ninja</code>)</h2>
-<p>Trapper 2 está estrenando una API nueva bajo <code>/api/v2/...</code> (rama <code>refactor-api-ninja</code>, release <code>2.0.0a4</code>), con un
-esquema versionado y documentado. Mientras se construye, el servidor sirve las dos: las rutas antiguas y las nuevas.
-El SDK usa la nueva cuando está disponible:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">client</span> <span class="o">=</span> <span class="n">TrapperClient</span><span class="p">(</span><span class="n">access_token</span><span class="o">=</span><span class="s2">&quot;...&quot;</span><span class="p">,</span> <span class="n">base_url</span><span class="o">=</span><span class="s2">&quot;https://trapper.example.org&quot;</span><span class="p">)</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">client</span><span class="o">.</span><span class="n">server_version</span>   <span class="c1"># &quot;v2&quot;: es Trapper 2.x</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">client</span><span class="o">.</span><span class="n">api_flavor</span>       <span class="c1"># &quot;ninja&quot; si el servidor sirve la API nueva; si no, &quot;legacy&quot;</span>
-</code></pre></div>
-<p>Con <code>trapper_version="auto"</code>, un servidor v2 que responde a <code>GET api/v2/probe/auth/</code> (<code>200</code> o <code>401</code>; v1 y la primera
-v2 responden <code>404</code>) usa la API nueva. <code>trapper_version="ninja"</code> la fuerza, y <code>trapper_version="v2"</code> mantiene las
-rutas antiguas.</p>
+<p>Si ninguna ruta da una respuesta utilizable, usa <code>GET storage/api/upload-auth/</code> (<code>api/v2/collections/upload-auth/</code> en v2), que solo existe
+en v2: <code>404</code> en las dos es v1, y <code>200</code>, <code>401</code> o <code>403</code> es v2; cualquier otra cosa no concluye (<code>APIError</code>: indica tú la versión). Para
+saltarte la sonda pasa <code>trapper_version="v1"</code> o <code>"v2"</code> (<code>"ninja"</code> es sinónimo).</p>
+<h2 id="que-hace-el-sdk-en-v2">Qué hace el SDK en v2</h2>
 <p>En la API nueva:</p>
 <ul>
-<li>Las listas usan sus rutas: localizaciones, despliegues, recursos (también por colección y por localización),
-  colecciones, proyectos de investigación y sus colecciones, proyectos de clasificación y sus colecciones,
-  clasificadores, clasificaciones finales, de usuario y de IA, el mapa de clasificaciones, secuencias, especies y
-  usuarios. Las tablas, exportaciones e importaciones siguen yendo de momento por las rutas antiguas.</li>
-<li>Las listas se ordenan por <code>pk</code> (<code>sort_by=pk</code>) salvo que pases <code>sort_by</code>: sus páginas nunca repiten ni se saltan
-  filas. Se aceptan <code>sort_by</code>, <code>reverse</code> y <code>all_filtered</code>.</li>
+<li>Toda lista, exportación y detalle va por sus rutas. Una lista se ordena por <code>id</code> (<code>sort_by=id</code>) salvo que pases <code>sort_by</code>: sus páginas
+  no repiten ni se saltan filas. Las exportaciones (localizaciones, despliegues, medios, resultados, resultados de IA) son ficheros CSV
+  que se leen en una sola petición.</li>
+<li><strong><code>id</code> y <code>pk</code>:</strong> la API nueva llama <code>id</code> a la clave primaria. El SDK da <code>pk</code> en cada fila (también en los objetos anidados) y acepta los
+  filtros de v1 (<code>pk</code>, <code>owner</code>, <code>approved</code>, <code>classified</code>, <code>ftype</code>...) enviándolos con los nombres nuevos, así que el mismo código vale en las dos.</li>
+<li>Los errores llevan lo que dice el servidor (<code>status</code>, <code>code</code>, <code>errors</code>: ver <code>APIError</code>), y los filtros que no conoce son un <code>400</code>.</li>
 <li><code>deployment</code> y <code>collection</code> de las listas de clasificaciones funcionan sin <code>project</code>.</li>
-<li>Las colecciones de un proyecto de investigación que el usuario no puede ver responden <code>403</code> (la ruta antigua
-  respondía con una lista vacía).</li>
 </ul>
 <h2 id="que-cambia">Qué cambia</h2>
 <table>
@@ -2969,7 +2958,7 @@ rutas antiguas.</p>
 <tbody>
 <tr>
 <td>Subida de paquetes</td>
-<td><code>HTTPUploader</code> (protocolo propio por fragmentos)</td>
+<td><code>HTTPUploader</code> (protocolo propio por trozos)</td>
 <td><code>TusUploader</code> (tus 1.0 / tusd)</td>
 </tr>
 <tr>
@@ -2978,29 +2967,34 @@ rutas antiguas.</p>
 <td>✔</td>
 </tr>
 <tr>
-<td><code>client.maps</code>, <code>client.locations_geojson</code></td>
+<td><code>client.maps</code>, <code>client.locations_geojson</code>, <code>classifications_map</code></td>
 <td>✔</td>
-<td><code>UnsupportedVersionError</code> (usa <code>deployments.geojson()</code>)</td>
+<td><code>UnsupportedVersionError</code> (usa <code>deployments.geojson()</code> y las listas paginadas de clasificaciones)</td>
 </tr>
 <tr>
 <td><code>deployments.geojson()</code></td>
 <td><code>UnsupportedVersionError</code></td>
-<td>✔ (<code>api/deployments/geojson/</code>)</td>
+<td>✔</td>
 </tr>
 <tr>
-<td><code>collections.*_ondemand</code></td>
+<td><code>collections.where_map()</code>, <code>where_append()</code>, <code>*_ondemand</code></td>
 <td>✔</td>
-<td><code>UnsupportedVersionError</code></td>
+<td><code>UnsupportedVersionError</code> (usa <code>where(owner=True)</code>)</td>
 </tr>
 <tr>
 <td><code>locations.import_locations</code>, <code>deployments.import_deployments</code></td>
 <td>✔ (formulario web de importación)</td>
-<td>✔ (acción de importación del admin de Django; requiere una cuenta staff y se ejecuta de forma asíncrona)</td>
+<td>✔ (acción de importación del admin de Django; necesita cuenta staff, corre de forma asíncrona)</td>
 </tr>
 <tr>
 <td><code>classification_results.import_classifications(overwrite_attrs=True)</code></td>
 <td>✔</td>
-<td><code>UnsupportedVersionError</code> (v2 eliminó la opción)</td>
+<td><code>UnsupportedVersionError</code> (usa <code>overwrite=True</code>)</td>
+</tr>
+<tr>
+<td><code>bboxes</code> en <code>import_classifications</code></td>
+<td>una lista de cajas por fila</td>
+<td>una caja por fila</td>
 </tr>
 <tr>
 <td><code>client.project_deployments</code></td>
@@ -3008,18 +3002,8 @@ rutas antiguas.</p>
 <td>✔</td>
 </tr>
 <tr>
-<td><code>research_projects.create()</code></td>
-<td>✔ (formulario web)</td>
-<td><code>UnsupportedVersionError</code></td>
-</tr>
-<tr>
 <td><code>classification_projects.create()</code>, <code>.add_collections()</code>, <code>.remove_collection()</code></td>
 <td>✔ (formularios web)</td>
-<td><code>UnsupportedVersionError</code></td>
-</tr>
-<tr>
-<td><code>classificators.create()</code></td>
-<td>✔ (formulario web)</td>
 <td><code>UnsupportedVersionError</code></td>
 </tr>
 <tr>
@@ -3029,29 +3013,34 @@ rutas antiguas.</p>
 </tr>
 </tbody>
 </table>
+<h2 id="la-version-intermedia-200a2-no-soportada">La versión intermedia <code>2.0.0a2</code> (no soportada)</h2>
+<p>Un servidor que dice <code>2.0.0a2</code> (o cualquier 2.x que no sirva <code>/api/v2/</code>) es la versión DRF de Trapper 2 que nunca se liberó. Con
+<code>trapper_version="auto"</code> el SDK lanza <code>UnsupportedVersionError</code> la primera vez que necesita la API. <code>trapper_version="drf"</code> la lee igualmente;
+existe para las herramientas de desarrollo (las semillas de las instancias de prueba) y <strong>se va a quitar</strong>.</p>
 <h2 id="subir-ficheros">Subir ficheros</h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">uploader</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">get_uploader</span><span class="p">()</span>          <span class="c1"># HTTPUploader en v1, TusUploader en v2</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">uploader</span><span class="o">.</span><span class="n">upload</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">&quot;/data/package.zip&quot;</span><span class="p">),</span> <span class="s2">&quot;season1/package.zip&quot;</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">uploader</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">get_uploader</span><span class="p">()</span>          <span class="c1"># HTTPUploader en v1, TusUploader en v2</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">uploader</span><span class="o">.</span><span class="n">upload</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">&quot;/data/package.zip&quot;</span><span class="p">),</span> <span class="s2">&quot;season1/package.zip&quot;</span><span class="p">)</span>
 </code></pre></div>
 <p>En v2 el cargador se autentica con <code>Authorization: Token ...</code>, así que el cliente necesita un
 <code>access_token</code>. Llama primero a <code>client.upload_auth()</code> para saber, antes de mover ningún byte, si el
 token puede subir ficheros (<code>403</code> = no tiene cuenta de cargador). Una subida interrumpida se reanuda
 desde el último byte que conserva el servidor; su URL se guarda en un fichero auxiliar
 <code>&lt;fichero&gt;.tusmeta.json</code>.</p>
-<h3 id="cuenta-de-cargador-v2">Cuenta de cargador (v2)</h3>
-<p>Un token válido no basta para subir ficheros en v2: el usuario necesita además una <strong>cuenta de cargador
+<h3 id="cuenta-de-cargador-v1-y-v2">Cuenta de cargador (v1 y v2)</h3>
+<p>Un token válido no basta para subir ficheros: el usuario necesita además una <strong>cuenta de cargador
 HTTP</strong> (<code>UserHttpUploaderAccount</code>), que un administrador de Trapper concede en el admin de Django
 (<em>Accounts → User HTTP uploader accounts → Add</em>, eligiendo al usuario). Sin ella, el servidor rechaza
 la subida con <code>403 "HTTP uploader access not granted"</code>.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">try</span><span class="p">:</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="n">client</span><span class="o">.</span><span class="n">upload_auth</span><span class="p">()</span>                    <span class="c1"># {&quot;username&quot;: &quot;...&quot;} cuando el token puede subir</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="k">except</span> <span class="n">err</span><span class="o">.</span><span class="n">ForbiddenError</span><span class="p">:</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>    <span class="o">...</span>                                     <span class="c1"># token válido, pero aún sin cuenta de cargador</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="k">except</span> <span class="n">err</span><span class="o">.</span><span class="n">UnauthorizedError</span><span class="p">:</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>    <span class="o">...</span>                                     <span class="c1"># token desconocido o ausente</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">try</span><span class="p">:</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="n">client</span><span class="o">.</span><span class="n">upload_auth</span><span class="p">()</span>                    <span class="c1"># {&quot;username&quot;: &quot;...&quot;} cuando el token puede subir</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="k">except</span> <span class="n">err</span><span class="o">.</span><span class="n">ForbiddenError</span><span class="p">:</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    <span class="o">...</span>                                     <span class="c1"># token válido, pero aún sin cuenta de cargador</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="k">except</span> <span class="n">err</span><span class="o">.</span><span class="n">UnauthorizedError</span><span class="p">:</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>    <span class="o">...</span>                                     <span class="c1"># token desconocido o ausente</span>
 </code></pre></div>
-<p>Compruébalo una vez antes de una subida larga en lugar de descubrirlo en el primer byte. v1 no tiene
-ese requisito (ni <code>upload_auth()</code>: lanza <code>UnsupportedVersionError</code>).</p>
+<p>Compruébalo una vez antes de una subida larga en lugar de descubrirlo en el primer byte. v1 también necesita la
+cuenta —sin ella el cargador responde <code>403</code> al inicio de sesión (<code>uploader/auth/login</code>)—, pero no tiene <code>upload_auth()</code>
+para comprobarlo antes (lanza <code>UnsupportedVersionError</code>).</p>
 
 
 

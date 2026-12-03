@@ -3341,6 +3341,31 @@ workarounds explicitly fall short of.</p>
 </code></pre></div>
 <p>If the server runs the import as a Celery task, <code>result.data.task_id</code> is set and the message tells
 you it's running asynchronously; otherwise the message reflects the synchronous result.</p>
+<p>By default, <code>check_table=True</code> checks the table locally before sending it (columns <code>_id</code> and
+<code>classificationMethod</code> present, <code>sex</code> only <code>female</code>/<code>male</code>) and raises a <code>ValueError</code> naming the problem,
+instead of letting Trapper answer with a bare HTTP 500. Pass <code>check_table=False</code> to skip the check.</p>
+<p>The <code>bboxes</code> column (with <code>import_bboxes=True</code>) is a JSON list whose shape <strong>depends on the version</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Version</th>
+<th>A row with two boxes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>v1</td>
+<td><code>[[0.1, 0.2, 0.3, 0.4], [0.5, 0.5, 0.1, 0.1]]</code> in one row</td>
+</tr>
+<tr>
+<td>v2</td>
+<td>two rows, each with its box: <code>[0.1, 0.2, 0.3, 0.4]</code> and <code>[0.5, 0.5, 0.1, 0.1]</code></td>
+</tr>
+</tbody>
+</table>
+<p>Trapper v2 stores the v1 shape without complaint, and from then on <strong>every</strong> export of the project fails (the
+results with a 500, the package with a 400). So <code>check_table</code> also checks this column for the server's version,
+and that each cell is valid JSON (Trapper drops one that is not without a word).</p>
 <h3 id="splitting-large-csvs">Splitting large CSVs</h3>
 <p>Like <code>import_locations</code>/<code>import_deployments</code>, this accepts <code>split</code>/<code>delay</code>/<code>chunk_size</code> to break a
 large CSV into several smaller, self-contained chunks (each repeating the header row), uploaded one

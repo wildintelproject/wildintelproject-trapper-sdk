@@ -3349,6 +3349,28 @@ síncrono.</p>
 <code>classificationMethod</code> presentes, <code>sex</code> solo <code>female</code>/<code>male</code>) y lanza un <code>ValueError</code> que nombra el
 problema, en lugar de dejar que Trapper responda con un HTTP 500 sin explicación. Usa
 <code>check_table=False</code> para omitir la comprobación.</p>
+<p>La columna <code>bboxes</code> (con <code>import_bboxes=True</code>) es una lista JSON cuya forma <strong>depende de la versión</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Versión</th>
+<th>Una fila con dos cajas</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>v1</td>
+<td><code>[[0.1, 0.2, 0.3, 0.4], [0.5, 0.5, 0.1, 0.1]]</code> en una sola fila</td>
+</tr>
+<tr>
+<td>v2</td>
+<td>dos filas, cada una con su caja: <code>[0.1, 0.2, 0.3, 0.4]</code> y <code>[0.5, 0.5, 0.1, 0.1]</code></td>
+</tr>
+</tbody>
+</table>
+<p>Trapper v2 guarda sin protestar la forma de v1, y a partir de ahí <strong>todas</strong> las exportaciones del proyecto fallan
+(los resultados con un 500 y el paquete con un 400). Por eso <code>check_table</code> comprueba también esta columna según la
+versión del servidor, y que cada celda sea JSON válido (Trapper descarta en silencio la que no lo es).</p>
 <h3 id="dividir-csv-grandes">Dividir CSV grandes</h3>
 <p>Igual que <code>import_locations</code>/<code>import_deployments</code>, acepta <code>split</code>/<code>delay</code>/<code>chunk_size</code> para dividir un
 CSV grande en varios fragmentos más pequeños y autocontenidos (cada uno repite la fila de cabecera),
