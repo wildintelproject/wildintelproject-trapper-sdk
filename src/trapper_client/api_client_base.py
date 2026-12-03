@@ -1,22 +1,17 @@
 """HTTP client base of the SDK: requests, errors, pages, file downloads and the web session of Trapper."""
 
 import csv
-import html
 import io
-import json
 import re
 import tempfile
-import zipfile
 
 from pathlib import Path
 from typing import Any, Dict, Iterator
 import httpx
 import attr
 from typing_extensions import Literal
-from trapper_client import err
+from trapper_client import _codecs, _html_errors, _web_session, err
 import logging
-import gzip
-import bz2
 
 logger = logging.getLogger(__name__)
 
@@ -638,222 +633,32 @@ class APIClientBase:
 
     # ── cookie/session auth (for classic, non-REST Django views) ──────────────
 
-    _CSRF_INPUT_RE = re.compile(
-        r'name=["\']csrfmiddlewaretoken["\']\s+value=["\']([^"\']+)["\']'
-    )
-
     def _csrf_token_from_html(self, html_text: str) -> str | None:
-        """Scrape the CSRF token from a rendered Django form's hidden input.
+        """Scrape the CSRF token from a rendered Django form's hidden input."""
+        return _html_errors.csrf_token_from_html(html_text)
 
-        Fallback for servers where the token isn't (also) exposed as a
-        ``csrftoken`` cookie — e.g. ``CSRF_USE_SESSIONS=True`` deployments,
-        or a cookie dropped somewhere between us and Django (reverse proxy,
-        an unfollowed redirect, ...).
-
-        Args:
-            html_text: Raw HTML body of a page containing ``{% csrf_token %}``.
-
-        Returns:
-            The token value if found, otherwise ``None``.
-        """
-        match = self._CSRF_INPUT_RE.search(html_text)
-        return match.group(1) if match else None
-
-    _ERROR_BLOCK_RE = re.compile(
-        r'class="[^"]*\b(?:alert-danger|errorlist|invalid-feedback)\b[^"]*"[^>]*>(.*?)</(?:div|ul|p|span)>',
-        re.IGNORECASE | re.DOTALL,
-    )
-    _TAG_RE = re.compile(r"<[^>]+>")
-    # A crispy-forms field error: ``<span id="error_1_id_acronym" class="help-block"><strong>...``
-    _FIELD_ERROR_RE = re.compile(
-        r'<span[^>]*id="error_\d+_id_([\w-]+)"[^>]*class="help-block"[^>]*>\s*<strong>(.*?)</strong>',
-        re.DOTALL,
-    )
-    # Trapper v2's admin (Unfold) renders import failures with these Tailwind-classed blocks.
-    _ADMIN_PANEL_RE = re.compile(r'<div class="[^"]*\bborder-red-600\b[^"]*">(.*?)</div>', re.DOTALL)
-    _ADMIN_COLUMNS_RE = re.compile(r'font-medium text-font-important-light[^"]*ml-2">(.*?)</span>', re.DOTALL)
-    _ADMIN_ROW_RE = re.compile(r'<tr class="hover:bg-base-50[^"]*">(.*?)</tr>', re.DOTALL)
-    _ADMIN_CELL_RE = re.compile(r"<td[^>]*>(.*?)</td>", re.DOTALL)
-    _ADMIN_BOILERPLATE_RE = re.compile(
-        r"Error:\s*Unfortunately, your table could not be imported;[^.]*\.\s*"
-        r"(?:Please note that the number of reported errors is limited to \d+\.)?\s*"
-    )
-    _FRICTIONLESS_REPORT_RE = re.compile(r"const\s+report\s*=\s*(\{.*?\});", re.DOTALL)
 
     def _extract_frictionless_errors(
         self, html_text: str, max_errors: int = 20
     ) -> list[str] | None:
-        """Extract per-row/per-field validation messages from an embedded frictionless report.
-
-        ``common/table_errors.html`` (rendered on CSV/table import failures —
-        e.g. :meth:`~trapper_client.components.locations.LocationsComponent.import_locations`,
-        :meth:`~trapper_client.components.deployments.DeploymentsComponent.import_deployments`)
-        embeds the *full* validation report as a ``const report = {...};`` JSON
-        blob inside a ``<script type="module">``, meant to be rendered by a JS
-        widget (``frictionless-components``) — it never appears as plain HTML
-        text, so :meth:`_extract_html_error_text`'s tag-based extraction only
-        ever sees the generic "your table could not be imported" banner above
-        it, not the actual per-row reasons. This parses that JSON directly
-        instead.
-
-        Args:
-            html_text: Raw HTML response body.
-            max_errors: Maximum number of individual error messages to return.
-
-        Returns:
-            One message per validation error (row/column-level detail, e.g. a
-            blacklist collision with an existing ``locationID``, a missing
-            required value, ...), capped at ``max_errors``. ``None`` if no
-            parseable report was found (the page may not be a table-import
-            failure at all, or the server's template may have changed).
-        """
-        match = self._FRICTIONLESS_REPORT_RE.search(html_text)
-        if not match:
-            return None
-        try:
-            report = json.loads(match.group(1))
-        except json.JSONDecodeError:
-            return None
-
-        errors: list[Any] = list(report.get("errors", []))
-        for task in report.get("tasks", []):
-            errors.extend(task.get("errors", []))
-        if not errors:
-            return None
-
-        messages = []
-        for error in errors[:max_errors]:
-            if isinstance(error, str):
-                messages.append(error)
-            elif isinstance(error, dict):
-                messages.append(
-                    error.get("message") or error.get("note") or error.get("type") or str(error)
-                )
-            else:
-                messages.append(str(error))
-
-        if len(errors) > max_errors:
-            messages.append(f"(+{len(errors) - max_errors} more errors, truncated)")
-        return messages
+        """Extract per-row/per-field validation messages from an embedded frictionless report."""
+        return _html_errors.extract_frictionless_errors(html_text, max_errors)
 
     def _extract_admin_import_errors(self, html_text: str, max_errors: int = 20) -> str | None:
-        """Read the error panel of a failed import in Trapper v2's Django admin.
-
-        Returns the server's message, the provided/required columns when it complains
-        about them, and up to ``max_errors`` ``row N, field F: message`` lines from the
-        validation table; ``None`` when the page has no such panel.
-        """
-        def clean(fragment: str) -> str:
-            return " ".join(html.unescape(self._TAG_RE.sub(" ", fragment)).split())
-
-        panel = self._ADMIN_PANEL_RE.search(html_text)
-        if not panel:
-            return None
-        parts = []
-        message = self._ADMIN_BOILERPLATE_RE.sub("", clean(panel.group(1))).strip()
-        if message:
-            parts.append(message)
-        columns = [clean(c) for c in self._ADMIN_COLUMNS_RE.findall(html_text)]
-        if len(columns) >= 2:
-            parts.append(f"provided columns: {columns[0]}; required columns: {columns[1]}")
-        for row in self._ADMIN_ROW_RE.findall(html_text)[:max_errors]:
-            cells = [clean(c) for c in self._ADMIN_CELL_RE.findall(row)]
-            if len(cells) >= 6:
-                _, kind, row_no, field, cell, msg = cells[:6]
-                where = f"row {row_no}" if row_no != "—" else "table"
-                if field != "—":
-                    where += f", field {field}"
-                parts.append(f"{where}: {msg if msg != '—' else kind}" + (f" (cell {cell})" if cell != "—" else ""))
-        return "; ".join(parts) or None
+        """Read the error panel of a failed import in Trapper v2's Django admin."""
+        return _html_errors.extract_admin_import_errors(html_text, max_errors)
 
     def _extract_form_field_errors(self, html_text: str, prefix: str | None = None) -> str | None:
-        """Field-level errors of a re-rendered Django form, as ``"field: message; ..."``.
-
-        The page-level banner ("Error creating new project") says nothing about *which* field is
-        wrong; the reason is in the ``help-block`` next to each invalid input.
-
-        Args:
-            html_text: The re-rendered page.
-            prefix: Keep only the fields of the form with this prefix (``"classificator-"``) and
-                show them without it. A page that carries several forms re-renders the others with
-                errors that are not the cause.
-        """
-        errors = []
-        for field, message in self._FIELD_ERROR_RE.findall(html_text):
-            if prefix:
-                if not field.startswith(prefix):
-                    continue
-                field = field[len(prefix):]
-            text = " ".join(html.unescape(self._TAG_RE.sub(" ", message)).split())
-            if text:
-                errors.append(f"{field}: {text}")
-        return "; ".join(dict.fromkeys(errors)) or None
+        """Field-level errors of a re-rendered Django form, as ``"field: message; ..."``."""
+        return _html_errors.extract_form_field_errors(html_text, prefix)
 
     def _extract_html_error_text(self, html_text: str, max_len: int = 2000) -> str:
-        """Best-effort extraction of a human-readable error from a Django page.
-
-        Session-based views (see :meth:`session_post_multipart`) return full
-        HTML pages on failure, not structured JSON. This tries, in order:
-
-        1. :meth:`_extract_frictionless_errors` — the specific per-row/per-field
-           validation errors, when the page is a table-import failure.
-        2. Field-level errors of a re-rendered form (``help-block`` next to each invalid input).
-        3. Common Bootstrap/Django error markup (``alert-danger``, ``errorlist``,
-           ``invalid-feedback``) — e.g. a form's ``clean()``/field validation
-           errors — stripped and deduplicated.
-        4. A plain-text snippet of the whole ``<body>``, if neither of the above
-           found anything (the page structure may differ from what's handled here).
-
-        Args:
-            html_text: Raw HTML response body.
-            max_len: Maximum length of the returned string.
-
-        Returns:
-            A short, human-readable error string.
-        """
-        frictionless_errors = self._extract_frictionless_errors(html_text)
-        if frictionless_errors:
-            return "; ".join(frictionless_errors)[:max_len]
-
-        admin_errors = self._extract_admin_import_errors(html_text)
-        if admin_errors:
-            return admin_errors[:max_len]
-
-        field_errors = self._extract_form_field_errors(html_text)
-        if field_errors:
-            return field_errors[:max_len]
-
-        blocks = self._ERROR_BLOCK_RE.findall(html_text)
-        if blocks:
-            texts = [" ".join(html.unescape(self._TAG_RE.sub(" ", b)).split()) for b in blocks]
-            texts = [t for t in texts if t]
-            if texts:
-                return " | ".join(dict.fromkeys(texts))[:max_len]
-
-        body_match = re.search(r"<body[^>]*>(.*)</body>", html_text, re.IGNORECASE | re.DOTALL)
-        body = body_match.group(1) if body_match else html_text
-        text = " ".join(html.unescape(self._TAG_RE.sub(" ", body)).split())
-        return text[:max_len]
+        """Best-effort extraction of a human-readable error from a Django page."""
+        return _html_errors.extract_html_error_text(html_text, max_len)
 
     def _csrf_cookie_value(self) -> str:
-        """Read the current CSRF token.
-
-        It comes from the cookie jar; the value scraped from HTML during :meth:`session_login` is the fallback.
-
-        Returns:
-            The CSRF token value.
-
-        Raises:
-            err.APIError: If no token is available from either source yet —
-                call :meth:`session_login` first.
-        """
-        token = self._web_client.cookies.get("csrftoken") or self._web_csrf_token
-        if not token:
-            raise err.APIError(
-                "No CSRF token available (no csrftoken cookie, and none scraped "
-                "from HTML yet) — call session_login() first"
-            )
-        return token
+        """Read the current CSRF token."""
+        return _web_session.csrf_cookie_value(self)
 
     def session_login(self, force: bool = False) -> None:
         """Authenticate a cookie-based web session (django-allauth login form).
@@ -897,51 +702,7 @@ class APIClientBase:
             err.APIError: If the login attempt does not result in an
                 authenticated session (wrong credentials, changed login form, ...).
         """
-        if not force and self._web_client.cookies.get("sessionid"):
-            return
-
-        if not (self.user_name and self.user_password):
-            raise ValueError(
-                "session_login() requires user_name/user_password — an access_token "
-                "alone cannot authenticate the web login form"
-            )
-
-        login_url = f"{self.base_url.rstrip('/')}/account/login/"
-        # follow_redirects=True here: some deployments redirect this GET
-        # (http->https, a reverse proxy, a trailing-slash/`next=` bounce, ...)
-        # before rendering the actual login form — and only the *rendered*
-        # response sets the CSRF cookie / embeds the csrfmiddlewaretoken
-        # input. The login POST below deliberately does NOT follow redirects,
-        # since a 302 there is how we detect a successful login.
-        login_page = self._web_client.get(login_url, follow_redirects=True)
-        csrf_token = self._web_client.cookies.get("csrftoken") or self._csrf_token_from_html(login_page.text)
-
-        if not csrf_token:
-            raise err.APIError(
-                f"Could not find a CSRF token at {login_page.url} (status "
-                f"{login_page.status_code}) — no csrftoken cookie and none embedded "
-                "in the page's HTML. The login form may have a different structure "
-                "on this server; inspect that URL in a browser to compare."
-            )
-        self._web_csrf_token = csrf_token
-
-        response = self._web_client.post(
-            str(login_page.url),
-            data={
-                "login": self.user_name,
-                "password": self.user_password,
-                "csrfmiddlewaretoken": csrf_token,
-            },
-            headers={"Referer": str(login_page.url)},
-        )
-
-        if response.status_code != 302 or not self._web_client.cookies.get("sessionid"):
-            raise err.APIError(
-                f"Web session login failed (status {response.status_code} from "
-                f"{response.url}) — check user_name/user_password (user_name must "
-                "be the account email on this server), or inspect the response body "
-                "for a rendered error message."
-            )
+        _web_session.login(self, force)
 
     def session_post_multipart(
         self,
@@ -980,19 +741,7 @@ class APIClientBase:
         Returns:
             Raw ``httpx.Response`` (redirects are not followed).
         """
-        self.session_login()
-        url = f"{self.base_url.rstrip('/')}/{endpoint.lstrip('/')}"
-        form_data = dict(data or {})
-        token = None
-        if csrf_from_page:
-            page = self._web_client.get(url)
-            if page.status_code != 200:
-                # Not allowed to see the form (redirect to login, 403, ...): hand that back
-                # instead of POSTing with a token the server would reject for the wrong reason.
-                return page
-            token = self._csrf_token_from_html(page.text)
-        form_data["csrfmiddlewaretoken"] = token or self._csrf_cookie_value()
-        return self._web_client.post(url, data=form_data, files=files, headers={"Referer": url})
+        return _web_session.post_multipart(self, endpoint, data, files, csrf_from_page)
 
     def patch(
         self,
@@ -1167,64 +916,24 @@ class APIClientBase:
         return output_path
 
     def is_csv(self, response: httpx.Response) -> bool:
-        """Check whether response contains CSV payload.
-
-        Args:
-            response: HTTP response object.
-
-        Returns:
-            ``True`` when response looks like CSV; otherwise ``False``.
-        """
-        content_type = response.headers.get("Content-Type", "").lower()
-        return "text/csv" in content_type
+        """Check whether response contains CSV payload."""
+        return _codecs.is_csv(response)
 
     def is_zip(self, response: httpx.Response) -> bool:
-        """Check whether response contains ZIP payload.
-
-        Args:
-            response: HTTP response object.
-
-        Returns:
-            ``True`` when response looks like ZIP; otherwise ``False``.
-        """
-        content_type = response.headers.get("Content-Type", "").lower()
-        return "application/zip" in content_type or response.content[:4] == b"PK\x03\x04"
+        """Check whether response contains ZIP payload."""
+        return _codecs.is_zip(response)
 
     def is_gzip(self, response: httpx.Response) -> bool:
-        """Check whether response contains gzip payload.
-
-        Args:
-            response: HTTP response object.
-
-        Returns:
-            ``True`` when response looks like gzip; otherwise ``False``.
-        """
-        content_type = response.headers.get("Content-Type", "").lower()
-        return "gzip" in content_type or response.content[:2] == b"\x1f\x8b"
+        """Check whether response contains gzip payload."""
+        return _codecs.is_gzip(response)
 
     def is_bzip2(self, response: httpx.Response) -> bool:
-        """Check whether response contains bzip2 payload.
-
-        Args:
-            response: HTTP response object.
-
-        Returns:
-            ``True`` when response looks like bzip2; otherwise ``False``.
-        """
-        content_type = response.headers.get("Content-Type", "").lower()
-        return "bzip2" in content_type or response.content[:2] == b"BZ"
+        """Check whether response contains bzip2 payload."""
+        return _codecs.is_bzip2(response)
 
     def is_json(self, response: httpx.Response) -> bool:
-        """Check whether response contains JSON payload.
-
-        Args:
-            response: HTTP response object.
-
-        Returns:
-            ``True`` when content type is JSON; otherwise ``False``.
-        """
-        content_type = response.headers.get("Content-Type", "").lower()
-        return "application/json" in content_type
+        """Check whether response contains JSON payload."""
+        return _codecs.is_json(response)
 
     def _handle_success(self, response: httpx.Response) -> Dict[str, Any]:
         """Normalize successful response into a common dictionary structure.
@@ -1306,65 +1015,12 @@ class APIClientBase:
         }
 
     def _write_csv(self, rows: list[dict], path: Path) -> None:
-        """Write rows to CSV file.
-
-        Args:
-            rows: List of row dictionaries.
-            path: Output CSV file path.
-
-        Returns:
-            ``None``.
-        """
-        if not rows:
-            path.write_text("", encoding="utf-8")
-            return
-
-        fieldnames = sorted({k for row in rows for k in row.keys()})
-        with path.open("w", newline="", encoding="utf-8") as f:
-            writer = csv.DictWriter(f, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(rows)
+        """Write rows to CSV file."""
+        _codecs.write_csv(rows, path)
 
     def _extract_csv_text(self, response: httpx.Response) -> str:
-        """Extract CSV text from plain, ZIP, gzip or bzip2 responses.
-
-        Args:
-            response: HTTP response object.
-
-        Returns:
-            Decoded CSV text.
-
-        Raises:
-            err.APIError: If payload is unsupported or ZIP has no CSV file.
-        """
-        content_type = response.headers.get("Content-Type", "").lower()
-        self.logger.debug(f"Extracting CSV from content type: {content_type}")
-
-        if response.content[:2] == b"\x1f\x8b":
-            self.logger.debug("Reading CSV from gzip content (detected by magic bytes)")
-            return gzip.decompress(response.content).decode("utf-8")
-
-        if self.is_csv(response):
-            return response.text
-
-        if self.is_zip(response):
-            with zipfile.ZipFile(io.BytesIO(response.content)) as z:
-                for name in z.namelist():
-                    if name.lower().endswith(".csv"):
-                        with z.open(name) as f:
-                            self.logger.debug(f"Reading CSV from ZIP file: {name}")
-                            return f.read().decode("utf-8")
-            raise err.APIError("ZIP file does not contain a CSV")
-
-        if self.is_gzip(response):
-            self.logger.debug("Reading CSV from gzip content")
-            return gzip.decompress(response.content).decode("utf-8")
-
-        if self.is_bzip2(response):
-            self.logger.debug("Reading CSV from bzip2 content")
-            return bz2.decompress(response.content).decode("utf-8")
-
-        raise err.APIError(f"Unsupported CSV content type or format: {content_type}")
+        """Extract CSV text from plain, ZIP, gzip or bzip2 responses."""
+        return _codecs.extract_csv_text(response)
 
     def _handle_error(self, response: httpx.Response, raise_on_error: bool) -> httpx.Response:
         """Handle non-2xx responses and optionally raise mapped errors.

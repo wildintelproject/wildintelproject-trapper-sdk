@@ -178,7 +178,7 @@ class ClassificationResultRecordCamtrapDP(TrapperSchema):
 
     @field_validator("observationID", mode="before")
     @classmethod
-    def _observation_id_as_int(cls, v):
+    def _observation_id_as_int(cls, v: Any) -> Any:
         return _observation_id(v)
 
     deploymentID: str
@@ -216,7 +216,7 @@ class ClassificationResultRecordCamtrapDP(TrapperSchema):
         mode="before",
     )
     @classmethod
-    def empty_str_to_none(cls, v):
+    def empty_str_to_none(cls, v: Any) -> Any:
         """Read an empty text as ``None``.
 
         Args:
@@ -236,7 +236,7 @@ class ClassificationResultRecordCamtrapDP(TrapperSchema):
         mode="before",
     )
     @classmethod
-    def empty_numeric_to_none(cls, v):
+    def empty_numeric_to_none(cls, v: Any) -> Any:
         """Read an empty number as ``None``.
 
         Args:
@@ -251,7 +251,7 @@ class ClassificationResultRecordCamtrapDP(TrapperSchema):
 
     @field_validator("classificationTimestamp", mode="before")
     @classmethod
-    def empty_datetime_to_none(cls, v):
+    def empty_datetime_to_none(cls, v: Any) -> Any:
         """Read an empty date as ``None``.
 
         Args:
@@ -275,7 +275,7 @@ class ClassificationResultRecordTrapper(TrapperSchema):
 
     @field_validator("observationID", mode="before")
     @classmethod
-    def _observation_id_as_int(cls, v):
+    def _observation_id_as_int(cls, v: Any) -> Any:
         return _observation_id(v)
 
     deploymentID: str
@@ -316,7 +316,7 @@ class ClassificationResultRecordTrapper(TrapperSchema):
         mode="before",
     )
     @classmethod
-    def empty_str_to_none(cls, v):
+    def empty_str_to_none(cls, v: Any) -> Any:
         """Read an empty text as ``None``.
 
         Args:
@@ -336,7 +336,7 @@ class ClassificationResultRecordTrapper(TrapperSchema):
         mode="before",
     )
     @classmethod
-    def empty_numeric_to_none(cls, v):
+    def empty_numeric_to_none(cls, v: Any) -> Any:
         """Read an empty number as ``None``.
 
         Args:
@@ -351,7 +351,7 @@ class ClassificationResultRecordTrapper(TrapperSchema):
 
     @field_validator("classificationTimestamp", mode="before")
     @classmethod
-    def empty_datetime_to_none(cls, v):
+    def empty_datetime_to_none(cls, v: Any) -> Any:
         """Read an empty date as ``None``.
 
         Args:
@@ -366,7 +366,7 @@ class ClassificationResultRecordTrapper(TrapperSchema):
 
     @field_validator("bboxes", mode="before")
     @classmethod
-    def parse_bboxes(cls, v):
+    def parse_bboxes(cls, v: Any) -> Any:
         """Read the boxes of an observation as a list of :class:`BBox`.
 
         Trapper v1 stores a list of boxes and the new API one flat box (``[x, y, w, h]``); both are read, and a ``null`` among the boxes is dropped.
@@ -474,12 +474,12 @@ class ClassificationAgg(TrapperSchema):
 
     @field_validator("*", mode="before")
     @classmethod
-    def _empty_cell(cls, v):
+    def _empty_cell(cls, v: Any) -> Any:
         return _empty_to_none(v)
 
     @field_validator("deploymentStart", "deploymentEnd", mode="before")
     @classmethod
-    def _date(cls, v):
+    def _date(cls, v: Any) -> Any:
         return read_datetime(v)
 
 
