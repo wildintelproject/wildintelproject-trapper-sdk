@@ -390,7 +390,13 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
             return False
         self.client.session_login()
         url = f"{self.client.base_url.rstrip('/')}/{self.remove_collection_endpoint.format(link_pk=link_pk)}"
-        self.client._web_client.get(url)
+        response = self.client._web_client.get(url)
+        if response.status_code >= 400:  # the answer was thrown away: a refusal only showed as "still linked"
+            raise err.HTTP_ERRORS_MAP.get(response.status_code, err.APIError)(
+                f"Trapper refused to unlink collection {collection_pk} from project {project_pk} "
+                f"(HTTP {response.status_code}): {self.client._short_text(response)}",
+                **err.problem_fields(response),
+            )
         if self.find_collection_in_project(project_pk=project_pk, collection_pk=collection_pk) is not None:
             raise err.APIError(
                 f"Trapper did not unlink collection {collection_pk} from project {project_pk}: "

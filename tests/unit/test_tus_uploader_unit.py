@@ -99,6 +99,22 @@ def test_location_host_is_replaced_by_base_url(sample):
     assert all(p.startswith("/uploader/tus/pkg-") for p in patched)  # right path, on our MockTransport host
 
 
+@pytest.mark.parametrize("location", [
+    "https://x.test//http://evil.test/files/abc",
+    "https://x.test///evil.test/files/abc",
+    "//evil.test/files/abc",
+    "/http:evil.test/files/abc",
+    "https://evil.test/files/abc",
+])
+def test_location_never_leaves_base_url(location):
+    uploader = make_uploader(FakeTusd())
+    base = httpx.URL(uploader.client.base_url)
+
+    url = httpx.URL(uploader._resolve_location(location))
+
+    assert (url.scheme, url.host, url.port) == (base.scheme, base.host, base.port)
+
+
 def test_sidecar_is_removed_after_success(sample):
     make_uploader(FakeTusd()).upload(sample, "p.zip")
     assert not (sample.parent / "package.zip.tusmeta.json").exists()
