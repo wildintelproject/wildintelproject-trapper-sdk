@@ -1,0 +1,102 @@
+"""
+End-to-end tests of the annotation routes of the new API (v2). They change classifications, so they only run with
+``WILDINTEL_ALLOW_WRITE=1`` against a test server, with the token of an account that administers the project of
+``WILDINTEL_CLASSIFICATION_PROJECT_PK``. They accept the terms of that account, which a citizen-science project asks.
+"""
+from __future__ import annotations
+
+import os
+
+import pytest
+
+from trapper_client import TrapperClient, err
+
+
+def _env(name: str) -> str:
+    return os.getenv(name, "").strip()
+
+
+@pytest.fixture(scope="module")
+def client() -> TrapperClient:
+    if _env("WILDINTEL_ALLOW_WRITE") != "1":
+        pytest.skip("Set WILDINTEL_ALLOW_WRITE=1 to run the tests that write to the server")
+    if not (_env("WILDINTEL_BASE_URL") and _env("WILDINTEL_ACCESS_TOKEN")):
+        pytest.skip("Missing WILDINTEL_BASE_URL / WILDINTEL_ACCESS_TOKEN")
+    client = TrapperClient(base_url=_env("WILDINTEL_BASE_URL"), access_token=_env("WILDINTEL_ACCESS_TOKEN"))
+    if client.api_flavor != "ninja":
+        pytest.skip("The annotation routes are of the new API (v2)")
+    client.make_request("api/v2/accounts/profile/", method="PATCH", body={"gdpr": True, "tos": True})
+    return client
+
+
+@pytest.fixture(scope="module")
+def project() -> int:
+    if not _env("WILDINTEL_CLASSIFICATION_PROJECT_PK"):
+        pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK")
+    return int(_env("WILDINTEL_CLASSIFICATION_PROJECT_PK"))
+
+
+@pytest.fixture(scope="module")
+def target(client, project):
+    """A resource without an approved result, and one species of the project's classificator."""
+    final = next((c for c in client.classification_results.where(query={"project": project}) if not c.approved), None)
+    if final is None:
+        pytest.skip("Every classification of the project is approved")
+    classificator = client.classificators.find(client.classification_projects.find(project).classificator)
+    return final.pk, classificator.species[0].pk
+
+
+@pytest.mark.e2e
+def test_annotate_approve_give_feedback_and_delete(client, project, target):
+    final, species = target
+    results = client.classification_results
+    observation = {"observation_type": "animal", "species": species, "count": 2}
+
+    annotation = results.annotate(final, [observation])
+    assert annotation.final_classification == final
+    me = annotation.owner
+
+    results.approve(final, me)
+    assert results.find(final).approved
+
+    feedback = results.give_feedback(final, [{**observation, "count": 3}])
+    assert feedback.final_classification == final
+    assert results.give_feedback_many(project, [final], observation) is None
+
+    results.delete_user_annotation(final, me)
+    assert not results.find(final).approved
+
+
+@pytest.mark.e2e
+def test_a_set_and_its_skipped_resources(client, project, target):
+    final, species = target
+    results = client.classification_results
+    observation = {"observation_type": "animal", "species": species, "count": 1}
+
+    with pytest.warns(err.SkippedAnnotationsWarning):
+        assert [s.reason for s in results.annotate_many(project, [final, 999999], observation).skipped] == ["not_found"]
+    assert results.set_group_annotations(final, [observation]) == 1
+    assert results.set_group_annotations(final, []) == 0
+    assert results.delete_annotations(project, [final]).deleted == [final]
+
+
+@pytest.mark.e2e
+def test_the_annotation_of_a_model(client, project, target):
+    final, species = target
+    previous = next(iter(client.ai_classifications.where(query={"project": project})), None)
+    if previous is None:
+        pytest.skip("The project has no AI classification to take the provider from")
+    observation = {"observation_type": "animal", "species": species, "count": 1, "confidence": 0.8,
+                   "attr_confidence": {"species": 0.7}}
+
+    written = client.ai_classifications.annotate(final, previous.ai_provider, [observation], overwrite=True)
+    assert written.final_classification == final
+    with pytest.raises(err.ConflictError):
+        client.ai_classifications.annotate(final, previous.ai_provider, [observation])
+
+
+@pytest.mark.e2e
+def test_the_server_refuses_a_species_that_does_not_exist(client, target):
+    final, _ = target
+    with pytest.raises(err.BadRequestError):
+        client.classification_results.annotate(final, [{"observation_type": "animal", "species": 99999999}])

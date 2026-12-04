@@ -155,6 +155,54 @@ See [Usage](../usage.md) if any of this looks unfamiliar — it's the same inter
     `UnstableOrderWarning` says that some may be missing — narrow it with a filter (`project`, `deployment`, ...).
     `get()` returns the page you ask for, as it comes.
 
+## Annotating and approving (Trapper v2 only)
+
+On the new API a classification can be annotated, approved and commented on without a CSV. The `classification_pk` of
+these methods is the resource's **final** classification. They need an access token; on v1 they raise
+`UnsupportedVersionError`.
+
+```python
+from trapper_client import Observation
+
+project = client.classification_projects.find(1)
+species = client.classificators.find(project.classificator).species     # the classificator's species
+fox = next(s for s in species if s.latin_name == "Vulpes vulpes")
+final = next(c for c in client.classification_results.where(query={"project": project.pk}) if not c.approved)
+
+annotation = client.classification_results.annotate(                    # yours; replaces your earlier one
+    final, [Observation(observation_type="animal", species=fox, count=2)])
+client.classification_results.approve(final, annotation.owner)          # owner and admins
+client.classification_results.give_feedback(final, [Observation(observation_type="animal", species=fox, count=3)])
+
+result = client.classification_results.annotate_many(                   # a set of resources
+    project, [15, 21, 22], Observation(observation_type="animal", species=fox, count=1))
+print([(s.id, s.reason) for s in result.skipped])                       # [(22, "approved")]
+
+client.ai_classifications.annotate(                                     # a model's annotation
+    final, ai_provider_pk=1,
+    observations=[Observation(observation_type="animal", species=fox, count=1, confidence=0.8)])
+```
+
+| Method | What it does |
+|---|---|
+| `annotate`, `annotate_many` | Create or replace your annotation of one resource, or one annotation for a set |
+| `set_group_annotations` | Replace your counts that are not tied to one object |
+| `approve` | Make one user's annotation the result (one resource at a time) |
+| `give_feedback`, `give_feedback_many` | Comment, with observations, on approved resources |
+| `delete_annotations`, `delete_user_annotation` | Delete yours, or one user's (admins) |
+| `ai_classifications.annotate` | Record the annotation of a model |
+
+Take into account:
+
+- **Check the species yourself.** Trapper accepts any species it has, although the classificator does not list it, and
+  group annotations although the classificator does not enable them.
+- **A set can be done in part.** Trapper answers with success; the resources left alone are in `skipped` and a
+  `SkippedAnnotationsWarning` is emitted.
+- **`Observation` refuses unknown keys**, which Trapper would ignore. The classificator's custom attributes go in
+  `attributes`.
+- **Citizen-science projects** need the account to have accepted the GDPR terms and the terms of service (a `403`
+  otherwise), and an expert only annotates what the citizen-science application shows them.
+
 ## Observation export, scoped to a project
 
 The export endpoint returns a *different* schema than the one above — CamtrapDP or Trapper-flavoured

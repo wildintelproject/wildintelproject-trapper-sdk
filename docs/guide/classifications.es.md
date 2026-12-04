@@ -156,6 +156,53 @@ Consulta [Uso](../usage.md) si algo de esto te resulta desconocido: es la misma 
     `UnstableOrderWarning` avisa de que pueden faltar algunas — acótala con un filtro (`project`, `deployment`, ...).
     `get()` devuelve la página que pides, tal como llega.
 
+## Anotar y aprobar (solo Trapper v2)
+
+En la API nueva se puede anotar, aprobar y comentar una clasificación sin CSV. El `classification_pk` de estos métodos es
+la clasificación **final** del recurso. Necesitan un token de acceso; en v1 lanzan `UnsupportedVersionError`.
+
+```python
+from trapper_client import Observation
+
+project = client.classification_projects.find(1)
+species = client.classificators.find(project.classificator).species     # las especies del clasificador
+fox = next(s for s in species if s.latin_name == "Vulpes vulpes")
+final = next(c for c in client.classification_results.where(query={"project": project.pk}) if not c.approved)
+
+annotation = client.classification_results.annotate(                    # la tuya; sustituye a la anterior
+    final, [Observation(observation_type="animal", species=fox, count=2)])
+client.classification_results.approve(final, annotation.owner)          # propietario y administradores
+client.classification_results.give_feedback(final, [Observation(observation_type="animal", species=fox, count=3)])
+
+result = client.classification_results.annotate_many(                   # un conjunto de recursos
+    project, [15, 21, 22], Observation(observation_type="animal", species=fox, count=1))
+print([(s.id, s.reason) for s in result.skipped])                       # [(22, "approved")]
+
+client.ai_classifications.annotate(                                     # la anotación de un modelo
+    final, ai_provider_pk=1,
+    observations=[Observation(observation_type="animal", species=fox, count=1, confidence=0.8)])
+```
+
+| Método | Qué hace |
+|---|---|
+| `annotate`, `annotate_many` | Crea o sustituye tu anotación de un recurso, o aplica una a un conjunto |
+| `set_group_annotations` | Sustituye tus recuentos que no van ligados a un objeto |
+| `approve` | Convierte la anotación de un usuario en el resultado (de un recurso en un recurso) |
+| `give_feedback`, `give_feedback_many` | Comenta, con observaciones, recursos aprobados |
+| `delete_annotations`, `delete_user_annotation` | Borra las tuyas, o la de un usuario (administradores) |
+| `ai_classifications.annotate` | Registra la anotación de un modelo |
+
+Ten en cuenta:
+
+- **Comprueba tú la especie.** Trapper acepta cualquier especie que tenga, aunque no esté en el clasificador, y
+  anotaciones de grupo aunque el clasificador no las active.
+- **Un conjunto puede quedar a medias.** Trapper responde con éxito; los recursos que deja están en `skipped` y se emite
+  un `SkippedAnnotationsWarning`.
+- **`Observation` rechaza las claves desconocidas**, que Trapper ignoraría. Los atributos propios del clasificador van en
+  `attributes`.
+- **En proyectos de ciencia ciudadana** la cuenta debe haber aceptado los términos RGPD y de uso (si no, `403`), y un
+  experto solo anota lo que le muestra la aplicación de ciencia ciudadana.
+
 ## Exportación de observaciones, limitada a un proyecto
 
 El endpoint de exportación devuelve un esquema *distinto* al anterior: filas de observación con formato

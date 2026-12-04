@@ -3067,7 +3067,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 88 | Remove the operations that do nothing | citizen_science | solved | no | no |
 | 89 | Describe the error answers and the CSV answers in the API schema | cross-cutting | solved | no | no |
 | 90 | Reject annotations the classificator does not allow | media_classification | yes | yes | no |
-| 91 | Reject unknown keys in the body of an annotation | media_classification | yes | yes | no |
+| 91 | Reject unknown keys in the body of an annotation | media_classification | yes | yes | yes |
 | 92 | Say whether a classification project follows the citizen-science rules | media_classification | yes | partly | no |
 
 #### 1. ~~Add an endpoint to create research projects~~ (dropped)
@@ -5306,7 +5306,8 @@ success while skipping ids, so a client has to read `skipped`.
 
 **Proposal.** A bulk approval, by ids or filters.
 
-**In the SDK.** The new routes are not used yet (GitHub issue #155). `classification_results.import_classifications()`: the guide describes the export, edit and import cycle, and it works on the new API since 2 Dec 2026
+**In the SDK.** `classification_results.annotate()`, `approve()`, `give_feedback()` and the rest use the new routes (4 Dec 2026).
+`classification_results.import_classifications()`: the guide describes the export, edit and import cycle, and it works on the new API since 2 Dec 2026
 (the export of the results is read from `classifications/export/observations/`, and the import posts to `classifications/import/`, #10). It cannot create a
 classification for a resource that has none (those appear in the results as `final-<pk>` rows, #50).
 
@@ -6466,12 +6467,12 @@ non-numeric `count` are a `400`.
 **Proposal.** A `400` (`field: dynamic.<n>.species`) for a species outside the classificator, and for group annotations
 when it does not enable them. If any species is meant to be allowed, say so in the route's description.
 
-**In the SDK.** Nothing: it has no annotation methods yet (GitHub issue #155).
+**In the SDK.** The annotation methods do not check it; their documentation warns of it.
 
 #### 91. Reject unknown keys in the body of an annotation
 
 **Labels:** enhancement, api  
-**Fixed by the SDK:** no (it could do it fully)  
+**Fixed by the SDK:** yes  
 **On the new API:** **Open** (found on 4 Dec 2026)
 
 **Problem (new API).** An unknown query parameter is a `400`, but an unknown key in the body of an annotation is
@@ -6487,7 +6488,7 @@ so.
 
 **Proposal.** A `400` ("Unknown parameter.") for unknown keys, as for the query.
 
-**In the SDK.** Nothing: it has no annotation methods yet (GitHub issue #155).
+**In the SDK.** The `Observation` model refuses an unknown key before sending it.
 
 #### 92. Say whether a classification project follows the citizen-science rules
 
@@ -6510,7 +6511,7 @@ the same, after setting the project to "not citizen science"        → 200
 **Proposal.** Return the citizen-science status in the classification project, and give the `403` of a missing consent
 its own `code`.
 
-**In the SDK.** Nothing: it has no annotation methods yet (GitHub issue #155).
+**In the SDK.** Nothing but the note in the documentation; the `403` raises `ForbiddenError`.
 
 
 ## Summary
@@ -6612,7 +6613,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 88 | Remove the operations that do nothing | citizen_science | no | solved | no | no |
 | 89 | Describe the error answers and the CSV answers in the API schema | cross-cutting | yes | solved | no | no |
 | 90 | Reject annotations the classificator does not allow | media_classification | ? | yes | yes | no |
-| 91 | Reject unknown keys in the body of an annotation | media_classification | ? | yes | yes | no |
+| 91 | Reject unknown keys in the body of an annotation | media_classification | ? | yes | yes | yes |
 | 92 | Say whether a classification project follows the citizen-science rules | media_classification | ? | yes | partly | no |
 
 ---
@@ -6741,12 +6742,12 @@ For each entry, what the SDK does about it today (the columns *SDK can* and *SDK
 | 87 | each component knows the routes of each version |
 | 88 | none (citizen science is not covered) |
 | 89 | error classes and row models written by hand |
-| 90 | nothing yet: no annotation methods (GitHub #155) |
-| 91 | nothing yet: no annotation methods (GitHub #155) |
-| 92 | nothing yet: no annotation methods (GitHub #155) |
+| 90 | nothing yet: the guide warns of it |
+| 91 | `Observation` refuses unknown keys |
+| 92 | nothing: a note in the guide |
 
 In numbers, of 91 entries: the SDK **can** make up for 45 fully and 40 partly (6 only Trapper can fix), and **does** it
-fully for 32 and partly for 34 (25 not done: 19 of them could be).
+fully for 33 and partly for 34 (24 not done: 18 of them could be).
 
 ---
 

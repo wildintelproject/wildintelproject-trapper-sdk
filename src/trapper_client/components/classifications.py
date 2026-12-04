@@ -16,6 +16,7 @@ from tenacity import Retrying
 
 from trapper_client import err
 from trapper_client.api_query import APIQuery, LazyRows
+from trapper_client.components._annotations import AnnotationsMixin
 from trapper_client.components._classification_filters import ClassificationFiltersMixin, RequireProjectMixin, check_page
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.csv_chunking import DEFAULT_MAX_CHUNK_BYTES, split_csv_by_size
@@ -33,7 +34,8 @@ from trapper_client.schemas.base import Pagination
 logger = logging.getLogger(__name__)
 
 
-class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, TrapperComponent[Classification]):
+class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, ClassificationFiltersMixin,
+                               TrapperComponent[Classification]):
     """The **final classifications** of a classification project (``client.classification_results``).
 
     In a classification project every resource has one final classification: the record that holds its result,
@@ -48,7 +50,8 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
     - ``POST /media_classification/api/classifications/import/``: **import** observations from a CSV, by ``_id``
       (``import_classifications``). It updates final classifications that exist; it does not create them.
 
-    The API cannot create, edit or approve a classification otherwise. Not to be confused with
+    On Trapper v1 the API cannot create, edit or approve a classification otherwise. The new API (v2) can annotate,
+    approve and give feedback (``annotate``, ``approve``, ``give_feedback``...). Not to be confused with
     ``client.classification_media`` (the table of the project's files) or the user and AI classification lists.
     See the classifications guide for the details, including boxes and what ``_id`` and ``observationID`` are.
 
