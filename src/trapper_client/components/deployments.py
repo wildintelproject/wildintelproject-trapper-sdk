@@ -21,7 +21,6 @@ from trapper_client.csv_chunking import DEFAULT_MAX_CHUNK_BYTES, split_csv_by_si
 from trapper_client.retry_utils import retrying_for_chunk_upload
 from trapper_client.schemas import Deployment, DeploymentExport
 from trapper_client._pk import takes_pk
-from trapper_client.schemas import Deployment  # noqa: F401  (pk parameters)
 
 
 class DeploymentsComponent(WebFormsMixin, TrapperComponent[Deployment]):

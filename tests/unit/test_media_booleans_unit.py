@@ -68,5 +68,6 @@ def test_the_other_filters_are_left_alone():
 
 def test_the_collection_methods_and_the_downloads_convert_too():
     comp, client = make()
+    comp._resolve_collection_pk = lambda project_pk, collection_pk: collection_pk
     comp.get_collection_media(7, 3, private_vehicle=True)
     assert sent(client)["private_vehicle"] == "True"

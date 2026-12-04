@@ -14,7 +14,6 @@ from trapper_client.components.resources import DownloadReport, ResourcesCompone
 from trapper_client.enums import CollectionStatus
 from trapper_client.schemas import Collection, PaginatedResult
 from trapper_client._pk import takes_pk
-from trapper_client.schemas import Collection  # noqa: F401  (pk parameters)
 
 
 class CollectionsComponent(TrapperComponent[Collection]):

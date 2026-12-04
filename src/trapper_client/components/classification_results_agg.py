@@ -173,6 +173,7 @@ class ClassificationResultsAggComponent(ClassificationFiltersMixin, TrapperCompo
                 "export_project_results_agg only supports CSV export; use get_project_geojson() for GeoJSON"
             )
         if is_ninja(self.client):
+            q = {k: v for k, v in q.items() if k not in ("page", "page_size")}  # the file is whole: 400 otherwise
             q = {"file_type": "csv", **q, "project": project_pk}
             if raw or not validate:
                 return self.client.export_all(self._NINJA_ENDPOINT, query=q, file=file)

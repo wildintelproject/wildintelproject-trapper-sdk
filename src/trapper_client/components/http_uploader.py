@@ -11,7 +11,7 @@ import attr
 import httpx
 import logging
 from blake3 import blake3
-from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
+from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from trapper_client.api_client_base import APIClientBase
 from trapper_client.components._run_sync import run_sync
@@ -20,6 +20,13 @@ logger = logging.getLogger(__name__)
 
 CHUNK_SIZE = 64 * 1024 * 1024   # 64 MB
 READ_CHUNK_SIZE = 4 * 1024 * 1024  # 4 MB
+
+
+def _may_pass(error: BaseException) -> bool:
+    """Whether another attempt may work: a network error or a server error, not a refusal (4xx)."""
+    if isinstance(error, httpx.HTTPStatusError):
+        return error.response.status_code >= 500
+    return isinstance(error, httpx.TransportError)
 
 
 class HTTPUploaderError(Exception):
@@ -61,6 +68,8 @@ class HTTPUploader:
 
     async def _login(self, http: httpx.AsyncClient) -> None:
         """Authenticate and store the session cookie in the shared httpx client."""
+        if not self.client.user_name or not self.client.user_password:
+            raise HTTPUploaderError("The uploader logs in with user_name and user_password: an access_token is not enough")
         response = await http.post(
             "uploader/auth/login",
             json={"username": self.client.user_name, "password": self.client.user_password},
@@ -147,10 +156,15 @@ class HTTPUploader:
         if os.path.exists(state.path):
             async with state.lock:
                 async with aiofiles.open(state.path, "r") as f:
-                    state.meta = json.loads(await f.read())
-            if self._metadata_is_valid(state, file_path, remote_path, size):
+                    text = await f.read()
+            try:
+                state.meta = json.loads(text)
+            except ValueError:  # empty or cut short
+                state.meta = {}
+            if isinstance(state.meta, dict) and self._metadata_is_valid(state, file_path, remote_path, size):
                 return state.meta["file_hash"], state.meta["chunk_hashes"]
             os.remove(state.path)
+            state.meta = {}
 
         file_hash, chunk_hashes = await self._compute_hashes(str(file_path))
         await self._create_metadata(state, file_path, remote_path, file_hash, chunk_hashes)
@@ -169,7 +183,8 @@ class HTTPUploader:
         return response.json()
 
     @retry(
-        retry=retry_if_exception_type(httpx.HTTPError),
+        retry=retry_if_exception(_may_pass),
+        reraise=True,
         stop=stop_after_attempt(3),
         wait=wait_exponential(min=0.5, max=8),
     )

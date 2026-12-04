@@ -201,7 +201,7 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
 
                 first_page = self._page == 0
                 self._page = int(pagination.get("page", requested))
-                self._pages = int(pagination.get("pages", 1))
+                self._pages = int(pagination.get("pages") or 1)
                 self._last_index = 0
                 if first_page and self.unique_by and self._pages > 1:
                     warn_unstable_order(self.endpoint, pagination)

@@ -41,6 +41,16 @@ def true_false(name: str, value: Any) -> str:
     raise ValueError(f"{name} must be True or False, not {value!r}")
 
 
+def check_page(page: int, page_size: int) -> None:
+    """Pages of a table the SDK cuts itself start at 1 and have at least one row.
+
+    Raises:
+        ValueError: ``page`` or ``page_size`` is under 1.
+    """
+    if page < 1 or page_size < 1:
+        raise ValueError(f"page and page_size must be 1 or more, not {page} and {page_size}")
+
+
 def camtrapdp_param(query: Dict[str, Any]) -> Dict[str, Any]:
     """``camtrapdp`` of the results tables as Trapper reads it (``camtrapdp=True`` used to give Trapper's format).
 

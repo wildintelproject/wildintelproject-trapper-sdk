@@ -442,7 +442,7 @@ class TrapperComponent(Generic[TModel]):
             {
                 "page": raw_pagination.get("page", 1),
                 "page_size": raw_pagination.get("page_size", len(items)),
-                "pages": raw_pagination.get("pages", 1),
+                "pages": raw_pagination.get("pages") or 1,
                 "count": raw_pagination.get("count", len(items)),
                 "total": raw_pagination.get("total"),
                 "filtered": raw_pagination.get("filtered"),
@@ -589,7 +589,7 @@ class TrapperComponent(Generic[TModel]):
         q.setdefault("page_size", page_size)
         endpoint = overwrite_endpoint or self.endpoint
         data = self._get_all_or_empty(endpoint, q)
-        if unstable and int((data.get("pagination") or {}).get("pages", 1)) > 1:
+        if unstable and int((data.get("pagination") or {}).get("pages") or 1) > 1:
             warn_unstable_order(endpoint, data["pagination"])
             seen: set = set()
             rows = []
@@ -707,11 +707,11 @@ class TrapperComponent(Generic[TModel]):
             KeyError: The server answers with no row for ``pk``.
         """
         self._ensure_supported()
+        schema =  overwrite_schema or self.schema
         if isinstance(self.schema, type):
-            pk = as_pk(pk, self.schema, "pk", allow_text=True)  # the object itself works too (issue #75)
+            pk = as_pk(pk, schema, "pk", allow_text=True)  # the object itself works too (issue #75)
         q = self._merge_query(query, kwargs)
         endpoint = overwrite_endpoint or self.endpoint
-        schema =  overwrite_schema or self.schema
 
         data = self.client.get_one(f"{endpoint.rstrip('/')}/{pk}", query=q)
 

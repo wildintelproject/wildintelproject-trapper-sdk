@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import mimetypes
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -14,9 +15,9 @@ from trapper_client import err
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.retry_utils import retrying_for_download
 from trapper_client.schemas import PaginatedResult, Resource
-from trapper_client.api_query import APIQuery
+from trapper_client.api_query import APIQuery, LazyRows
 from trapper_client._pk import takes_pk
-from trapper_client.schemas import ClassifiedResource, Collection, Location, Resource  # noqa: F401  (pk parameters)
+from trapper_client.schemas import ClassifiedResource, Collection, Location  # noqa: F401  (pk parameters)
 
 
 @dataclass
@@ -257,6 +258,8 @@ class ResourcesComponent(TrapperComponent[Resource]):
         self.client.session_login()
 
         url = f"{self.client.base_url.rstrip('/')}/{self.media_endpoint.format(pk=pk, field=self.media_fields[kind])}"
+        if str(file).endswith(("/", os.sep)):
+            Path(file).mkdir(parents=True, exist_ok=True)  # "downloads/" is a directory, there or not
         retrying = retrying_for_download(retry_attempts, retry_min_wait, retry_max_wait)
         return retrying(self._download_once, url, pk, kind, Path(file))
 
@@ -305,13 +308,16 @@ class ResourcesComponent(TrapperComponent[Resource]):
 
     # ── collection sub-endpoint ───────────────────────────────────────────────
 
-    def _in_collection(self, collection_pk: int, query: Dict[str, Any] | None) -> tuple[str, Dict[str, Any] | None]:
+    def _in_collection(self, collection_pk: int, query: Dict[str, Any] | None, kwargs: Dict[str, Any] | None = None) -> tuple[str, Dict[str, Any] | None]:
         """The endpoint and query that list the resources of one collection.
 
         Trapper v1 and v2 have a route for it (``.../collection/<pk>``); the new API filters the list
         (``?collections=<pk>``).
         """
         if is_ninja(self.client):
+            given = {**(query or {}), **(kwargs or {})}.get("collections")
+            if given is not None and [str(pk) for pk in self._as_list(given)] != [str(collection_pk)]:
+                raise ValueError(f"collections={given!r} would replace collection {collection_pk}: leave it out")
             return self.endpoint, {**(query or {}), "collections": collection_pk}
         return f"{self.endpoint.rstrip('/')}/collection/{collection_pk}", query
 
@@ -346,7 +352,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
             for res in client.resources.where_by_collection(5, status="Public"):
                 print(res.pk, res.name)
         """
-        endpoint, query = self._in_collection(collection_pk, query)
+        endpoint, query = self._in_collection(collection_pk, query, kwargs)
 
         return self.where(
             query=query,
@@ -386,7 +392,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
             page = client.resources.get_by_collection(5, page=2, page_size=25)
             print(page.pagination.count, len(page.results))
         """
-        endpoint, query = self._in_collection(collection_pk, query)
+        endpoint, query = self._in_collection(collection_pk, query, kwargs)
         return self.get(
             query=query,
             page=page,
@@ -422,7 +428,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
             page = client.resources.get_all_by_collection(5)
             print(page.pagination.count, len(page.results))
         """
-        endpoint, query = self._in_collection(collection_pk, query)
+        endpoint, query = self._in_collection(collection_pk, query, kwargs)
         return self.get_all(
             query=query,
             page_size=page_size,
@@ -474,7 +480,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
 
     # ── location sub-endpoint ─────────────────────────────────────────────────
 
-    def _in_location(self, location_pk: int, query: Dict[str, Any] | None) -> tuple[str, Dict[str, Any] | None]:
+    def _in_location(self, location_pk: int, query: Dict[str, Any] | None, kwargs: Dict[str, Any] | None = None) -> tuple[str, Dict[str, Any] | None]:
         """The endpoint and query that list the resources of one location.
 
         Trapper v1 and v2 have a route for it (``.../location/<pk>``); the new API does not, and a resource has no
@@ -482,7 +488,14 @@ class ResourcesComponent(TrapperComponent[Resource]):
         """
         if is_ninja(self.client):
             deployments = [d.pk for d in self.client.deployments.where(location=location_pk, page_size=200)]
-            return self.endpoint, {**(query or {}), "deployments": deployments or [0]}  # 0: no deployment, no rows
+            query = dict(query or {})
+            given = query.pop("deployments", None)
+            if kwargs and "deployments" in kwargs:
+                given = kwargs.pop("deployments")
+            if given is not None:  # they narrow the location: never widen it
+                wanted = {str(pk) for pk in self._as_list(given)}
+                deployments = [pk for pk in deployments if str(pk) in wanted]
+            return self.endpoint, {**query, "deployments": deployments or [0]}  # 0: no deployment, no rows
         return f"{self.endpoint.rstrip('/')}/location/{location_pk}", query
 
     @takes_pk(location_pk=Location)
@@ -516,15 +529,20 @@ class ResourcesComponent(TrapperComponent[Resource]):
             for res in client.resources.where_by_location(42):
                 print(res.pk, res.name)
         """
-        endpoint, query = self._in_location(location_pk, query)
-        return self.where(
-            query=query,
-            filter_fn=filter_fn,
-            page_size=page_size,
-            validate=validate,
-            overwrite_endpoint=endpoint,
-            **kwargs
-        )
+        def scoped() -> APIQuery[Resource]:
+            endpoint, scoped_query = self._in_location(location_pk, query, kwargs)
+            return self.where(
+                query=scoped_query,
+                filter_fn=filter_fn,
+                page_size=page_size,
+                validate=validate,
+                overwrite_endpoint=endpoint,
+                **kwargs
+            )
+
+        if is_ninja(self.client):
+            return LazyRows(scoped)  # the deployments of the location are asked for on the first row, not now
+        return scoped()
 
     @takes_pk(location_pk=Location)
     def get_by_location(
@@ -554,7 +572,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
             page = client.resources.get_by_location(42, page_size=10)
             print(len(page.results))
         """
-        endpoint, query = self._in_location(location_pk, query)
+        endpoint, query = self._in_location(location_pk, query, kwargs)
 
         return self.get(
             query=query,
@@ -591,7 +609,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
             page = client.resources.get_all_by_location(42)
             print(page.pagination.count)
         """
-        endpoint, query = self._in_location(location_pk, query)
+        endpoint, query = self._in_location(location_pk, query, kwargs)
         return self.get_all(
             query=query,
             page_size=page_size,
@@ -630,7 +648,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
         if is_ninja(self.client):
             resource = self.find(pk=resource_pk, validate=validate)
             deployment = resource.get("deployment") if isinstance(resource, dict) else getattr(resource, "deployment", None)
-            if deployment not in [d.pk for d in self.client.deployments.where(location=location_pk, page_size=200)]:
+            if deployment is None or deployment not in [d.pk for d in self.client.deployments.where(location=location_pk, page_size=200)]:
                 raise err.NotFoundError(f"resource {resource_pk} is not at location {location_pk}")
             return resource
         endpoint = f"{self.endpoint.rstrip('/')}/location/{location_pk}"

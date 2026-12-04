@@ -11,9 +11,11 @@ from typing import Any, Dict, List
 
 from pydantic import BaseModel
 
+from urllib.parse import urljoin
+
 from trapper_client import err
 from trapper_client.api_query import APIQuery, LazyRows
-from trapper_client.components._classification_filters import ClassificationFiltersMixin, true_false
+from trapper_client.components._classification_filters import check_page as _check_page, ClassificationFiltersMixin, true_false
 from trapper_client.components.base import TrapperComponent, is_ninja
 from trapper_client.components.classification_projects import ClassificationProjectsComponent
 from trapper_client.retry_utils import retrying_for_download
@@ -157,17 +159,21 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
 
     # ── the new API ───────────────────────────────────────────────────────────
 
-    def _ninja_rows(self, project_pk: int, q: Dict[str, Any]) -> list[Dict[str, Any]]:
-        """Every media row of a project on the new API: one CSV file, read in one request.
-
-        ``trapper_url`` is not a parameter there (the URLs are always absolute); the others are the same.
-        """
+    def _ninja_query(self, project_pk: int, q: Dict[str, Any]) -> Dict[str, Any]:
+        """``q`` as the media table of the new API takes it."""
         q = {k: v for k, v in q.items() if k not in ("trapper_url", "page", "page_size")}
         q = {"file_type": "csv", **q, "project": project_pk}
         for name in self._TRUE_FALSE_PARAMS:
             if name in q:
                 q[name] = str(q[name]).lower() == "true"
-        rows = self._csv_rows(self._NINJA_ENDPOINT, q)
+        return q
+
+    def _ninja_rows(self, project_pk: int, q: Dict[str, Any]) -> list[Dict[str, Any]]:
+        """Every media row of a project on the new API: one CSV file, read in one request.
+
+        ``trapper_url`` is not a parameter there (the URLs are always absolute); the others are the same.
+        """
+        rows = self._csv_rows(self._NINJA_ENDPOINT, self._ninja_query(project_pk, q))
         for row in rows:  # the CSV gives text: the types of the legacy JSON
             for key in ("mediaID",):
                 if row.get(key) is not None:
@@ -178,6 +184,7 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
         return rows
 
     def _ninja_page(self, project_pk: int, q: Dict[str, Any], page: int, page_size: int, validate: bool):
+        _check_page(page, page_size)
         rows = self._ninja_rows(project_pk, q)
         pages = max(1, -(-len(rows) // page_size))
         chunk = rows[(page - 1) * page_size : page * page_size]
@@ -189,6 +196,10 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
         return [self._to_model(row, validate=validate) for row in self._ninja_rows(project_pk, q)]
 
     def _ninja_export(self, project_pk: int, q: Dict[str, Any], file, validate: bool):
+        if q.pop("raw", False):  # the CSV as Trapper sends it
+            if file is None:
+                raise ValueError("raw=True saves Trapper's CSV as it comes: give a file")
+            return self.client.export_all(self._NINJA_ENDPOINT, query=self._ninja_query(project_pk, q), file=file)
         items = self._ninja_models(project_pk, q, validate)
         if file is None:
             return items
@@ -220,14 +231,17 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
             collection_pk: Storage collection primary key.
 
         Returns:
-            The intermediate link pk if found, otherwise the original ``collection_pk``.
+            The intermediate link pk.
+
+        Raises:
+            err.NotFoundError: The collection is not in the project.
         """
         classification_projects = ClassificationProjectsComponent(self.client)
         all_links = classification_projects.get_all_project_collections(project_pk=project_pk)
         for link in all_links.results:
             if link.collection_pk == collection_pk:
                 return link.pk
-        return collection_pk
+        raise err.NotFoundError(f"collection {collection_pk} is not in classification project {project_pk}")
 
     def _extract_media_id(self, media: Any) -> int | None:
         """Extract a media identifier from a dict or Pydantic model.
@@ -384,7 +398,7 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
         skipped: list[Path] = []
 
         pending: list[tuple[int, str]] = []
-        for media_id, file_url in media_rows:
+        for media_id, file_url in dict(media_rows).items():  # once each: two threads would write the same file
             target = output_path / f"media_{media_id}"
             if skip_existing and target.exists():
                 skipped.append(target)
@@ -419,8 +433,8 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
                 len(failed), len(pending), ", ".join(str(k) for k in sorted(failed)[:10]),
             )
 
-        if compress and downloaded:
-            self._compress_files(downloaded, archive_file=archive_file)
+        if compress and (downloaded or skipped):  # the archive has what was there already too
+            self._compress_files(skipped + downloaded, archive_file=archive_file)
 
         return DownloadedFiles(downloaded, failed, skipped)
 
@@ -515,7 +529,8 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
             otherwise ``list[Media]``.
         """
         if is_ninja(self.client):
-            return self._ninja_export(project_pk, self._merge_query(query, kwargs), file, validate)
+            raw = kwargs.pop("raw", False)  # not a filter of the server
+            return self._ninja_export(project_pk, {**self._merge_query(query, kwargs), "raw": raw}, file, validate)
         return self.export(
             query=query,
             file=file,
@@ -650,12 +665,12 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
         Returns:
             ``PaginatedResult[Media]`` for the requested page.
         """
-        q = self._merge_query(query, kwargs)
         if is_ninja(self.client):
+            q = self._merge_query(query, kwargs)
             q["collection"] = collection_pk  # the storage collection's pk, not the link's
             return self._ninja_page(project_pk, q, page, page_size, validate)
         link_pk = self._resolve_collection_pk(project_pk, collection_pk)
-        q["collection"] = link_pk
+        q = {**(query or {}), **kwargs, "collection": link_pk}
         return self.get(
             query=q,
             page=page,
@@ -687,12 +702,12 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
         Returns:
             Lazy ``APIQuery[Media]`` iterator yielding collection media rows.
         """
-        q = self._merge_query(query, kwargs)
         if is_ninja(self.client):
+            q = self._merge_query(query, kwargs)
             q["collection"] = collection_pk
             return LazyRows(lambda: self._ninja_models(project_pk, q, validate))
         link_pk = self._resolve_collection_pk(project_pk, collection_pk)
-        q["collection"] = link_pk
+        q = {**(query or {}), **kwargs, "collection": link_pk}
         return self.where(
             query=q,
             page_size=page_size,
@@ -724,12 +739,12 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
             ``Path`` to the generated CSV when ``file`` is provided,
             otherwise ``list[Media]``.
         """
-        q = self._merge_query(query, kwargs)
         if is_ninja(self.client):
-            q["collection"] = collection_pk
+            raw = kwargs.pop("raw", False)
+            q = {**self._merge_query(query, kwargs), "collection": collection_pk, "raw": raw}
             return self._ninja_export(project_pk, q, file, validate)
         link_pk = self._resolve_collection_pk(project_pk, collection_pk)
-        q["collection"] = link_pk
+        q = {**(query or {}), **kwargs, "collection": link_pk}
         return self.export(
             query=q,
             file=file,
@@ -852,7 +867,10 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
 
     def _download_once(self, file_url: str, target: Path) -> Path:
         """One attempt at :meth:`download_media_file`: stream to ``<target>.part`` and move it into place."""
-        with self.client._client.stream("GET", file_url) as response:
+        url = file_url
+        if "://" not in file_url:  # a relative one is of the server
+            url = urljoin(f"{self.client.base_url.rstrip('/')}/", file_url)
+        with self.client._client.stream("GET", url) as response:
             status = response.status_code
             if status != 200:
                 if status in (502, 503, 504):
@@ -861,6 +879,11 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
                 raise error(
                     f"download of {file_url.split('?')[0]}: the server answered {status}",
                     **err.problem_fields(response),
+                )
+            if response.headers.get("x-accel-redirect") and response.headers.get("content-length") == "0":
+                raise err.APIError(
+                    "download: the server answered 200 with no body and an X-Accel-Redirect header: it is not behind "
+                    "the proxy that serves Trapper's files, so the file cannot be downloaded"
                 )
             part = target.with_name(target.name + ".part")
             try:
