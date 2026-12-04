@@ -15,6 +15,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Pending work after the review rounds (issue #152)
+- **Changed:** `Sequence.created_at`, `created_at`/`updated_at` of user and AI classifications and the `date_recorded`
+  of their resources are `datetime`, not text.
+- **Changed:** `Resource.species` gives `Species` objects on the new API, not `dict` (v1 still gives names).
+- **Changed:** the validated CSV exports of deployments and locations use Trapper's column names, so they can be
+  imported again.
+- The resource of a classification validates with only its `pk`.
+- `deployments.wait_for_update()` makes at most 5 requests per poll.
+- `research_projects.collections`: `pk` lists and `status` in any case work on v1; more than one `owners` on v1 is a
+  `ValueError`.
+- `cli.py trapper up` warns when it reuses the data of another image.
+
 ### Added
 - Annotate, approve and give feedback on classifications on the new API (issue #155): `classification_results.annotate()`,
   `annotate_many()`, `approve()`, `give_feedback()`, `give_feedback_many()`, `set_group_annotations()`,

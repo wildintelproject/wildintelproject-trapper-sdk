@@ -50,7 +50,9 @@ def test_resource():
     full = Resource.model_validate({"pk": 1, "deployment": 7, "deployment_id": "sm02", "collections": [2], "status": "Private",
                                     "file_size": 322, "file_checksum_hash": "ab", "humans_blurred": False})
     assert (full.deployment, full.deployment_id, full.collections, full.file_size) == (7, "sm02", [2], 322)
-    assert row.species[0]["latin_name"] == "Cervus elaphus"
+    assert row.species[0].latin_name == "Cervus elaphus"
+    # a row read without with_pk names the pk of the species ``id``
+    assert Resource.model_validate({"pk": 1, "species": [{"id": 15}]}).species[0].pk == 15
     assert Resource.model_validate({"pk": 1, "owner": "u", "species": ["fox"]}).species == ["fox"]
 
 

@@ -125,8 +125,8 @@ its CSV. Checked on Trapper v1 and v2:
 | `habitat` | no | **yes** |
 | `coordinate_uncertainty`, `managers` | no | no |
 
-To save the export as Trapper sends it, with its own header (`locationID`, `ignoreDST`, `_id`,
-`researchProject`, ...) instead of the SDK's column names, use `client.locations.export(file="locations.csv",
+The CSV has Trapper's column names (`locationID`, `ignoreDST`, `_id`, `researchProject`, ...), so it can be
+imported again. To save it exactly as Trapper sends it, with its column order and values, use `client.locations.export(file="locations.csv",
 raw=True)`.
 
 So to read the `ignore_dst` of a location, or the primary key of its research project, use the export; to

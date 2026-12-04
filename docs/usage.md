@@ -127,9 +127,10 @@ path = client.locations.export(file="locations.csv")
 print(f"Saved to {path}")
 ```
 
-The CSV is written with the SDK's column names (`pk`, `location_id`, ...), sorted alphabetically. To
-save the file **exactly as Trapper sends it**, with its own header, column order and values
-(`locationID`, `_id`, `ignoreDST`, ...), pass `raw=True` (it needs `file`, and `validate` does not apply):
+The CSV is written from the parsed rows, sorted alphabetically. Locations and deployments keep Trapper's
+column names (`locationID`, `_id`, ...), so the file can be imported again; the other exports use the SDK's
+names. To save the file **exactly as Trapper sends it**, with its own header, column order and values,
+pass `raw=True` (it needs `file`, and `validate` does not apply):
 
 ```python
 client.locations.export(file="locations.csv", raw=True)

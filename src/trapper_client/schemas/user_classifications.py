@@ -2,10 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Schemas for User classification Trapper endpoints."""
-from .base import NullListsAreEmpty, renamed_keys
+from datetime import datetime
+
+from .base import NullListsAreEmpty, read_datetime, renamed_keys
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from .species import Species
 from trapper_client._deprecated import deprecated_getattr
@@ -17,14 +19,19 @@ class ResourceUser(BaseModel):
     ninja_names = renamed_keys({"mime_type": "mime"})
 
     pk: int
-    name: str
-    resource_type: str
-    thumbnail_url: str
-    url: str
-    mime: str
-    date_recorded: str
-    deployment: int
-    deployment_id: str
+    name: str | None = None
+    resource_type: str | None = None
+    thumbnail_url: str | None = None
+    url: str | None = None
+    mime: str | None = None
+    date_recorded: datetime | str | None = None
+    deployment: int | None = None
+    deployment_id: str | None = None
+
+    @field_validator("date_recorded", mode="before")
+    @classmethod
+    def _date_as_datetime(cls, v):
+        return read_datetime(v)
 
 
 def _confidence(value: Any) -> Optional[str]:
@@ -109,6 +116,11 @@ class UserClassification(NullListsAreEmpty):
 
     ninja_names = renamed_keys({'is_approved_result': 'approved', 'has_bboxes': 'bboxes'})
 
+    @field_validator("updated_at", "created_at", mode="before")
+    @classmethod
+    def _dates_as_datetimes(cls, v):
+        return read_datetime(v)
+
     pk: int
     owner: int | str
     owner_name: Optional[str] = None  # new API only: ``owner`` is the pk there
@@ -118,8 +130,8 @@ class UserClassification(NullListsAreEmpty):
     resource: ResourceUser
 
     collection: Optional[int] = None
-    updated_at: Optional[str] = None
-    created_at: Optional[str] = None
+    updated_at: datetime | str | None = None
+    created_at: datetime | str | None = None
     approved: Optional[bool] = None
     is_setup: Optional[bool] = None
     is_feedback: Optional[bool] = None

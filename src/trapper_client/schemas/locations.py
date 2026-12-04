@@ -128,6 +128,14 @@ class LocationExport(BaseModel):
     description: str | None = Field(None, alias="comments")
     research_project_id: int | float | None = Field(None, alias="researchProject")
 
+    def to_csv_row(self) -> dict:
+        """The row with Trapper's column names, so that the CSV written from it can be imported again.
+
+        Returns:
+            ``{column: value}``.
+        """
+        return self.model_dump(mode="json", by_alias=True)
+
     @field_validator("research_project_id", mode="before")
     @classmethod
     def parse_research_project(cls, v: Any) -> Any:

@@ -271,7 +271,7 @@ def test_export_to_csv_writes_file(locations, tmp_path):
     assert out.exists()
     content = out.read_text(encoding="utf-8")
     assert len(content) > 0
-    assert "pk" in content
+    assert "locationID" in content.splitlines()[0]
 
 
 @pytest.mark.e2e

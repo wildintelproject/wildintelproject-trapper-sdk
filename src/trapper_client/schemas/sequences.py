@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Schema for the Sequences Trapper endpoint."""
+from datetime import datetime
 from typing import List, Optional
 
 from pydantic import Field, field_validator
 from trapper_client._deprecated import deprecated_getattr
 
-from .base import NullListsAreEmpty
+from .base import NullListsAreEmpty, read_datetime
 
 
 class Sequence(NullListsAreEmpty):
@@ -21,7 +22,13 @@ class Sequence(NullListsAreEmpty):
     sequence_id: Optional[int] = None
     sequence_uuid: str
     resources: List[int] = Field(default_factory=list)
-    created_at: str
+    created_at: datetime | str
+
+    @field_validator("created_at", mode="before")
+    @classmethod
+    def _date_as_datetime(cls, v):
+        # an empty one stays as it came: the field is required
+        return read_datetime(v) or v
 
     @field_validator("resources", mode="before")
     @classmethod

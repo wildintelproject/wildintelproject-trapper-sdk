@@ -3,11 +3,11 @@
 # Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Schemas for resource-related Trapper endpoints."""
 from datetime import datetime
-from typing import Any
 
 from pydantic import Field, field_validator
 
 from .base import TrapperSchema, read_datetime, renamed_keys
+from .species import Species
 
 
 class Resource(TrapperSchema):
@@ -36,7 +36,7 @@ class Resource(TrapperSchema):
     date_recorded: datetime | str | None = None
 
     observation_type: list[str | int] = Field(default_factory=list)  # the new API gives the codes
-    species: list[Any] = Field(default_factory=list)  # names on v1 and v2, ``Species`` objects on the new API
+    species: list[Species | str] = Field(default_factory=list)  # names on v1, ``Species`` objects on the new API
     tags: list[str] = Field(default_factory=list)
 
     url: str | None = None
@@ -50,6 +50,15 @@ class Resource(TrapperSchema):
     delete_data: str | None = None
 
     date_recorded_correct: bool | None = None
+
+    @field_validator("species", mode="before")
+    @classmethod
+    def _species_objects(cls, v):
+        # a species of the new API names its pk ``id``; a row read without ``with_pk`` has no ``pk`` yet
+        if not isinstance(v, list):
+            return v
+        return [{**item, "pk": item["id"]} if isinstance(item, dict) and "pk" not in item and "id" in item else item
+                for item in v]
 
     @field_validator("date_recorded", "date_uploaded", mode="before")
     @classmethod

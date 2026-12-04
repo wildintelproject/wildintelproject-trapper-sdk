@@ -21,57 +21,40 @@ from trapper_client.schemas import Location, LocationExport
 
 
 class LocationsComponent(WebFormsMixin, TrapperComponent[Location]):
-    """Component for the ``/geomap/api/locations/`` resource.
+    """The locations (camera sites) of Trapper (``client.locations``).
 
-    Retrieve, filter, and export location data from Trapper.
+    - ``GET /geomap/api/locations`` (and ``/{pk}``): the **list**, paginated and filterable.
+    - ``GET /geomap/api/locations/export/``: the export as CSV, with the same filters.
 
-    Main endpoints:
-    - ``GET /geomap/api/locations``: (listado, paginado y filtrable por query params)
-    - ``GET /geomap/api/locations/{id}``: (detalle de una localización)
-    - ``GET /geomap/api/locations/export/	``: (exportar a CSV, con filtros por query params)
+    On the new API (v2) the routes are under ``api/v2/locations/``.
 
-    ``import_locations()`` is different from the rest of this component: the
-    REST API is read-only for locations, so it simulates the classic web UI's
-    ``geomap/location/import/`` form via cookie/session auth instead
-    (see :meth:`~trapper_client.api_client_base.APIClientBase.session_login`).
+    The API cannot create locations: ``import_locations()`` simulates the web form (on v1,
+    ``geomap/location/import/``; on v2, the Django admin action) with a session login (see
+    :meth:`~trapper_client.api_client_base.APIClientBase.session_login`).
 
-    **Available filter fields:**
+    **Filters**:
 
-    |------------------|-------------|-------------|
-    | Parameter        | Type        | Description |
-    |------------------|-------------|-------------|
-    | name	           | string      | Partial search (case-insensitive) contains on location name
-    | description      | string      | Partial search (case-insensitive) contains on description
-    | owner	           | boolean     | true = only locations owned by the current user
-    | owners	       | list of PKs | Filter by one or more users (by PK)
-    | research_project | list of PKs | Filter by one or more research projects (by PK)
-    | locations_map	   | list of PKs | Filter by locations associated to a map
-    | deployments	   | list of PKs | Filter locations that have those deployments
-    | search           | string      | Global text search across location_id, name, description, county, city, owner username
+    | Parameter | Type | Description |
+    |---|---|---|
+    | name | text | Part of the name, ignoring case |
+    | description | text | Part of the description, ignoring case |
+    | owner | boolean | true = only the locations of the current user |
+    | owners | list of PKs | Owners of the locations |
+    | research_project | list of PKs | Research projects |
+    | locations_map | list of PKs | Locations of a map |
+    | deployments | list of PKs | Locations that have those deployments |
+    | search | text | Location ID, name, description, county, city or owner's username |
 
-    **Examples:**
+    **Example::**
 
-        # Retrieve all locations
-        for loc in client.locations.all():
-            print(loc)
-
-        # Filter by research project
         for loc in client.locations.where(research_project=1):
-            print(loc)
+            print(loc.location_id)
 
-        # Filter by owner and search text
-        for loc in client.locations.where(owner=True, search="camera"):
-            print(loc)
-
-        # Locations inside a bounding box or a circle (filtered on the client)
+        # Inside a circle (filtered on the client)
         for loc in client.locations.in_area(center=(-6.44, 37.05), radius=5000):
-            print(loc)
+            print(loc.location_id)
 
-        # Export all locations to CSV
-        client.locations.export(file="/tmp/locations.csv")
-
-        # Export filtered results to CSV
-        client.locations.export(query={"research_project": 5}, file="/tmp/project5_locations.csv")
+        client.locations.export(query={"research_project": 5}, file="project5_locations.csv")
     """
 
     endpoint = versioned("/geomap/api/locations", ninja="api/v2/locations/")
