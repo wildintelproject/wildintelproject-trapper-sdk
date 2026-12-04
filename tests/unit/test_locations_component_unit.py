@@ -79,7 +79,7 @@ class TestImportLocations:
         self._mock_response(client)
 
         component.import_locations(
-            file=csv_file, research_project=7, timezone="Europe/Madrid", gpx_file=gpx_path,
+            file=None, research_project=7, timezone="Europe/Madrid", gpx_file=gpx_path,
         )
 
         files = client.session_post_multipart.call_args.kwargs["files"]

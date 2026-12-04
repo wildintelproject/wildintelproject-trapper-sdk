@@ -37,8 +37,8 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
     - ``search`` (str): text search in name, acronym, abstract, owner username
     - ``no-pagination`` (any value): disables pagination in backend
 
-    The new API (ninja) adds ``name`` (exact, case-sensitive), ``status`` (bool) and ``keyword`` (a
-    keyword by its name, repeatable), and answers ``400`` to a parameter it does not know. On Trapper
+    The new API (ninja) adds ``name`` (exact, case-sensitive), ``status`` (bool) and ``keyword_names``
+    (a keyword by its name, repeatable), and answers ``400`` to a parameter it does not know. On Trapper
     v1 and v2 a parameter that is not in the list is ignored silently (an ``UnknownFilterWarning``
     says so).
 

@@ -265,6 +265,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `raw=True` saves the media CSV on the new API; raw exports there ignore `page_size` (the server answered 400);
   `page`/`page_size` under 1 are a `ValueError`; `find()` checks the object against `overwrite_schema`;
   `add_collections()` and `import_classifications()` take the objects.
+- `import_locations()` can import a GPX file (`file=None, gpx_file=...`): it always sent the CSV too, which Trapper
+  refuses.
+- HTTP uploader: an upload is not resumed once the file changed (a `.uploadmeta.json` of before starts again), it has a
+  timeout, takes a `str` path, counts the bytes of a retried chunk once, and on v2 raises `UnsupportedVersionError`.
+- Refused before the request: `find_map()`/`find_append()`/`find_ondemand()` on v2, an endpoint with a `{placeholder}`
+  left, `download_resources(deployment=...)`, a NaN radius. `deployments.in_area()` asks nothing until iterated.
 - `export_all()` ignores a `page` in the query, like `get_all_pages()`: it started the file at that page.
 - The `Dockerfile` builds again: the build needs `README.md` and `LICENSE`, which it did not copy.
 - `export_all()` (the `raw=True` export of a paginated list) stopped at the cached number of pages of v1 and wrote

@@ -13,6 +13,7 @@ import logging
 from blake3 import blake3
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
+from trapper_client import err
 from trapper_client.api_client_base import APIClientBase
 from trapper_client.components._run_sync import run_sync
 
@@ -59,6 +60,9 @@ class HTTPUploader:
     """
 
     client: APIClientBase = attr.ib()
+    #: Of each operation (not of the whole upload): a silent connection fails and the chunk is tried again. Generous,
+    #: as the server hashes the whole file before it answers the end of the upload.
+    timeout: httpx.Timeout = attr.ib(factory=lambda: httpx.Timeout(600.0, connect=30.0), kw_only=True)
     max_parallel: int = attr.ib(default=4)
     progress_callback: Optional[Callable[[str, Dict[str, Any]], None]] = attr.ib(default=None)
     #: For tests: the transport of the HTTP client.
@@ -77,14 +81,16 @@ class HTTPUploader:
         response.raise_for_status()
         data = response.json()
         # The login answers {"sessionid": …} — or, wrapped like the rest of Trapper's API, {"results": [{"sessionid": …}]}.
-        session_id = data.get("sessionid") if isinstance(data, dict) else None
-        if not session_id and isinstance(data, dict) and isinstance(data.get("results"), list) and data["results"]:
-            session_id = data["results"][0].get("sessionid")
+        answer = data if isinstance(data, dict) else {}
+        results = answer.get("results")
+        if not answer.get("sessionid") and isinstance(results, list) and results and isinstance(results[0], dict):
+            answer = results[0]
+        session_id = answer.get("sessionid")
         if not session_id:
             raise HTTPUploaderError(f"The uploader's login was accepted but its answer has no sessionid: {str(data)[:200]}")
         http.cookies.set("sessionid", session_id)
         if self.progress_callback:
-            self.progress_callback("login", {"username": data.get("username")})
+            self.progress_callback("login", {"username": answer.get("username")})
 
     # ── hashing ───────────────────────────────────────────────────────────────
 
@@ -132,6 +138,8 @@ class HTTPUploader:
                 "file": str(file_path),
                 "remote": remote_path,
                 "file_hash": file_hash,
+                "size": file_path.stat().st_size,
+                "mtime_ns": file_path.stat().st_mtime_ns,
                 "chunk_size": CHUNK_SIZE,
                 "total_chunks": len(chunk_hashes),
                 "chunk_hashes": chunk_hashes,
@@ -144,6 +152,9 @@ class HTTPUploader:
         if state.meta.get("file") != str(file_path):
             return False
         if state.meta.get("remote") != remote_path:
+            return False
+        # the same name may hold other content: the hashes and the chunks sent would be those of the old file
+        if state.meta.get("size") != size or state.meta.get("mtime_ns") != file_path.stat().st_mtime_ns:
             return False
         if state.meta.get("chunk_size") != CHUNK_SIZE:
             return False
@@ -197,19 +208,25 @@ class HTTPUploader:
         offset: int,
         size: int,
         chunk_hash: str,
+        reported: List[int] | None = None,
     ) -> Dict[str, Any]:
+        said = [0] if reported is None else reported  # bytes already counted, over every attempt
+
         async def _body():
             async with aiofiles.open(file_path, "rb") as f:
                 await f.seek(offset)
                 remaining = size
+                sent = 0
                 while remaining > 0:
                     buf = await f.read(min(READ_CHUNK_SIZE, remaining))
                     if not buf:
                         break
                     remaining -= len(buf)
                     yield buf
-                    if self.progress_callback:
-                        self.progress_callback("chunk_progress", {"chunk": index, "bytes": len(buf)})
+                    sent += len(buf)
+                    if self.progress_callback and sent > said[0]:  # another attempt sends the same bytes
+                        self.progress_callback("chunk_progress", {"chunk": index, "bytes": sent - said[0]})
+                        said[0] = sent
 
         response = await http.put(
             f"uploader/upload/chunk/{index}",
@@ -240,7 +257,7 @@ class HTTPUploader:
                 offset = i * CHUNK_SIZE
                 chunk_size = min(CHUNK_SIZE, size - offset)
                 chunk_hash = state.meta["chunk_hashes"][i]
-                await self._upload_chunk(http, str(file_path), remote_path, i, offset, chunk_size, chunk_hash)
+                await self._upload_chunk(http, str(file_path), remote_path, i, offset, chunk_size, chunk_hash, [0])
                 await self._write_metadata(state, lambda m: m["completed"].update({str(i): chunk_hash}))
 
         await asyncio.gather(*(_worker(i) for i in pending))
@@ -279,6 +296,11 @@ class HTTPUploader:
         Raises:
             HTTPUploaderError: ``file_path`` does not exist.
         """
+        if self.client.server_version == "v2":
+            raise err.UnsupportedVersionError(
+                "HTTPUploader is the uploader of Trapper v1; on v2 use client.get_uploader(), which gives a TusUploader"
+            )
+        file_path = Path(file_path)
         if not file_path.exists():
             raise HTTPUploaderError(f"File not found: {file_path}")
 
@@ -288,7 +310,7 @@ class HTTPUploader:
         base_url = self.client.base_url.rstrip("/") + "/"
         async with httpx.AsyncClient(
             base_url=base_url,
-            timeout=None,
+            timeout=self.timeout,
             verify=self.client.verify_ssl,
             transport=self.transport,
         ) as http:

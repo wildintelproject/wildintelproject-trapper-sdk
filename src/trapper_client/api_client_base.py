@@ -874,6 +874,9 @@ class APIClientBase:
         """
         if not endpoint.lower().startswith(("http://", "https://")):
             path = endpoint.lstrip("/")
+            missing = re.search(r"\{(\w+)\}", path)
+            if missing:
+                raise ValueError(f"{endpoint} needs a value for {missing.group(1)!r}: use the method that takes it")
             if path.startswith(NINJA_PREFIX) and not path.endswith("/"):
                 path += "/"  # the new API answers 301 without the trailing slash
             return (f"{self.base_url.rstrip('/')}/{path}", *self._auth())

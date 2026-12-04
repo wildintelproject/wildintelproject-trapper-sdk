@@ -239,8 +239,8 @@ client.locations.import_locations(
 )
 ```
 
-`split` no es compatible con `gpx_file` (lanza `ValueError`): dividir solo tiene sentido para la ruta
-del CSV, y el servidor rechaza de todos modos una petición con ambos tipos de fichero. Con
+Un fichero GPX se importa en lugar del CSV, nunca junto a él (Trapper rechaza los dos a la vez): pasa
+`file=None, gpx_file="puntos.gpx"`. `split` no es compatible con `gpx_file` (lanza `ValueError`). Con
 `raise_on_error=True` (el valor por defecto), toda la llamada lanza una excepción en cuanto falla un
 fragmento, sin subir el resto; con `raise_on_error=False` sube todos los fragmentos de todos modos y
 devuelve `False` si alguno falló.
