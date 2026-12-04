@@ -48,7 +48,7 @@ class Resource(TrapperSchema):
 
     date_recorded_correct: bool | None = None
 
-    @field_validator("date_recorded", mode="before")
+    @field_validator("date_recorded", "date_uploaded", mode="before")
     @classmethod
     def _date_as_datetime(cls, v):
         return read_datetime(v)

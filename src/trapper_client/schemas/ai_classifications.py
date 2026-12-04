@@ -1,5 +1,5 @@
 """Schemas for AI classification Trapper endpoints."""
-from .base import renamed_keys
+from .base import NullListsAreEmpty, renamed_keys
 from typing import Annotated, Any, Dict, List, Optional, Union
 
 from pydantic import BaseModel, Discriminator, Field, Tag, field_validator
@@ -32,7 +32,7 @@ class AIObservationAttr(UserObservationAttr):
     """
 
 
-class AIClassification(BaseModel):
+class AIClassification(NullListsAreEmpty):
     """Schema for ``/media_classification/api/ai-classifications`` items.
 
     Trapper v2 does not send ``owner``, ``owner_profile``, ``classification`` or ``created_at``, and may send

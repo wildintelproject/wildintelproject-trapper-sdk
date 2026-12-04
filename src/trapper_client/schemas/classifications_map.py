@@ -4,6 +4,8 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 from trapper_client._deprecated import deprecated_getattr
 
+from .base import NullListsAreEmpty
+
 
 class ResourceClassificationMap(BaseModel):
     """Resource entry embedded inside a classification map record."""
@@ -16,7 +18,7 @@ class ResourceClassificationMap(BaseModel):
     deployment: str
 
 
-class ClassificationMap(BaseModel):
+class ClassificationMap(NullListsAreEmpty):
     """Schema for ``/media_classification/api/classifications_map/`` items."""
 
     pk: int

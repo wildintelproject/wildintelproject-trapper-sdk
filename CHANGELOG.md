@@ -271,6 +271,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   timeout, takes a `str` path, counts the bytes of a retried chunk once, and on v2 raises `UnsupportedVersionError`.
 - Refused before the request: `find_map()`/`find_append()`/`find_ondemand()` on v2, an endpoint with a `{placeholder}`
   left, `download_resources(deployment=...)`, a NaN radius. `deployments.in_area()` asks nothing until iterated.
+- **Behaviour change:** `ResearchProject.date_created`/`status_date` and `Resource.date_uploaded` are `datetime`
+  (they stayed as text).
+- Schemas: a `null` list is an empty list; a wrapped `count`, an unreadable `confidence` and a species `"None"` of
+  Trapper v2 are read right in user classifications. `TrapperClient.where()` takes `unique_by`.
 - `export_all()` ignores a `page` in the query, like `get_all_pages()`: it started the file at that page.
 - The `Dockerfile` builds again: the build needs `README.md` and `LICENSE`, which it did not copy.
 - `export_all()` (the `raw=True` export of a paginated list) stopped at the cached number of pages of v1 and wrote

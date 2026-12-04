@@ -1,5 +1,5 @@
 """Schemas for User classification Trapper endpoints."""
-from .base import renamed_keys
+from .base import NullListsAreEmpty, renamed_keys
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field, model_validator
@@ -69,18 +69,24 @@ class UserObservationAttr(BaseModel):
         if isinstance(species, dict) and "latin_name" in species:  # the new API: an object, not text
             data["species_ref"] = species
             data["species"] = species.get("latin_name")
-        if isinstance(data.get("count"), int) and not isinstance(data.get("count"), bool):
-            data["count"] = str(data["count"])
         if data.get("confidence") is not None and data.get("classification_confidence") in (None, ""):
             data["classification_confidence"] = data["confidence"]
         confidence = None
         for name in ("species", "observation_type"):
             value = data.get(name)
-            if isinstance(value, dict) and value.get("confidence") is not None and confidence is None:
-                confidence = float(value["confidence"]) / 100  # v2: a percentage
+            if not isinstance(value, dict) or confidence is not None:
+                continue
+            if name == "species" and value.get("value") in (None, "", "None"):
+                continue  # the confidence of no species says nothing about the row
+            try:
+                confidence = float(value.get("confidence")) / 100  # v2: a percentage
+            except (TypeError, ValueError):
+                pass
         for name, value in data.items():
             if isinstance(value, dict) and "value" in value:
                 data[name] = value["value"]
+        if isinstance(data.get("count"), int) and not isinstance(data.get("count"), bool):
+            data["count"] = str(data["count"])
         if data.get("classification_confidence") in (None, "") and confidence is not None:
             data["classification_confidence"] = confidence
         if "classification_confidence" in data:
@@ -90,7 +96,7 @@ class UserObservationAttr(BaseModel):
         return data
 
 
-class UserClassification(BaseModel):
+class UserClassification(NullListsAreEmpty):
     """Schema for ``/media_classification/api/user-classifications`` items.
 
     Fields that only one Trapper version sends are optional: ``owner_profile`` (``null`` on v2),

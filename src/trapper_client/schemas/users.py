@@ -1,11 +1,12 @@
 """Schema for the Users Trapper endpoint."""
 from typing import Optional
 
-from pydantic import BaseModel
 from trapper_client._deprecated import deprecated_getattr
 
+from .base import NullListsAreEmpty
 
-class User(BaseModel):
+
+class User(NullListsAreEmpty):
     """Schema for ``/accounts/api/users`` items.
 
     The new API gives the profile of one user (``find``) without ``email`` and with ``institution``, ``about_me`` and

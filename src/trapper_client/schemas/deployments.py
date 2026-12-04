@@ -3,9 +3,9 @@ from datetime import datetime
 
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import ConfigDict, Field, field_validator, model_validator
 
-from .base import TrapperSchema, read_datetime, renamed_keys
+from .base import NullListsAreEmpty, TrapperSchema, read_datetime, renamed_keys
 
 
 class Deployment(TrapperSchema):
@@ -60,7 +60,7 @@ class Deployment(TrapperSchema):
     delete_data: str | None = None
 
 
-class DeploymentExport(BaseModel):
+class DeploymentExport(NullListsAreEmpty):
     """Schema for deployment export endpoint rows.
 
     Maps the export CSV field names (camelCase) to Python-friendly names.

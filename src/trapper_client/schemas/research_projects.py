@@ -112,3 +112,8 @@ class ResearchProject(TrapperSchema):
     delete_data: str | None = None
 
     status: bool | int | str | None = None
+
+    @field_validator("date_created", "status_date", mode="before")
+    @classmethod
+    def _date_as_datetime(cls, v):
+        return read_datetime(v)
