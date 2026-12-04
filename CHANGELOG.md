@@ -235,6 +235,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`ClassificationRecordExport`, ...) keep their names.
 
 ### Fixed
+- The credentials are only sent to the server of `base_url`: an absolute URL to another host, scheme or port (given to
+  `make_request()`, `get()`, `post_multipart()`...) got the token too.
+- A paginated answer without `pagination.page` made the lazy queries ask for page 0 over and over.
+- A server error while detecting the version was read as Trapper v1, or as the unsupported `2.0.0a2`; it raises
+  `APIError`, naming the route that failed.
+- CSV answers with a byte order mark kept it in the name of the first column.
+- The CSV files the SDK writes keep the order of the columns of the rows; they were sorted alphabetically.
+- Rows of a table with a Union schema are validated much faster (the `TypeAdapter` is built once).
+- Edge cases: `project=None` counts as no project, `"²"` is not a pk, a report of errors holding `};` and form
+  attributes in any order are read, two bytes are not enough to take an answer for bzip2, and a forced
+  `session_login()` sent back to the form fails. The log of each row is gone and request bodies are logged by key.
 - `export_all()` ignores a `page` in the query, like `get_all_pages()`: it started the file at that page.
 - The `Dockerfile` builds again: the build needs `README.md` and `LICENSE`, which it did not copy.
 - `export_all()` (the `raw=True` export of a paginated list) stopped at the cached number of pages of v1 and wrote

@@ -66,7 +66,7 @@ def is_bzip2(response: httpx.Response) -> bool:
         ``True`` when response looks like bzip2; otherwise ``False``.
     """
     content_type = response.headers.get("Content-Type", "").lower()
-    return "bzip2" in content_type or response.content[:2] == b"BZ"
+    return "bzip2" in content_type or response.content[:3] == b"BZh"
 
 
 def is_json(response: httpx.Response) -> bool:
@@ -96,7 +96,7 @@ def write_csv(rows: list[dict], path: Path) -> None:
         path.write_text("", encoding="utf-8")
         return
 
-    fieldnames = sorted({k for row in rows for k in row.keys()})
+    fieldnames = list(dict.fromkeys(k for row in rows for k in row))  # as they come
     with path.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
@@ -121,10 +121,10 @@ def extract_csv_text(response: httpx.Response) -> str:
     # Before is_csv(): a gzip may come labelled text/csv. The is_gzip() below is for the Content-Type.
     if response.content[:2] == b"\x1f\x8b":
         logger.debug("Reading CSV from gzip content (detected by magic bytes)")
-        return gzip.decompress(response.content).decode("utf-8")
+        return gzip.decompress(response.content).decode("utf-8-sig")
 
     if is_csv(response):
-        return response.text
+        return response.text.removeprefix("\ufeff")
 
     if is_zip(response):
         with zipfile.ZipFile(io.BytesIO(response.content)) as z:
@@ -132,15 +132,15 @@ def extract_csv_text(response: httpx.Response) -> str:
                 if name.lower().endswith(".csv"):
                     with z.open(name) as f:
                         logger.debug(f"Reading CSV from ZIP file: {name}")
-                        return f.read().decode("utf-8")
+                        return f.read().decode("utf-8-sig")
         raise err.APIError("ZIP file does not contain a CSV")
 
     if is_gzip(response):
         logger.debug("Reading CSV from gzip content")
-        return gzip.decompress(response.content).decode("utf-8")
+        return gzip.decompress(response.content).decode("utf-8-sig")
 
     if is_bzip2(response):
         logger.debug("Reading CSV from bzip2 content")
-        return bz2.decompress(response.content).decode("utf-8")
+        return bz2.decompress(response.content).decode("utf-8-sig")
 
     raise err.APIError(f"Unsupported CSV content type or format: {content_type}")

@@ -24,7 +24,7 @@ def as_pk(value: Any, expected: Expected, name: str = "pk", allow_text: bool = F
     if value is None or (isinstance(value, int) and not isinstance(value, bool)):
         return value
     if isinstance(value, str):
-        if value.strip().isdigit():
+        if value.isascii() and value.strip().isdigit():
             return int(value)
         if allow_text:
             return value

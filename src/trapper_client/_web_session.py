@@ -5,6 +5,7 @@ The functions take the client, which keeps the ``httpx.Client`` of the session a
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Dict
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -41,6 +42,8 @@ def login(client: "APIClientBase", force: bool = False) -> None:
     """
     if not force and client._web_client.cookies.get("sessionid"):
         return
+    if force:  # an old cookie would pass for the new session, and the login form redirects who has one
+        client._web_client.cookies.delete("sessionid")
 
     if not (client.user_name and client.user_password):
         raise ValueError(
@@ -77,7 +80,8 @@ def login(client: "APIClientBase", force: bool = False) -> None:
         headers={"Referer": str(login_page.url)},
     )
 
-    if response.status_code != 302 or not client._web_client.cookies.get("sessionid"):
+    back_to_the_form = urlsplit(str(response.headers.get("location") or "")).path == urlsplit(str(login_page.url)).path
+    if response.status_code != 302 or back_to_the_form or not client._web_client.cookies.get("sessionid"):
         raise err.APIError(
             f"Web session login failed (status {response.status_code} from "
             f"{response.url}) — check user_name/user_password (user_name must "

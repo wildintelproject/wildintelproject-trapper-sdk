@@ -78,11 +78,11 @@ class APIClientBase:
             :meth:`detect_server_version`) and cached.
     """
 
-    access_token: str = attr.ib(repr=False, default=None)
-    user_name: str = attr.ib(repr=False, default=None)
-    user_password: str = attr.ib(repr=False, default=None)
+    access_token: str | None = attr.ib(repr=False, default=None)
+    user_name: str | None = attr.ib(repr=False, default=None)
+    user_password: str | None = attr.ib(repr=False, default=None)
     verify_ssl: bool = attr.ib(repr=False, default=True)
-    base_url: str = attr.ib(repr=False, default=None)  # required: checked after init
+    base_url: str | None = attr.ib(repr=False, default=None)  # required: checked after init
     logger = attr.ib(repr=False, default=logger)
     timeout: int = attr.ib(default=30)
     trapper_version: str = attr.ib(
@@ -186,6 +186,7 @@ class APIClientBase:
 
         Raises:
             err.UnsupportedVersionError: The server runs the intermediate 2.0.0a2 version (DRF) and ``trapper_version`` is ``"auto"``.
+            err.APIError: The probe of the new API answered a server error.
         """
         if self.trapper_version in ("ninja", "v2"):
             return "ninja"
@@ -195,6 +196,10 @@ class APIClientBase:
             return "legacy"
         if self._detected_flavor is None:
             r = self._send_request(NINJA_PROBE_ENDPOINT, "GET", None, None)
+            if r.status_code >= 500:  # a failing server says nothing about its version: do not guess
+                raise err.APIError(
+                    f"Could not detect the API of this server: GET {NINJA_PROBE_ENDPOINT} returned HTTP {r.status_code}."
+                )
             if r.status_code not in (200, 401):
                 raise err.UnsupportedVersionError(
                     "This server runs the intermediate 2.0.0a2 version of Trapper 2 (the old routes with Django REST "
@@ -251,16 +256,19 @@ class APIClientBase:
         return self._detect_by_upload_auth()
 
     def _detect_by_upload_auth(self) -> Literal["v1", "v2"]:
-        r = self._send_request(UPLOAD_AUTH_ENDPOINT, "GET", None, None)
+        checked = UPLOAD_AUTH_ENDPOINT
+        r = self._send_request(checked, "GET", None, None)
         if r.status_code == 404:
             # the new API moved the route: a server that serves it there is v2 too
-            r = self._send_request(NINJA_UPLOAD_AUTH_ENDPOINT, "GET", None, None)
-            return "v2" if r.status_code in (200, 401, 403) else "v1"
+            checked = NINJA_UPLOAD_AUTH_ENDPOINT
+            r = self._send_request(checked, "GET", None, None)
+            if r.status_code == 404:
+                return "v1"
         if r.status_code in (200, 401, 403):
             return "v2"
         raise err.APIError(
             f"Could not detect the Trapper version: GET {VERSION_ENDPOINT} gave no release and "
-            f"GET {UPLOAD_AUTH_ENDPOINT} returned HTTP {r.status_code}. "
+            f"GET {checked} returned HTTP {r.status_code}. "
             "Pass trapper_version='v1' or 'v2' explicitly."
         )
 
@@ -388,10 +396,6 @@ class APIClientBase:
         path is returned. If ``file`` is ``None`` and the response is JSON,
         the raw ``results`` list is returned directly without writing any file.
 
-        Note: When the response is a direct CSV stream (not JSON), a file is
-        always written even if ``file`` is ``None``, because the content cannot
-        be meaningfully returned as a list of dicts without parsing.
-
         Args:
             endpoint: API endpoint relative to ``base_url``.
             query: Base query parameters.
@@ -401,8 +405,8 @@ class APIClientBase:
             **kwargs: Extra query parameters merged into ``query``.
 
         Returns:
-            ``list[dict]`` with raw result rows when ``file`` is ``None`` and
-            the response is JSON; otherwise ``Path`` to the generated CSV file.
+            ``list[dict]`` with the rows (of the JSON or of the CSV) when ``file`` is ``None``;
+            otherwise ``Path`` to the generated CSV file.
         """
         query = self._merge_query_params(query, kwargs)
         response = self.make_request(endpoint, method="GET", query=query, raise_on_error=raise_on_error)
@@ -416,10 +420,10 @@ class APIClientBase:
             self._write_csv(rows, output_path)
             return output_path
 
-        # si es CSV directo
+        # a CSV file, as it comes
         csv_text = self._extract_csv_text(response)
         if file is None:
-            reader = csv.DictReader(io.StringIO(csv_text))
+            reader = csv.DictReader(io.StringIO(csv_text, newline=""))
             return list(reader)
 
         output_path = self._select_file(file)
@@ -606,14 +610,7 @@ class APIClientBase:
         Returns:
             Raw ``httpx.Response``.
         """
-        headers, auth = self._auth()
-        if endpoint.startswith("http://") or endpoint.startswith("https://"):
-            url = endpoint
-        else:
-            path = endpoint.lstrip("/")
-            if path.startswith(NINJA_PREFIX) and not path.endswith("/"):
-                path += "/"  # the new API answers 301 without the trailing slash
-            url = f"{self.base_url.rstrip('/')}/{path}"
+        url, headers, auth = self._target(endpoint)
 
         self.logger.debug(f"POST(multipart) {url}")
         self.logger.debug(f"Query: {query}")
@@ -806,26 +803,11 @@ class APIClientBase:
 
     # ── helpers ──────────────────────────────────────────────────────────────
 
-    def _paginate(self, items, page: int, per_page: int = 10):
-        """Return a local page slice from a sequence.
-
-        Args:
-            items: Sequence-like object.
-            page: One-based page number.
-            per_page: Items per page.
-
-        Returns:
-            Page slice.
-        """
-        start = (page - 1) * per_page
-        end = start + per_page
-        return items[start:end]
-
     def _auth(self):
         """Build authentication headers/auth tuple for requests.
 
         Returns:
-            Tuple ``(headers, auth)`` compatible with ``requests``.
+            Tuple ``(headers, auth)`` compatible with ``httpx``.
 
         Raises:
             ValueError: If no authentication method is configured.
@@ -835,7 +817,7 @@ class APIClientBase:
         elif self.user_name and self.user_password:
             return {}, (self.user_name, self.user_password)
         else:
-            raise ValueError("No se ha configurado ni token ni usuario/clave")
+            raise ValueError("Neither a token nor a user and password are configured")
 
     def _validate_method(self, method: str):
         """Validate that HTTP method is supported.
@@ -852,6 +834,25 @@ class APIClientBase:
         allowed = {"GET", "POST", "PATCH", "DELETE", "PUT"}
         if method not in allowed:
             raise ValueError(f"Invalid method: {method}")
+
+    def _target(self, endpoint: str) -> tuple[str, Dict[str, str], tuple | None]:
+        """The URL of ``endpoint``, and the credentials to send with it.
+
+        An absolute URL is used as it is. It only gets the credentials when it has the scheme, host and port of
+        ``base_url``: the token must not reach another server, nor travel in clear.
+
+        Returns:
+            ``(url, headers, auth)``.
+        """
+        if not endpoint.lower().startswith(("http://", "https://")):
+            path = endpoint.lstrip("/")
+            if path.startswith(NINJA_PREFIX) and not path.endswith("/"):
+                path += "/"  # the new API answers 301 without the trailing slash
+            return (f"{self.base_url.rstrip('/')}/{path}", *self._auth())
+        ours, theirs = httpx.URL(self.base_url), httpx.URL(endpoint)
+        if (ours.scheme, ours.host, ours.port) != (theirs.scheme, theirs.host, theirs.port):
+            return endpoint, {}, None
+        return (endpoint, *self._auth())
 
     def _send_request(
         self,
@@ -875,18 +876,11 @@ class APIClientBase:
         Returns:
             Raw ``httpx.Response``.
         """
-        headers, auth = self._auth()
-        if endpoint.startswith("http://") or endpoint.startswith("https://"):
-            url = endpoint
-        else:
-            path = endpoint.lstrip("/")
-            if path.startswith(NINJA_PREFIX) and not path.endswith("/"):
-                path += "/"  # the new API answers 301 without the trailing slash
-            url = f"{self.base_url.rstrip('/')}/{path}"
+        url, headers, auth = self._target(endpoint)
 
         self.logger.debug(f"{method} {url}")
         self.logger.debug(f"Query: {query}")
-        self.logger.debug(f"Body: {body}")
+        self.logger.debug(f"Body keys: {sorted(body) if isinstance(body, dict) else type(body).__name__}")
 
         return self._client.request(
             method=method,
@@ -1040,7 +1034,8 @@ class APIClientBase:
         problem = err.problem_fields(response)
         try:
             body = response.json()
-            message = body.get("_error", {}).get("message", body) if isinstance(body, dict) else body
+            wrapped = body.get("_error") if isinstance(body, dict) else None
+            message = wrapped.get("message", body) if isinstance(wrapped, dict) else body
             if problem:
                 message = err.problem_text(body)
         except Exception:
