@@ -6,6 +6,7 @@ import csv
 import gzip
 import io
 import logging
+import re
 import zipfile
 from pathlib import Path
 
@@ -103,6 +104,21 @@ def write_csv(rows: list[dict], path: Path) -> None:
         writer.writerows(rows)
 
 
+def _csv_in_zip(content: bytes) -> str:
+    """The text of the first CSV file of a ZIP.
+
+    Raises:
+        err.APIError: The ZIP has no CSV file.
+    """
+    with zipfile.ZipFile(io.BytesIO(content)) as z:
+        for name in z.namelist():
+            if name.lower().endswith(".csv"):
+                with z.open(name) as f:
+                    logger.debug(f"Reading CSV from ZIP file: {name}")
+                    return f.read().decode("utf-8-sig")
+    raise err.APIError("ZIP file does not contain a CSV")
+
+
 def extract_csv_text(response: httpx.Response) -> str:
     """Extract CSV text from plain, ZIP, gzip or bzip2 responses.
 
@@ -118,22 +134,20 @@ def extract_csv_text(response: httpx.Response) -> str:
     content_type = response.headers.get("Content-Type", "").lower()
     logger.debug(f"Extracting CSV from content type: {content_type}")
 
-    # Before is_csv(): a gzip may come labelled text/csv. The is_gzip() below is for the Content-Type.
+    # The magic bytes go first: a compressed file may come labelled text/csv. The is_*() below read the Content-Type.
     if response.content[:2] == b"\x1f\x8b":
         logger.debug("Reading CSV from gzip content (detected by magic bytes)")
         return gzip.decompress(response.content).decode("utf-8-sig")
+    if response.content[:4] == b"PK\x03\x04":
+        return _csv_in_zip(response.content)
+    if re.match(rb"BZh[1-9]1AY&SY", response.content):
+        return bz2.decompress(response.content).decode("utf-8-sig")
 
     if is_csv(response):
         return response.text.removeprefix("\ufeff")
 
     if is_zip(response):
-        with zipfile.ZipFile(io.BytesIO(response.content)) as z:
-            for name in z.namelist():
-                if name.lower().endswith(".csv"):
-                    with z.open(name) as f:
-                        logger.debug(f"Reading CSV from ZIP file: {name}")
-                        return f.read().decode("utf-8-sig")
-        raise err.APIError("ZIP file does not contain a CSV")
+        return _csv_in_zip(response.content)
 
     if is_gzip(response):
         logger.debug("Reading CSV from gzip content")

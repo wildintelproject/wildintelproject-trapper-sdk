@@ -246,6 +246,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Edge cases: `project=None` counts as no project, `"²"` is not a pk, a report of errors holding `};` and form
   attributes in any order are read, two bytes are not enough to take an answer for bzip2, and a forced
   `session_login()` sent back to the form fails. The log of each row is gone and request bodies are logged by key.
+- **Behaviour change:** with `raise_on_error=False`, `get()`, `get_one()`, `get_all_pages()`, `export()` and
+  `export_all()` return `None` for an error answer. They gave its body as a result or as a row of a CSV file, or failed
+  with an unrelated exception; `make_request()` still gives the response.
+- Reading every page follows the last page count the server gave, and reads on after a full page when `page_size` is over
+  Trapper's maximum of 500: rows were left out. A `{placeholder}` of an endpoint without a value is a `ValueError`.
+- A redirect is only a refused form when it goes to a login page (not just any URL with "login", as a project slug);
+  error messages in nested HTML blocks are read whole; a ZIP or bzip2 labelled `text/csv` is decompressed; the `pk` of
+  an `api/v2/` route is there before the version is detected.
 - `export_all()` ignores a `page` in the query, like `get_all_pages()`: it started the file at that page.
 - The `Dockerfile` builds again: the build needs `README.md` and `LICENSE`, which it did not copy.
 - `export_all()` (the `raw=True` export of a paginated list) stopped at the cached number of pages of v1 and wrote

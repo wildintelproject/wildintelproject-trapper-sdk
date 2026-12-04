@@ -15,6 +15,9 @@ if TYPE_CHECKING:
 TModel = TypeVar("TModel", bound=BaseModel)
 logger = logging.getLogger(__name__)
 
+#: The most rows Trapper (v1 and v2) puts in a page, whatever ``page_size`` asks for.
+MAX_PAGE_SIZE = 500
+
 
 def _is_not_found(exc: Exception) -> bool:
     from trapper_client import err
@@ -150,7 +153,7 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
                 # Past the last page only when the last one came back full: Trapper's cached ``count`` (and so
                 # ``pages``) may be stale-low, with rows after the last "page" (see ``_maybe_more`` in the client).
                 beyond = self._page >= self._pages
-                if beyond and not (self._page > 0 and len(self._last_results) >= self._page_size):
+                if beyond and not (self._page > 0 and len(self._last_results) >= min(self._page_size, MAX_PAGE_SIZE)):
                     self._exhausted = True
                     raise StopIteration
 
@@ -166,6 +169,8 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
                         endpoint_resolved = endpoint_resolved.replace(
                             "{" + key + "}", str(page_query.pop(key))
                         )
+                    else:
+                        raise ValueError(f"{self.endpoint} needs a value for {key!r}")
 
                 logger.debug(f"Loading page {page_query['page']} from {endpoint_resolved}")
                 try:

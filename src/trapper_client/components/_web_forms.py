@@ -4,11 +4,19 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Any, Dict, Iterable
 
+from urllib.parse import urlsplit
+
 from trapper_client import err
 from trapper_client._html_errors import tag_attributes
 
 if TYPE_CHECKING:
     from trapper_client.trapper_client import TrapperClient
+
+
+def _to_login(response: Any) -> bool:
+    """Whether a redirect goes to a login page of Trapper or of its admin (a project slug may say "login" too)."""
+    path = urlsplit(str(response.headers.get("location") or "")).path.lower()
+    return re.search(r"/(?:accounts?|admin)/login/?$", path) is not None
 
 
 def selected_option(html: str, select_name: str) -> str | None:
@@ -139,12 +147,11 @@ class WebFormsMixin:
         """
         if response.status_code != 302:
             return False
-        return "login" not in (response.headers.get("location") or "").lower()
+        return not _to_login(response)
 
     def _import_error(self, label: str, response: Any) -> err.APIError:
         """Build the ``APIError`` for a rejected import POST, naming the real cause."""
-        location = (response.headers.get("location") or "").lower()
-        if response.status_code == 302 and "login" in location:
+        if response.status_code == 302 and _to_login(response):
             return err.APIError(
                 f"{label} import refused: the server redirected to its login page. The account "
                 "is not allowed to use the import form (on Trapper v2 it needs a staff account "
