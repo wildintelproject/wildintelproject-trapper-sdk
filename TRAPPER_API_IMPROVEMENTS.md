@@ -14,7 +14,7 @@ the SDK does in the meantime.
   - **v1:** the Trapper v1 source (`development`, v1.7.3-63) and live v1.7.4 servers (image `trapper:latest`,
     `v1.7.4-2-g7540e9ed`).
   - **v2 (ninja):** the image `trapper:refactor-api-ninja` (it reports `2.0.0a4`), on `/api/v2/`, rechecked on 2026-12-01, 02 and 03
-    (images built on 2026-12-01 23:58 UTC and 2026-12-03 01:49 CET; the first checks were on the images of 2026-11-18 and 27).
+    (images built on 2026-12-01 23:58 UTC, 2026-12-03 01:49 CET and, for the annotation routes, 2026-12-04 01:34 CET; the first checks were on the images of 2026-11-18 and 27).
   - **The examples** were taken from local test instances seeded with the first test dataset (v1 1.7.4 and the v2 ninja image),
     with the same primary keys on both; those that could not be re-run (they change data, or need data the instances lack) say
     when they were seen, or that they come from the source.
@@ -2850,11 +2850,11 @@ The branch `refactor-api-ninja` rewrites it with **Django Ninja**, modelled on F
 - **AI**: the push callbacks of the AI workers are gone; Trapper now submits *AI pipeline runs* to an "AI Manager" and
   polls them (there is no API for pipelines or runs).
 
-**What it covers.** Everything the old data API had, read-only: locations and deployments (with `export/` and the deployments `geojson/`), resources, collections, research projects and classification projects with their collections, classificators, final, user and AI classifications, the tables as exports (`classifications/export/observations/`, `.../media/`, `.../trap-rates/`, and the user and AI ones), the data package (`classification-projects/<id>/packages/`), species, sequences and users; plus the citizen-science app (`cs/`, `cs-classifications/`), accounts, teams and `probe/auth/`. **Outside citizen science, teams and accounts the only writes are** `POST collections/process/`, `POST classifications/import/` and `POST classification-projects/<id>/open-notebook/`.
+**What it covers.** Everything the old data API had, read-only (but see the annotation routes below): locations and deployments (with `export/` and the deployments `geojson/`), resources, collections, research projects and classification projects with their collections, classificators, final, user and AI classifications, the tables as exports (`classifications/export/observations/`, `.../media/`, `.../trap-rates/`, and the user and AI ones), the data package (`classification-projects/<id>/packages/`), species, sequences and users; plus the citizen-science app (`cs/`), accounts, teams and `probe/auth/`. **Outside citizen science, teams and accounts the only writes are** `POST collections/process/`, `POST classifications/import/` and `POST classification-projects/<id>/open-notebook/`.
 
 New for clients: `sort_by`/`reverse` on every list (ties by `id`), `page_size` up to 500 (more is cut to 500, and the schema says so), `400` keyed by parameter for a malformed or unknown value, one error body (`application/problem+json`), `GET /api/v2/probe/auth/` to test a token, and the exports as files (`file_type`: `csv.gz`, `csv`, `parquet`). The primary key is `id`, and the species of an observation is an object (`id`, `taxon_id`, `latin_name`...).
 
-94 paths, 103 operations, from the OpenAPI schema of the image of 3 Dec 2026 (`info.version` 2.0.0a4).
+93 paths, 103 operations, from the OpenAPI schema of the image of 4 Dec 2026 (`9242d1d5`) (`info.version` 2.0.0a4).
 
 | Path | Methods | SDK | Summary |
 |---|---|---|---|
@@ -2924,18 +2924,17 @@ New for clients: `sort_by`/`reverse` on every list (ties by `id`), `page_size` u
 | `/api/v2/classification-projects/{project_id}/collections/{id}/` | GET | classification_projects (and its collections, package, media) | GET: Get one of a project's collections, by the membership row's id |
 | `/api/v2/sequences/` | GET | sequences | GET: List sequences |
 | `/api/v2/sequences/{id}/` | GET | sequences | GET: Get one sequence |
-| `/api/v2/cs-classifications/{cs_project_slug}/classify/{id}/` | POST |  | POST: Classify one resource |
-| `/api/v2/cs-classifications/{cs_project_slug}/feedback/{id}/` | POST |  | POST: Leave feedback on one resource |
-| `/api/v2/cs-classifications/{cs_project_slug}/classify/` | POST |  | POST: Classify a set of resources at once |
-| `/api/v2/cs-classifications/{cs_project_slug}/feedback/` | POST |  | POST: Leave feedback on a set of resources |
-| `/api/v2/cs-classifications/{cs_project_slug}/classify/{id}/delete/` | DELETE |  | DELETE: Delete your own classification of one resource |
-| `/api/v2/cs-classifications/{cs_project_slug}/classify/delete/` | DELETE |  | DELETE: Delete several of your own classifications |
-| `/api/v2/cs-classifications/{cs_project_slug}/classify/{id}/approve/` | POST |  | POST: Approve one user's classification as the final one |
-| `/api/v2/cs-classifications/{cs_project_slug}/classify/{classification_id}/user/{id}/delete/` | DELETE |  | DELETE: Delete one user's classification |
+| `/api/v2/classifications/{classification_id}/annotation/` | POST |  | Annotate one resource |
+| `/api/v2/classifications/{classification_id}/feedback/` | POST |  | Give feedback on one resource |
+| `/api/v2/classification-projects/{project_id}/annotations/` | POST, DELETE |  | POST: Annotate a set of resources; DELETE: Delete your own annotations |
+| `/api/v2/classification-projects/{project_id}/feedback/` | POST |  | Give feedback on a set of resources |
+| `/api/v2/classifications/{id}/approve/` | POST |  | Approve one user's annotation as the result |
+| `/api/v2/classifications/{classification_id}/users/{user_id}/annotation/` | DELETE |  | Delete one user's annotation |
+| `/api/v2/classifications/{classification_id}/group-annotations/` | PUT |  | Replace your group-level annotations |
+| `/api/v2/classifications/{classification_id}/ai-annotations/` | POST |  | Record a machine's annotation |
+| `/api/v2/classifications/{classification_id}/predictions/` | GET |  | The AI predictions behind the rows |
 | `/api/v2/cs/projects/{cs_project_slug}/classifications/{id}/mark-as-favorite/` | POST |  | POST: Add or remove a favourite |
 | `/api/v2/cs/projects/{cs_project_slug}/classifications/{id}/request-new-species/` | POST |  | POST: Ask the project admins to add a species |
-| `/api/v2/cs-classifications/{cs_project_slug}/group-annotations/{id}/` | POST |  | POST: Replace the group-level annotations |
-| `/api/v2/cs-classifications/{cs_project_slug}/classifications/{id}/predictions/` | GET |  | GET: The AI predictions behind the rows of one classification |
 | `/api/v2/cs/projects/{cs_project_slug}/sequences/` | GET |  | GET: The classifications making up each requested sequence |
 | `/api/v2/classifications/import/` | POST | classification_results.import_classifications | POST: Import expert and AI classifications from a CSV |
 | `/api/v2/classifications/export/trap-rates/` | GET | classification_results_agg | GET: Trap rates per deployment, as a table or GeoJSON |
@@ -2954,6 +2953,11 @@ New for clients: `sort_by`/`reverse` on every list (ties by `id`), `page_size` u
 | `/api/v2/cs/projects/{cs_project_slug}/teams/{id}/share-deployments/` | POST |  | POST: Share deployments with a team |
 
 ### Issues on the new API
+
+**Change of the image of 4 Dec 2026 (`b66fc3d3`, `9242d1d5`).** The `cs-classifications/<slug>/...` write routes are
+gone. One set of routes now annotates, approves and gives feedback on **any** classification project (see the table
+above and #53). They were run on 4 Dec 2026 on a test instance with the first dataset. Lists, filters, errors, paging,
+the import and the package did not change. Entries #90 to #92 come from these routes.
 
 **Change of the image of 3 Dec 2026 (`107a948d`, `5221c92e`, `db03280d`).** The new API names the primary key of every row **`id`** (it was `pk`), the path parameters follow (`{id}`, `{project_id}`,
 `{classification_id}`...), and a good number of filters and fields have another name: `owner` (boolean) is `is_mine`, `classified` is `is_classified`, `approved` is `is_approved` (`is_approved_result` in the user and AI
@@ -3026,7 +3030,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 50 | Say in the media table what each image shows, and fill `exifData` | media_classification | yes | yes | no |
 | 51 | Filter by the collection's own pk, not by its link to the classification project | media_classification | solved | yes | yes |
 | 52 | Make `private_species` of the media table work | media_classification | solved | yes | yes |
-| 53 | Create, update and approve classifications through the API | media_classification | yes | partly | partly |
+| 53 | Create, update and approve classifications through the API | media_classification | partly | partly | partly |
 | 54 | Return in the classification list the fields the results table has | media_classification | solved | yes | yes |
 | 55 | Document the format of the results table that can be imported, and what `observationID` is | media_classification | solved | yes | yes |
 | 56 | Use one shape for `bboxes` in both versions, and do not fail the whole results table for one row | media_classification | solved | yes | yes |
@@ -3062,6 +3066,9 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 87 | Name the routes of the API consistently | cross-cutting | partly | yes | yes |
 | 88 | Remove the operations that do nothing | citizen_science | solved | no | no |
 | 89 | Describe the error answers and the CSV answers in the API schema | cross-cutting | solved | no | no |
+| 90 | Reject annotations the classificator does not allow | media_classification | yes | yes | no |
+| 91 | Reject unknown keys in the body of an annotation | media_classification | yes | yes | no |
+| 92 | Say whether a classification project follows the citizen-science rules | media_classification | yes | partly | no |
 
 #### 1. ~~Add an endpoint to create research projects~~ (dropped)
 
@@ -3093,6 +3100,8 @@ user).
 `user_name`/`user_password` (the *email* on servers that log in by email), so a token alone cannot create a project.
 Members can be sent with it, but only when the project is created: there is no way to change them afterwards (see #6).
 
+*Since the image of 4 Dec 2026 the annotation routes (#53) are writes too, so what this entry says about the only writes of the API predates them. What it asks for still does not exist.*
+
 #### 2. ~~Add update and delete endpoints for research projects~~ (dropped)
 
 **Labels:** enhancement, api  
@@ -3119,6 +3128,8 @@ DELETE /api/v2/research-projects/1/
 **Proposal.** `PATCH`/`PUT`/`DELETE /api/v2/research-projects/<pk>/` with the role permissions the admin checks.
 
 **In the SDK.** None, and none planned: *decision (2 Dec 2026): the SDK does not update or delete research projects, in any Trapper version, as it does not create them.*
+
+*Since the image of 4 Dec 2026 the annotation routes (#53) are writes too, so what this entry says about the only writes of the API predates them. What it asks for still does not exist.*
 
 #### 3. Return every research project field from the API
 
@@ -3285,6 +3296,8 @@ admin checks, and a `400` for a repeated user.
 **In the SDK.** None after creation: `research_projects.create()` can send the members only when the project is created
 (#1).
 
+*Since the image of 4 Dec 2026 the annotation routes (#53) are writes too, so what this entry says about the only writes of the API predates them. What it asks for still does not exist.*
+
 #### 6bis. Link and unlink collections of a research project through the API
 
 **Labels:** enhancement, api  
@@ -3354,6 +3367,8 @@ the storage collection pks) and `POST /api/v2/classificators/`, answering `201`.
 **In the SDK.** `classification_projects.create()`, `.add_collections()` and `.remove_collection()`
 simulate the forms. `classificators.create()` did too and was removed on 2 Dec 2026: the SDK does not create classificators in any version.
 
+*Since the image of 4 Dec 2026 the annotation routes (#53) are writes too, so what this entry says about the only writes of the API predates them. What it asks for still does not exist.*
+
 #### 8. Import locations and deployments through the API
 
 **Labels:** enhancement, api  
@@ -3398,6 +3413,8 @@ def import_locations(
 ```
 
 **In the SDK.** `locations.import_locations()` and `deployments.import_deployments()` simulate the forms. (the admin ones on the new API; the import is accepted: checked on 2 Dec 2026).
+
+*Since the image of 4 Dec 2026 the annotation routes (#53) are writes too, so what this entry says about the only writes of the API predates them. What it asks for still does not exist.*
 
 #### 9. Expose the outcome of asynchronous imports
 
@@ -3540,7 +3557,7 @@ through forms, at least the ones a client needs. Each operation has its own entr
 | Create, update and delete deployments | #27 | yes (extending the citizen-science routes; moving and deleting: to discuss) |
 | Create, update and delete resources | #34 | not reviewed yet |
 | Create, update and delete collections, add and remove their resources | #42 | delete: yes (the API already creates them, #46); the rest not reviewed yet |
-| Create, update and approve classifications | #53 | not reviewed yet |
+| Create, update and approve classifications | #53 | done on 4 Dec 2026: the annotation routes take a token |
 | Create and update research projects | #1, #2 | no (dropped) |
 | Approve or reject a pending research project | #17 | no (dropped) |
 | Create classification projects and classificators, link and unlink their collections | #7 | no (dropped) |
@@ -4049,6 +4066,8 @@ Whichever is chosen, the admin should do the same, so that the API and the admin
 **In the SDK.** `locations.import_locations()` creates locations from a CSV, one row or many (it works on ninja through the admin,
 see #11). There is no way to correct or delete one, and none can be added until the API has the routes.
 
+*Since the image of 4 Dec 2026 the annotation routes (#53) are writes too, so what this entry says about the only writes of the API predates them. What it asks for still does not exist.*
+
 #### 23. Return every field of a location, and its related objects as keys
 
 **Labels:** enhancement, api  
@@ -4301,6 +4320,8 @@ trip works (export, import with `update=True`, nothing changes). For that the SD
 because its default export (`camtrapdp`) leaves out `_id`, `timezone` and `ignoreDST`, which the import needs, and the
 deployments without a start or end date. There is no way to create or delete a single deployment, and a `0` cannot be
 written.
+
+*Since the image of 4 Dec 2026 the annotation routes (#53) are writes too, so what this entry says about the only writes of the API predates them. What it asks for still does not exist.*
 
 #### 28. Return every field of a deployment, and its related objects as keys
 
@@ -4588,6 +4609,8 @@ OPTIONS /api/v2/resources/1/                  → Allow: GET, HEAD
 
 **In the SDK.** None: resources can be read and downloaded, not changed, and there is nothing to call until the API has the routes. The
 resources are created by the package upload (`collections/process/`, #46), which the SDK reaches through the new ones since 2 Dec 2026 (#46).
+
+*Since the image of 4 Dec 2026 the annotation routes (#53) are writes too, so what this entry says about the only writes of the API predates them. What it asks for still does not exist.*
 
 #### 35. Return every field of a resource, and its related objects as keys
 
@@ -4888,6 +4911,8 @@ of `collections/process/`. What it should do follows the models (checked in the 
 **In the SDK.** None for these: there is no method to create, change or delete a collection, and none can be added until the API has the
 routes. A collection with resources can be created from a package (`get_uploader()` and `collections.trigger_collection()`, see
 entry 46).
+
+*Since the image of 4 Dec 2026 the annotation routes (#53) are writes too, so what this entry says about the only writes of the API predates them. What it asks for still does not exist.*
 
 #### 43. Return every field of a collection, and how many resources it has
 
@@ -5242,9 +5267,9 @@ server answers `500` with any value (the SDK warns), so there it is not usable: 
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open** (checked on 2 Dec 2026)
+**On the new API:** **Partly** (checked on 4 Dec 2026)
 
-**Problem (new API).** No `POST`/`PATCH` on `/api/v2/classifications/` or its detail (`405`, a JSON problem since the 1 Dec image). Classifying, correcting
+**Problem (new API, images up to 3 Dec).** No `POST`/`PATCH` on `/api/v2/classifications/` or its detail (`405`, a JSON problem since the 1 Dec image). Classifying, correcting
 and approving exist only in citizen-science projects (`/api/v2/cs-classifications/<slug>/classify/...`, `.../approve/`)
 and in the admin; for any other project the CSV import is the only write.
 
@@ -5263,10 +5288,25 @@ The writes of the schema about classifications are the citizen-science ones (`cs
 
 **Checked again on 3 Dec 2026** (image of `107a948d`): `POST` and `PATCH`/`PUT`/`DELETE` on `classifications/` and `user-classifications/` are `405 application/problem+json`, and `POST classifications/1/approve/` is a `404`.
 
-**Proposal.** `POST`/`PATCH /api/v2/classifications/<pk>/` (observations and approval) for every project, with the
-permissions of the admin, and bulk approval by ids or filters.
+**Now (image of 4 Dec 2026, `9242d1d5`).** Every project, with a token, has routes to annotate one resource or a set
+of them, delete annotations, approve one user's annotation, give feedback, replace group annotations and record a
+model's annotation. `POST classifications/` and `PATCH`/`DELETE classifications/<pk>/` are still `405`.
 
-**In the SDK.** `classification_results.import_classifications()`: the guide describes the export, edit and import cycle, and it works on the new API since 2 Dec 2026
+```text
+POST classifications/23/annotation/          (collaborator)  → 201, then 200 when replaced
+POST classifications/23/approve/ {"user": 5} (collaborator)  → 403 permission_denied
+POST classifications/23/approve/ {"user": 5} (admin)         → 200, the result is approved
+POST classification-projects/1/annotations/  {"classifications": [15, 21, 22, 999999], ...}
+→ 201 {"skipped": [{"id": 999999, "reason": "not_found"}, {"id": 22, "reason": "approved"}]}
+POST classifications/23/ai-annotations/      (twice)         → 201, then 409 conflict without "overwrite": true
+```
+
+**Remaining.** There is no bulk approval (approval is one resource and one user at a time). The bulk routes answer with
+success while skipping ids, so a client has to read `skipped`.
+
+**Proposal.** A bulk approval, by ids or filters.
+
+**In the SDK.** The new routes are not used yet (GitHub issue #155). `classification_results.import_classifications()`: the guide describes the export, edit and import cycle, and it works on the new API since 2 Dec 2026
 (the export of the results is read from `classifications/export/observations/`, and the import posts to `classifications/import/`, #10). It cannot create a
 classification for a resource that has none (those appear in the results as `final-<pk>` rows, #50).
 
@@ -5562,6 +5602,11 @@ The schema says it: `confidence` is "from 0 to 1" ("only classifications with an
 
 **In the SDK.** `classification_confidence` is the fraction as text (`"0.93"`) on both versions: on the new API it reads `confidence` (`0.93`), on v2 it divides the percentage by 100, and on v1 it takes the text
 as it comes (checked against ninja on 2 Dec 2026 with the two AI rows).
+
+**Checked again on 4 Dec 2026** (image of `9242d1d5`), with the new `classifications/<pk>/ai-annotations/`: the scale
+is still 0 to 1 and `confidence: 80` is a `400` ("Expected a number from 0 to 1."). A row now has two scores: sent with
+`confidence: 0.8` and `attr_confidence: {"species": 0.7}`, the AI list shows both, and `classificationProbability` of
+the AI observations export is the **species** one (`0.7`).
 
 #### 63. Filter the user and AI lists by deployment or collection without the project
 
@@ -6347,6 +6392,10 @@ and a verb only for a real action that is not a create, update or delete (`.../a
 **In the SDK.** Each component knows the routes of each version, so a client of the SDK does not see the names; the
 SDK's tables of routes grow with every inconsistency.
 
+**Checked again on 4 Dec 2026** (image of `9242d1d5`): the `cs-classifications/<slug>/classify/.../delete/` routes are
+gone. The new ones call the same classification `{classification_id}` (`annotation/`, `feedback/`, `ai-annotations/`,
+`group-annotations/`) and `{id}` (`approve/`).
+
 #### 88. Remove the operations that do nothing
 
 **Labels:** api, cleanup  
@@ -6391,6 +6440,78 @@ GET /api/v2/deployments/export/   responses: 200 (text/csv | application/gzip | 
 **Proposal.** Nothing more on this issue.
 
 **In the SDK.** The SDK's error classes and its CSV row models are written by hand from what the servers answer; on the new API the errors carry what the `Problem` says (`status`, `code`, `errors`).
+
+#### 90. Reject annotations the classificator does not allow
+
+**Labels:** bug, api  
+**Fixed by the SDK:** no (it could do it fully)  
+**On the new API:** **Open** (found on 4 Dec 2026)
+
+**Problem (new API).** The annotation routes accept any species of the database, not only those of the project's
+classificator, and group annotations although the classificator has `group_level_annotations: false`. Checked on a
+citizen-science project and on a regular one; the values reach the approved result.
+
+```text
+classificator 1: 9 species; 17513 (Orycteropus afer) is not one of them; group_level_annotations false
+POST classifications/15/annotation/        {"dynamic": [{"observation_type": "animal", "species": 17513, "count": 1}]}
+→ 200
+PUT  classifications/15/group-annotations/ {"dynamic": [{"observation_type": "animal", "species": 17513, "count": 3}]}
+→ 200 {"created": 1}
+POST classifications/15/approve/           → 200; the result has Orycteropus afer, count 3
+```
+
+`ai-annotations/` accepts that species too (`201`). A species that does not exist, a `sex` outside its values and a
+non-numeric `count` are a `400`.
+
+**Proposal.** A `400` (`field: dynamic.<n>.species`) for a species outside the classificator, and for group annotations
+when it does not enable them. If any species is meant to be allowed, say so in the route's description.
+
+**In the SDK.** Nothing: it has no annotation methods yet (GitHub issue #155).
+
+#### 91. Reject unknown keys in the body of an annotation
+
+**Labels:** enhancement, api  
+**Fixed by the SDK:** no (it could do it fully)  
+**On the new API:** **Open** (found on 4 Dec 2026)
+
+**Problem (new API).** An unknown query parameter is a `400`, but an unknown key in the body of an annotation is
+ignored: a misspelt `dynamic` answers success and changes no observation.
+
+```text
+POST classifications/23/annotation/ {"dinamic": [{"observation_type": "animal", "species": 8650}]}
+→ 200, the annotation as it was
+```
+
+A key of a row that the classificator does not define is ignored too (`"cuont": 5`); the description of the route says
+so.
+
+**Proposal.** A `400` ("Unknown parameter.") for unknown keys, as for the query.
+
+**In the SDK.** Nothing: it has no annotation methods yet (GitHub issue #155).
+
+#### 92. Say whether a classification project follows the citizen-science rules
+
+**Labels:** enhancement, api  
+**Fixed by the SDK:** partly (no more can be done on the client)  
+**On the new API:** **Open** (found on 4 Dec 2026)
+
+**Problem (new API).** Who may annotate depends on whether the project is a citizen-science one, and neither the row of
+the classification project nor that of its research project (`is_citizen_science: false` here) says that it is. On such
+a project every account, superusers and AI annotations included, gets `403` until it accepts the GDPR terms and the
+terms of service (`PATCH accounts/profile/ {"gdpr": true, "tos": true}`), and the Expert role annotates only what the
+citizen-science media listing shows it.
+
+```text
+POST classifications/23/annotation/ (superuser, terms not accepted) → 403 "You must accept the GDPR terms to continue."
+POST classifications/<pk>/annotation/ (ana, Expert, terms accepted)  → 403 for all 26 resources of the project
+the same, after setting the project to "not citizen science"        → 200
+```
+
+**Proposal.** Return the citizen-science status in the classification project, and give the `403` of a missing consent
+its own `code`.
+
+**In the SDK.** Nothing: it has no annotation methods yet (GitHub issue #155).
+
 
 ## Summary
 
@@ -6454,7 +6575,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 50 | Say in the media table what each image shows, and fill `exifData` | media_classification | yes | yes | yes | no |
 | 51 | Filter by the collection's own pk, not by its link to the classification project | media_classification | yes | solved | yes | yes |
 | 52 | Make `private_species` of the media table work | media_classification | yes | solved | yes | yes |
-| 53 | Create, update and approve classifications through the API | media_classification | yes | yes | partly | partly |
+| 53 | Create, update and approve classifications through the API | media_classification | yes | partly | partly | partly |
 | 54 | Return in the classification list the fields the results table has | media_classification | yes | solved | yes | yes |
 | 55 | Document the format of the results table that can be imported, and what `observationID` is | media_classification | yes | solved | yes | yes |
 | 56 | Use one shape for `bboxes` in both versions, and do not fail the whole results table for one row | media_classification | yes | solved | yes | yes |
@@ -6490,6 +6611,9 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 87 | Name the routes of the API consistently | cross-cutting | yes | partly | yes | yes |
 | 88 | Remove the operations that do nothing | citizen_science | no | solved | no | no |
 | 89 | Describe the error answers and the CSV answers in the API schema | cross-cutting | yes | solved | no | no |
+| 90 | Reject annotations the classificator does not allow | media_classification | ? | yes | yes | no |
+| 91 | Reject unknown keys in the body of an annotation | media_classification | ? | yes | yes | no |
+| 92 | Say whether a classification project follows the citizen-science rules | media_classification | ? | yes | partly | no |
 
 ---
 
@@ -6617,9 +6741,12 @@ For each entry, what the SDK does about it today (the columns *SDK can* and *SDK
 | 87 | each component knows the routes of each version |
 | 88 | none (citizen science is not covered) |
 | 89 | error classes and row models written by hand |
+| 90 | nothing yet: no annotation methods (GitHub #155) |
+| 91 | nothing yet: no annotation methods (GitHub #155) |
+| 92 | nothing yet: no annotation methods (GitHub #155) |
 
-In numbers, of 88 entries: the SDK **can** make up for 43 fully and 39 partly (6 only Trapper can fix), and **does** it
-fully for 32 and partly for 34 (22 not done: 16 of them could be).
+In numbers, of 91 entries: the SDK **can** make up for 45 fully and 40 partly (6 only Trapper can fix), and **does** it
+fully for 32 and partly for 34 (25 not done: 19 of them could be).
 
 ---
 
