@@ -9,6 +9,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import httpx
 import pytest
 
 from tests.base_component_tests import ComponentUnitTestBase, paginated_response
@@ -549,6 +550,8 @@ class TestAddAndRemoveCollections:
         c.session_post_multipart.return_value = MagicMock(
             status_code=200, json=MagicMock(return_value={"success": True, "msg": "ok"})
         )
+        # the answer of the delete web action: a 200 that unlinks (a bare MagicMock has no real status_code)
+        c._web_client.get.return_value = httpx.Response(200, text="ok")
         # research project "Host" is pk 10 and holds storage collections 1, 2 (links 4, 5)
         c.research_projects.where.return_value = [SimpleNamespace(pk=10, name="Host")]
         c.research_projects.where_project_collections.return_value = [

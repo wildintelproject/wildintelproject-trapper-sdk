@@ -97,11 +97,12 @@ class TusUploader:
         """Turn the ``Location`` tusd answered into a URL on the server we talk to.
 
         Behind a reverse proxy tusd may build the URL from the wrong host/scheme; only the
-        path is trusted, and it is re-attached to ``base_url``.
+        path is trusted, and it is re-attached to ``base_url``. The path is appended, not joined: one that looks
+        like a URL (``//http://other/...``, ``/http:other``) must not take the upload, and the token, elsewhere.
         """
         base = self.client.base_url.rstrip("/") + "/"
         parsed = urlparse(urljoin(base + TUS_ENDPOINT, location))
-        return urljoin(base, parsed.path.lstrip("/"))
+        return base + parsed.path.lstrip("/")
 
     @staticmethod
     def _meta_path(file_path: Path) -> Path:

@@ -235,6 +235,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`ClassificationRecordExport`, ...) keep their names.
 
 ### Fixed
+- `users.find()` on the new API put the object it was given into the URL instead of its pk
+  (`users/User(pk=7, username='ana', ...)/profile/`): the pk is normalized before the branch, as everywhere else,
+  so `find(7)`, `find("7")` and `find(user)` all read `users/7/profile/`.
+- `classification_projects.remove_collection()` threw away the answer of the unlink web action: a refusal
+  (`403`, `500`) was reported as "Trapper did not unlink it, the account may not be allowed to edit the project".
+  A status of `400` or more now raises the mapped error with the status and the page's reason.
+- `TusUploader` (Trapper v2) could send an upload, and the token, to another host if the `Location` of the server
+  had a path that reads as a URL (`//http://other/...`, `/http:other`): the path is now appended to `base_url`.
 - The credentials are only sent to the server of `base_url`: an absolute URL to another host, scheme or port (given to
   `make_request()`, `get()`, `post_multipart()`...) got the token too.
 - A paginated answer without `pagination.page` made the lazy queries ask for page 0 over and over.
