@@ -11,6 +11,7 @@ import httpx
 import attr
 from typing_extensions import Literal
 from trapper_client import _codecs, _html_errors, _web_session, err
+from trapper_client.api_query import MAX_PAGE_SIZE
 import logging
 
 logger = logging.getLogger(__name__)
@@ -209,8 +210,10 @@ class APIClientBase:
             self._detected_flavor = "ninja"
         return self._detected_flavor
 
-    def _known_ninja(self) -> bool:
+    def _known_ninja(self, endpoint: str = "") -> bool:
         """Whether the server is known to run the new API, without asking it (the answers have been read already)."""
+        if endpoint.lstrip("/").startswith(NINJA_PREFIX):
+            return True
         return self.trapper_version in ("ninja", "v2") or self._detected_flavor == "ninja"
 
     def _read_release(self) -> str | None:
@@ -325,7 +328,7 @@ class APIClientBase:
         query: Dict[str, Any] | None = None,
         raise_on_error: bool = True,
         **kwargs: Any,
-    ) -> Dict[str, Any]:
+    ) -> Dict[str, Any] | None:
         """Perform a ``GET`` request and normalize response payload.
 
         Args:
@@ -336,10 +339,14 @@ class APIClientBase:
 
         Returns:
             Normalized response as dictionary with pagination/results envelope.
+            ``None`` when the server answers an error and ``raise_on_error`` is ``False``.
         """
         query = self._merge_query_params(query, kwargs)
         response = self.make_request(endpoint, method="GET", query=query, raise_on_error=raise_on_error)
-        return self._handle_success(response)
+        if _unraised_error(response, raise_on_error):
+            return None
+        data = self._handle_success(response)
+        return with_pk(data) if endpoint.lstrip("/").startswith(NINJA_PREFIX) else data
 
     def get_one(
             self,
@@ -347,7 +354,7 @@ class APIClientBase:
             query: Dict[str, Any] | None = None,
             raise_on_error: bool = True,
             **kwargs: Any,
-    ) -> Dict[str, Any]:
+    ) -> Dict[str, Any] | None:
         """Perform a ``GET`` request and return the raw response dict without pagination wrapping.
 
         Use this for detail endpoints that return a single object directly,
@@ -361,11 +368,14 @@ class APIClientBase:
 
         Returns:
             Raw response dictionary as returned by the API.
+            ``None`` when the server answers an error and ``raise_on_error`` is ``False``.
         """
         query = self._merge_query_params(query, kwargs)
         response = self.make_request(endpoint, method="GET", query=query, raise_on_error=raise_on_error)
+        if _unraised_error(response, raise_on_error):
+            return None
         data = response.json()
-        return with_pk(data) if self._known_ninja() else data
+        return with_pk(data) if self._known_ninja(endpoint) else data
 
     def find(
             self,
@@ -389,7 +399,7 @@ class APIClientBase:
         raise_on_error: bool = True,
         file: str | Path | None = None,
         **kwargs: Any,
-    ) -> Path | list[dict]:
+    ) -> Path | list[dict] | None:
         """Export one response page to CSV or return raw results as a list.
 
         If ``file`` is provided, the response is written to a CSV file and the
@@ -407,9 +417,12 @@ class APIClientBase:
         Returns:
             ``list[dict]`` with the rows (of the JSON or of the CSV) when ``file`` is ``None``;
             otherwise ``Path`` to the generated CSV file.
+            ``None`` when the server answers an error and ``raise_on_error`` is ``False``.
         """
         query = self._merge_query_params(query, kwargs)
         response = self.make_request(endpoint, method="GET", query=query, raise_on_error=raise_on_error)
+        if _unraised_error(response, raise_on_error):
+            return None
 
         if self.is_json(response):
             data = self._handle_json_response(response)
@@ -457,7 +470,7 @@ class APIClientBase:
         endpoint: str,
         query: Dict[str, Any] | None = None,
         raise_on_error: bool = True,
-    ) -> Dict[str, Any]:
+    ) -> Dict[str, Any] | None:
         """Retrieve all paginated results from an endpoint.
 
         Args:
@@ -467,14 +480,19 @@ class APIClientBase:
 
         Returns:
             Dictionary with merged ``results`` and final ``pagination``.
+            ``None`` when the server answers an error and ``raise_on_error`` is ``False``.
         """
         query = {} if query is None else query.copy()
         query.pop("page", None)
 
         data = self.get(endpoint, query=query, raise_on_error=raise_on_error)
+        if data is None:
+            return None
         results = {k: (v[:] if isinstance(v, list) else v) for k, v in data.items()}
         pagination = data.get("pagination", {"page": 1, "pages": 1})
         for next_page in self._next_pages(endpoint, query, raise_on_error, data):
+            if next_page is None:
+                return None  # part of the list would read as all of it
             for k, v in next_page.items():
                 if isinstance(v, list) and k in results:
                     results[k].extend(v)
@@ -491,7 +509,7 @@ class APIClientBase:
         query: Dict[str, Any],
         raise_on_error: bool,
         first: Dict[str, Any],
-    ) -> Iterator[Dict[str, Any]]:
+    ) -> Iterator[Dict[str, Any] | None]:
         """Request the pages that follow ``first``.
 
         The ``pages`` of ``first`` are not trusted as the end: see :func:`_maybe_more`.
@@ -503,7 +521,7 @@ class APIClientBase:
             first: The page already read.
 
         Yields:
-            Each following page, as :meth:`get` returns it.
+            Each following page, as :meth:`get` returns it; ``None`` for an error with ``raise_on_error=False``.
         """
         pagination = first.get("pagination", {"page": 1, "pages": 1})
         page = pagination.get("page", 1)
@@ -516,17 +534,21 @@ class APIClientBase:
             query["page"] = page
             beyond = page > pages
             try:
-                next_page = self.get(endpoint, query=query, raise_on_error=raise_on_error or beyond)
-            except err.NotFoundError:
-                if beyond:          # v1 answers a page past the last one with 404
+                next_page = self.get(endpoint, query=query, raise_on_error=True)
+            except err.APIError as exc:
+                if beyond and isinstance(exc, err.NotFoundError):  # v1 answers a page past the last one with 404
                     return
-                raise
+                if raise_on_error:
+                    raise
+                yield None
+                return
             rows = next_page.get("results") if isinstance(next_page, dict) else None
             if beyond and (not rows or int((next_page.get("pagination") or {}).get("page", page)) != page):
                 return
             last_rows = len(rows or [])
             yield next_page
             pagination = next_page.get("pagination", pagination)
+            pages = pagination.get("pages", pages)  # it may change while the list is read
 
     def export_all(
         self,
@@ -534,7 +556,7 @@ class APIClientBase:
         query: Dict[str, Any] | None = None,
         raise_on_error: bool = True,
         file: str | Path | None = None,
-    ) -> Path:
+    ) -> Path | None:
         """Retrieve all pages from endpoint and save as CSV.
 
         Args:
@@ -545,23 +567,29 @@ class APIClientBase:
 
         Returns:
             Path to generated CSV file.
+            ``None`` when the server answers an error and ``raise_on_error`` is ``False``.
         """
         query = {} if query is None else query.copy()
         query.pop("page", None)  # every page is read, as get_all_pages() does
         response = self.make_request(endpoint, method="GET", query=query or None, raise_on_error=raise_on_error)
-        output_path = self._select_file(file)
+        if _unraised_error(response, raise_on_error):
+            return None
 
         if self.is_json(response):
             data = self._handle_json_response(response)
             rows = data.get("results", [])
 
             for next_page in self._next_pages(endpoint, query, raise_on_error, data):
+                if next_page is None:
+                    return None
                 rows.extend(next_page.get("results") or [])
 
+            output_path = self._select_file(file)
             self._write_csv(rows, output_path)
             return output_path
 
         csv_text = self._extract_csv_text(response)
+        output_path = self._select_file(file)
         output_path.write_text(csv_text, encoding="utf-8")
         return output_path
 
@@ -1034,12 +1062,13 @@ class APIClientBase:
         problem = err.problem_fields(response)
         try:
             body = response.json()
+        except ValueError:  # not JSON
+            message = self._short_text(response)
+        else:
             wrapped = body.get("_error") if isinstance(body, dict) else None
             message = wrapped.get("message", body) if isinstance(wrapped, dict) else body
             if problem:
                 message = err.problem_text(body)
-        except Exception:
-            message = self._short_text(response)
 
         self.logger.error(f"Request failed [{response.status_code}] {message}")
 
@@ -1089,6 +1118,11 @@ class APIClientBase:
         return merged or None
 
 
+def _unraised_error(response: httpx.Response, raise_on_error: bool) -> bool:
+    """Whether ``response`` is an error that was not raised: its body is not data."""
+    return not raise_on_error and not 200 <= response.status_code < 300
+
+
 def _maybe_more(pagination: Dict[str, Any], page: int, last_rows: int, asked: Any = None) -> bool:
     """Whether a full last page may have more rows after it.
 
@@ -1096,5 +1130,6 @@ def _maybe_more(pagination: Dict[str, Any], page: int, last_rows: int, asked: An
     not refresh it when rows are added: the list then has rows past its last "page". A page that came back full is
     followed by one more request; a short or empty page, or a ``404``, ends the list.
     """
-    size = asked or pagination.get("page_size")     # the page size asked for, as where() does; else the server's
+    # the page size asked for, as where() does (the server gives no more than its maximum); else the server's
+    size = min(int(asked), MAX_PAGE_SIZE) if asked else pagination.get("page_size")
     return bool(size) and page >= int(pagination.get("pages", 1)) and last_rows >= int(size)

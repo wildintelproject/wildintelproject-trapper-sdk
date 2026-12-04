@@ -8,8 +8,8 @@ from typing import Any, Dict
 
 _ATTRIBUTE_RE = re.compile(r"""([\w:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'))?""")
 _ERROR_BLOCK_RE = re.compile(
-    r'class="[^"]*\b(?:alert-danger|errorlist|invalid-feedback)\b[^"]*"[^>]*>(.*?)</(?:div|ul|p|span)>',
-    re.IGNORECASE | re.DOTALL,
+    r'<(div|ul|p|span)\b[^>]*?class="[^"]*\b(?:alert-danger|errorlist|invalid-feedback)\b[^"]*"[^>]*>',
+    re.IGNORECASE,
 )
 _TAG_RE = re.compile(r"<[^>]+>")
 # A crispy-forms field error: ``<span id="error_1_id_acronym" class="help-block"><strong>...``
@@ -18,7 +18,7 @@ _FIELD_ERROR_RE = re.compile(
     re.DOTALL,
 )
 # Trapper v2's admin (Unfold) renders import failures with these Tailwind-classed blocks.
-_ADMIN_PANEL_RE = re.compile(r'<div class="[^"]*\bborder-red-600\b[^"]*">(.*?)</div>', re.DOTALL)
+_ADMIN_PANEL_RE = re.compile(r'<(div) class="[^"]*\bborder-red-600\b[^"]*">')
 _ADMIN_COLUMNS_RE = re.compile(r'font-medium text-font-important-light[^"]*ml-2">(.*?)</span>', re.DOTALL)
 _ADMIN_ROW_RE = re.compile(r'<tr class="hover:bg-base-50[^"]*">(.*?)</tr>', re.DOTALL)
 _ADMIN_CELL_RE = re.compile(r"<td[^>]*>(.*?)</td>", re.DOTALL)
@@ -117,6 +117,26 @@ def extract_frictionless_errors(html_text: str, max_errors: int = 20
     return messages
 
 
+def _elements(opening: re.Pattern, html_text: str) -> list[str]:
+    """The inner HTML of each element ``opening`` matches (its group 1 is the tag), with its nested ones.
+
+    An element inside one already taken is not taken again, and one that is never closed is left out.
+    """
+    found: list[str] = []
+    end = 0
+    for start in opening.finditer(html_text):
+        if start.start() < end:
+            continue
+        depth = 1
+        for tag in re.compile(rf"<(/?){start.group(1)}\b[^>]*>", re.IGNORECASE).finditer(html_text, start.end()):
+            depth += -1 if tag.group(1) else 1
+            if not depth:
+                found.append(html_text[start.end():tag.start()])
+                end = tag.end()
+                break
+    return found
+
+
 def extract_admin_import_errors(html_text: str, max_errors: int = 20) -> str | None:
     """Read the error panel of a failed import in Trapper v2's Django admin.
 
@@ -127,11 +147,11 @@ def extract_admin_import_errors(html_text: str, max_errors: int = 20) -> str | N
     def clean(fragment: str) -> str:
         return " ".join(html.unescape(_TAG_RE.sub(" ", fragment)).split())
 
-    panel = _ADMIN_PANEL_RE.search(html_text)
-    if not panel:
+    panel = next(iter(_elements(_ADMIN_PANEL_RE, html_text)), None)
+    if panel is None:
         return None
     parts = []
-    message = _ADMIN_BOILERPLATE_RE.sub("", clean(panel.group(1))).strip()
+    message = _ADMIN_BOILERPLATE_RE.sub("", clean(panel)).strip()
     if message:
         parts.append(message)
     columns = [clean(c) for c in _ADMIN_COLUMNS_RE.findall(html_text)]
@@ -207,7 +227,7 @@ def extract_html_error_text(html_text: str, max_len: int = 2000) -> str:
     if field_errors:
         return field_errors[:max_len]
 
-    blocks = _ERROR_BLOCK_RE.findall(html_text)
+    blocks = _elements(_ERROR_BLOCK_RE, html_text)
     if blocks:
         texts = [" ".join(html.unescape(_TAG_RE.sub(" ", b)).split()) for b in blocks]
         texts = [t for t in texts if t]
