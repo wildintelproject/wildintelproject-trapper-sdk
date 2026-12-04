@@ -247,3 +247,21 @@ def test_a_named_instance_takes_its_label_instead_of_the_offset(state):
     env = cli._read_env(cli._write_env(named, "img:a"))
     assert env["NGINX_PORT"] == "9280"                                           # the offset still moves the ports
     assert cli._stacks(cli.StackChoice.v2, 1000)[0].name == "v2-p1000"
+
+
+# -- data of an earlier up ----------------------------------------------------
+
+@pytest.mark.parametrize("previous, had_volumes, warns", [
+    ("sha256:new", True, False), ("sha256:old", True, True), (None, True, True), (None, False, False),
+])
+def test_data_of_another_image_is_warned_about(state, monkeypatch, capsys, previous, had_volumes, warns):
+    one = stack()
+    one.state.mkdir(parents=True)
+    if previous:
+        (one.state / "image_id").write_text(previous)
+    monkeypatch.setattr(cli, "_image_id", lambda image: "sha256:new")
+
+    cli._check_reused_data(one, "x:y", had_volumes)
+
+    assert ("destroy v2" in capsys.readouterr().out) is warns
+    assert (one.state / "image_id").read_text() == "sha256:new"

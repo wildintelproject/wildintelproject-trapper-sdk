@@ -275,6 +275,36 @@ def _write_env(stack: Stack, image: str) -> Path:
     return path
 
 
+def _volumes(stack: Stack) -> list[str]:
+    """Los volúmenes que ya tiene la instancia (datos de un ``up`` anterior)."""
+    result = subprocess.run(["docker", "volume", "ls", "-q", "--filter", f"label=com.docker.compose.project={stack.project}"],
+                            capture_output=True, text=True)
+    return result.stdout.split()
+
+
+def _image_id(image: str) -> str:
+    """El identificador de la imagen local (``""`` si no está)."""
+    result = subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", image], capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def _check_reused_data(stack: Stack, image: str, had_volumes: bool) -> None:
+    """Avisa si los datos que se reutilizan son de otra imagen (o no se sabe de cuál), y apunta la de ahora.
+
+    Una base de datos migrada por una imagen más nueva no sirve con una anterior, y nada lo dice al arrancar.
+    """
+    record = stack.state / "image_id"
+    previous = record.read_text().strip() if record.exists() else ""
+    current = _image_id(image)
+    if had_volumes and previous != current:
+        console.print(f"[yellow]⚠  {stack.name} reutiliza datos de un arranque anterior con "
+                      f"{'otra imagen' if previous else 'una imagen que no consta'}. Si algo falla, bórralos: "
+                      f"uv run python cli.py trapper destroy {stack.key}"
+                      f"{f' --name {stack.label}' if stack.label else ''}"
+                      f"{f' --port-offset {stack.offset}' if stack.offset else ''}[/yellow]", soft_wrap=True)
+    record.write_text(current)
+
+
 def _compose(stack: Stack, *args: str, capture: bool = False, stdin: str | None = None) -> subprocess.CompletedProcess:
     cmd = ["docker", "compose", "-f", str(stack.compose_file), "--env-file", str(stack.state / ".env"), *args]
     return subprocess.run(cmd, cwd=ROOT_DIR, capture_output=capture, text=True, input=stdin)
@@ -344,9 +374,11 @@ def trapper_up(
             console.print(f"[red]Puertos ocupados: {busy}.[/red] Para o borra la otra instancia, o usa [bold]--port-offset[/bold].")
             raise typer.Exit(1)
 
+        had_volumes = bool(_volumes(stack))
         result = _compose(stack, "up", "-d")
         if result.returncode != 0:
             raise typer.Exit(result.returncode)
+        _check_reused_data(stack, image, had_volumes)
         url = f"http://localhost:{_ports(stack)['NGINX_PORT']}/"
         console.print(f"Esperando a {url} (hasta {timeout} s)...")
         if not _wait_for(url, timeout):
@@ -383,6 +415,7 @@ def trapper_destroy(
         if (stack.state / ".env").exists():
             _compose(stack, "down", "-v")
             (stack.state / "seed.json").unlink(missing_ok=True)
+            (stack.state / "image_id").unlink(missing_ok=True)
 
 
 @trapper_app.command("status")

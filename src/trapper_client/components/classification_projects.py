@@ -19,39 +19,31 @@ from trapper_client.schemas import Collection, Resource  # noqa: F401  (pk param
 
 
 class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[ClassificationProject]):
-    """Component for the ``/media_classification/api/projects`` resource.
+    """The classification projects of Trapper (``client.classification_projects``).
 
-    Retrieve, filter, and export classification project data from Trapper.
+    - ``GET /media_classification/api/projects`` (and ``/{pk}``): the **list**, paginated and filterable.
+    - ``GET /media_classification/api/project/{pk}/collections``: the collections of a classification project.
+    - ``GET /media_classification/api/collection/{collection_pk}/resources/``: the classified resources of one of
+      those links. ``collection_pk`` there is the pk of the **link** (what ``get_project_collections`` and
+      ``find_project_collection`` return), not of the storage collection.
 
-    **Main endpoints:**
+    On the new API (v2) the routes are under ``api/v2/classification-projects/``.
 
-    - ``GET /media_classification/api/projects``: (listado, paginado y filtrable por query params)
-    - ``GET /media_classification/api/projects/{id}``: (detalle de un proyecto de clasificación)
-    - ``GET /media_classification/api/project/{pk}/collections`: collecions en un proyecto de clasificación
-    - ``GET /media_classification/api/collection/{collection_pk}/resources/``: recursos clasificados
-      dentro de un project-collection link (``collection_pk`` es el pk devuelto por
-      ``get_project_collections``/``find_project_collection``, no el pk de la storage collection)
+    **Filters**:
 
+    | Parameter | Type | Description |
+    |---|---|---|
+    | owner | boolean | true = projects the user owns, manages or has any role in |
+    | status | choice | Status of the project |
+    | research_project | PK | Research project |
+    | search | text | Name, owner's username or research project name |
 
+    **Example::**
 
-    **Available filter fields:**
+        for project in client.classification_projects.where(research_project=1):
+            print(project.pk, project.name)
 
-    |------------------|-------------|-------------|
-    | Parameter        | Type        | Description |
-    |------------------|-------------|-------------|
-    | owner	           | boolean	 | true = projects where user is owner, manager, or has ANY role
-    | status	       | choice	     | Filter by project status
-    | research_project | PK	         | Filter by research project FK
-    | search           | str         | Searches across: name, owner__username, research_project__name
-
-
-    ** Example:: **
-
-        for proj in client.classification_projects.all():
-            print(proj)
-
-        # Export to CSV
-        client.classification_projects.export(file="/tmp/cs_projects.csv")
+        client.classification_projects.export(file="projects.csv")
     """
 
     endpoint = versioned("/media_classification/api/projects", ninja="api/v2/classification-projects/")

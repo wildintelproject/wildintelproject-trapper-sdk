@@ -144,6 +144,26 @@ class DeploymentExport(NullListsAreEmpty):
             data["tags"] = plain
         return data
 
+    def to_csv_row(self) -> dict:
+        """The row with Trapper's column names, so that the CSV written from it can be imported again.
+
+        ``session`` and ``array`` go back into ``deploymentGroups``, and ``tags`` and the bait type into
+        ``deploymentTags``, as Trapper's own export writes them.
+
+        Returns:
+            ``{column: value}``.
+        """
+        row = self.model_dump(mode="json", by_alias=True)
+        groups = [f"{name}:{row.get(name)}" for name in ("session", "array") if row.get(name)]
+        tags = list(row.get("tags") or [])
+        if row.get("baitType"):
+            tags.append(f"baitType:{row['baitType']}")
+        for name in ("session", "array", "tags", "baitType"):
+            row.pop(name, None)
+        row["deploymentGroups"] = " | ".join(groups)
+        row["deploymentTags"] = " | ".join(tags)
+        return row
+
     @field_validator("pk", "camera_interval", mode="before")
     @classmethod
     def _parse_int(cls, v):

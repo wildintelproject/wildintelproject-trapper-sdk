@@ -17,7 +17,7 @@ from tenacity import Retrying
 
 from trapper_client import err
 from trapper_client.components._web_forms import WebFormsMixin
-from trapper_client.components.base import TrapperComponent, is_ninja, versioned
+from trapper_client.components.base import csv_row, TrapperComponent, is_ninja, versioned
 from trapper_client.components.locations import LocationsComponent
 from trapper_client.components.resources import DownloadReport, ResourcesComponent, safe_filename
 from trapper_client.csv_chunking import DEFAULT_MAX_CHUNK_BYTES, split_csv_by_size
@@ -529,7 +529,7 @@ class DeploymentsComponent(WebFormsMixin, TrapperComponent[Deployment]):
         if file is None:
             return rows
         output_path = self.client._select_file(file)
-        self.client._write_csv([row.model_dump(mode="json") for row in rows], output_path)
+        self.client._write_csv([csv_row(row) for row in rows], output_path)
         return output_path
 
     @takes_pk(deployment_pk=Deployment)
@@ -628,6 +628,9 @@ class DeploymentsComponent(WebFormsMixin, TrapperComponent[Deployment]):
         """
         return self._wait_for_ids(deployment_ids, "deployment_id", timeout, interval, raise_on_timeout, "deployment ID")
 
+    #: Above this many pending deployments, ``wait_for_update`` exports all of them at once.
+    _SEARCHES_PER_POLL = 5
+
     def wait_for_update(
         self,
         changes: Mapping[str, Mapping[str, Any]],
@@ -680,14 +683,18 @@ class DeploymentsComponent(WebFormsMixin, TrapperComponent[Deployment]):
         pending = {str(i): dict(e) for i, e in changes.items()}
         deadline = time.monotonic() + timeout
         while True:
-            for deployment_id in list(pending):
+            # One export per pending deployment, or a single one of all of them when there are many: each poll is
+            # then at most _SEARCHES_PER_POLL requests, however many deployments are waited for.
+            searches = list(pending) if len(pending) <= self._SEARCHES_PER_POLL else [None]
+            for search in searches:
                 try:
-                    rows = self.export(file=None, search=deployment_id)
+                    rows = self.export(file=None, **({"search": search} if search else {}))
                 except err.BadRequestError:       # Trapper answers an empty export with a 400
                     rows = []
-                row = next((r for r in rows if r.deployment_id == deployment_id), None)
-                if row is not None and all(same(getattr(row, f), v) for f, v in pending[deployment_id].items()):
-                    del pending[deployment_id]
+                for row in rows:
+                    expected = pending.get(row.deployment_id)
+                    if expected is not None and all(same(getattr(row, f), v) for f, v in expected.items()):
+                        del pending[row.deployment_id]
             if not pending:
                 return True
             if time.monotonic() >= deadline:

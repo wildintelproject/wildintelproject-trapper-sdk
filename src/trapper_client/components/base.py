@@ -26,6 +26,16 @@ logger = logging.getLogger(__name__)
 TModel = TypeVar("TModel", bound=BaseModel)
 
 
+def csv_row(item: Any) -> Dict[str, Any]:
+    """The row of a validated export: the model's ``to_csv_row()`` if it has one, else its fields.
+
+    Returns:
+        ``{column: value}``.
+    """
+    to_csv_row = getattr(type(item), "to_csv_row", None)
+    return to_csv_row(item) if to_csv_row else item.model_dump(mode="json")
+
+
 class versioned:
     """A route that is different in the new API (``client.api_flavor == "ninja"``).
 
@@ -402,7 +412,7 @@ class TrapperComponent(Generic[TModel]):
             kwargs: Extra query parameters.
 
         Returns:
-            Merged dictionary, or ``None`` when no params are present.
+            Merged dictionary; empty when no params are present.
         """
         q = dict(query or {})
         q.update(kwargs)
@@ -629,8 +639,8 @@ class TrapperComponent(Generic[TModel]):
                       ``model_construct``.
             overwrite_endpoint: Override the export endpoint for this call.
             raw: Save the CSV exactly as Trapper sends it (its own header, column order and values)
-                instead of parsing the rows and writing them with the SDK's column names, sorted
-                alphabetically. Needs ``file``; ``validate`` and ``overwrite_schema`` do not apply.
+                instead of parsing the rows and writing them sorted by column (with the schema's
+                ``to_csv_row()`` names, if it has one). Needs ``file``; ``validate`` and ``overwrite_schema`` do not apply.
             **kwargs: Extra query params merged into ``query``.
 
         Returns:
@@ -676,7 +686,7 @@ class TrapperComponent(Generic[TModel]):
             return items
 
         output_path = self.client._select_file(file)
-        rows = [item.model_dump(mode="json") for item in items]
+        rows = [csv_row(item) for item in items]
         self.client._write_csv(rows, output_path)
         return output_path
 

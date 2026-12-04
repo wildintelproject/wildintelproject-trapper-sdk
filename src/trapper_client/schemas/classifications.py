@@ -49,14 +49,19 @@ class ClassificationResource(BaseModel):
     ninja_names = renamed_keys({"mime_type": "mime"})
 
     pk: int
-    name: str
-    resource_type: str
-    thumbnail_url: str
-    url: str
-    mime: str
-    date_recorded: datetime
-    deployment: int
-    deployment_id: str
+    name: str | None = None
+    resource_type: str | None = None
+    thumbnail_url: str | None = None
+    url: str | None = None
+    mime: str | None = None
+    date_recorded: datetime | str | None = None
+    deployment: int | None = None
+    deployment_id: str | None = None
+
+    @field_validator("date_recorded", mode="before")
+    @classmethod
+    def _date_as_datetime(cls, v):
+        return read_datetime(v)
 
 
 class DynamicAttrValue(BaseModel):
