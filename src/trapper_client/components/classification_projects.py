@@ -11,8 +11,8 @@ from trapper_client.schemas import (
     ClassificationProjectCollection,
     ClassifiedResource,
 )
-from trapper_client._pk import takes_pk
-from trapper_client.schemas import ClassificationProject, ClassificationProjectCollection, ClassifiedResource, Collection, Resource  # noqa: F401  (pk parameters)
+from trapper_client._pk import as_pk, takes_pk
+from trapper_client.schemas import Collection, Resource  # noqa: F401  (pk parameters)
 
 
 class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[ClassificationProject]):
@@ -208,7 +208,7 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
 
         Example::
 
-            link_pk = client.classificacion_projects.find_collection_in_project(
+            link_pk = client.classification_projects.find_collection_in_project(
                 project_pk=7,
                 collection_pk=42,
             )
@@ -298,7 +298,7 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
     def add_collections(
         self,
         project_pk: int | ClassificationProject,
-        collection_pks: Iterable[int],
+        collection_pks: Iterable[int | Collection],
     ) -> list[ClassificationProjectCollection]:
         """Link storage collections to a classification project (**Trapper v1 only**).
 
@@ -321,7 +321,7 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
             err.APIError: Trapper refused the action, or it left a collection unlinked.
         """
         self._require_version("v1", feature="classification_projects.add_collections()")
-        wanted = list(dict.fromkeys(int(pk) for pk in collection_pks))
+        wanted = list(dict.fromkeys(int(as_pk(pk, Collection, "collection_pks")) for pk in collection_pks))
         if not wanted:
             raise ValueError("collection_pks is empty")
 

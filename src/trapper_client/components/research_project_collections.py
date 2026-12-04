@@ -6,7 +6,7 @@ from trapper_client.api_query import APIQuery
 from trapper_client.components.base import TrapperComponent, versioned
 from trapper_client.schemas import PaginatedResult, ResearchProjectCollection
 from trapper_client._pk import takes_pk
-from trapper_client.schemas import Collection, ResearchProject, ResearchProjectCollection  # noqa: F401  (pk parameters)
+from trapper_client.schemas import Collection, ResearchProject  # noqa: F401  (pk parameters)
 
 
 _RP_COLLECTION_FILTERS = frozenset({"owner", "owners", "status", "search", "pk"})

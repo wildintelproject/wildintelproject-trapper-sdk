@@ -525,7 +525,7 @@ class APIClientBase:
         """
         pagination = first.get("pagination", {"page": 1, "pages": 1})
         page = pagination.get("page", 1)
-        pages = pagination.get("pages", 1)
+        pages = pagination.get("pages") or 1
         last_rows = len(first.get("results") or [])
 
         asked = query.get("page_size")
@@ -548,7 +548,7 @@ class APIClientBase:
             last_rows = len(rows or [])
             yield next_page
             pagination = next_page.get("pagination", pagination)
-            pages = pagination.get("pages", pages)  # it may change while the list is read
+            pages = pagination.get("pages") or pages  # it may change while the list is read
 
     def export_all(
         self,
@@ -1132,4 +1132,4 @@ def _maybe_more(pagination: Dict[str, Any], page: int, last_rows: int, asked: An
     """
     # the page size asked for, as where() does (the server gives no more than its maximum); else the server's
     size = min(int(asked), MAX_PAGE_SIZE) if asked else pagination.get("page_size")
-    return bool(size) and page >= int(pagination.get("pages", 1)) and last_rows >= int(size)
+    return bool(size) and page >= int(pagination.get("pages") or 1) and last_rows >= int(size)

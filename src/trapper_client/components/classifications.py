@@ -13,7 +13,7 @@ from tenacity import Retrying
 
 from trapper_client import err
 from trapper_client.api_query import APIQuery, LazyRows
-from trapper_client.components._classification_filters import ClassificationFiltersMixin, RequireProjectMixin
+from trapper_client.components._classification_filters import ClassificationFiltersMixin, RequireProjectMixin, check_page
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.csv_chunking import DEFAULT_MAX_CHUNK_BYTES, split_csv_by_size
 from trapper_client.retry_utils import retrying_for_chunk_upload
@@ -129,9 +129,10 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
             **kwargs: Extra query parameters merged into ``query``.
 
         Returns:
-            Paginated result containing ``ClassificationResultRecord`` items.
+            Paginated result containing ``ClassificationRecordExport`` items.
         """
         if is_ninja(self.client):
+            check_page(page, page_size)
             items = self._ninja_results(project_pk, self._merge_query(query, kwargs), validate)
             pages = max(1, -(-len(items) // page_size))
             return PaginatedResult.model_construct(
@@ -167,7 +168,7 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
             **kwargs: Extra query parameters merged into ``query``.
 
         Returns:
-            Lazy ``APIQuery[ClassificationResultRecord]`` iterator.
+            Lazy ``APIQuery[ClassificationRecordExport]`` iterator.
         """
         if is_ninja(self.client):
             q = self._merge_query(query, kwargs)
@@ -213,6 +214,7 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
                     raise ValueError("raw=True saves Trapper's CSV as it comes: give a file")
                 if "camtrapdp" in q:
                     q["format"] = "camtrapdp" if str(q.pop("camtrapdp")).lower() == "true" else "trapper"
+                q = {k: v for k, v in q.items() if k not in ("page", "page_size")}  # the file is whole: 400 otherwise
                 q = {"file_type": "csv", **q, "project": project_pk}
                 return self.client.export_all(self._NINJA_RESULTS, query=q, file=file)
             items = self._ninja_results(project_pk, self._merge_query(query, kwargs), validate)
@@ -229,9 +231,10 @@ class ClassificationsComponent(RequireProjectMixin, ClassificationFiltersMixin, 
             **kwargs,
         )
 
+    @takes_pk(project_id=ClassificationProject)
     def import_classifications(
             self,
-            project_id: int,
+            project_id: int | ClassificationProject,
             file: str | Path,
             approve: bool = True,
             import_bboxes: bool = True,

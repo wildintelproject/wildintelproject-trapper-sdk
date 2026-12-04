@@ -117,7 +117,7 @@ class TestResolveCollectionPk:
         assert result == LINK_PK
 
     def test_returns_original_pk_when_not_found(self, component):
-        """_resolve_collection_pk() devuelve collection_pk original si no encuentra link."""
+        """_resolve_collection_pk() lanza NotFoundError si la colección no está en el proyecto."""
         mock_result = MagicMock()
         mock_result.results = []
 
@@ -127,9 +127,8 @@ class TestResolveCollectionPk:
             instance = MockComp.return_value
             instance.get_all_project_collections.return_value = mock_result
 
-            result = component._resolve_collection_pk(PROJECT_PK, COLLECTION_PK)
-
-        assert result == COLLECTION_PK
+            with pytest.raises(err.NotFoundError):
+                component._resolve_collection_pk(PROJECT_PK, COLLECTION_PK)
 
 
 # ── _extract_media_id ─────────────────────────────────────────────────────────

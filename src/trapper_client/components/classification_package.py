@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any, Dict
+
+from urllib.parse import urljoin
 
 from trapper_client import err
 from trapper_client.components.base import TrapperComponent, versioned
@@ -253,18 +256,24 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
         """
         url = package
         if isinstance(package, ResultsDataPackageResponse):
-            url = package.data.package if package.data else None
+            data = package.data  # a plain dict when the response was not validated
+            url = data.get("package") if isinstance(data, dict) else getattr(data, "package", None)
         elif isinstance(package, dict):
             url = (package.get("data") or {}).get("package")
         if not url:
             raise ValueError("the response has no package URL (data.package): the package was not built")
+        if str(file).endswith(("/", os.sep)):
+            Path(file).mkdir(parents=True, exist_ok=True)  # "downloads/" is a directory, there or not
         target = Path(file)
         if target.is_dir():
-            target = target / f"{url.rstrip('/').split('?')[0].rstrip('/').split('/')[-1]}.zip"
+            name = url.split("?")[0].rstrip("/").split("/")[-1]
+            target = target / (name if name.lower().endswith(".zip") else f"{name}.zip")
         retrying = retrying_for_download(retry_attempts, retry_min_wait, retry_max_wait)
         return retrying(self._download_once, url, target)
 
     def _download_once(self, url: str, target: Path) -> Path:
+        if "://" not in url:  # a relative one is of the server
+            url = urljoin(f"{self.client.base_url.rstrip('/')}/", url)
         with self.client._client.stream("GET", url) as response:
             status = response.status_code
             if status in (502, 503, 504):
@@ -297,7 +306,8 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
 
     @takes_pk(project_pk=ClassificationProject)
     def download_project_package(
-        self, project_pk: int | ClassificationProject, file: str | Path, query: Dict[str, Any] | None = None, **kwargs: Any,
+        self, project_pk: int | ClassificationProject, file: str | Path, query: Dict[str, Any] | None = None,
+        retry_attempts: int = 3, retry_min_wait: float = 1.0, retry_max_wait: float = 10.0, **kwargs: Any,
     ) -> Path:
         """Build (or take from the cache) the package of a project and save it to a zip.
 
@@ -305,11 +315,14 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
             project_pk: Classification project primary key.
             file: Where to save the zip (a directory saves it as ``<package id>.zip``).
             query: Parameters of :meth:`get_project_package`.
+            retry_attempts: Attempts of the download, as in :meth:`download_package`.
+            retry_min_wait: Shortest wait between them, in seconds.
+            retry_max_wait: Longest wait between them, in seconds.
             **kwargs: More parameters (``clear_cache=True``, ``approved_only=False``, ...).
 
         Returns:
             The ``Path`` of the zip.
         """
         response = self.get_project_package(project_pk, query=query, **kwargs)
-        return self.download_package(response, file)
+        return self.download_package(response, file, retry_attempts, retry_min_wait, retry_max_wait)
 

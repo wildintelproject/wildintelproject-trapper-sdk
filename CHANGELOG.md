@@ -254,6 +254,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A redirect is only a refused form when it goes to a login page (not just any URL with "login", as a project slug);
   error messages in nested HTML blocks are read whole; a ZIP or bzip2 labelled `text/csv` is decompressed; the `pk` of
   an `api/v2/` route is there before the version is detected.
+- **Behaviour change:** a collection that is not in the classification project is a `NotFoundError` (its pk was taken
+  as the pk of a link, maybe of another collection); `where_by_collection()` refuses another `collections`, and
+  `deployments` narrows a location instead of replacing it (Trapper v2).
+- HTTP uploader: it needs `user_name`/`user_password` and says so, a chunk is not retried after a 4xx (the HTTP error
+  is raised, not a `RetryError`), and an unreadable `.uploadmeta.json` is computed again.
+- Downloads: a path ending in `/` is a directory, relative URLs work, an empty answer of a missing proxy is not saved,
+  the ZIP also has the files skipped as already there, and `.zip` is not added twice. `download_project_package()`
+  takes the retry settings; an unvalidated package response can be downloaded.
+- `raw=True` saves the media CSV on the new API; raw exports there ignore `page_size` (the server answered 400);
+  `page`/`page_size` under 1 are a `ValueError`; `find()` checks the object against `overwrite_schema`;
+  `add_collections()` and `import_classifications()` take the objects.
 - `export_all()` ignores a `page` in the query, like `get_all_pages()`: it started the file at that page.
 - The `Dockerfile` builds again: the build needs `README.md` and `LICENSE`, which it did not copy.
 - `export_all()` (the `raw=True` export of a paginated list) stopped at the cached number of pages of v1 and wrote

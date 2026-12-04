@@ -13,7 +13,7 @@ from trapper_client.components.research_project_collections  import (
     ResearchProjectsCollectionsComponent,
 )
 from trapper_client._pk import takes_pk
-from trapper_client.schemas import Collection, ResearchProject, ResearchProjectCollection  # noqa: F401  (pk parameters)
+from trapper_client.schemas import Collection  # noqa: F401  (pk parameters)
 
 
 _RP_FILTERS = frozenset({"owner", "keywords", "acronym", "search", "pk", "no-pagination"})
