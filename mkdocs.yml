@@ -92,6 +92,7 @@ nav:
   - Home: index.md
   - Installation: installation.md
   - Usage: usage.md
+  - Architecture: architecture.md
   - Component Guides:
       - Locations: guide/locations.md
       - Trapper versions (v1 / v2): guide/versions.md
@@ -181,6 +182,7 @@ plugins:
             Home: Inicio
             Installation: Instalación
             Usage: Uso
+            Architecture: Arquitectura
             Component Guides: Guías de componentes
             "Trapper versions (v1 / v2)": "Versiones de Trapper (v1 / v2)"
             Locations: Localizaciones
