@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 WildINTEL Project <https://wildintel.eu/>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Helper to split a CSV file into several smaller, self-contained CSV files.
 
 Used by the session-based (non-REST) import methods — e.g.

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 WildINTEL Project <https://wildintel.eu/>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Fixed sets of values Trapper's forms accept, as enumerations.
 
 Each member is an ``int`` (the number Trapper stores) and carries the label Trapper shows for it::

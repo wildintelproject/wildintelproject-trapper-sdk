@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 WildINTEL Project <https://wildintel.eu/>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Resumable file uploader for Trapper v2 (tus 1.0 protocol, served by tusd).
 
 Trapper v2 replaced the v1 chunked uploader (``uploader/upload/*``) with
