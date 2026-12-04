@@ -16,6 +16,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### Added
+- Annotate, approve and give feedback on classifications on the new API (issue #155): `classification_results.annotate()`,
+  `annotate_many()`, `approve()`, `give_feedback()`, `give_feedback_many()`, `set_group_annotations()`,
+  `delete_annotations()`, `delete_user_annotation()` and `ai_classifications.annotate()`, with the `Observation` model
+  and `SkippedAnnotationsWarning` when Trapper leaves resources of a set alone. Not available on v1.
 - `client.close()` and `with TrapperClient(...) as client:` close the two HTTP connections of the client.
 - Every `*_pk` parameter, and the `pk` of `find()`, also takes the SDK object it stands for (issue #75):
   `client.classification_results.get_project_results(project)` with a `ClassificationProject`. The signatures say

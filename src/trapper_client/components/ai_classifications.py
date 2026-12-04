@@ -6,13 +6,15 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Mapping
 
 from trapper_client import err
+from trapper_client.api_client_base import with_pk
+from trapper_client.components._annotations import Observations, observation_rows, require_new_api
 from trapper_client.components._classification_filters import RequireProjectMixin, camtrapdp_param
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.components.user_classifications import _LIST_COMMON
-from trapper_client.schemas import AIClassification, AIClassificationRecordExport
+from trapper_client.schemas import AIClassification, AIClassificationRecordExport, Classification
 from trapper_client._pk import takes_pk
 from trapper_client.schemas import ClassificationProject  # noqa: F401  (pk parameters)
 
@@ -144,3 +146,49 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
         return super().export(
             query=query, file=file, validate=validate, raw=raw, overwrite_endpoint=endpoint, **kwargs,
         )
+
+    @takes_pk(classification_pk=Classification)
+    def annotate(
+        self,
+        classification_pk: int | Classification,
+        ai_provider_pk: int,
+        observations: Observations,
+        *,
+        is_setup: bool | None = None,
+        static_attributes: Mapping[str, Any] | None = None,
+        overwrite: bool = False,
+    ) -> AIClassification:
+        """Record the annotation a model made of one resource (**Trapper v2 only**).
+
+        The resource's result is neither linked to it nor approved. The AI observations export gives the
+        ``attr_confidence`` of the species as ``classificationProbability``, when it is sent.
+
+        Args:
+            classification_pk: The resource's final classification.
+            ai_provider_pk: The registered model it is credited to (``ai_provider`` of the AI classifications).
+            observations: The observed objects; their ``confidence`` and ``attr_confidence`` go from 0 to 1.
+            is_setup: The record is part of the camera setup.
+            static_attributes: The classificator's custom static attributes.
+            overwrite: Write although the resource has a result of this model already.
+
+        Returns:
+            The AI classification as Trapper saved it.
+
+        Raises:
+            UnsupportedVersionError: On Trapper v1.
+            ValueError: An observation is not valid.
+            ConflictError: There is a result of this model already and ``overwrite`` is false.
+            APIError: Trapper refuses it.
+        """
+        require_new_api(self.client, "annotate")
+        body: Dict[str, Any] = {"ai_provider": ai_provider_pk,
+                                "dynamic": observation_rows(observations, from_model=True)}
+        static = dict(static_attributes or {})
+        if is_setup is not None:
+            static["is_setup"] = is_setup
+        if static:
+            body["static"] = static
+        if overwrite:
+            body["overwrite"] = True
+        response = self.client.post(f"api/v2/classifications/{classification_pk}/ai-annotations/", body=body)
+        return self._to_model(with_pk(response.json()), True)

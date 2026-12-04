@@ -4,3 +4,5 @@
 the second is the name it always had, and stays.
 
 ::: trapper_client.components.classifications.ClassificationsComponent
+
+::: trapper_client.components._annotations.AnnotationsMixin

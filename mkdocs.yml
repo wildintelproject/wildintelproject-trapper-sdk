@@ -146,6 +146,7 @@ nav:
           - Users: api/components/users.md
       - Schemas:
           - Common: api/schemas/common.md
+          - Annotations: api/schemas/annotations.md
           - Locations: api/schemas/locations.md
           - Deployments: api/schemas/deployments.md
           - Resources: api/schemas/resources.md
@@ -182,6 +183,7 @@ plugins:
             Home: Inicio
             Installation: Instalación
             Usage: Uso
+            Annotations: Anotaciones
             Architecture: Arquitectura
             Component Guides: Guías de componentes
             "Trapper versions (v1 / v2)": "Versiones de Trapper (v1 / v2)"

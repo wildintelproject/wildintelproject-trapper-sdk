@@ -68,9 +68,20 @@ from .species import Species
 from .maps import Map
 from .sequences import Sequence
 from .users import User
+from .annotations import (
+    BulkAnnotationResult,
+    BulkDeleteResult,
+    Observation,
+    SkippedAnnotation,
+)
 from trapper_client._deprecated import deprecated_getattr
 
 __all__ = [
+    # annotations
+    "BulkAnnotationResult",
+    "BulkDeleteResult",
+    "Observation",
+    "SkippedAnnotation",
     # base
     "Pagination",
     "PaginatedResult",
