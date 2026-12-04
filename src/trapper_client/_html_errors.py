@@ -4,11 +4,9 @@ from __future__ import annotations
 import html
 import json
 import re
-from typing import Any
+from typing import Any, Dict
 
-_CSRF_INPUT_RE = re.compile(
-    r'name=["\']csrfmiddlewaretoken["\']\s+value=["\']([^"\']+)["\']'
-)
+_ATTRIBUTE_RE = re.compile(r"""([\w:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'))?""")
 _ERROR_BLOCK_RE = re.compile(
     r'class="[^"]*\b(?:alert-danger|errorlist|invalid-feedback)\b[^"]*"[^>]*>(.*?)</(?:div|ul|p|span)>',
     re.IGNORECASE | re.DOTALL,
@@ -28,7 +26,19 @@ _ADMIN_BOILERPLATE_RE = re.compile(
     r"Error:\s*Unfortunately, your table could not be imported;[^.]*\.\s*"
     r"(?:Please note that the number of reported errors is limited to \d+\.)?\s*"
 )
-_FRICTIONLESS_REPORT_RE = re.compile(r"const\s+report\s*=\s*(\{.*?\});", re.DOTALL)
+_FRICTIONLESS_REPORT_RE = re.compile(r"const\s+report\s*=\s*(?=\{)")
+
+
+def tag_attributes(html_text: str, tag: str) -> list[Dict[str, str]]:
+    """The attributes of every ``<tag ...>``, in any order; one without a value (``selected``) maps to ``""``.
+
+    Returns:
+        One dict per tag, in the order of the page.
+    """
+    return [
+        {name.lower(): html.unescape(double or single) for name, double, single in _ATTRIBUTE_RE.findall(inside)}
+        for inside in re.findall(rf"""<{tag}\b((?:"[^"]*"|'[^']*'|[^'">])*)>""", html_text, re.IGNORECASE)
+    ]
 
 
 def csrf_token_from_html(html_text: str) -> str | None:
@@ -45,8 +55,10 @@ def csrf_token_from_html(html_text: str) -> str | None:
     Returns:
         The token value if found, otherwise ``None``.
     """
-    match = _CSRF_INPUT_RE.search(html_text)
-    return match.group(1) if match else None
+    for attributes in tag_attributes(html_text, "input"):
+        if attributes.get("name") == "csrfmiddlewaretoken" and attributes.get("value"):
+            return attributes["value"]
+    return None
 
 
 def extract_frictionless_errors(html_text: str, max_errors: int = 20
@@ -79,7 +91,7 @@ def extract_frictionless_errors(html_text: str, max_errors: int = 20
     if not match:
         return None
     try:
-        report = json.loads(match.group(1))
+        report, _ = json.JSONDecoder().raw_decode(html_text, match.end())  # a message may hold "};"
     except json.JSONDecodeError:
         return None
 
@@ -168,11 +180,12 @@ def extract_html_error_text(html_text: str, max_len: int = 2000) -> str:
 
     1. :func:`extract_frictionless_errors` — the specific per-row/per-field
        validation errors, when the page is a table-import failure.
-    2. Field-level errors of a re-rendered form (``help-block`` next to each invalid input).
-    3. Common Bootstrap/Django error markup (``alert-danger``, ``errorlist``,
+    2. The error panel of a failed import in Trapper v2's admin (:func:`extract_admin_import_errors`).
+    3. Field-level errors of a re-rendered form (``help-block`` next to each invalid input).
+    4. Common Bootstrap/Django error markup (``alert-danger``, ``errorlist``,
        ``invalid-feedback``) — e.g. a form's ``clean()``/field validation
        errors — stripped and deduplicated.
-    4. A plain-text snippet of the whole ``<body>``, if neither of the above
+    5. A plain-text snippet of the whole ``<body>``, if none of the above
        found anything (the page structure may differ from what's handled here).
 
     Args:

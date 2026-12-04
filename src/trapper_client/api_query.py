@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import functools
 import logging
 from typing import TYPE_CHECKING, Callable, Iterator, Generic, TypeVar, Any
 
@@ -36,6 +37,12 @@ def warn_unstable_order(endpoint: str, pagination: dict[str, Any]) -> None:
     )
 
 
+@functools.lru_cache(maxsize=None)
+def _adapter(schema: Any) -> TypeAdapter:
+    """The ``TypeAdapter`` of a Union or ``Annotated`` schema, built once: building one costs far more than a row."""
+    return TypeAdapter(schema)
+
+
 def parse_row(row: Any, schema: Any, validate: bool) -> Any:
     """Parse one raw API row into ``schema``.
 
@@ -53,7 +60,7 @@ def parse_row(row: Any, schema: Any, validate: bool) -> Any:
         The parsed row (``row`` itself if it's already an instance of ``schema``).
     """
     if not (isinstance(schema, type) and issubclass(schema, BaseModel)):
-        return TypeAdapter(schema).validate_python(row)
+        return _adapter(schema).validate_python(row)
     if isinstance(row, schema):
         return row
     if validate:
@@ -147,8 +154,9 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
                     self._exhausted = True
                     raise StopIteration
 
+                requested = self._page + 1
                 page_query = self.query.copy()
-                page_query["page"] = self._page + 1
+                page_query["page"] = requested
                 page_query["page_size"] = self._page_size
 
                 # Resolve placeholders like {id} in the endpoint
@@ -180,14 +188,14 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
                 else:
                     self._last_results = raw_results
 
-                pagination = response.get("pagination", {"page": -1, "pages": 1})
+                pagination = response.get("pagination") or {"pages": 1}
 
                 if not self._last_results:
                     self._exhausted = True
                     raise StopIteration
 
                 first_page = self._page == 0
-                self._page = int(pagination.get("page", -1))
+                self._page = int(pagination.get("page", requested))
                 self._pages = int(pagination.get("pages", 1))
                 self._last_index = 0
                 if first_page and self.unique_by and self._pages > 1:
@@ -206,7 +214,6 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
 
             # Apply local filter if provided
             if not self.filter_fn or self.filter_fn(raw_item):
-                logger.debug(f"Returning item from page {self._page}: {raw_item}")
                 return raw_item
             # Otherwise continue to fetch the next item
 
@@ -248,7 +255,7 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
         return False
 
 
-class LazyRows(APIQuery):
+class LazyRows(APIQuery[TModel]):
     """A lazy query over rows that the server sends in one piece (a CSV file), not in pages.
 
     The new API of Trapper 2 gives its tables (the observations and the media of a project) as files. This query

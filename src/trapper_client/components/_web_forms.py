@@ -5,6 +5,7 @@ import re
 from typing import TYPE_CHECKING, Any, Dict, Iterable
 
 from trapper_client import err
+from trapper_client._html_errors import tag_attributes
 
 if TYPE_CHECKING:
     from trapper_client.trapper_client import TrapperClient
@@ -21,8 +22,10 @@ def selected_option(html: str, select_name: str) -> str | None:
     )
     if not block:
         return None
-    option = re.search(r'<option[^>]*value="([^"]+)"[^>]*selected', block.group(1))
-    return option.group(1) if option else None
+    for attributes in tag_attributes(block.group(1), "option"):
+        if "selected" in attributes and attributes.get("value"):
+            return attributes["value"]
+    return None
 
 
 class WebFormsMixin:

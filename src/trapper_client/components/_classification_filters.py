@@ -102,7 +102,7 @@ class RequireProjectMixin:
             return  # the lists of the new API take them without project
         given = {**(query or {}), **kwargs}
         needing = [name for name in ("deployment", "collection") if name in given]
-        if needing and "project" not in given:
+        if needing and given.get("project") in (None, ""):
             hint = f", {self.project_hint}" if self.project_hint else ""
             raise ValueError(
                 f"{' and '.join(needing)} of {self.endpoint} need project=<pk>: Trapper checks them against the "

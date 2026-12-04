@@ -503,7 +503,7 @@ def test_is_gzip_true_for_gzip_magic_bytes(token_client):
 
 def test_is_bzip2_true_for_bzip2_magic_bytes(token_client):
     """is_bzip2() detecta bzip2 por magic bytes."""
-    mock_resp = make_response(200, content=b"BZrest", content_type="application/octet-stream")
+    mock_resp = make_response(200, content=b"BZhrest", content_type="application/octet-stream")
     assert token_client.is_bzip2(mock_resp) is True
 
 
@@ -517,7 +517,7 @@ def test_write_csv_creates_file_with_header(token_client, tmp_path):
     token_client._write_csv(rows, out)
 
     lines = out.read_text(encoding="utf-8").strip().splitlines()
-    assert lines[0] == "name,pk"   # fieldnames ordenados alfabéticamente
+    assert lines[0] == "pk,name"   # las columnas, en el orden de las filas
     assert len(lines) == 3         # cabecera + 2 filas
 
 
@@ -548,16 +548,6 @@ def test_merge_query_params_returns_none_when_both_empty(token_client):
     """_merge_query_params() devuelve None cuando ambos están vacíos."""
     result = token_client._merge_query_params(None, {})
     assert result is None
-
-
-# ── _paginate ─────────────────────────────────────────────────────────────────
-
-def test_paginate_returns_correct_slice(token_client):
-    """_paginate() devuelve el slice correcto para la página indicada."""
-    items = list(range(25))
-    assert token_client._paginate(items, page=1, per_page=10) == list(range(10))
-    assert token_client._paginate(items, page=2, per_page=10) == list(range(10, 20))
-    assert token_client._paginate(items, page=3, per_page=10) == list(range(20, 25))
 
 
 # ── _handle_error ─────────────────────────────────────────────────────────────

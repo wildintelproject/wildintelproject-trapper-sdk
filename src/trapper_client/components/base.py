@@ -309,7 +309,7 @@ class TrapperComponent(Generic[TModel]):
         text = self.client._extract_csv_text(response)
         return [
             {key: (value if value != "" else None) for key, value in row.items()}
-            for row in csv.DictReader(io.StringIO(text))
+            for row in csv.DictReader(io.StringIO(text, newline=""))
         ]
 
     def _get_all_or_empty(self, endpoint: str, q: Dict[str, Any]) -> Dict[str, Any]:
