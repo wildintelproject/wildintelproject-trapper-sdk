@@ -1,8 +1,12 @@
+# SPDX-FileCopyrightText: 2026 WildINTEL Project <https://wildintel.eu/>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Base schemas shared across all Trapper components."""
 from datetime import datetime
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, TypeVar, get_origin
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, TypeAdapter, ValidationError, model_validator
+from pydantic import (BaseModel, BeforeValidator, ConfigDict, TypeAdapter, ValidationError, ValidationInfo,
+                      field_validator, model_validator)
 
 TTrapperSchema = TypeVar("TTrapperSchema", bound="TrapperSchema")
 
@@ -69,7 +73,18 @@ class Pagination(BaseModel):
     filtered: int | None = None
 
 
-class TrapperSchema(BaseModel):
+class NullListsAreEmpty(BaseModel):
+    """Read a ``null`` where a list is expected as an empty list (a field typed ``list | None`` keeps ``None``)."""
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _null_list(cls, value: Any, info: ValidationInfo) -> Any:
+        if value is None and get_origin(cls.model_fields[info.field_name].annotation) is list:
+            return []
+        return value
+
+
+class TrapperSchema(NullListsAreEmpty):
     """Base schema for Trapper API objects."""
 
     model_config = ConfigDict(extra="allow")

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 WildINTEL Project <https://wildintel.eu/>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Schemas for research-project-related Trapper endpoints."""
 from datetime import datetime
 
@@ -112,3 +115,8 @@ class ResearchProject(TrapperSchema):
     delete_data: str | None = None
 
     status: bool | int | str | None = None
+
+    @field_validator("date_created", "status_date", mode="before")
+    @classmethod
+    def _date_as_datetime(cls, v):
+        return read_datetime(v)

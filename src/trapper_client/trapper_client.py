@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 WildINTEL Project <https://wildintel.eu/>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """TrapperClient — high-level client for the Trapper API.
 
 Exposes domain components as attributes so operations are grouped
@@ -217,25 +220,27 @@ class TrapperClient(APIClientBase):
         schema: Type[BaseModel] | None = None,
         filter_fn: Callable[[Union[BaseModel, dict]], bool] | None = None,
         page_size: int = 50,
+        unique_by: str | None = None,
     ) -> APIQuery:
         """Return a lazy :class:`~trapper_client.api_query.APIQuery` iterator over any endpoint.
 
         Pages are fetched on demand; items are yielded one by one.
 
         Args:
-            endpoint: API endpoint, for example ``"api/deployments/"``.
+            endpoint: API endpoint, for example ``"geomap/api/deployments"`` (``"api/v2/deployments/"`` on v2).
                 Supports ``{placeholder}`` syntax.
             query: Query-string parameters.
-            schema: Optional Pydantic model to parse each page response.
+            schema: Optional Pydantic model to parse each item.
             filter_fn: Optional ``(item) -> bool`` predicate for client-side filtering.
             page_size: Number of items requested per API page.
+            unique_by: For a list without a stable order: the field that tells a repeated row (see ``APIQuery``).
 
         Returns:
             Lazy ``APIQuery`` iterator.
 
         Example::
 
-            for item in client.where("api/deployments/", query={"research_project": 7}):
+            for item in client.where("geomap/api/deployments", query={"research_project": 7}):
                 print(item)
         """
         return APIQuery(
@@ -245,4 +250,5 @@ class TrapperClient(APIClientBase):
             schema=schema,
             filter_fn=filter_fn,
             page_size=page_size,
+            unique_by=unique_by,
         )

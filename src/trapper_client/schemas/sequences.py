@@ -1,11 +1,16 @@
+# SPDX-FileCopyrightText: 2026 WildINTEL Project <https://wildintel.eu/>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Schema for the Sequences Trapper endpoint."""
 from typing import List, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import Field, field_validator
 from trapper_client._deprecated import deprecated_getattr
 
+from .base import NullListsAreEmpty
 
-class Sequence(BaseModel):
+
+class Sequence(NullListsAreEmpty):
     """Schema for ``/media_classification/api/sequences`` items.
 
     A sequence groups resources recorded within a configurable time interval

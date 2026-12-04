@@ -1,15 +1,18 @@
+# SPDX-FileCopyrightText: 2026 WildINTEL Project <https://wildintel.eu/>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Schemas for Classificators Trapper endpoint."""
-from .base import renamed_keys
+from .base import NullListsAreEmpty, renamed_keys
 from typing import Any, Dict, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 
 from .species import Species
 from trapper_client._deprecated import deprecated_getattr
 
 
-class Classificator(BaseModel):
+class Classificator(NullListsAreEmpty):
     """Schema for ``/api/classificators/`` items.
 
     The new API (ninja) returns more of the classificator: the species it offers (``species``, empty

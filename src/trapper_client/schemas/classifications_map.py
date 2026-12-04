@@ -1,8 +1,13 @@
+# SPDX-FileCopyrightText: 2026 WildINTEL Project <https://wildintel.eu/>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Schemas for Classification map Trapper endpoint."""
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
 from trapper_client._deprecated import deprecated_getattr
+
+from .base import NullListsAreEmpty
 
 
 class ResourceClassificationMap(BaseModel):
@@ -16,7 +21,7 @@ class ResourceClassificationMap(BaseModel):
     deployment: str
 
 
-class ClassificationMap(BaseModel):
+class ClassificationMap(NullListsAreEmpty):
     """Schema for ``/media_classification/api/classifications_map/`` items."""
 
     pk: int

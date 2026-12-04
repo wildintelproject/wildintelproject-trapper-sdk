@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 WildINTEL Project <https://wildintel.eu/>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Schemas for classification-related Trapper endpoints."""
 import json
 from datetime import datetime
@@ -7,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Discriminator, Field, HttpUrl, Tag, 
 
 from trapper_client.enums import ClassificationProjectRoleType
 
-from .base import TrapperSchema, choice, read_datetime, renamed_keys
+from .base import NullListsAreEmpty, TrapperSchema, choice, read_datetime, renamed_keys
 from .classificators import Classificator
 from .research_projects import ResearchProject
 from .resources import Resource
@@ -497,7 +500,7 @@ class ResultsDataPackageResponse(TrapperSchema):
     data: ResultsDataPackageData | None = None
 
 
-class TrapperClassificationProjectRole(BaseModel):
+class TrapperClassificationProjectRole(NullListsAreEmpty):
     """Role entry inside a classification project.
 
     On Trapper v1 and v2 ``user`` is the display name and ``roles`` the role names. The new API (ninja) gives one role per

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 WildINTEL Project <https://wildintel.eu/>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Schemas for resource-related Trapper endpoints."""
 from datetime import datetime
 from typing import Any
@@ -48,7 +51,7 @@ class Resource(TrapperSchema):
 
     date_recorded_correct: bool | None = None
 
-    @field_validator("date_recorded", mode="before")
+    @field_validator("date_recorded", "date_uploaded", mode="before")
     @classmethod
     def _date_as_datetime(cls, v):
         return read_datetime(v)

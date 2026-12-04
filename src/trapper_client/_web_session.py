@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 WildINTEL Project <https://wildintel.eu/>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """The cookie session of Trapper's web views, for what its REST API cannot do (imports, forms, downloads).
 
 The functions take the client, which keeps the ``httpx.Client`` of the session and its CSRF token.
