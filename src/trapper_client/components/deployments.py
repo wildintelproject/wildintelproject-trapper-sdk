@@ -130,10 +130,10 @@ class DeploymentsComponent(WebFormsMixin, TrapperComponent[Deployment]):
         if "location" in filters:
             raise ValueError("in_area() chooses the locations itself: do not pass `location`")
         locations = LocationsComponent(self.client).in_area(bbox=bbox, center=center, radius=radius)
-        pks = sorted(location.pk for location in locations)
         size = max(1, int(self.in_area_batch_size))
 
         def deployments() -> Iterator[Deployment]:
+            pks = sorted(location.pk for location in locations)  # read on the first row, not at the call
             for start in range(0, len(pks), size):
                 yield from self.where(location=pks[start:start + size], **filters)
 
@@ -581,8 +581,8 @@ class DeploymentsComponent(WebFormsMixin, TrapperComponent[Deployment]):
         Raises:
             ValueError: ``deployments`` is in the filters (the method chooses the deployment itself).
         """
-        if "deployments" in filters:
-            raise ValueError("download_resources() chooses the deployment itself: do not pass `deployments`")
+        if "deployments" in filters or "deployment" in filters:
+            raise ValueError("download_resources() chooses the deployment itself: do not pass `deployment`/`deployments`")
         deployment = self.find(deployment_pk)
         folder = Path(directory) / safe_filename(deployment.deployment_id, fallback=f"deployment-{deployment_pk}")
         resources = ResourcesComponent(self.client)

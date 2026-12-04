@@ -268,6 +268,7 @@ class CollectionsComponent(TrapperComponent[Collection]):
             print(col)
         """
         self._require_version("v1", feature="collections.find_ondemand (storage/api/collections_ondemand)")
+        self._reject_removed_route(self._ondemand_endpoint)
         return self.find(
             pk=pk,
             validate=validate,
@@ -398,6 +399,7 @@ class CollectionsComponent(TrapperComponent[Collection]):
             col = client.collections.find_map(42)
             print(col)
         """
+        self._reject_removed_route(self._map_endpoint)
         return self.find(
             pk=pk,
             validate=validate,
@@ -528,6 +530,7 @@ class CollectionsComponent(TrapperComponent[Collection]):
             col = client.collections.find_append(42)
             print(col)
         """
+        self._reject_removed_route(self._append_endpoint)
         return self.find(
             pk=pk,
             validate=validate,

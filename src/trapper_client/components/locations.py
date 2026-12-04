@@ -142,8 +142,8 @@ class LocationsComponent(WebFormsMixin, TrapperComponent[Location]):
         if center is not None:
             if len(center) != 2 or not (-180 <= center[0] <= 180 and -90 <= center[1] <= 90):
                 raise ValueError("center is (longitude, latitude), within ±180 and ±90")
-            if radius < 0:
-                raise ValueError("radius cannot be negative")
+            if not radius >= 0:  # also refuses NaN, which no distance exceeds
+                raise ValueError("radius cannot be negative (nor NaN)")
 
         def inside(loc: Location) -> bool:
             lon, lat = loc.longitude, loc.latitude
@@ -174,7 +174,7 @@ class LocationsComponent(WebFormsMixin, TrapperComponent[Location]):
 
     def import_locations(
         self,
-        file: str | Path,
+        file: str | Path | None,
         research_project: int | str,
         timezone: str,
         gpx_file: str | Path | None = None,
@@ -187,7 +187,7 @@ class LocationsComponent(WebFormsMixin, TrapperComponent[Location]):
         retry_max_wait: float = 10.0,
         raise_on_error: bool = True,
     ) -> bool:
-        """Import locations from a CSV (and optionally a companion GPX) file.
+        """Import locations from a CSV file or from a GPX file (one of the two: Trapper refuses both).
 
         The locations REST API is read-only, so this simulates the classic
         Trapper web UI's ``geomap/location/import/`` form instead — a plain
@@ -227,7 +227,7 @@ class LocationsComponent(WebFormsMixin, TrapperComponent[Location]):
             exposes one for locations too.
 
         Args:
-            file: Path to the locations CSV file (comma-separated).
+            file: Path to the locations CSV file (comma-separated); ``None`` to import ``gpx_file``.
             research_project: Research project PK to attach imported locations
                 to. The server's ``LocationImportForm`` declares this field
                 ``required=False`` but its ``clean_research_project()``
@@ -247,10 +247,7 @@ class LocationsComponent(WebFormsMixin, TrapperComponent[Location]):
                 500, long after the import "succeeded". This method requires
                 it to avoid creating that kind of latent, hard-to-diagnose
                 server-side corruption.
-            gpx_file: Optional path to a companion GPX file. Not compatible
-                with ``split=True`` (the server form rejects a request
-                carrying both a CSV and a GPX file anyway, and splitting only
-                makes sense for the CSV path).
+            gpx_file: Path to a GPX file, instead of ``file`` (pass ``file=None``). It is not split.
             ignore_dst: Whether camera traps at these locations ignore
                 Daylight Saving Time.
             split: Instead of uploading ``file`` in one request, split it
@@ -311,6 +308,8 @@ class LocationsComponent(WebFormsMixin, TrapperComponent[Location]):
                 delay=2,
             )
         """
+        if (file is None) == (gpx_file is None):
+            raise ValueError("give one of file (a CSV) or gpx_file: Trapper takes exactly one (file=None with a gpx_file)")
         if split and gpx_file is not None:
             raise ValueError("split=True is not supported together with gpx_file")
 
@@ -324,7 +323,7 @@ class LocationsComponent(WebFormsMixin, TrapperComponent[Location]):
 
         if not split:
             return self._import_locations_once(
-                data, csv_file=Path(file), gpx_file=gpx_file,
+                data, csv_file=None if file is None else Path(file), gpx_file=gpx_file,
                 raise_on_error=raise_on_error, retrying=retrying,
             )
 
@@ -347,7 +346,7 @@ class LocationsComponent(WebFormsMixin, TrapperComponent[Location]):
     def _import_locations_once(
         self,
         data: Dict[str, Any],
-        csv_file: Path,
+        csv_file: Path | None,
         gpx_file: str | Path | None,
         raise_on_error: bool,
         retrying: Retrying,
@@ -356,9 +355,10 @@ class LocationsComponent(WebFormsMixin, TrapperComponent[Location]):
         files: Dict[str, Any] = {}
         handles = []
         with ExitStack() as stack:
-            fh = stack.enter_context(csv_file.open("rb"))
-            files["csv_file"] = (csv_file.name, fh, "text/csv")
-            handles.append(fh)
+            if csv_file is not None:
+                fh = stack.enter_context(csv_file.open("rb"))
+                files["csv_file"] = (csv_file.name, fh, "text/csv")
+                handles.append(fh)
 
             if gpx_file is not None:
                 gpx_path = Path(gpx_file)
