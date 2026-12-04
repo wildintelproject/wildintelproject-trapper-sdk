@@ -842,34 +842,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Despliegues de proyecto (v2)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../resources/" class="md-nav__link">
         
   
@@ -1735,34 +1707,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/components/project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ProjectDeployments
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../api/components/resources/" class="md-nav__link">
         
   
@@ -2383,34 +2327,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/schemas/project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ProjectDeployments
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../api/schemas/resources/" class="md-nav__link">
         
   
@@ -2997,11 +2913,6 @@ saltarte la sonda pasa <code>trapper_version="v1"</code> o <code>"v2"</code> (<c
 <td>una caja por fila</td>
 </tr>
 <tr>
-<td><code>client.project_deployments</code></td>
-<td><code>UnsupportedVersionError</code></td>
-<td>✔</td>
-</tr>
-<tr>
 <td><code>classification_projects.create()</code>, <code>.add_collections()</code>, <code>.remove_collection()</code></td>
 <td>✔ (formularios web)</td>
 <td><code>UnsupportedVersionError</code></td>
@@ -3015,8 +2926,8 @@ saltarte la sonda pasa <code>trapper_version="v1"</code> o <code>"v2"</code> (<c
 </table>
 <h2 id="la-version-intermedia-200a2-no-soportada">La versión intermedia <code>2.0.0a2</code> (no soportada)</h2>
 <p>Un servidor que dice <code>2.0.0a2</code> (o cualquier 2.x que no sirva <code>/api/v2/</code>) es la versión DRF de Trapper 2 que nunca se liberó. Con
-<code>trapper_version="auto"</code> el SDK lanza <code>UnsupportedVersionError</code> la primera vez que necesita la API. <code>trapper_version="drf"</code> la lee igualmente;
-existe para las herramientas de desarrollo (las semillas de las instancias de prueba) y <strong>se va a quitar</strong>.</p>
+<code>trapper_version="auto"</code> el SDK lanza <code>UnsupportedVersionError</code> la primera vez que necesita la API, y no hay opción para leerla
+(<code>trapper_version="drf"</code> se quitó).</p>
 <h2 id="subir-ficheros">Subir ficheros</h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">uploader</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">get_uploader</span><span class="p">()</span>          <span class="c1"># HTTPUploader en v1, TusUploader en v2</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">uploader</span><span class="o">.</span><span class="n">upload</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">&quot;/data/package.zip&quot;</span><span class="p">),</span> <span class="s2">&quot;season1/package.zip&quot;</span><span class="p">)</span>

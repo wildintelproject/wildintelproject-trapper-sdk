@@ -716,34 +716,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../guide/project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Despliegues de proyecto (v2)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../guide/resources/" class="md-nav__link">
         
   
@@ -1321,10 +1293,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#desplegar-trapper-v1-v2-y-v2-ninja-sembrar-un-dataset-y-lanzar-los-e2e" class="md-nav__link">
+  <a href="#desplegar-trapper-v1-y-v2-sembrar-un-dataset-y-lanzar-los-e2e" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Desplegar Trapper v1, v2 y v2-ninja, sembrar un dataset y lanzar los e2e
+        Desplegar Trapper v1 y v2, sembrar un dataset y lanzar los e2e
       
     </span>
   </a>
@@ -1704,34 +1676,6 @@
     
   
     Despliegues
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../api/components/project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ProjectDeployments
   
 
     
@@ -2372,34 +2316,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/schemas/project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ProjectDeployments
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../api/schemas/resources/" class="md-nav__link">
         
   
@@ -2833,10 +2749,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#desplegar-trapper-v1-v2-y-v2-ninja-sembrar-un-dataset-y-lanzar-los-e2e" class="md-nav__link">
+  <a href="#desplegar-trapper-v1-y-v2-sembrar-un-dataset-y-lanzar-los-e2e" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Desplegar Trapper v1, v2 y v2-ninja, sembrar un dataset y lanzar los e2e
+        Desplegar Trapper v1 y v2, sembrar un dataset y lanzar los e2e
       
     </span>
   </a>
@@ -2917,7 +2833,7 @@
 no tengas que recordar las opciones <code>-m</code>/<code>-k</code>:</p>
 <div class="termy">
 
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>cli<span class="w"> </span><span class="nb">test</span><span class="w"> </span>unit
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>cli.py<span class="w"> </span><span class="nb">test</span><span class="w"> </span>unit
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="go">╭──────────── wildintel-trapper-sdk — tests ────────────╮</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="go">│ Suite: unit   Marcador: -m &quot;unit&quot;                      │</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="go">╰─────────────────────────────────────────────────────────╯</span>
@@ -2930,7 +2846,7 @@ no tengas que recordar las opciones <code>-m</code>/<code>-k</code>:</p>
 <h2 id="ejecutar-las-pruebas-unitarias-y-de-integracion">Ejecutar las pruebas unitarias y de integración</h2>
 <div class="termy">
 
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>cli<span class="w"> </span><span class="nb">test</span><span class="w"> </span>all
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>cli.py<span class="w"> </span><span class="nb">test</span><span class="w"> </span>all
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="go">// Equivale a:</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>pytest<span class="w"> </span>tests<span class="w"> </span>-m<span class="w"> </span><span class="s2">&quot;unit or integration&quot;</span><span class="w"> </span>-q
 </code></pre></div>
@@ -2940,7 +2856,7 @@ no tengas que recordar las opciones <code>-m</code>/<code>-k</code>:</p>
 <h2 id="ejecutar-solo-las-pruebas-unitarias">Ejecutar solo las pruebas unitarias</h2>
 <div class="termy">
 
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>cli<span class="w"> </span><span class="nb">test</span><span class="w"> </span>unit
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>cli.py<span class="w"> </span><span class="nb">test</span><span class="w"> </span>unit
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="go">// Equivale a:</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>pytest<span class="w"> </span>tests/unit<span class="w"> </span>-q
 </code></pre></div>
@@ -2961,7 +2877,7 @@ antes de ejecutarlas:</p>
 <p>Después ejecuta:</p>
 <div class="termy">
 
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>cli<span class="w"> </span><span class="nb">test</span><span class="w"> </span>e2e
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>cli.py<span class="w"> </span><span class="nb">test</span><span class="w"> </span>e2e
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="go">// Equivale a:</span>
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>pytest<span class="w"> </span>tests/e2e<span class="w"> </span>-m<span class="w"> </span>e2e<span class="w"> </span>-q
 </code></pre></div>
@@ -2970,8 +2886,8 @@ antes de ejecutarlas:</p>
 
 <p>También puedes copiar <code>tests/env.example</code> a <code>tests/.env</code> y rellenar los valores: pytest lo cargará
 automáticamente.</p>
-<h2 id="desplegar-trapper-v1-v2-y-v2-ninja-sembrar-un-dataset-y-lanzar-los-e2e">Desplegar Trapper v1, v2 y v2-ninja, sembrar un dataset y lanzar los e2e</h2>
-<p><code>uv run cli trapper</code> da a los tests end-to-end algo contra lo que ejecutarse: despliega Trapper con Docker Compose,
+<h2 id="desplegar-trapper-v1-y-v2-sembrar-un-dataset-y-lanzar-los-e2e">Desplegar Trapper v1 y v2, sembrar un dataset y lanzar los e2e</h2>
+<p><code>uv run python cli.py trapper</code> da a los tests end-to-end algo contra lo que ejecutarse: despliega Trapper con Docker Compose,
 siempre con las mismas cuentas, lo siembra con un dataset de prueba y lanza <code>tests/e2e</code> con las variables que ese
 dataset necesita. Requiere Docker y (la primera vez) red hasta el registro. <strong>No</strong> despliega Trapper AI ni el frontal de
 ciencia ciudadana: son otros contenedores.</p>
@@ -2989,30 +2905,25 @@ ciencia ciudadana: son otros contenedores.</p>
 <td><code>v1</code></td>
 <td><code>trapper:latest</code> (1.7.4)</td>
 <td><code>8080</code></td>
-<td>la antigua (DRF)</td>
+<td>la antigua (Django REST Framework)</td>
 </tr>
 <tr>
 <td><code>v2</code></td>
-<td><code>trapper:2.0.0a2</code></td>
-<td><code>8180</code></td>
-<td>la antigua (DRF)</td>
-</tr>
-<tr>
-<td><code>ninja</code></td>
 <td><code>trapper:refactor-api-ninja</code> (2.0.0a4)</td>
 <td><code>8280</code></td>
-<td>la nueva (<code>/api/v2/</code>, Django Ninja), y la antigua</td>
+<td>la nueva (<code>/api/v2/</code>, Django Ninja); <code>ninja</code> es otro nombre de <code>v2</code></td>
 </tr>
 </tbody>
 </table>
+<p>La <code>2.0.0a2</code> intermedia (DRF) nunca se liberó y no se despliega.</p>
 <div class="termy">
 
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>cli<span class="w"> </span>trapper<span class="w"> </span>up<span class="w">                            </span>//<span class="w"> </span>las<span class="w"> </span>tres<span class="w"> </span><span class="o">(</span>o:<span class="w"> </span>up<span class="w"> </span>v1<span class="w"> </span><span class="p">|</span><span class="w"> </span>up<span class="w"> </span>v2<span class="w"> </span><span class="p">|</span><span class="w"> </span>up<span class="w"> </span>ninja<span class="o">)</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>cli<span class="w"> </span>trapper<span class="w"> </span>seed<span class="w"> </span>v2<span class="w"> </span>--dataset<span class="w"> </span><span class="m">1</span><span class="w">           </span>//<span class="w"> </span>o<span class="w"> </span>--dataset<span class="w"> </span><span class="m">2</span>,<span class="w"> </span>o<span class="w"> </span>--dataset<span class="w"> </span>all
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>cli<span class="w"> </span>trapper<span class="w"> </span>e2e<span class="w"> </span>v2<span class="w"> </span>--dataset<span class="w"> </span><span class="m">1</span><span class="w">            </span>//<span class="w"> </span>tests/e2e<span class="w"> </span>contra<span class="w"> </span>ella
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>cli<span class="w"> </span>trapper<span class="w"> </span>e2e<span class="w"> </span>v2<span class="w"> </span>--dataset<span class="w"> </span><span class="m">1</span><span class="w"> </span>--<span class="w"> </span>-k<span class="w"> </span>species<span class="w"> </span>-x<span class="w">    </span>//<span class="w"> </span>tras<span class="w"> </span>--:<span class="w"> </span>opciones<span class="w"> </span>de<span class="w"> </span>pytest
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="gp">$ </span><span class="nb">eval</span><span class="w"> </span><span class="s2">&quot;</span><span class="k">$(</span>uv<span class="w"> </span>run<span class="w"> </span>cli<span class="w"> </span>trapper<span class="w"> </span>env<span class="w"> </span>v2<span class="w"> </span>--dataset<span class="w"> </span><span class="m">1</span><span class="k">)</span><span class="s2">&quot;</span><span class="w">  </span>//<span class="w"> </span>o<span class="w"> </span>las<span class="w"> </span>variables,<span class="w"> </span>para<span class="w"> </span>lanzar<span class="w"> </span>pytest<span class="w"> </span>a<span class="w"> </span>mano
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>cli<span class="w"> </span>trapper<span class="w"> </span>status<span class="w"> </span><span class="p">|</span><span class="w"> </span>logs<span class="w"> </span>v2<span class="w"> </span>trapper-celery<span class="w"> </span><span class="p">|</span><span class="w"> </span>down<span class="w"> </span><span class="p">|</span><span class="w"> </span>destroy
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>cli.py<span class="w"> </span>trapper<span class="w"> </span>up<span class="w">                            </span>//<span class="w"> </span>las<span class="w"> </span>dos<span class="w"> </span><span class="o">(</span>o:<span class="w"> </span>up<span class="w"> </span>v1<span class="w"> </span><span class="p">|</span><span class="w"> </span>up<span class="w"> </span>v2<span class="o">)</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>cli.py<span class="w"> </span>trapper<span class="w"> </span>seed<span class="w"> </span>v2<span class="w"> </span>--dataset<span class="w"> </span><span class="m">1</span><span class="w">           </span>//<span class="w"> </span>o<span class="w"> </span>--dataset<span class="w"> </span><span class="m">2</span>,<span class="w"> </span>o<span class="w"> </span>--dataset<span class="w"> </span>all
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>cli.py<span class="w"> </span>trapper<span class="w"> </span>e2e<span class="w"> </span>v2<span class="w"> </span>--dataset<span class="w"> </span><span class="m">1</span><span class="w">            </span>//<span class="w"> </span>tests/e2e<span class="w"> </span>contra<span class="w"> </span>ella
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>cli.py<span class="w"> </span>trapper<span class="w"> </span>e2e<span class="w"> </span>v2<span class="w"> </span>--dataset<span class="w"> </span><span class="m">1</span><span class="w"> </span>--<span class="w"> </span>-k<span class="w"> </span>species<span class="w"> </span>-x<span class="w">    </span>//<span class="w"> </span>tras<span class="w"> </span>--:<span class="w"> </span>opciones<span class="w"> </span>de<span class="w"> </span>pytest
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="gp">$ </span><span class="nb">eval</span><span class="w"> </span><span class="s2">&quot;</span><span class="k">$(</span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>cli.py<span class="w"> </span>trapper<span class="w"> </span>env<span class="w"> </span>v2<span class="w"> </span>--dataset<span class="w"> </span><span class="m">1</span><span class="k">)</span><span class="s2">&quot;</span><span class="w">  </span>//<span class="w"> </span>o<span class="w"> </span>las<span class="w"> </span>variables,<span class="w"> </span>para<span class="w"> </span>lanzar<span class="w"> </span>pytest<span class="w"> </span>a<span class="w"> </span>mano
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>cli.py<span class="w"> </span>trapper<span class="w"> </span>status<span class="w"> </span><span class="p">|</span><span class="w"> </span>logs<span class="w"> </span>v2<span class="w"> </span>trapper-celery<span class="w"> </span><span class="p">|</span><span class="w"> </span>down<span class="w"> </span><span class="p">|</span><span class="w"> </span>destroy
 </code></pre></div>
 
 </div>
@@ -3036,16 +2947,16 @@ ciencia ciudadana: son otros contenedores.</p>
   credenciales.</li>
 <li><strong>Un dataset por instancia</strong> mantiene separados los resultados: se pueden sembrar los dos en una, pero algunos tests
   leen el servidor entero. Usa <code>--name</code> para otra instancia de la misma versión, con su propio <code>--port-offset</code>:
-  <code>uv run cli trapper up v1 --name ds1 --port-offset 3000</code>, y las mismas opciones en <code>seed</code>, <code>env</code> y <code>e2e</code>.</li>
-<li><strong>La rama</strong> (<code>--branch</code>, o <code>--v1-branch</code>, <code>--v2-branch</code>, <code>--ninja-branch</code>) es la etiqueta de la imagen
-  <code>registry.gitlab.com/trapper-project/trapper:&lt;rama&gt;</code>: el nombre tal cual (<code>2.0.0a2</code>, <code>latest</code>) o el que el CI de
+  <code>uv run python cli.py trapper up v1 --name ds1 --port-offset 3000</code>, y las mismas opciones en <code>seed</code>, <code>env</code> y <code>e2e</code>.</li>
+<li><strong>La rama</strong> (<code>--branch</code>, o <code>--v1-branch</code>, <code>--v2-branch</code>) es la etiqueta de la imagen
+  <code>registry.gitlab.com/trapper-project/trapper:&lt;rama&gt;</code>: el nombre tal cual (<code>latest</code>, <code>refactor-api-ninja</code>) o el que el CI de
   Trapper da a una rama (<code>refactor/api-ninja</code> es <code>refactor-api-ninja</code>). El comando comprueba que la imagen exista. No
   compila Trapper desde el código.</li>
-<li><strong>Nombres</strong>: cada instancia es el proyecto de compose <code>wildintel-sdktest-trapper-&lt;nombre&gt;</code> (<code>v1</code>, <code>v2</code>, <code>v2-ninja</code>,
+<li><strong>Nombres</strong>: cada instancia es el proyecto de compose <code>wildintel-sdktest-trapper-&lt;nombre&gt;</code> (<code>v1</code>, <code>v2</code>,
   <code>v1-ds1</code>, <code>v2-p1000</code>...), así <code>docker ps</code> distingue las instancias de prueba. <code>--port-offset N</code> suma <code>N</code> a todos los
   puertos y, sin <code>--name</code>, llama a la instancia <code>&lt;versión&gt;-p&lt;N&gt;</code>.</li>
 <li><strong>Puertos</strong> (suma <code>--port-offset</code>): usa nginx (sin él, una descarga de fichero responde <code>200</code> sin cuerpo); la app está
-  en <code>8010</code>/<code>8100</code>/<code>8200</code> y el uploader en <code>8088</code>/<code>8188</code>/<code>8288</code> (v1/v2/ninja).</li>
+  en <code>8010</code>/<code>8200</code> y el uploader en <code>8088</code>/<code>8288</code> (v1/v2).</li>
 <li><strong>Cuentas</strong> (contraseña <code>wildintel-sdk-test</code>; Trapper v1 entra con el e-mail, <code>&lt;usuario&gt;@example.org</code>): <code>sdktest</code>
   (superusuario, el del token de la API), <code>rp_staff</code> (staff y superusuario), <code>rp_user</code>, <code>ana</code>, <code>luis</code> y <code>plainuser</code>,
   cada una con su token (también para la API nueva), y el research project <code>SDKT</code> con <code>sdktest</code> y <code>rp_staff</code> como
@@ -3057,7 +2968,7 @@ ciencia ciudadana: son otros contenedores.</p>
 <h2 id="filtrar-por-palabra-clave-u-obtener-una-salida-detallada">Filtrar por palabra clave u obtener una salida detallada</h2>
 <div class="termy">
 
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>cli<span class="w"> </span><span class="nb">test</span><span class="w"> </span>unit<span class="w"> </span>-k<span class="w"> </span>import_locations<span class="w"> </span>-v
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>cli.py<span class="w"> </span><span class="nb">test</span><span class="w"> </span>unit<span class="w"> </span>-k<span class="w"> </span>import_locations<span class="w"> </span>-v
 </code></pre></div>
 
 </div>

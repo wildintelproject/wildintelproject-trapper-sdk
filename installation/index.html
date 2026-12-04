@@ -840,34 +840,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../guide/project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Project deployments (v2)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../guide/resources/" class="md-nav__link">
         
   
@@ -1733,34 +1705,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/components/project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ProjectDeployments
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../api/components/resources/" class="md-nav__link">
         
   
@@ -2381,34 +2325,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../api/schemas/project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ProjectDeployments
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../api/schemas/resources/" class="md-nav__link">
         
   
@@ -2971,7 +2887,7 @@ need it.)</p>
 <p>The repository ships a small <code>cli.py</code> (see <a href="../testing/">Testing</a> for its <code>test</code> command) that wraps <code>mkdocs</code> so you don't need to remember its flags:</p>
 <div class="termy">
 
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>cli<span class="w"> </span>docs<span class="w"> </span>serve
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>cli.py<span class="w"> </span>docs<span class="w"> </span>serve
 <a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="go">Documentación en http://127.0.0.1:8000</span>
 <a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>
 <a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="go">INFO    -  Building documentation...</span>
@@ -2980,7 +2896,7 @@ need it.)</p>
 <a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="go">INFO    -  [12:00:00] Serving on http://127.0.0.1:8000/</span>
 <a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>
 <a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="go">// Or, to generate the static site once:</span>
-<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>cli<span class="w"> </span>docs<span class="w"> </span>build
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="gp">$ </span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>cli.py<span class="w"> </span>docs<span class="w"> </span>build
 <a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="go">Generando documentación...</span>
 <a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="go">INFO    -  Documentation built in 2.27 seconds</span>
 <a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="go">✔  Sitio generado en site/</span>

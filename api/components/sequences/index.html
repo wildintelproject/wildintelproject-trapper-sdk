@@ -714,34 +714,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../guide/project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Project deployments (v2)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../../guide/resources/" class="md-nav__link">
         
   
@@ -1617,34 +1589,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ProjectDeployments
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../resources/" class="md-nav__link">
         
   
@@ -2328,34 +2272,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../schemas/project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ProjectDeployments
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../schemas/resources/" class="md-nav__link">
         
   
@@ -2806,8 +2722,9 @@
 
 
 
-        <p>The sequences of Trapper (<code>client.sequences</code>): groups of resources recorded within <code>interval</code> seconds of each
-other in a collection of a classification project, the events of Camtrap DP (<code>eventID</code>).</p>
+        <p>The sequences of Trapper (<code>client.sequences</code>).</p>
+<p>A sequence is a group of resources recorded within <code>interval</code> seconds of each other in a collection of a
+classification project: the events of Camtrap DP (<code>eventID</code>).</p>
 <ul>
 <li><code>GET /media_classification/api/sequences</code> (and <code>/{pk}</code>): <strong>not paginated</strong> (one answer with every row;
   <code>page</code>/<code>page_size</code> do nothing) and <strong>not limited to what the user can see</strong>: every sequence of the server.
@@ -2869,8 +2786,7 @@ and <code>created_at</code>.</p>
 
               <details class="mkdocstrings-source">
                 <summary>Source code in <code>src/trapper_client/components/sequences.py</code></summary>
-                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-15">15</a></span>
-<span class="normal"><a href="#__codelineno-0-16">16</a></span>
+                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-16">16</a></span>
 <span class="normal"><a href="#__codelineno-0-17">17</a></span>
 <span class="normal"><a href="#__codelineno-0-18">18</a></span>
 <span class="normal"><a href="#__codelineno-0-19">19</a></span>
@@ -2907,45 +2823,48 @@ and <code>created_at</code>.</p>
 <span class="normal"><a href="#__codelineno-0-50">50</a></span>
 <span class="normal"><a href="#__codelineno-0-51">51</a></span>
 <span class="normal"><a href="#__codelineno-0-52">52</a></span>
-<span class="normal"><a href="#__codelineno-0-53">53</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-15" name="__codelineno-0-15"></a><span class="k">class</span><span class="w"> </span><span class="nc">SequencesComponent</span><span class="p">(</span><span class="n">TrapperComponent</span><span class="p">[</span><span class="n">Sequence</span><span class="p">]):</span>
-<a id="__codelineno-0-16" name="__codelineno-0-16"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<a id="__codelineno-0-17" name="__codelineno-0-17"></a><span class="sd">    The sequences of Trapper (``client.sequences``): groups of resources recorded within ``interval`` seconds of each</span>
-<a id="__codelineno-0-18" name="__codelineno-0-18"></a><span class="sd">    other in a collection of a classification project, the events of Camtrap DP (``eventID``).</span>
-<a id="__codelineno-0-19" name="__codelineno-0-19"></a>
-<a id="__codelineno-0-20" name="__codelineno-0-20"></a><span class="sd">    - ``GET /media_classification/api/sequences`` (and ``/{pk}``): **not paginated** (one answer with every row;</span>
-<a id="__codelineno-0-21" name="__codelineno-0-21"></a><span class="sd">      ``page``/``page_size`` do nothing) and **not limited to what the user can see**: every sequence of the server.</span>
-<a id="__codelineno-0-22" name="__codelineno-0-22"></a><span class="sd">      Read-only: Trapper builds them in the classification UI.</span>
-<a id="__codelineno-0-23" name="__codelineno-0-23"></a>
-<a id="__codelineno-0-24" name="__codelineno-0-24"></a><span class="sd">    A row has ``sequence_id`` (its number inside the collection), ``sequence_uuid`` (the ``eventID``),</span>
-<a id="__codelineno-0-25" name="__codelineno-0-25"></a><span class="sd">    ``resources`` (the resource PKs; Trapper v2 repeats a resource once per classification of it, the SDK keeps one)</span>
-<a id="__codelineno-0-26" name="__codelineno-0-26"></a><span class="sd">    and ``created_at``.</span>
-<a id="__codelineno-0-27" name="__codelineno-0-27"></a>
-<a id="__codelineno-0-28" name="__codelineno-0-28"></a><span class="sd">    **Filters** (Trapper ignores any other without an error; the SDK emits an ``UnknownFilterWarning``):</span>
+<span class="normal"><a href="#__codelineno-0-53">53</a></span>
+<span class="normal"><a href="#__codelineno-0-54">54</a></span>
+<span class="normal"><a href="#__codelineno-0-55">55</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-16" name="__codelineno-0-16"></a><span class="k">class</span><span class="w"> </span><span class="nc">SequencesComponent</span><span class="p">(</span><span class="n">TrapperComponent</span><span class="p">[</span><span class="n">Sequence</span><span class="p">]):</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;The sequences of Trapper (``client.sequences``).</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18"></a>
+<a id="__codelineno-0-19" name="__codelineno-0-19"></a><span class="sd">    A sequence is a group of resources recorded within ``interval`` seconds of each other in a collection of a</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20"></a><span class="sd">    classification project: the events of Camtrap DP (``eventID``).</span>
+<a id="__codelineno-0-21" name="__codelineno-0-21"></a>
+<a id="__codelineno-0-22" name="__codelineno-0-22"></a><span class="sd">    - ``GET /media_classification/api/sequences`` (and ``/{pk}``): **not paginated** (one answer with every row;</span>
+<a id="__codelineno-0-23" name="__codelineno-0-23"></a><span class="sd">      ``page``/``page_size`` do nothing) and **not limited to what the user can see**: every sequence of the server.</span>
+<a id="__codelineno-0-24" name="__codelineno-0-24"></a><span class="sd">      Read-only: Trapper builds them in the classification UI.</span>
+<a id="__codelineno-0-25" name="__codelineno-0-25"></a>
+<a id="__codelineno-0-26" name="__codelineno-0-26"></a><span class="sd">    A row has ``sequence_id`` (its number inside the collection), ``sequence_uuid`` (the ``eventID``),</span>
+<a id="__codelineno-0-27" name="__codelineno-0-27"></a><span class="sd">    ``resources`` (the resource PKs; Trapper v2 repeats a resource once per classification of it, the SDK keeps one)</span>
+<a id="__codelineno-0-28" name="__codelineno-0-28"></a><span class="sd">    and ``created_at``.</span>
 <a id="__codelineno-0-29" name="__codelineno-0-29"></a>
-<a id="__codelineno-0-30" name="__codelineno-0-30"></a><span class="sd">    | Parameter | Type | Description |</span>
-<a id="__codelineno-0-31" name="__codelineno-0-31"></a><span class="sd">    |---|---|---|</span>
-<a id="__codelineno-0-32" name="__codelineno-0-32"></a><span class="sd">    | sequence_id | int | Number of the sequence inside its collection |</span>
-<a id="__codelineno-0-33" name="__codelineno-0-33"></a><span class="sd">    | sequence_uuid | str | UUID (the ``eventID``) |</span>
-<a id="__codelineno-0-34" name="__codelineno-0-34"></a><span class="sd">    | interval | int | Grouping interval in seconds |</span>
-<a id="__codelineno-0-35" name="__codelineno-0-35"></a><span class="sd">    | collection | PK | PK of the **link** between the classification project and the collection |</span>
-<a id="__codelineno-0-36" name="__codelineno-0-36"></a><span class="sd">    | deployment | list of PKs | Deployments of its resources (sent comma-separated: Trapper reads only one repeated value) |</span>
-<a id="__codelineno-0-37" name="__codelineno-0-37"></a><span class="sd">    | pk | PK | The sequence |</span>
-<a id="__codelineno-0-38" name="__codelineno-0-38"></a>
-<a id="__codelineno-0-39" name="__codelineno-0-39"></a><span class="sd">    ``search`` answers ``500`` (Trapper searches a ``name`` that sequences do not have): the SDK warns.</span>
-<a id="__codelineno-0-40" name="__codelineno-0-40"></a><span class="sd">    &quot;&quot;&quot;</span>
-<a id="__codelineno-0-41" name="__codelineno-0-41"></a>
-<a id="__codelineno-0-42" name="__codelineno-0-42"></a>    <span class="n">endpoint</span> <span class="o">=</span> <span class="n">versioned</span><span class="p">(</span><span class="s2">&quot;media_classification/api/sequences&quot;</span><span class="p">,</span> <span class="n">ninja</span><span class="o">=</span><span class="s2">&quot;api/v2/sequences/&quot;</span><span class="p">)</span>
-<a id="__codelineno-0-43" name="__codelineno-0-43"></a>    <span class="n">schema</span> <span class="o">=</span> <span class="n">Sequence</span>
-<a id="__codelineno-0-44" name="__codelineno-0-44"></a>    <span class="n">known_filters</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;v1&quot;</span><span class="p">:</span> <span class="n">_SEQUENCE_FILTERS</span><span class="p">}</span>
-<a id="__codelineno-0-45" name="__codelineno-0-45"></a>    <span class="n">broken_filters</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;search&quot;</span><span class="p">:</span> <span class="s2">&quot;answers 500 (it searches a field &#39;name&#39; that sequences do not have)&quot;</span><span class="p">}</span>
-<a id="__codelineno-0-46" name="__codelineno-0-46"></a>    <span class="n">ninja_broken_filters</span> <span class="o">=</span> <span class="p">{</span>
-<a id="__codelineno-0-47" name="__codelineno-0-47"></a>        <span class="s2">&quot;search&quot;</span><span class="p">:</span> <span class="s2">&quot;answers 500 (it searches a field &#39;name&#39; that sequences do not have)&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-48" name="__codelineno-0-48"></a>        <span class="s2">&quot;deployment&quot;</span><span class="p">:</span> <span class="s2">&quot;answers 500 on the new API (400 for several comma-separated PKs)&quot;</span><span class="p">,</span>
-<a id="__codelineno-0-49" name="__codelineno-0-49"></a>    <span class="p">}</span>
-<a id="__codelineno-0-50" name="__codelineno-0-50"></a>
-<a id="__codelineno-0-51" name="__codelineno-0-51"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">_normalize_query</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">query</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<a id="__codelineno-0-52" name="__codelineno-0-52"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;``deployment`` as Trapper reads it: comma-separated PKs.&quot;&quot;&quot;</span>
-<a id="__codelineno-0-53" name="__codelineno-0-53"></a>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_normalize_lists</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">comma</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;deployment&quot;</span><span class="p">,))</span>
+<a id="__codelineno-0-30" name="__codelineno-0-30"></a><span class="sd">    **Filters** (Trapper ignores any other without an error; the SDK emits an ``UnknownFilterWarning``):</span>
+<a id="__codelineno-0-31" name="__codelineno-0-31"></a>
+<a id="__codelineno-0-32" name="__codelineno-0-32"></a><span class="sd">    | Parameter | Type | Description |</span>
+<a id="__codelineno-0-33" name="__codelineno-0-33"></a><span class="sd">    |---|---|---|</span>
+<a id="__codelineno-0-34" name="__codelineno-0-34"></a><span class="sd">    | sequence_id | int | Number of the sequence inside its collection |</span>
+<a id="__codelineno-0-35" name="__codelineno-0-35"></a><span class="sd">    | sequence_uuid | str | UUID (the ``eventID``) |</span>
+<a id="__codelineno-0-36" name="__codelineno-0-36"></a><span class="sd">    | interval | int | Grouping interval in seconds |</span>
+<a id="__codelineno-0-37" name="__codelineno-0-37"></a><span class="sd">    | collection | PK | PK of the **link** between the classification project and the collection |</span>
+<a id="__codelineno-0-38" name="__codelineno-0-38"></a><span class="sd">    | deployment | list of PKs | Deployments of its resources (sent comma-separated: Trapper reads only one repeated value) |</span>
+<a id="__codelineno-0-39" name="__codelineno-0-39"></a><span class="sd">    | pk | PK | The sequence |</span>
+<a id="__codelineno-0-40" name="__codelineno-0-40"></a>
+<a id="__codelineno-0-41" name="__codelineno-0-41"></a><span class="sd">    ``search`` answers ``500`` (Trapper searches a ``name`` that sequences do not have): the SDK warns.</span>
+<a id="__codelineno-0-42" name="__codelineno-0-42"></a><span class="sd">    &quot;&quot;&quot;</span>
+<a id="__codelineno-0-43" name="__codelineno-0-43"></a>
+<a id="__codelineno-0-44" name="__codelineno-0-44"></a>    <span class="n">endpoint</span> <span class="o">=</span> <span class="n">versioned</span><span class="p">(</span><span class="s2">&quot;media_classification/api/sequences&quot;</span><span class="p">,</span> <span class="n">ninja</span><span class="o">=</span><span class="s2">&quot;api/v2/sequences/&quot;</span><span class="p">)</span>
+<a id="__codelineno-0-45" name="__codelineno-0-45"></a>    <span class="n">schema</span> <span class="o">=</span> <span class="n">Sequence</span>
+<a id="__codelineno-0-46" name="__codelineno-0-46"></a>    <span class="n">known_filters</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;v1&quot;</span><span class="p">:</span> <span class="n">_SEQUENCE_FILTERS</span><span class="p">}</span>
+<a id="__codelineno-0-47" name="__codelineno-0-47"></a>    <span class="n">broken_filters</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;search&quot;</span><span class="p">:</span> <span class="s2">&quot;answers 500 (it searches a field &#39;name&#39; that sequences do not have)&quot;</span><span class="p">}</span>
+<a id="__codelineno-0-48" name="__codelineno-0-48"></a>    <span class="n">ninja_broken_filters</span> <span class="o">=</span> <span class="p">{</span>
+<a id="__codelineno-0-49" name="__codelineno-0-49"></a>        <span class="s2">&quot;search&quot;</span><span class="p">:</span> <span class="s2">&quot;answers 500 (it searches a field &#39;name&#39; that sequences do not have)&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-50" name="__codelineno-0-50"></a>        <span class="s2">&quot;deployment&quot;</span><span class="p">:</span> <span class="s2">&quot;answers 500 on the new API (400 for several comma-separated PKs)&quot;</span><span class="p">,</span>
+<a id="__codelineno-0-51" name="__codelineno-0-51"></a>    <span class="p">}</span>
+<a id="__codelineno-0-52" name="__codelineno-0-52"></a>
+<a id="__codelineno-0-53" name="__codelineno-0-53"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">_normalize_query</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">query</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<a id="__codelineno-0-54" name="__codelineno-0-54"></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;``deployment`` as Trapper reads it: comma-separated PKs.&quot;&quot;&quot;</span>
+<a id="__codelineno-0-55" name="__codelineno-0-55"></a>        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_normalize_lists</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">comma</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;deployment&quot;</span><span class="p">,))</span>
 </code></pre></div></td></tr></table></div>
               </details>
 

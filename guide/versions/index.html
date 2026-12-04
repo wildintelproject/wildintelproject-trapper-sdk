@@ -840,34 +840,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Project deployments (v2)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../resources/" class="md-nav__link">
         
   
@@ -1733,34 +1705,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/components/project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ProjectDeployments
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../api/components/resources/" class="md-nav__link">
         
   
@@ -2381,34 +2325,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/schemas/project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ProjectDeployments
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../api/schemas/resources/" class="md-nav__link">
         
   
@@ -2995,11 +2911,6 @@ on v2), a route that exists only in v2: <code>404</code> on both is v1, <code>20
 <td>one box per row</td>
 </tr>
 <tr>
-<td><code>client.project_deployments</code></td>
-<td><code>UnsupportedVersionError</code></td>
-<td>✔</td>
-</tr>
-<tr>
 <td><code>classification_projects.create()</code>, <code>.add_collections()</code>, <code>.remove_collection()</code></td>
 <td>✔ (web forms)</td>
 <td><code>UnsupportedVersionError</code></td>
@@ -3013,8 +2924,8 @@ on v2), a route that exists only in v2: <code>404</code> on both is v1, <code>20
 </table>
 <h2 id="the-intermediate-200a2-not-supported">The intermediate <code>2.0.0a2</code> (not supported)</h2>
 <p>A server that reports <code>2.0.0a2</code> (or any 2.x that does not serve <code>/api/v2/</code>) is the DRF version of Trapper 2 that was never released.
-With <code>trapper_version="auto"</code> the SDK raises <code>UnsupportedVersionError</code> the first time it needs the API. <code>trapper_version="drf"</code> reads it
-anyway; it exists for the development tools (the seeds of the test instances) and <strong>will be removed</strong>.</p>
+With <code>trapper_version="auto"</code> the SDK raises <code>UnsupportedVersionError</code> the first time it needs the API, and there is no option to read it
+(<code>trapper_version="drf"</code> was removed).</p>
 <h2 id="uploading">Uploading</h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">uploader</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">get_uploader</span><span class="p">()</span>          <span class="c1"># HTTPUploader on v1, TusUploader on v2</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">uploader</span><span class="o">.</span><span class="n">upload</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="s2">&quot;/data/package.zip&quot;</span><span class="p">),</span> <span class="s2">&quot;season1/package.zip&quot;</span><span class="p">)</span>

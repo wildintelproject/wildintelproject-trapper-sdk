@@ -895,34 +895,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Project deployments (v2)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../resources/" class="md-nav__link">
         
   
@@ -1788,34 +1760,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/components/project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ProjectDeployments
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../api/components/resources/" class="md-nav__link">
         
   
@@ -2416,34 +2360,6 @@
     
   
     Deployments
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../api/schemas/project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ProjectDeployments
   
 
     
@@ -3289,8 +3205,8 @@ self-contained CSV chunks (each repeating the header row) and import them one re
 <a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>    <span class="n">chunk_size</span><span class="o">=</span><span class="mi">512</span> <span class="o">*</span> <span class="mi">1024</span><span class="p">,</span>  <span class="c1"># bytes per chunk — this is also the default</span>
 <a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="p">)</span>
 </code></pre></div>
-<p><code>split</code> is not compatible with <code>gpx_file</code> (raises <code>ValueError</code>) — splitting only makes sense for
-the CSV path, and the server rejects a request carrying both file types anyway. With
+<p>A GPX file is imported instead of a CSV, never with it (Trapper refuses both together): pass
+<code>file=None, gpx_file="points.gpx"</code>. <code>split</code> is not compatible with <code>gpx_file</code> (raises <code>ValueError</code>). With
 <code>raise_on_error=True</code> (the default), the whole call raises as soon as one chunk fails, without
 uploading the rest; with <code>raise_on_error=False</code> it uploads every chunk regardless and returns
 <code>False</code> if any of them failed.</p>

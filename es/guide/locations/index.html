@@ -897,34 +897,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Despliegues de proyecto (v2)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../resources/" class="md-nav__link">
         
   
@@ -1790,34 +1762,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../api/components/project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ProjectDeployments
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../api/components/resources/" class="md-nav__link">
         
   
@@ -2418,34 +2362,6 @@
     
   
     Despliegues
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../api/schemas/project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ProjectDeployments
   
 
     
@@ -3297,8 +3213,8 @@ de uno en uno:</p>
 <a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>    <span class="n">chunk_size</span><span class="o">=</span><span class="mi">512</span> <span class="o">*</span> <span class="mi">1024</span><span class="p">,</span>  <span class="c1"># bytes por fragmento; también es el valor por defecto</span>
 <a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="p">)</span>
 </code></pre></div>
-<p><code>split</code> no es compatible con <code>gpx_file</code> (lanza <code>ValueError</code>): dividir solo tiene sentido para la ruta
-del CSV, y el servidor rechaza de todos modos una petición con ambos tipos de fichero. Con
+<p>Un fichero GPX se importa en lugar del CSV, nunca junto a él (Trapper rechaza los dos a la vez): pasa
+<code>file=None, gpx_file="puntos.gpx"</code>. <code>split</code> no es compatible con <code>gpx_file</code> (lanza <code>ValueError</code>). Con
 <code>raise_on_error=True</code> (el valor por defecto), toda la llamada lanza una excepción en cuanto falla un
 fragmento, sin subir el resto; con <code>raise_on_error=False</code> sube todos los fragmentos de todos modos y
 devuelve <code>False</code> si alguno falló.</p>

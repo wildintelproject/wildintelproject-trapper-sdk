@@ -716,34 +716,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../guide/project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Despliegues de proyecto (v2)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../../guide/resources/" class="md-nav__link">
         
   
@@ -1619,34 +1591,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ProjectDeployments
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../resources/" class="md-nav__link">
         
   
@@ -2364,34 +2308,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../schemas/project_deployments/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ProjectDeployments
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../schemas/resources/" class="md-nav__link">
         
   
@@ -2997,8 +2913,7 @@ Trapper's format.</p>
 
               <details class="mkdocstrings-source">
                 <summary>Source code in <code>src/trapper_client/components/ai_classifications.py</code></summary>
-                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-25"> 25</a></span>
-<span class="normal"><a href="#__codelineno-0-26"> 26</a></span>
+                <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-26"> 26</a></span>
 <span class="normal"><a href="#__codelineno-0-27"> 27</a></span>
 <span class="normal"><a href="#__codelineno-0-28"> 28</a></span>
 <span class="normal"><a href="#__codelineno-0-29"> 29</a></span>
@@ -3118,9 +3033,8 @@ Trapper's format.</p>
 <span class="normal"><a href="#__codelineno-0-143">143</a></span>
 <span class="normal"><a href="#__codelineno-0-144">144</a></span>
 <span class="normal"><a href="#__codelineno-0-145">145</a></span>
-<span class="normal"><a href="#__codelineno-0-146">146</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-25" name="__codelineno-0-25"></a><span class="k">class</span><span class="w"> </span><span class="nc">AIClassificationsComponent</span><span class="p">(</span><span class="n">RequireProjectMixin</span><span class="p">,</span> <span class="n">TrapperComponent</span><span class="p">[</span><span class="n">AIClassification</span><span class="p">]):</span>
-<a id="__codelineno-0-26" name="__codelineno-0-26"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-<a id="__codelineno-0-27" name="__codelineno-0-27"></a><span class="sd">    The classifications an AI model made (``client.ai_classifications``), before one is approved as the final one.</span>
+<span class="normal"><a href="#__codelineno-0-146">146</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="__codelineno-0-26" name="__codelineno-0-26"></a><span class="k">class</span><span class="w"> </span><span class="nc">AIClassificationsComponent</span><span class="p">(</span><span class="n">RequireProjectMixin</span><span class="p">,</span> <span class="n">TrapperComponent</span><span class="p">[</span><span class="n">AIClassification</span><span class="p">]):</span>
+<a id="__codelineno-0-27" name="__codelineno-0-27"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;The classifications an AI model made (``client.ai_classifications``), before one is approved as the final one.</span>
 <a id="__codelineno-0-28" name="__codelineno-0-28"></a>
 <a id="__codelineno-0-29" name="__codelineno-0-29"></a><span class="sd">    - ``GET /media_classification/api/ai-classifications`` (and ``/{pk}``): the **list**, one row per AI</span>
 <a id="__codelineno-0-30" name="__codelineno-0-30"></a><span class="sd">      classification the user can see. Trapper v2 does not send ``owner``, ``classification`` or ``created_at``.</span>
