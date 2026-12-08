@@ -41,4 +41,5 @@ class SpeciesComponent(TrapperComponent[Species]):
     #: Ordered by a key that is not unique on the old routes (issue #132).
     unstable_order = True
     schema = Species
+    supports_find_many = True
     known_filters = {"v1": _SPECIES_FILTERS}

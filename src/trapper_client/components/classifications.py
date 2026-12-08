@@ -93,6 +93,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
     endpoint = versioned("/media_classification/api/classifications", ninja="api/v2/classifications/")
     export_endpoint = "/media_classification/api/classifications/results/{project_pk}/"
     schema = Classification
+    supports_find_many = True
     export_schema = ClassificationRecordExport
 
     #: Trapper does not order the classification list (issue #108): see ``TrapperComponent.unstable_order``.

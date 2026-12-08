@@ -284,6 +284,21 @@ Una localización se busca por su identificador en el proyecto de investigación
 localización, comparados como los guarda Trapper (`"Don 07"` es `"don-07"`). `first_or_create()` deja como está lo que
 ya existe; `update_or_create()` escribe en él los demás campos que se le den. No son atómicos.
 
+### `find_many()`
+
+Varios elementos por `pk`, sin una petición por cada uno:
+
+```python
+client.deployments.find_many([3, 1, 2])                        # en ese orden
+client.locations.find_many([1, 999], raise_if_missing=False)   # solo los que haya
+```
+
+Envía las claves en tandas de 100. Una clave sin elemento lanza `NotFoundError` salvo con `raise_if_missing=False`.
+Funciona en localizaciones, despliegues, recursos, colecciones, proyectos de investigación y de clasificación,
+clasificadores, secuencias, especies, usuarios, resultados de clasificación y clasificaciones de usuario y de IA. Los
+usuarios son la excepción a las tandas: v1 ignora el filtro, así que se lee la lista y se filtra en el cliente, y en v2
+una cuenta que no es de personal pide los perfiles de uno en uno.
+
 ## Más allá de los seis patrones: métodos propios de cada componente
 
 Varios componentes añaden sus propios métodos a los seis anteriores, porque su endpoint necesita algo

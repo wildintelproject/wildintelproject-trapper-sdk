@@ -32,7 +32,25 @@ class UsersComponent(TrapperComponent[User]):
 
     endpoint = versioned("accounts/api/users", ninja="api/v2/users/")
     schema = User
+    supports_find_many = True
     known_filters = {"v1": frozenset()}
+
+    def _rows_by_pk(self, keys: list[int], validate: bool, filters: Dict[str, Any]) -> Dict[int, User]:
+        """Trapper v1 ignores every filter, and the new API lists no keys to a user who is not staff."""
+        found: Dict[int, User] = {}
+        if not is_ninja(self.client):
+            self._keep_wanted(self.where(page_size=500, validate=validate, **filters), set(keys), found)
+            return found
+        try:
+            return super()._rows_by_pk(keys, validate, filters)
+        except err.BadRequestError as exc:
+            if filters or not exc.errors_for("search"):
+                raise
+        for key in keys:  # not staff: the public profiles, one at a time
+            user = self.find(key, validate=validate, raise_if_missing=False)
+            if user is not None:
+                found[key] = user
+        return found
 
     def find(
         self,

@@ -32,3 +32,4 @@ class ClassificatorsComponent(TrapperComponent[Classificator]):
 
     endpoint = versioned("/media_classification/api/classificators", ninja="api/v2/classificators/")
     schema = Classificator
+    supports_find_many = True

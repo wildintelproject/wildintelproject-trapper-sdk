@@ -60,6 +60,7 @@ class UserClassificationsComponent(RequireProjectMixin, TrapperComponent[UserCla
 
     endpoint = versioned("/media_classification/api/user-classifications", ninja="api/v2/user-classifications/")
     schema = UserClassification
+    supports_find_many = True
     #: Not ordered on the old routes (v1 and v2): pages repeat and skip rows (issue #136).
     unstable_order = True
     known_filters = USER_CLASSIFICATION_FILTERS

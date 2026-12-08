@@ -77,6 +77,7 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
 
     endpoint = versioned("research/api/projects", ninja="api/v2/research-projects/")
     schema = ResearchProject
+    supports_find_many = True
     known_filters = {
         "v1": _RP_FILTERS,
         "ninja": frozenset({"id", "name", "acronym", "status", "keyword_names", "keywords", "search", "is_mine"}),

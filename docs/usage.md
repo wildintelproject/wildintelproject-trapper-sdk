@@ -279,6 +279,21 @@ A location is found by its identifier in the research project, a deployment by i
 Trapper stores them (`"Don 07"` is `"don-07"`). `first_or_create()` leaves an existing one as it is;
 `update_or_create()` writes to it the other fields given. They are not atomic.
 
+### `find_many()`
+
+Several items by `pk`, without a request for each:
+
+```python
+client.deployments.find_many([3, 1, 2])                        # in that order
+client.locations.find_many([1, 999], raise_if_missing=False)   # only those found
+```
+
+It sends the keys in batches of 100. A key without an item raises `NotFoundError` unless `raise_if_missing=False`. It
+works on locations, deployments, resources, collections, research and classification projects, classificators,
+sequences, species, users, classification results and user and AI classifications. Users are the exception to the
+batches: v1 ignores the filter, so the list is read and filtered here, and on v2 an account that is not staff asks for
+one profile at a time.
+
 ## Beyond the six patterns: component-specific methods
 
 Several components add their own methods on top of the six above, because their underlying

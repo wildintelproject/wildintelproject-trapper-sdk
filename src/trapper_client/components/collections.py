@@ -81,6 +81,7 @@ class CollectionsComponent(TrapperComponent[Collection]):
 
     endpoint = versioned("storage/api/collections", ninja="api/v2/collections/")
     schema = Collection
+    supports_find_many = True
 
     # What each version applies (checked live on v1 and v2): a parameter that is not here is ignored.
     _COMMON_FILTERS = frozenset({

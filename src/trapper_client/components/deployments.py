@@ -95,6 +95,7 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
     #: ``_id``, ``timezone`` and ``ignoreDST``; ``trapper`` is the format of v1 and v2, the one ``import_deployments()`` reads.
     export_ninja_query = {"format": "trapper"}
     schema = Deployment
+    supports_find_many = True
     export_schema = DeploymentExport
 
     #: How many location pks go in one request of :meth:`in_area` (the list of pks is in the URL).
