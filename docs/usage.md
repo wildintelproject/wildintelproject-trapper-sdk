@@ -162,6 +162,18 @@ loc = client.locations.first(search="don-99", raise_if_missing=False)   # None i
 `find(pk)` is for when you know the primary key. The order is that of the list (by `pk` on v2), and `search` matches
 part of a text: to require an exact value add `filter_fn=lambda l: l.location_id == "don-01"`.
 
+### `exists()` — is there any?
+
+`exists()` takes the same filters and answers `True` or `False`, asking the server for a single row:
+
+```python
+if not client.deployments.exists(research_project=1):
+    print("no deployments yet")
+```
+
+`False` means that the account sees none. A text filter such as `search` matches parts of a value: for an exact one
+add `filter_fn`.
+
 ## Beyond the six patterns: component-specific methods
 
 Several components add their own methods on top of the six above, because their underlying
