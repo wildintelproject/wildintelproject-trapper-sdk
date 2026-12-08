@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 import time
 import warnings
+from itertools import islice
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, Generic, Iterable, TypeVar
 
@@ -602,6 +603,45 @@ class TrapperComponent(Generic[TModel]):
             query=query, filter_fn=filter_fn, raise_if_missing=False, validate=filter_fn is not None, **kwargs
         )
         return item is not None
+
+    def sole(
+        self,
+        query: Dict[str, Any] | None = None,
+        filter_fn: Callable[[TModel | dict], bool] | None = None,
+        validate: bool = True,
+        **kwargs: Any,
+    ) -> TModel:
+        """Return the only item of :meth:`where` with the same filters, and require that there is exactly one.
+
+        Args:
+            query: Base query parameters.
+            filter_fn: Client-side condition the item must meet. Pages are read until a second one does, or to
+                the end.
+            validate: Whether to run full Pydantic validation.
+            **kwargs: Filters, merged into ``query``.
+
+        Returns:
+            The item.
+
+        Raises:
+            err.NotFoundError: No item matches.
+            err.MultipleResultsError: More than one does.
+
+        Example::
+
+            loc = client.locations.sole(search="don-01", filter_fn=lambda l: l.location_id == "don-01")
+        """
+        # Two rows are enough to know that there is more than one.
+        rows = self.where(
+            query=query, filter_fn=filter_fn, page_size=2 if filter_fn is None else 50, validate=validate, **kwargs
+        )
+        items = list(islice(rows, 2))
+        if len(items) == 1:
+            return items[0]
+        wanted = self._merge_query(query, kwargs) or "the list"
+        if not items:
+            raise err.NotFoundError(f"{type(self).__name__}.sole(): no item matches {wanted}")
+        raise err.MultipleResultsError(f"{type(self).__name__}.sole(): more than one item matches {wanted}")
 
     def all(
         self,

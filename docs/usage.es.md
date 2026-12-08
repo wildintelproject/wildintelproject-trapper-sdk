@@ -178,6 +178,17 @@ if not client.deployments.exists(research_project=1):
 `False` quiere decir que la cuenta no ve ninguno. Un filtro de texto como `search` busca partes de un valor: para
 uno exacto añade `filter_fn`.
 
+### `sole()`: exactamente uno
+
+`sole()` es `first()` para cuando solo puede haber uno: lanza `err.NotFoundError` si no hay ningún elemento y
+`err.MultipleResultsError` si hay más de uno.
+
+```python
+loc = client.locations.sole(search="don-01", filter_fn=lambda l: l.location_id == "don-01")
+```
+
+`search` por sí solo busca partes de un valor (`don-01` también encuentra `don-010`), de ahí el `filter_fn`.
+
 ## Más allá de los seis patrones: métodos propios de cada componente
 
 Varios componentes añaden sus propios métodos a los seis anteriores, porque su endpoint necesita algo
