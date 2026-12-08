@@ -149,6 +149,12 @@ documented on each component's own page when it applies.
 
 ---
 
+`find()` raises `err.NotFoundError` when there is no such item; with `raise_if_missing=False` it returns `None`:
+
+```python
+loc = client.locations.find(999999, raise_if_missing=False)   # None
+```
+
 ### `first()` — just one item that matches
 
 `first()` takes the filters of `where()` and returns the first item. If there is none it raises `err.NotFoundError`;

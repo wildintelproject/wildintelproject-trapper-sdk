@@ -153,6 +153,12 @@ se documenta en la página de cada componente cuando aplica.
 
 ---
 
+`find()` lanza `err.NotFoundError` cuando no existe el elemento; con `raise_if_missing=False` devuelve `None`:
+
+```python
+loc = client.locations.find(999999, raise_if_missing=False)   # None
+```
+
 ### `first()`: un solo elemento que cumpla los filtros
 
 `first()` admite los filtros de `where()` y devuelve el primer elemento. Si no hay ninguno lanza `err.NotFoundError`;

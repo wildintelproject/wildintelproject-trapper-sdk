@@ -807,9 +807,9 @@ class TrapperComponent(Generic[TModel]):
             validate: bool = True,
             overwrite_endpoint: str | None = None,
             overwrite_schema: type[TModel] | None = None,
-
+            raise_if_missing: bool = True,
             **kwargs: Any,
-    ) -> TModel:
+    ) -> TModel | None:
         """Retrieve one item by primary key.
 
         Args:
@@ -819,15 +819,19 @@ class TrapperComponent(Generic[TModel]):
             query: Base query parameters.
             validate: Whether to run full Pydantic validation.
                       If False, the model is constructed without validation.
+            raise_if_missing: Whether to raise when there is no such item; if ``False``, return ``None``. Other
+                      errors (permissions, the network) are raised either way.
             **kwargs: Extra query params merged into ``query``.
 
         Returns:
             A typed model instance. If ``validate=True``, fields are fully
             validated. If ``validate=False``, the model is built directly
-            from the raw payload without running Pydantic validators.
+            from the raw payload without running Pydantic validators. ``None`` if there is no such item and
+            ``raise_if_missing`` is ``False``.
 
         Raises:
-            KeyError: The server answers with no row for ``pk``.
+            err.NotFoundError: There is no such item (``404``) and ``raise_if_missing`` is ``True``.
+            KeyError: The server answers with an empty list for ``pk`` and ``raise_if_missing`` is ``True``.
         """
         self._ensure_supported()
         schema =  overwrite_schema or self.schema
@@ -836,11 +840,18 @@ class TrapperComponent(Generic[TModel]):
         q = self._merge_query(query, kwargs)
         endpoint = overwrite_endpoint or self.endpoint
 
-        data = self.client.get_one(f"{endpoint.rstrip('/')}/{pk}", query=q)
+        try:
+            data = self.client.get_one(f"{endpoint.rstrip('/')}/{pk}", query=q)
+        except err.NotFoundError:
+            if raise_if_missing:
+                raise
+            return None
 
         if isinstance(data, dict) and "results" in data:
             results = data.get("results", [])
             if not results:
+                if not raise_if_missing:
+                    return None
                 raise KeyError(f"No results found for pk={pk}")
             data = results[0]
 
