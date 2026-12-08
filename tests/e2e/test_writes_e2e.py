@@ -13,7 +13,7 @@ They change the server, so they are opt-in on top of the usual e2e switches:
     WILDINTEL_MEMBER_USER_PK                        — only for creating a classification project with a member
 
 Every location and deployment they create has a unique ID (``e2e-<random>``), so the tests can be
-repeated; they do not delete what they create (the SDK has no delete for these resources).
+repeated; the import tests do not delete what they create (Trapper v1 has no delete route for them).
 Trapper v2 imports asynchronously, so the tests wait for the rows to show up.
 """
 from __future__ import annotations
@@ -434,3 +434,35 @@ class TestClassificationProjectCreateE2E:
             session_writer.classification_projects.create(
                 ClassificationProjectCreate(name="e2e", research_project=99999999, classificator=1)
             )
+
+
+# ── create, change and delete (new API) ───────────────────────────────────────
+
+class TestLocationAndDeploymentWritesE2E:
+
+    @pytest.mark.e2e
+    def test_create_update_shift_and_delete(self, writer, research_project):
+        if writer.server_version == "v1":
+            with pytest.raises(err.UnsupportedVersionError):
+                writer.locations.create("x", 0, 0, research_project=research_project)
+            return
+
+        code = _new_id()
+        location = writer.locations.create(code, -6.44, 37.05, research_project=research_project)
+        deployment = None
+        try:
+            assert writer.locations.update(location, name="renamed").name == "renamed"
+            deployment = writer.deployments.create(
+                code, research_project, "2024-03-01T10:00:00", location=location, tags=["e2e"]
+            )
+            assert deployment.location == location.pk
+            assert writer.deployments.update(deployment, comments="changed").comments == "changed"
+            assert writer.deployments.shift_timestamps(deployment, 60)["task_id"]
+            with pytest.raises(err.ConflictError):
+                writer.locations.delete(location)
+        finally:
+            if deployment is not None:
+                assert writer.deployments.delete(deployment) is None
+            writer.locations.delete(location)
+        with pytest.raises(err.NotFoundError):
+            writer.locations.find(location.pk)
