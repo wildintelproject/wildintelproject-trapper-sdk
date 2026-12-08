@@ -241,6 +241,49 @@ retrasado un rato (en v2 el SDK pide reconstruirlo, lo que no alcanza a todos lo
 `count(exact=True)` lee y cuenta las filas, como hace `count()` con un `filter_fn`. `chunk()` lee página a página: no borres ni
 cambies lo que miran los filtros mientras lees, o se saltarán filas.
 
+### `order_by()`, `latest()` y `oldest()`
+
+Ordena el servidor. Funcionan en un componente, con filtros, y sobre una consulta:
+
+```python
+client.locations.order_by("location_id", research_project=1)
+client.deployments.where(location=3).latest("start_date").first()   # el que empezó el último
+client.resources.latest().take(10)                                  # los 10 últimos creados (por pk)
+```
+
+Un segundo orden sustituye al primero. Un campo por el que la lista no se puede ordenar falla al leer la consulta
+(`400` en v2, `500` en v1), y las dos versiones no ordenan por los mismos campos. En v1 las filas empatadas no tienen
+un orden fijo. Las consultas que leen un fichero entero (observaciones y medios en v2) no se pueden ordenar: usa
+`sorted()`.
+
+### `pluck()` y `when()`
+
+```python
+client.locations.pluck("location_id", research_project=1)    # ['don-01', 'don-02', ...]
+
+query = client.deployments.where(research_project=1)
+query = query.when(solo_mios, lambda q: q.where(owner=True))  # solo si solo_mios
+```
+
+`pluck()` lee todas las filas. El paso de `when()` debe devolver una consulta; un tercer argumento se aplica cuando la
+condición es falsa.
+
+### `first_or_create()` y `update_or_create()`
+
+Para localizaciones y despliegues, en v2, de modo que un script de carga se pueda repetir:
+
+```python
+location, created = client.locations.update_or_create(
+    "don-07", research_project=1, longitude=-6.44, latitude=37.05, name="Don 7")
+
+deployment, created = client.deployments.first_or_create(
+    "2024A", research_project=1, location=location, start_date="2024-03-01T10:00:00")
+```
+
+Una localización se busca por su identificador en el proyecto de investigación, y un despliegue por su código en la
+localización, comparados como los guarda Trapper (`"Don 07"` es `"don-07"`). `first_or_create()` deja como está lo que
+ya existe; `update_or_create()` escribe en él los demás campos que se le den. No son atómicos.
+
 ## Más allá de los seis patrones: métodos propios de cada componente
 
 Varios componentes añaden sus propios métodos a los seis anteriores, porque su endpoint necesita algo

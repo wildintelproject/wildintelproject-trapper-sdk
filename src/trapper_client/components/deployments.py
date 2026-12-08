@@ -17,15 +17,15 @@ from tenacity import Retrying
 
 from trapper_client import err
 from trapper_client.components._annotations import require_new_api
-from trapper_client.components._geomap_writes import GeomapWritesMixin
+from trapper_client.components._geomap_writes import GeomapWritesMixin, slugify
 from trapper_client.components._web_forms import WebFormsMixin
 from trapper_client.components.base import csv_row, TrapperComponent, is_ninja, versioned
 from trapper_client.components.locations import LocationsComponent
 from trapper_client.components.resources import DownloadReport, ResourcesComponent, safe_filename
 from trapper_client.csv_chunking import DEFAULT_MAX_CHUNK_BYTES, split_csv_by_size
 from trapper_client.retry_utils import retrying_for_chunk_upload
-from trapper_client.schemas import Deployment, DeploymentExport
-from trapper_client._pk import takes_pk
+from trapper_client.schemas import Deployment, DeploymentExport, Location, ResearchProject
+from trapper_client._pk import as_pk, takes_pk
 
 
 class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Deployment]):
@@ -183,6 +183,112 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
              "start_date": start_date, **fields},
             validate,
         )
+
+    def _deployment_upsert(
+        self,
+        deployment_code: str,
+        research_project: int,
+        location: int,
+        fields: Dict[str, Any],
+        change: bool,
+        validate: bool,
+    ) -> tuple[Deployment, bool]:
+        require_new_api(self.client, "update_or_create" if change else "first_or_create")
+        research_project = as_pk(research_project, ResearchProject, "research_project")
+        location = as_pk(location, Location, "location")
+        if location is None:
+            raise ValueError("give the location of the deployment: with its code it is what identifies it")
+        wanted = slugify(deployment_code)
+
+        def lookup() -> Deployment | None:
+            rows = self.where(
+                research_project=research_project,
+                location=location,
+                filter_fn=lambda row: slugify(row.deployment_code or "") == wanted,
+            )
+            try:
+                return rows.sole()
+            except err.NotFoundError:
+                return None
+
+        def create() -> Deployment:
+            if "start_date" not in fields:
+                raise ValueError(f"deployment {deployment_code!r} does not exist: start_date is needed to create it")
+            data = dict(fields)
+            return self.create(
+                deployment_code, research_project, data.pop("start_date"),
+                validate=validate, location=location, **data,
+            )
+
+        return self._upsert(lookup, create, fields, change, validate)
+
+    def first_or_create(
+        self,
+        deployment_code: str,
+        research_project: int,
+        location: int,
+        validate: bool = True,
+        **fields: Any,
+    ) -> tuple[Deployment, bool]:
+        """Give the deployment with a code at a location, creating it if there is none (**new API only**).
+
+        Trapper tells deployments apart by their code and their location, compared slugified, and so does this. It is
+        not atomic.
+
+        Args:
+            deployment_code: Code of the deployment.
+            research_project: Research project, as its pk or the object.
+            location: Location, as its pk or the object.
+            validate: Whether to give the answer as a :class:`Deployment`.
+            **fields: Those of :meth:`create`. ``start_date`` is needed to create it. When it exists they are not used.
+
+        Returns:
+            The deployment, and whether it has just been created.
+
+        Raises:
+            err.UnsupportedVersionError: On Trapper v1.
+            err.MultipleResultsError: Several deployments of the location have the code.
+            ValueError: It has to be created and ``start_date`` is missing.
+
+        Example::
+
+            deployment, created = client.deployments.first_or_create("2024A", 1, location=3, start_date="2024-03-01T10:00:00")
+        """
+        return self._deployment_upsert(deployment_code, research_project, location, fields, False, validate)
+
+    def update_or_create(
+        self,
+        deployment_code: str,
+        research_project: int,
+        location: int,
+        validate: bool = True,
+        **fields: Any,
+    ) -> tuple[Deployment, bool]:
+        """Create the deployment with a code at a location, or change the one that exists (**new API only**).
+
+        Trapper tells deployments apart by their code and their location, compared slugified, and so does this. It is
+        not atomic.
+
+        Args:
+            deployment_code: Code of the deployment.
+            research_project: Research project, as its pk or the object.
+            location: Location, as its pk or the object.
+            validate: Whether to give the answer as a :class:`Deployment`.
+            **fields: Those of :meth:`create`. ``start_date`` is needed to create it. When it exists they are all written to it.
+
+        Returns:
+            The deployment, and whether it has just been created.
+
+        Raises:
+            err.UnsupportedVersionError: On Trapper v1.
+            err.MultipleResultsError: Several deployments of the location have the code.
+            ValueError: It has to be created and ``start_date`` is missing.
+
+        Example::
+
+            deployment, created = client.deployments.update_or_create("2024A", 1, location=3, start_date="2024-03-01T10:00:00")
+        """
+        return self._deployment_upsert(deployment_code, research_project, location, fields, True, validate)
 
     @takes_pk(pk=Deployment)
     def update(self, pk: int | Deployment, validate: bool = True, **fields: Any) -> Deployment:

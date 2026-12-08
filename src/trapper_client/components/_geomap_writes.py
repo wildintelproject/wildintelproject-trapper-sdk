@@ -5,13 +5,16 @@
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Dict, Mapping, Tuple
 
 from tenacity import Retrying
 
+from trapper_client import err
 from trapper_client._pk import as_pk
 from trapper_client.api_client_base import with_pk
 from trapper_client.components._annotations import require_new_api
@@ -27,6 +30,17 @@ _WRITE_NAMES = {
     "correct_tstamp": "is_timestamp_correct",
     "tags": "tag_names",
 }
+
+
+def slugify(value: str) -> str:
+    """The identifier as Trapper stores or compares it (Django's ``slugify``).
+
+    Returns:
+        ASCII, lower case, with spaces and hyphens as one hyphen.
+    """
+    text = unicodedata.normalize("NFKD", str(value)).encode("ascii", "ignore").decode("ascii")
+    text = re.sub(r"[^\w\s-]", "", text.lower())
+    return re.sub(r"[-\s]+", "-", text).strip("-_")
 
 
 def write_body(fields: Mapping[str, Any]) -> Dict[str, Any]:
@@ -70,6 +84,27 @@ class GeomapWritesMixin:
             raise ValueError("update(): give at least one field to change")
         response = self.client.patch(f"{self.endpoint}{pk}/", body=write_body(fields))
         return self._to_model(with_pk(response.json()), validate)
+
+    def _upsert(
+        self,
+        lookup: Callable[[], Any],
+        create: Callable[[], Any],
+        fields: Mapping[str, Any],
+        change: bool,
+        validate: bool,
+    ) -> Tuple[Any, bool]:
+        """The item ``lookup`` finds (changed with ``fields`` if ``change``), or the one ``create`` makes."""
+        found = lookup()
+        if found is None:
+            try:
+                return create(), True
+            except err.BadRequestError:
+                found = lookup()  # someone else may have created it in between
+                if found is None:
+                    raise
+        if change and fields:
+            return self._update(found.pk, fields, validate), False
+        return found, False
 
     def _api_import(
         self,

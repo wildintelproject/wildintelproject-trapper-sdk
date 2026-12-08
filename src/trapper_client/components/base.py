@@ -184,7 +184,7 @@ class TrapperComponent(Generic[TModel]):
             time.sleep(interval)
 
     #: Query parameters that are never filters.
-    _PAGING_PARAMS = frozenset({"page", "page_size"})
+    _PAGING_PARAMS = frozenset({"page", "page_size", "sort_by", "reverse"})
 
     #: More of them on the new API: order, the matching PKs only, and the cache of a listing.
     _NINJA_PAGING_PARAMS = frozenset({"page", "page_size", "sort_by", "reverse", "all_filtered", "clear_cache"})
@@ -258,6 +258,21 @@ class TrapperComponent(Generic[TModel]):
             return True
         base = self.endpoint.strip("/") + "/"
         return any(overwrite_endpoint.strip("/").startswith(base + sub) for sub in self.unstable_sub_routes)
+
+    #: What the new API calls the fields of the SDK's models, to order by them.
+    _NINJA_SORT_NAMES: Dict[str, str] = {
+        "pk": "id",
+        "date_created": "created_at",
+        "ignore_DST": "ignore_dst",
+        "correct_setup": "is_setup_correct",
+        "correct_tstamp": "is_timestamp_correct",
+    }
+
+    def _order_params(self, field: str, desc: bool) -> Dict[str, Any]:
+        """The query parameters that order a list by ``field``."""
+        if is_ninja(self.client):
+            field = self._NINJA_SORT_NAMES.get(field, field)
+        return {"sort_by": field, "reverse": True if desc else None}
 
     def _ninja_order(self, query: Dict[str, Any]) -> Dict[str, Any]:
         """``sort_by=id`` on the new API, unless the caller ordered the list."""
@@ -538,13 +553,17 @@ class TrapperComponent(Generic[TModel]):
             more_query: Dict[str, Any] | None,
             more_fn: Callable[[TModel | dict], bool] | None,
             more: Dict[str, Any],
+            order: tuple[str, bool] | None = None,
         ) -> APIQuery[TModel]:
             more = dict(more)
             size, check = more.pop("page_size", page_size), more.pop("validate", validate)
             added = {**(more_query or {}), **more}
             self._reject_repeated(given, added)
+            wanted = {**given, **added}
+            if order is not None:  # an order replaces the one before; a filter never does
+                wanted = {k: v for k, v in {**wanted, **self._order_params(*order)}.items() if v is not None}
             return self.where(
-                query={**given, **added},
+                query=wanted,
                 filter_fn=both(filter_fn, more_fn),
                 page_size=size,
                 validate=check,
@@ -737,6 +756,71 @@ class TrapperComponent(Generic[TModel]):
                 process(batch)
         """
         return self.where(query=query, filter_fn=filter_fn, validate=validate, **kwargs).chunk(size)
+
+    def order_by(self, field: str, desc: bool = False, **kwargs: Any) -> APIQuery[TModel]:
+        """:meth:`where` with the filters of ``kwargs``, ordered by ``field``. See :meth:`APIQuery.order_by`.
+
+        Args:
+            field: Name of the field.
+            desc: From the greatest to the smallest.
+            **kwargs: Filters.
+
+        Returns:
+            The query.
+
+        Example::
+
+            client.locations.order_by("location_id", research_project=1)
+        """
+        return self.where(**kwargs).order_by(field, desc)
+
+    def latest(self, field: str = "pk", **kwargs: Any) -> APIQuery[TModel]:
+        """:meth:`where` from the newest to the oldest. See :meth:`APIQuery.latest`.
+
+        Args:
+            field: A field to order by; ``pk``, the order of creation, by default.
+            **kwargs: Filters.
+
+        Returns:
+            The query.
+
+        Example::
+
+            client.deployments.latest("start_date", location=3).first()
+        """
+        return self.where(**kwargs).latest(field)
+
+    def oldest(self, field: str = "pk", **kwargs: Any) -> APIQuery[TModel]:
+        """:meth:`where` from the oldest to the newest. See :meth:`APIQuery.oldest`.
+
+        Args:
+            field: A field to order by; ``pk``, the order of creation, by default.
+            **kwargs: Filters.
+
+        Returns:
+            The query.
+
+        Example::
+
+            client.deployments.oldest("start_date", location=3).first()
+        """
+        return self.where(**kwargs).oldest(field)
+
+    def pluck(self, field: str, **kwargs: Any) -> list[Any]:
+        """The values of one field of the items of :meth:`where`. See :meth:`APIQuery.pluck`.
+
+        Args:
+            field: Name of the field.
+            **kwargs: Filters.
+
+        Returns:
+            One value per item.
+
+        Example::
+
+            client.locations.pluck("location_id", research_project=1)
+        """
+        return self.where(**kwargs).pluck(field)
 
     def all(
         self,
