@@ -77,6 +77,13 @@ def parse_row(row: Any, schema: Any, validate: bool) -> Any:
     return schema.model_construct(raw=row)
 
 
+def both(first: Callable[[Any], bool] | None, second: Callable[[Any], bool] | None) -> Callable[[Any], bool] | None:
+    """The condition that two ``filter_fn`` make together; either may be ``None``."""
+    if first is None or second is None:
+        return first or second
+    return lambda item: first(item) and second(item)
+
+
 class APIQuery(Generic[TModel], Iterator[TModel | dict]):
     """Lazy iterator with transparent API pagination.
 
@@ -130,6 +137,8 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
         self.empty_if = empty_if
         self.unique_by = unique_by
         self._seen: set[Any] = set()
+        #: Set by the component that built the query: makes a narrower one (see :meth:`where`).
+        self._refine: Callable[..., "APIQuery[TModel]"] | None = None
 
     def __iter__(self) -> "APIQuery[TModel]":
         """Return the iterator itself.
@@ -225,6 +234,38 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
             if not self.filter_fn or self.filter_fn(raw_item):
                 return raw_item
             # Otherwise continue to fetch the next item
+
+    def where(
+        self,
+        query: dict[str, Any] | None = None,
+        filter_fn: Callable[[TModel | dict], bool] | None = None,
+        **kwargs: Any,
+    ) -> "APIQuery[TModel]":
+        """A new query with these filters **and** the ones of this one.
+
+        This query is not changed, and nothing is requested. The component checks the whole set of filters again,
+        as in its own ``where()``.
+
+        Args:
+            query: More query parameters.
+            filter_fn: One more client-side condition: the items must meet it and the earlier one.
+            **kwargs: More filters; ``page_size`` and ``validate`` replace those of this query.
+
+        Returns:
+            The new query.
+
+        Raises:
+            ValueError: A filter is given again with another value.
+            TypeError: The query was not made by a component's ``where()``.
+
+        Example::
+
+            deployments = client.deployments.where(research_project=1)
+            mine = deployments.where(owner=True)
+        """
+        if self._refine is None:
+            raise TypeError("this query cannot be narrowed with where(): give every filter to the first call")
+        return self._refine(query, filter_fn, kwargs)
 
     def _restarted(self, rows: int) -> "APIQuery[TModel]":
         """The same query from the beginning, asking for no more than ``rows`` at a time when that is enough."""
@@ -385,6 +426,31 @@ class LazyRows(APIQuery[TModel]):
                 return row
         self._exhausted = True
         raise StopIteration
+
+    def where(
+        self,
+        query: dict[str, Any] | None = None,
+        filter_fn: Callable[[TModel | dict], bool] | None = None,
+        **kwargs: Any,
+    ) -> "LazyRows[TModel]":
+        """A new query with one more client-side condition.
+
+        The rows come in one file, so the server takes no more filters here: give them to the first call.
+
+        Args:
+            query: Not accepted.
+            filter_fn: Condition the rows must meet, besides the earlier one.
+            **kwargs: Not accepted.
+
+        Returns:
+            The new query.
+
+        Raises:
+            TypeError: A server filter is given.
+        """
+        if query or kwargs:
+            raise TypeError("this query reads a whole file: only filter_fn can narrow it; give the filters to the first call")
+        return LazyRows(self._loader, both(self.filter_fn, filter_fn))
 
     def _restarted(self, rows: int) -> "LazyRows[TModel]":
         """The same query from the beginning; the file is read again, whole."""

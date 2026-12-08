@@ -204,6 +204,22 @@ client.resources.where_by_location(42).exists()
 They read from the beginning, even if you had iterated part of the query, and do not consume it. On the queries that
 Trapper v2 answers with a whole file (observations, media) each call reads the file again.
 
+### Chaining `where()`
+
+A query can be narrowed with `where()` again; the filters add up (**and**):
+
+```python
+deployments = client.deployments.where(research_project=1)
+if only_mine:
+    deployments = deployments.where(owner=True)
+
+deployments.where(filter_fn=lambda d: d.camera_model == "X").first(raise_if_missing=False)
+```
+
+Each call gives a new query and leaves the previous one as it was. Giving a filter again with another value is a
+`ValueError`, not a replacement. On the queries over a whole file (v2 observations and media) only `filter_fn` can be
+added. There is no "or" yet.
+
 ## Beyond the six patterns: component-specific methods
 
 Several components add their own methods on top of the six above, because their underlying
