@@ -166,6 +166,18 @@ loc = client.locations.first(search="don-99", raise_if_missing=False)   # None s
 `find(pk)` es para cuando conoces la clave primaria. El orden es el de la lista (por `pk` en v2), y `search` busca
 parte de un texto: para exigir un valor exacto añade `filter_fn=lambda l: l.location_id == "don-01"`.
 
+### `exists()`: ¿hay alguno?
+
+`exists()` admite los mismos filtros y responde `True` o `False`, pidiendo una sola fila al servidor:
+
+```python
+if not client.deployments.exists(research_project=1):
+    print("todavía no hay despliegues")
+```
+
+`False` quiere decir que la cuenta no ve ninguno. Un filtro de texto como `search` busca partes de un valor: para
+uno exacto añade `filter_fn`.
+
 ## Más allá de los seis patrones: métodos propios de cada componente
 
 Varios componentes añaden sus propios métodos a los seis anteriores, porque su endpoint necesita algo

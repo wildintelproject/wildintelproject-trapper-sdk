@@ -1,4 +1,4 @@
-"""``first()``: the first item of ``where()``."""
+"""``first()`` and ``exists()``: the first item of ``where()``, and whether there is one."""
 from unittest.mock import MagicMock
 
 import pytest
@@ -40,3 +40,24 @@ def test_the_flag_does_not_hide_other_errors():
     component.where.side_effect = err.ForbiddenError("no")
     with pytest.raises(err.ForbiddenError):
         component.first(raise_if_missing=False)
+
+
+def test_exists_says_whether_there_is_an_item():
+    assert _component("a").exists(research_project=1) is True
+    assert _component().exists() is False
+
+
+def test_exists_validates_only_what_a_condition_reads():
+    component = _component("a")
+    component.exists()
+    assert component.where.call_args.kwargs["validate"] is False
+    component = _component("a")
+    component.exists(filter_fn=bool)
+    assert component.where.call_args.kwargs["validate"] is True
+
+
+def test_exists_does_not_answer_false_to_an_error():
+    component = _component()
+    component.where.side_effect = err.ForbiddenError("no")
+    with pytest.raises(err.ForbiddenError):
+        component.exists()

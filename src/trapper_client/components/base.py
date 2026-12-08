@@ -575,6 +575,34 @@ class TrapperComponent(Generic[TModel]):
             raise err.NotFoundError(f"{type(self).__name__}.first(): no item matches {filters or 'the list'}")
         return item
 
+    def exists(
+        self,
+        query: Dict[str, Any] | None = None,
+        filter_fn: Callable[[TModel | dict], bool] | None = None,
+        **kwargs: Any,
+    ) -> bool:
+        """Whether :meth:`where` with the same filters gives any item.
+
+        Args:
+            query: Base query parameters.
+            filter_fn: Client-side condition an item must meet. Pages are read until one does.
+            **kwargs: Filters, merged into ``query``. To ask for one primary key, ``pk=7``.
+
+        Returns:
+            ``True`` if there is at least one item the account can see. Errors (permissions, a refused filter,
+            the network) are raised, not answered with ``False``.
+
+        Example::
+
+            if not client.deployments.exists(research_project=1):
+                print("no deployments yet")
+        """
+        # The row is not looked at, so it is only validated when filter_fn has to read it.
+        item = self.first(
+            query=query, filter_fn=filter_fn, raise_if_missing=False, validate=filter_fn is not None, **kwargs
+        )
+        return item is not None
+
     def all(
         self,
         query: Dict[str, Any] | None = None,

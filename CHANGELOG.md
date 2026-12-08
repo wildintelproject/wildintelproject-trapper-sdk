@@ -15,7 +15,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
-### `first()`
+### `first()` and `exists()`
+- **New:** `exists()` says whether `where()` with the same filters gives any item.
 - **New:** every component has `first()`: the first item of `where()` with the same filters. It raises
   `NotFoundError` when there is none, or returns `None` with `raise_if_missing=False`.
 
