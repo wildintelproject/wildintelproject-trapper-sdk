@@ -15,6 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### `first()`
+- **New:** every component has `first()`: the first item of `where()` with the same filters. It raises
+  `NotFoundError` when there is none, or returns `None` with `raise_if_missing=False`.
+
 ### Writes of locations and deployments on the new API
 Follows Trapper's branch `refactor/api-ninja` at `899aaecd`.
 - **New (v2):** `locations.create()`, `update()`, `delete()`; `deployments.create()`, `update()`, `delete()`,

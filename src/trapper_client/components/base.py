@@ -533,6 +533,48 @@ class TrapperComponent(Generic[TModel]):
             unique_by="pk" if unstable else None,
         )
 
+    def first(
+        self,
+        query: Dict[str, Any] | None = None,
+        filter_fn: Callable[[TModel | dict], bool] | None = None,
+        raise_if_missing: bool = True,
+        validate: bool = True,
+        **kwargs: Any,
+    ) -> TModel | None:
+        """Return the first item of :meth:`where` with the same filters.
+
+        "First" follows the order of the list: by ``pk`` on the new API unless ``sort_by`` is given; on Trapper v1,
+        whatever order the server gives.
+
+        Args:
+            query: Base query parameters.
+            filter_fn: Client-side condition the item must meet. Pages are read until one does.
+            raise_if_missing: Whether to raise when there is no item; if ``False``, return ``None``. Other errors
+                (permissions, a refused filter, the network) are raised either way.
+            validate: Whether to run full Pydantic validation.
+            **kwargs: Filters, merged into ``query``.
+
+        Returns:
+            The item, or ``None`` if there is none and ``raise_if_missing`` is ``False``.
+
+        Raises:
+            err.NotFoundError: There is no item and ``raise_if_missing`` is ``True``.
+
+        Example::
+
+            dep = client.deployments.first(research_project=1)
+            loc = client.locations.first(search="don-99", raise_if_missing=False)  # None if there is none
+        """
+        # One row is enough, unless the client has to look for it.
+        rows = self.where(
+            query=query, filter_fn=filter_fn, page_size=1 if filter_fn is None else 50, validate=validate, **kwargs
+        )
+        item = next(iter(rows), None)
+        if item is None and raise_if_missing:
+            filters = self._merge_query(query, kwargs)
+            raise err.NotFoundError(f"{type(self).__name__}.first(): no item matches {filters or 'the list'}")
+        return item
+
     def all(
         self,
         query: Dict[str, Any] | None = None,
