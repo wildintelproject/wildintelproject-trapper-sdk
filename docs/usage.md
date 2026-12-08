@@ -202,7 +202,18 @@ client.resources.where_by_location(42).exists()
 ```
 
 They read from the beginning, even if you had iterated part of the query, and do not consume it. On the queries that
-Trapper v2 answers with a whole file (observations, media) each call reads the file again.
+Trapper v2 answers with a whole file each call reads the file again.
+
+!!! warning "Queries over a whole file (v2)"
+    Observations, media and the resources of a project's collection are not read by pages on v2: `exists()`, `first()`, `sole()`, `count()`, `take()`, `pluck()`, `chunk()` and iterating **each download
+    everything again**. Nothing is cached, so that you never get stale rows. If you are going to use the result more
+    than once, read it once:
+
+    ```python
+    rows = list(client.classification_media.where_project_media(1))
+    if rows:
+        print(len(rows), rows[0])
+    ```
 
 ### Chaining `where()`
 

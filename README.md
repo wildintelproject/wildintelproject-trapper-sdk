@@ -110,7 +110,7 @@ cd wildintelproject-trapper-sdk
 | HTTP | [HTTPX](https://www.python-httpx.org/), [tenacity](https://tenacity.readthedocs.io/) (retries), [attrs](https://www.attrs.org/) |
 | Models | [Pydantic](https://docs.pydantic.dev/) 2 |
 | Uploads | tus 1.0 (resumable, Trapper v2) and a chunked protocol with BLAKE3 checksums (Trapper v1) |
-| Testing | [pytest](https://pytest.org/), pytest-mock, [responses](https://github.com/getsentry/responses) |
+| Testing | [pytest](https://pytest.org/) |
 | Docs and tooling | [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) with mkdocstrings and mkdocs-static-i18n, [Typer](https://typer.tiangolo.com/) and [Rich](https://rich.readthedocs.io/) (development CLI), GitHub Actions |
 
 ## 📚 Documentation

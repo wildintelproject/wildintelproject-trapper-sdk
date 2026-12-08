@@ -237,8 +237,11 @@ class TrapperComponent(Generic[TModel]):
                 value = not value
             elif invert and str(value).lower() in ("true", "false"):
                 value = "false" if str(value).lower() == "true" else "true"
-            if key == "sort_by" and str(value).lstrip("-") == "pk":
-                value = str(value).replace("pk", "id")
+            if key == "sort_by":
+                text = str(value)
+                field = text.lstrip("-")
+                if field in self._NINJA_SORT_NAMES:
+                    value = text[: len(text) - len(field)] + self._NINJA_SORT_NAMES[field]
             out[new] = value
         return out
 
@@ -275,8 +278,6 @@ class TrapperComponent(Generic[TModel]):
 
     def _order_params(self, field: str, desc: bool) -> Dict[str, Any]:
         """The query parameters that order a list by ``field``."""
-        if is_ninja(self.client):
-            field = self._NINJA_SORT_NAMES.get(field, field)
         return {"sort_by": field, "reverse": True if desc else None}
 
     def _ninja_order(self, query: Dict[str, Any]) -> Dict[str, Any]:
@@ -386,7 +387,7 @@ class TrapperComponent(Generic[TModel]):
                 query[key] = ",".join(str(v) for v in values)
         return query
 
-    def _warn_unknown_filters(self, query: Dict[str, Any], stacklevel: int | None = None) -> None:
+    def _warn_unknown_filters(self, query: Dict[str, Any]) -> None:
         """Warn about the parameters of ``query`` that the server would ignore silently, or fail on."""
         broken_filters = self._broken_filters()
         broken = sorted(k for k in query if k in broken_filters)
