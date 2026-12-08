@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 import functools
 import logging
+from itertools import islice
 from typing import TYPE_CHECKING, Callable, Iterator, Generic, TypeVar, Any
 
 from pydantic import BaseModel, TypeAdapter
@@ -225,6 +226,90 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
                 return raw_item
             # Otherwise continue to fetch the next item
 
+    def _restarted(self, rows: int) -> "APIQuery[TModel]":
+        """The same query from the beginning, asking for no more than ``rows`` at a time when that is enough."""
+        # With a filter_fn the wanted row may be anywhere; a list without a stable order needs its big pages.
+        small = self.filter_fn is None and not self.unique_by
+        return APIQuery(
+            client=self.client,
+            endpoint=self.endpoint,
+            query=self.query,
+            schema=self.schema,
+            filter_fn=self.filter_fn,
+            page_size=rows if small else self._page_size,
+            validate=self.validate,
+            empty_if=self.empty_if,
+            unique_by=self.unique_by,
+        )
+
+    def _described(self) -> str:
+        """The filters of the query, for an error message."""
+        filters = {k: v for k, v in self.query.items() if k not in ("page", "page_size", "sort_by")}
+        return f"{self.endpoint or 'the query'}: no item matches" + (f" {filters}" if filters else "")
+
+    def first(self, raise_if_missing: bool = True) -> TModel | dict | None:
+        """Return the first item of the query.
+
+        It reads from the beginning, whatever has been iterated before, and leaves the query as it was.
+
+        Args:
+            raise_if_missing: Whether to raise when there is no item; if ``False``, return ``None``. Other errors
+                are raised either way.
+
+        Returns:
+            The item, or ``None`` if there is none and ``raise_if_missing`` is ``False``.
+
+        Raises:
+            err.NotFoundError: There is no item and ``raise_if_missing`` is ``True``.
+
+        Example::
+
+            client.deployments.where(research_project=1).first()
+        """
+        from trapper_client import err
+
+        item = next(self._restarted(1), None)
+        if item is None and raise_if_missing:
+            raise err.NotFoundError(self._described())
+        return item
+
+    def exists(self) -> bool:
+        """Whether the query gives any item. It reads from the beginning and leaves the query as it was.
+
+        Returns:
+            ``True`` if there is at least one.
+
+        Example::
+
+            client.deployments.where(research_project=1).exists()
+        """
+        return self.first(raise_if_missing=False) is not None
+
+    def sole(self) -> TModel | dict:
+        """Return the only item of the query, and require that there is exactly one.
+
+        It reads from the beginning and leaves the query as it was.
+
+        Returns:
+            The item.
+
+        Raises:
+            err.NotFoundError: There is no item.
+            err.MultipleResultsError: There is more than one.
+
+        Example::
+
+            client.locations.where(search="don-01").sole()
+        """
+        from trapper_client import err
+
+        items = list(islice(self._restarted(2), 2))
+        if len(items) == 1:
+            return items[0]
+        if not items:
+            raise err.NotFoundError(self._described())
+        raise err.MultipleResultsError(self._described().replace("no item matches", "more than one item matches"))
+
     def close(self) -> None:
         """Mark iterator as exhausted and clear internal buffers.
 
@@ -300,6 +385,10 @@ class LazyRows(APIQuery[TModel]):
                 return row
         self._exhausted = True
         raise StopIteration
+
+    def _restarted(self, rows: int) -> "LazyRows[TModel]":
+        """The same query from the beginning; the file is read again, whole."""
+        return LazyRows(self._loader, self.filter_fn)
 
     def close(self) -> None:
         """Mark the query as exhausted and drop the rows."""

@@ -1,88 +1,94 @@
-"""``first()``, ``exists()`` and ``sole()``, built on ``where()``."""
+"""``first()``, ``exists()`` and ``sole()``, on a component and on the query of ``where()``."""
 from unittest.mock import MagicMock
 
 import pytest
 
 from trapper_client import err
+from trapper_client.api_query import APIQuery, LazyRows
 from trapper_client.components.locations import LocationsComponent
 
 
-def _component(*rows):
-    component = LocationsComponent(MagicMock())
-    component.where = MagicMock(return_value=iter(rows))
-    return component
+def _client(*rows):
+    """A client whose list has ``rows``, paged as asked."""
+    client = MagicMock()
+
+    def get(endpoint, query, **kwargs):
+        size, page = query["page_size"], query["page"]
+        pages = max(1, -(-len(rows) // size))
+        return {"results": list(rows[(page - 1) * size:page * size]), "pagination": {"page": page, "pages": pages}}
+
+    client.get.side_effect = get
+    return client
 
 
-def test_gives_the_first_item_asking_for_one_row():
-    component = _component("a", "b")
-    assert component.first(research_project=1) == "a"
-    assert component.where.call_args.kwargs["page_size"] == 1
-    assert component.where.call_args.kwargs["research_project"] == 1
+def _query(client, **kwargs):
+    return APIQuery(client, "things/", **kwargs)
 
 
-def test_a_client_side_condition_reads_normal_pages():
-    component = _component("a")
-    component.first(filter_fn=bool)
-    assert component.where.call_args.kwargs["page_size"] == 50
+def _sizes(client):
+    return [c.args[1]["page_size"] for c in client.get.call_args_list]
 
 
-def test_nothing_found_raises_by_default():
+def test_first_asks_for_one_row():
+    client = _client({"n": 1}, {"n": 2})
+    assert _query(client).first() == {"n": 1}
+    assert _sizes(client) == [1]
+
+
+def test_first_with_a_condition_reads_normal_pages():
+    client = _client({"n": 1}, {"n": 2})
+    assert _query(client, filter_fn=lambda r: r["n"] == 2).first() == {"n": 2}
+    assert _sizes(client) == [50]
+
+
+def test_first_starts_over_and_does_not_consume_the_query():
+    query = _query(_client({"n": 1}, {"n": 2}, {"n": 3}))
+    assert next(query) == {"n": 1}
+    assert query.first() == {"n": 1}
+    assert next(query) == {"n": 2}
+
+
+def test_nothing_found():
+    query = _query(_client(), query={"search": "don-99"})
     with pytest.raises(err.NotFoundError, match="don-99"):
-        _component().first(search="don-99")
+        query.first()
+    assert query.first(raise_if_missing=False) is None
+    assert query.exists() is False
+    with pytest.raises(err.NotFoundError):
+        query.sole()
 
 
-def test_nothing_found_gives_none_when_asked():
-    assert _component().first(raise_if_missing=False) is None
+def test_sole_asks_for_two_rows_and_requires_one():
+    client = _client({"n": 1})
+    assert _query(client).sole() == {"n": 1}
+    assert _sizes(client)[0] == 2
+    with pytest.raises(err.MultipleResultsError, match="more than one"):
+        _query(_client({"n": 1}, {"n": 2}, {"n": 3})).sole()
 
 
-def test_the_flag_does_not_hide_other_errors():
-    component = _component()
-    component.where.side_effect = err.ForbiddenError("no")
+def test_they_work_on_a_query_over_a_file():
+    query = LazyRows(lambda: [1, 2], filter_fn=lambda n: n > 1)
+    assert list(query) == [2]
+    assert (query.first(), query.sole(), query.exists()) == (2, 2, True)
+
+
+def test_an_error_is_not_a_missing_item():
+    client = _client()
+    client.get.side_effect = err.ForbiddenError("no")
     with pytest.raises(err.ForbiddenError):
-        component.first(raise_if_missing=False)
+        _query(client).first(raise_if_missing=False)
+    with pytest.raises(err.ForbiddenError):
+        _query(client).exists()
 
 
-def test_exists_says_whether_there_is_an_item():
-    assert _component("a").exists(research_project=1) is True
-    assert _component().exists() is False
-
-
-def test_exists_validates_only_what_a_condition_reads():
-    component = _component("a")
-    component.exists()
+def test_the_component_methods_use_the_query_of_where():
+    component = LocationsComponent(MagicMock())
+    component.where = MagicMock()
+    rows = component.where.return_value
+    assert component.first(research_project=1, raise_if_missing=False) is rows.first.return_value
+    rows.first.assert_called_once_with(raise_if_missing=False)
+    assert component.sole() is rows.sole.return_value
+    assert component.exists() is rows.exists.return_value
     assert component.where.call_args.kwargs["validate"] is False
-    component = _component("a")
     component.exists(filter_fn=bool)
     assert component.where.call_args.kwargs["validate"] is True
-
-
-def test_exists_does_not_answer_false_to_an_error():
-    component = _component()
-    component.where.side_effect = err.ForbiddenError("no")
-    with pytest.raises(err.ForbiddenError):
-        component.exists()
-
-
-def test_sole_gives_the_only_item_asking_for_two_rows():
-    component = _component("a")
-    assert component.sole(research_project=1) == "a"
-    assert component.where.call_args.kwargs["page_size"] == 2
-
-
-def test_sole_requires_that_there_is_one():
-    with pytest.raises(err.NotFoundError):
-        _component().sole()
-
-
-def test_sole_requires_that_there_is_only_one():
-    with pytest.raises(err.MultipleResultsError, match="don"):
-        _component("a", "b").sole(search="don")
-
-
-def test_sole_stops_reading_at_the_second_item():
-    rows = iter(["a", "b", "c"])
-    component = _component()
-    component.where.return_value = rows
-    with pytest.raises(err.MultipleResultsError):
-        component.sole()
-    assert next(rows) == "c"
