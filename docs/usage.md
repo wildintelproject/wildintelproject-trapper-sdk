@@ -237,6 +237,48 @@ for a while (on v2 the SDK asks to rebuild it, which does not reach every cached
 and counts the rows, as `count()` with a `filter_fn` does. `chunk()` reads page by page: do not delete or change what
 the filters look at while reading, or some rows are skipped.
 
+### `order_by()`, `latest()` and `oldest()`
+
+The server orders the list. They work on a component, with filters, and on a query:
+
+```python
+client.locations.order_by("location_id", research_project=1)
+client.deployments.where(location=3).latest("start_date").first()   # the one that started last
+client.resources.latest().take(10)                                  # the 10 created last (by pk)
+```
+
+A second order replaces the first. A field the list cannot be ordered by fails when the query is read (`400` on v2,
+`500` on v1), and the two versions do not order by the same fields. On v1 rows that tie have no fixed order. Queries
+that read a whole file (observations and media on v2) cannot be ordered: use `sorted()`.
+
+### `pluck()` and `when()`
+
+```python
+client.locations.pluck("location_id", research_project=1)    # ['don-01', 'don-02', ...]
+
+query = client.deployments.where(research_project=1)
+query = query.when(only_mine, lambda q: q.where(owner=True))  # applied only if only_mine
+```
+
+`pluck()` reads every row. The step of `when()` must return a query; a third argument is applied when the condition
+is false.
+
+### `first_or_create()` and `update_or_create()`
+
+For locations and deployments, on v2, so that a load script can be run again:
+
+```python
+location, created = client.locations.update_or_create(
+    "don-07", research_project=1, longitude=-6.44, latitude=37.05, name="Don 7")
+
+deployment, created = client.deployments.first_or_create(
+    "2024A", research_project=1, location=location, start_date="2024-03-01T10:00:00")
+```
+
+A location is found by its identifier in the research project, a deployment by its code at the location, compared as
+Trapper stores them (`"Don 07"` is `"don-07"`). `first_or_create()` leaves an existing one as it is;
+`update_or_create()` writes to it the other fields given. They are not atomic.
+
 ## Beyond the six patterns: component-specific methods
 
 Several components add their own methods on top of the six above, because their underlying

@@ -259,6 +259,117 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
             raise TypeError("this query cannot be narrowed with where(): give every filter to the first call")
         return self._refine(query, filter_fn, kwargs)
 
+    def order_by(self, field: str, desc: bool = False) -> "APIQuery[TModel]":
+        """A new query ordered by ``field``, with the same filters. The server orders; this query is not changed.
+
+        A second ``order_by()`` replaces the first. A field the list cannot be ordered by is an error of the server
+        when the query is read: ``400`` on the new API, ``500`` on Trapper v1. Rows that tie have a fixed order on
+        the new API; on v1 they have none, and pages may then repeat or skip some of them.
+
+        Args:
+            field: Name of the field, such as ``"start_date"`` or ``"pk"``.
+            desc: From the greatest to the smallest.
+
+        Returns:
+            The new query.
+
+        Raises:
+            TypeError: The query cannot be ordered (it reads a whole file, or a component did not make it).
+
+        Example::
+
+            client.deployments.where(research_project=1).order_by("start_date", desc=True).first()
+        """
+        if self._refine is None:
+            raise TypeError("this query cannot be ordered")
+        return self._refine(None, None, {}, order=(field, desc))
+
+    def latest(self, field: str = "pk") -> "APIQuery[TModel]":
+        """A new query from the newest to the oldest by ``field``.
+
+        By default by ``pk``, which grows with each item created: not every list can be ordered by a creation date.
+
+        Args:
+            field: A field to order by, such as ``"start_date"``.
+
+        Returns:
+            The new query; see :meth:`order_by`.
+
+        Example::
+
+            client.deployments.where(location=3).latest("start_date").first()
+        """
+        return self.order_by(field, desc=True)
+
+    def oldest(self, field: str = "pk") -> "APIQuery[TModel]":
+        """A new query from the oldest to the newest by ``field``.
+
+        By default by ``pk``, which grows with each item created: not every list can be ordered by a creation date.
+
+        Args:
+            field: A field to order by, such as ``"start_date"``.
+
+        Returns:
+            The new query; see :meth:`order_by`.
+
+        Example::
+
+            client.deployments.where(location=3).oldest("start_date").first()
+        """
+        return self.order_by(field)
+
+    def when(
+        self,
+        condition: Any,
+        then: Callable[["APIQuery[TModel]"], "APIQuery[TModel]"],
+        otherwise: Callable[["APIQuery[TModel]"], "APIQuery[TModel]"] | None = None,
+    ) -> "APIQuery[TModel]":
+        """Apply a step to the query only when ``condition`` is true, without breaking the chain.
+
+        Args:
+            condition: Anything; its truth value is used.
+            then: Given the query, returns the one to go on with when ``condition`` is true.
+            otherwise: The same for when it is false; without it the query goes on as it is.
+
+        Returns:
+            The query to go on with.
+
+        Raises:
+            TypeError: A step returns ``None`` (a query is never changed in place, so its result is needed).
+
+        Example::
+
+            deployments.when(only_mine, lambda q: q.where(owner=True)).count()
+        """
+        step = then if condition else otherwise
+        if step is None:
+            return self
+        result = step(self)
+        if result is None:
+            raise TypeError("when(): the step returned None; it must return a query")
+        return result
+
+    def pluck(self, field: str) -> list[Any]:
+        """The values of one field of every item, in the order of the query. It leaves the query as it was.
+
+        Every row is read.
+
+        Args:
+            field: Name of the field.
+
+        Returns:
+            One value per item.
+
+        Raises:
+            AttributeError: The items have no such field (``KeyError`` if they are dictionaries).
+
+        Example::
+
+            client.locations.where(research_project=1).pluck("location_id")
+        """
+        rows = self._restarted(MAX_PAGE_SIZE)
+        return [item[field] if isinstance(item, dict) else getattr(item, field) for item in rows]
+
     def _resolve(self, query: dict[str, Any]) -> str:
         """The endpoint with its placeholders like ``{id}`` filled in from ``query``, which loses those keys."""
         endpoint = self.endpoint
@@ -550,6 +661,14 @@ class LazyRows(APIQuery[TModel]):
         if query or kwargs:
             raise TypeError("this query reads a whole file: only filter_fn can narrow it; give the filters to the first call")
         return LazyRows(self._loader, both(self.filter_fn, filter_fn))
+
+    def order_by(self, field: str, desc: bool = False) -> "LazyRows[TModel]":
+        """Not available: the rows come in one file, in the order Trapper writes them.
+
+        Raises:
+            TypeError: Always; sort the rows with ``sorted()``.
+        """
+        raise TypeError("this query reads a whole file, which cannot be ordered by the server: use sorted()")
 
     def _server_total(self) -> int | None:
         """The file states no total: its rows are counted."""

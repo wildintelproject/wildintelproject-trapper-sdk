@@ -12,15 +12,16 @@ from typing import Any, Dict, Iterable, Iterator
 
 from tenacity import Retrying
 
-from trapper_client._pk import takes_pk
+from trapper_client import err
+from trapper_client._pk import as_pk, takes_pk
 from trapper_client.components._annotations import require_new_api
-from trapper_client.components._geomap_writes import GeomapWritesMixin
+from trapper_client.components._geomap_writes import GeomapWritesMixin, slugify
 from trapper_client.components._web_forms import WebFormsMixin
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.geo import distance_m, in_bbox
 from trapper_client.csv_chunking import DEFAULT_MAX_CHUNK_BYTES, split_csv_by_size
 from trapper_client.retry_utils import retrying_for_chunk_upload
-from trapper_client.schemas import Location, LocationExport
+from trapper_client.schemas import Location, LocationExport, ResearchProject
 
 
 class LocationsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Location]):
@@ -196,6 +197,97 @@ class LocationsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Loca
              "research_project": research_project, **fields},
             validate,
         )
+
+    def _location_upsert(
+        self, location_id: str, research_project: int, fields: Dict[str, Any], change: bool, validate: bool
+    ) -> tuple[Location, bool]:
+        require_new_api(self.client, "update_or_create" if change else "first_or_create")
+        research_project = as_pk(research_project, ResearchProject, "research_project")
+        wanted = slugify(location_id)
+
+        def lookup() -> Location | None:
+            rows = self.where(
+                research_project=research_project,
+                location_id=wanted,  # the server matches a part: the condition below is the exact one
+                filter_fn=lambda row: row.location_id == wanted,
+            )
+            try:
+                return rows.sole()
+            except err.NotFoundError:
+                return None
+
+        def create() -> Location:
+            missing = [name for name in ("longitude", "latitude") if name not in fields]
+            if missing:
+                raise ValueError(f"location {wanted!r} does not exist: {' and '.join(missing)} needed to create it")
+            data = dict(fields)
+            return self.create(
+                location_id, data.pop("longitude"), data.pop("latitude"), research_project, validate=validate, **data
+            )
+
+        return self._upsert(lookup, create, fields, change, validate)
+
+    def first_or_create(
+        self,
+        location_id: str,
+        research_project: int,
+        validate: bool = True,
+        **fields: Any,
+    ) -> tuple[Location, bool]:
+        """Give the location with an identifier in a research project, creating it if there is none (**new API only**).
+
+        The identifier is compared as Trapper stores it (``"Don 07"`` is ``"don-07"``). It is not atomic.
+
+        Args:
+            location_id: Identifier of the location.
+            research_project: Research project, as its pk or the object.
+            validate: Whether to give the answer as a :class:`Location`.
+            **fields: Those of :meth:`create`. ``longitude`` and ``latitude`` are needed to create it. When it exists they are not used.
+
+        Returns:
+            The location, and whether it has just been created.
+
+        Raises:
+            err.UnsupportedVersionError: On Trapper v1.
+            err.MultipleResultsError: Several locations have the identifier.
+            ValueError: It has to be created and ``longitude`` or ``latitude`` is missing.
+
+        Example::
+
+            location, created = client.locations.first_or_create("don-07", 1, longitude=-6.44, latitude=37.05)
+        """
+        return self._location_upsert(location_id, research_project, fields, False, validate)
+
+    def update_or_create(
+        self,
+        location_id: str,
+        research_project: int,
+        validate: bool = True,
+        **fields: Any,
+    ) -> tuple[Location, bool]:
+        """Create the location with an identifier in a research project, or change the one that exists (**new API only**).
+
+        The identifier is compared as Trapper stores it (``"Don 07"`` is ``"don-07"``). It is not atomic.
+
+        Args:
+            location_id: Identifier of the location.
+            research_project: Research project, as its pk or the object.
+            validate: Whether to give the answer as a :class:`Location`.
+            **fields: Those of :meth:`create`. ``longitude`` and ``latitude`` are needed to create it. When it exists they are all written to it.
+
+        Returns:
+            The location, and whether it has just been created.
+
+        Raises:
+            err.UnsupportedVersionError: On Trapper v1.
+            err.MultipleResultsError: Several locations have the identifier.
+            ValueError: It has to be created and ``longitude`` or ``latitude`` is missing.
+
+        Example::
+
+            location, created = client.locations.update_or_create("don-07", 1, longitude=-6.44, latitude=37.05)
+        """
+        return self._location_upsert(location_id, research_project, fields, True, validate)
 
     @takes_pk(pk=Location)
     def update(self, pk: int | Location, validate: bool = True, **fields: Any) -> Location:

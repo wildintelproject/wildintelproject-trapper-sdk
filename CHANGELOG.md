@@ -15,6 +15,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Ordering, `pluck()`, `when()` and create-or-update
+- **New:** `order_by()`, `latest()` and `oldest()` on the components and queries (#174, #175, #176); `pluck()` (#177)
+  and `when()` (#178).
+- **New (v2):** `first_or_create()` and `update_or_create()` on locations and deployments (#179, #180).
+- **Fix:** `sort_by` and `reverse` no longer warn as ignored on Trapper v1, which applies them.
+
 ### `count()`, `take()` and `chunk()`
 - **New:** on the components and on the query of `where()` (#170, #171, #172).
 
