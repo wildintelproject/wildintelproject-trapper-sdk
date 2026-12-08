@@ -2974,7 +2974,7 @@ lists), `bboxes` is `has_bboxes`, `ftype` is `resource_type`, `ignore_DST` is `i
 say so. The SDK still gives `pk` and sends the old names of the filters, translated.
 
 
-Every issue of this file, as it is on the new API (`/api/v2/`): 21 open, 17 partly, 0 worse, 49 solved, 0 not checked,
+Every issue of this file, as it is on the new API (`/api/v2/`): 22 open, 17 partly, 0 worse, 49 solved, 0 not checked,
 5 dropped. The open and partly entries were rechecked on 8 Dec 2026 on an image built from `899aaecd` (the registry still
 had the one of 4 Dec), on a fresh test instance with the first dataset: **#8 is solved, #22 and #27 are partly**; the rest
 did not change. Each was run on its main point (not every example of the entry) but #73, #46 and #80, whose code the
@@ -3080,6 +3080,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 90 | Reject annotations the classificator does not allow | media_classification | yes | yes | no |
 | 91 | Reject unknown keys in the body of an annotation | media_classification | yes | yes | yes |
 | 92 | Say whether a classification project follows the citizen-science rules | media_classification | yes | partly | no |
+| 93 | Order every list by its creation date | cross-cutting | yes | partly | partly |
 
 #### 1. ~~Add an endpoint to create research projects~~ (dropped)
 
@@ -6574,6 +6575,43 @@ its own `code`.
 
 **In the SDK.** Nothing but the note in the documentation; the `403` raises `ForbiddenError`.
 
+#### 93. Order every list by its creation date
+
+**Labels:** enhancement, api, cross-cutting  
+**Fixed by the SDK:** partly (no more can be done on the client)  
+**On the new API:** **Open** (found on 9 Dec 2026, image of `899aaecd`)
+
+**Problem (new API).** `sort_by` takes the creation date only on `locations/`, `research-projects/` (`created_at`) and
+`sequences/`. Other lists refuse it with a `400`, although v1 orders them by it, and several of them return the date in
+their rows:
+
+| List | v1 orders by | New API, `sort_by` | Date in the rows of the new API |
+|---|---|---|---|
+| `deployments/` | `date_created` | `400` | `created_at` |
+| `resources/` | `date_uploaded` | `400` | `uploaded_at` |
+| `collections/` | `date_created` | `400` | `created_at` |
+| `classificators/` | `created_date` | `400` | `created_at` |
+| `ai-classifications/` | `created_at` | `400` | `created_at` |
+| `user-classifications/` | `created_at` | `400` | no |
+| `classification-projects/` | `date_created` | `400` | no |
+
+```text
+GET /api/v2/deployments/?sort_by=created_at
+→ 400 errors: [{"field": "sort_by", "location": "query", "message": "Unknown ordering field."}]
+
+GET /geomap/api/deployments?sort_by=date_created   (v1)
+→ 200
+```
+
+So "what was added last" cannot be asked by date. The schema says that `sort_by` takes any field "that holds one stored
+value, such as a name or a date", and these names are not listed anywhere.
+
+**Proposal.** Accept in `sort_by` every date the rows return, under the name they return it with, return the creation
+date where it is missing, and list in the schema the fields each list can be ordered by.
+
+**In the SDK.** `latest()` and `oldest()` order by `pk` unless a field is given, which follows the order of creation but
+is not the date.
+
 
 ## Summary
 
@@ -6676,6 +6714,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 90 | Reject annotations the classificator does not allow | media_classification | ? | yes | yes | no |
 | 91 | Reject unknown keys in the body of an annotation | media_classification | ? | yes | yes | yes |
 | 92 | Say whether a classification project follows the citizen-science rules | media_classification | ? | yes | partly | no |
+| 93 | Order every list by its creation date | cross-cutting | no | yes | partly | partly |
 
 ---
 
@@ -6806,6 +6845,7 @@ For each entry, what the SDK does about it today (the columns *SDK can* and *SDK
 | 90 | nothing yet: the guide warns of it |
 | 91 | `Observation` refuses unknown keys |
 | 92 | nothing: a note in the guide |
+| 93 | `latest()` and `oldest()` order by `pk` by default |
 
 In numbers, of 91 entries: the SDK **can** make up for 45 fully and 40 partly (6 only Trapper can fix), and **does** it
 fully for 33 and partly for 34 (24 not done: 18 of them could be).
