@@ -1019,8 +1019,9 @@ class TrapperComponent(Generic[TModel]):
         """
         self._ensure_supported()
         schema =  overwrite_schema or self.schema
-        if isinstance(self.schema, type):
-            pk = as_pk(pk, schema, "pk", allow_text=True)  # the object itself works too (issue #75)
+        expected = schema if isinstance(schema, type) else self.schema  # an overwrite_schema may be a Union
+        if isinstance(expected, type):
+            pk = as_pk(pk, expected, "pk", allow_text=True)  # the object itself works too (issue #75)
         q = self._merge_query(query, kwargs)
         endpoint = overwrite_endpoint or self.endpoint
 

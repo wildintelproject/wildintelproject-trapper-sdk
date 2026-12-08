@@ -12,7 +12,7 @@ from trapper_client import err
 from trapper_client.api_client_base import with_pk
 from trapper_client.components._annotations import Observations, observation_rows, require_new_api
 from trapper_client.components._classification_filters import RequireProjectMixin, camtrapdp_param
-from trapper_client.components.base import TrapperComponent, is_ninja, versioned
+from trapper_client.components.base import TrapperComponent, csv_row, is_ninja, versioned
 from trapper_client.components.user_classifications import _LIST_COMMON
 from trapper_client.schemas import AIClassification, AIClassificationRecordExport, Classification
 from trapper_client._pk import takes_pk
@@ -99,7 +99,7 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
         if file is None:
             return items
         output_path = self.client._select_file(file)
-        self.client._write_csv([item.model_dump(mode="json") for item in items], output_path)
+        self.client._write_csv([csv_row(item) for item in items], output_path)
         return output_path
 
     @takes_pk(classification_project_pk=ClassificationProject)

@@ -15,6 +15,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Fixes from a code review
+- `filter_fn` is applied on the client by `where_project_media()`, `where_collection_media()` and
+  `where_project_results()`: v2 answered `400`, and v1 returned a collection's media unfiltered (#186).
+- `download_media_file()` without `file` names the temporary file after the type of the media, not `.csv` (#187).
+- `DownloadedFiles.archive` gives the ZIP made with `compress=True` (#188).
+- `find()` takes an object as `pk` with an `overwrite_schema` that is not a class (#189).
+- The CSV exports of media, results and AI results on v2 use `to_csv_row()` like the other exports (#190).
+- `get_all_pages()` no longer fails when a key that was `null` is a list on a later page (#192).
+- The docstring of `get_project_package()` says what `validate=False` gives (#193).
+- `where_collection_resources()` accepts the numeric `sequence` of Trapper v1 (#194).
+
 ### `find_many()`
 - **New:** several items by `pk` with one request for each 100 (#183).
 
