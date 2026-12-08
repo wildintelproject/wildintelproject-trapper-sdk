@@ -16,6 +16,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### `first()`, `exists()` and `sole()`
+- **New:** `find()` takes `raise_if_missing`, as `first()` does: with `False` it returns `None` when there is no such
+  item.
 - **New:** `sole()` gives the only item that matches; it raises `NotFoundError` if there is none and the new
   `err.MultipleResultsError` if there are several.
 - **New:** `exists()` says whether `where()` with the same filters gives any item.
