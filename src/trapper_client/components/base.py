@@ -9,7 +9,7 @@ import logging
 import time
 import warnings
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Dict, Generic, Iterable, TypeVar
+from typing import TYPE_CHECKING, Any, Callable, Dict, Generic, Iterable, Iterator, TypeVar
 
 from pydantic import BaseModel
 
@@ -659,6 +659,84 @@ class TrapperComponent(Generic[TModel]):
             loc = client.locations.sole(search="don-01", filter_fn=lambda l: l.location_id == "don-01")
         """
         return self.where(query=query, filter_fn=filter_fn, validate=validate, **kwargs).sole()
+
+    def count(
+        self,
+        query: Dict[str, Any] | None = None,
+        filter_fn: Callable[[TModel | dict], bool] | None = None,
+        exact: bool = False,
+        **kwargs: Any,
+    ) -> int:
+        """How many items :meth:`where` with the same filters gives. See :meth:`APIQuery.count`.
+
+        Args:
+            query: Base query parameters.
+            filter_fn: Count only the items that meet it (every row is then read).
+            exact: Read and count the rows instead of asking for the server's total, which may be cached.
+            **kwargs: Filters, merged into ``query``.
+
+        Returns:
+            The number of items.
+
+        Example::
+
+            client.deployments.count(research_project=1)
+        """
+        rows = self.where(query=query, filter_fn=filter_fn, validate=filter_fn is not None, **kwargs)
+        return rows.count(exact=exact)
+
+    def take(
+        self,
+        number: int,
+        query: Dict[str, Any] | None = None,
+        filter_fn: Callable[[TModel | dict], bool] | None = None,
+        validate: bool = True,
+        **kwargs: Any,
+    ) -> list[TModel]:
+        """The first ``number`` items of :meth:`where` with the same filters. See :meth:`APIQuery.take`.
+
+        Args:
+            number: How many items, ``0`` or more.
+            query: Base query parameters.
+            filter_fn: Client-side condition the items must meet.
+            validate: Whether to run full Pydantic validation.
+            **kwargs: Filters, merged into ``query``.
+
+        Returns:
+            A list of at most ``number`` items.
+
+        Example::
+
+            client.locations.take(10, research_project=1)
+        """
+        return self.where(query=query, filter_fn=filter_fn, validate=validate, **kwargs).take(number)
+
+    def chunk(
+        self,
+        size: int,
+        query: Dict[str, Any] | None = None,
+        filter_fn: Callable[[TModel | dict], bool] | None = None,
+        validate: bool = True,
+        **kwargs: Any,
+    ) -> Iterator[list[TModel]]:
+        """The items of :meth:`where` in lists of ``size``. See :meth:`APIQuery.chunk`.
+
+        Args:
+            size: Items per list, ``1`` or more.
+            query: Base query parameters.
+            filter_fn: Client-side condition the items must meet.
+            validate: Whether to run full Pydantic validation.
+            **kwargs: Filters, merged into ``query``.
+
+        Returns:
+            An iterator of lists.
+
+        Example::
+
+            for batch in client.resources.chunk(100, deployment=1):
+                process(batch)
+        """
+        return self.where(query=query, filter_fn=filter_fn, validate=validate, **kwargs).chunk(size)
 
     def all(
         self,

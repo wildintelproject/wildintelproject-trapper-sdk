@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### `count()`, `take()` and `chunk()`
+- **New:** on the components and on the query of `where()` (#170, #171, #172).
+
 ### Chained `where()`
 - **New:** the query of `where()` has `where()` too: the filters add up. A filter given again with another value is a
   `ValueError`.
