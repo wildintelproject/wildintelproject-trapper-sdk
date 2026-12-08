@@ -8,7 +8,6 @@ from __future__ import annotations
 import logging
 import time
 import warnings
-from itertools import islice
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, Generic, Iterable, TypeVar
 
@@ -566,15 +565,8 @@ class TrapperComponent(Generic[TModel]):
             dep = client.deployments.first(research_project=1)
             loc = client.locations.first(search="don-99", raise_if_missing=False)  # None if there is none
         """
-        # One row is enough, unless the client has to look for it.
-        rows = self.where(
-            query=query, filter_fn=filter_fn, page_size=1 if filter_fn is None else 50, validate=validate, **kwargs
-        )
-        item = next(iter(rows), None)
-        if item is None and raise_if_missing:
-            filters = self._merge_query(query, kwargs)
-            raise err.NotFoundError(f"{type(self).__name__}.first(): no item matches {filters or 'the list'}")
-        return item
+        rows = self.where(query=query, filter_fn=filter_fn, validate=validate, **kwargs)
+        return rows.first(raise_if_missing=raise_if_missing)
 
     def exists(
         self,
@@ -599,10 +591,7 @@ class TrapperComponent(Generic[TModel]):
                 print("no deployments yet")
         """
         # The row is not looked at, so it is only validated when filter_fn has to read it.
-        item = self.first(
-            query=query, filter_fn=filter_fn, raise_if_missing=False, validate=filter_fn is not None, **kwargs
-        )
-        return item is not None
+        return self.where(query=query, filter_fn=filter_fn, validate=filter_fn is not None, **kwargs).exists()
 
     def sole(
         self,
@@ -631,17 +620,7 @@ class TrapperComponent(Generic[TModel]):
 
             loc = client.locations.sole(search="don-01", filter_fn=lambda l: l.location_id == "don-01")
         """
-        # Two rows are enough to know that there is more than one.
-        rows = self.where(
-            query=query, filter_fn=filter_fn, page_size=2 if filter_fn is None else 50, validate=validate, **kwargs
-        )
-        items = list(islice(rows, 2))
-        if len(items) == 1:
-            return items[0]
-        wanted = self._merge_query(query, kwargs) or "the list"
-        if not items:
-            raise err.NotFoundError(f"{type(self).__name__}.sole(): no item matches {wanted}")
-        raise err.MultipleResultsError(f"{type(self).__name__}.sole(): more than one item matches {wanted}")
+        return self.where(query=query, filter_fn=filter_fn, validate=validate, **kwargs).sole()
 
     def all(
         self,

@@ -191,6 +191,19 @@ loc = client.locations.sole(search="don-01", filter_fn=lambda l: l.location_id =
 
 `search` alone matches parts of a value (`don-01` also finds `don-010`), hence the `filter_fn`.
 
+### On a query: `where(...).first()`
+
+The query that `where()` returns (and the `where_by_...()` methods) has `first()`, `sole()` and `exists()` too:
+
+```python
+client.locations.where(research_project=1).first(raise_if_missing=False)
+client.locations.where(search="don-01").sole()
+client.resources.where_by_location(42).exists()
+```
+
+They read from the beginning, even if you had iterated part of the query, and do not consume it. On the queries that
+Trapper v2 answers with a whole file (observations, media) each call reads the file again.
+
 ## Beyond the six patterns: component-specific methods
 
 Several components add their own methods on top of the six above, because their underlying

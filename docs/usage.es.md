@@ -195,6 +195,19 @@ loc = client.locations.sole(search="don-01", filter_fn=lambda l: l.location_id =
 
 `search` por sí solo busca partes de un valor (`don-01` también encuentra `don-010`), de ahí el `filter_fn`.
 
+### Sobre una consulta: `where(...).first()`
+
+La consulta que devuelve `where()` (y los métodos `where_by_...()`) también tiene `first()`, `sole()` y `exists()`:
+
+```python
+client.locations.where(research_project=1).first(raise_if_missing=False)
+client.locations.where(search="don-01").sole()
+client.resources.where_by_location(42).exists()
+```
+
+Leen desde el principio, aunque ya hayas recorrido parte de la consulta, y no la consumen. En las consultas que
+Trapper v2 responde con un fichero entero (observaciones, medios) cada llamada vuelve a leerlo.
+
 ## Más allá de los seis patrones: métodos propios de cada componente
 
 Varios componentes añaden sus propios métodos a los seis anteriores, porque su endpoint necesita algo
