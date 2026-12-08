@@ -153,6 +153,19 @@ se documenta en la página de cada componente cuando aplica.
 
 ---
 
+### `first()`: un solo elemento que cumpla los filtros
+
+`first()` admite los filtros de `where()` y devuelve el primer elemento. Si no hay ninguno lanza `err.NotFoundError`;
+con `raise_if_missing=False` devuelve `None`:
+
+```python
+dep = client.deployments.first(research_project=1)
+loc = client.locations.first(search="don-99", raise_if_missing=False)   # None si no hay ninguna
+```
+
+`find(pk)` es para cuando conoces la clave primaria. El orden es el de la lista (por `pk` en v2), y `search` busca
+parte de un texto: para exigir un valor exacto añade `filter_fn=lambda l: l.location_id == "don-01"`.
+
 ## Más allá de los seis patrones: métodos propios de cada componente
 
 Varios componentes añaden sus propios métodos a los seis anteriores, porque su endpoint necesita algo

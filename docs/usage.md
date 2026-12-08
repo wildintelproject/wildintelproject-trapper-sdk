@@ -149,6 +149,19 @@ documented on each component's own page when it applies.
 
 ---
 
+### `first()` — just one item that matches
+
+`first()` takes the filters of `where()` and returns the first item. If there is none it raises `err.NotFoundError`;
+with `raise_if_missing=False` it returns `None`:
+
+```python
+dep = client.deployments.first(research_project=1)
+loc = client.locations.first(search="don-99", raise_if_missing=False)   # None if there is none
+```
+
+`find(pk)` is for when you know the primary key. The order is that of the list (by `pk` on v2), and `search` matches
+part of a text: to require an exact value add `filter_fn=lambda l: l.location_id == "don-01"`.
+
 ## Beyond the six patterns: component-specific methods
 
 Several components add their own methods on top of the six above, because their underlying
