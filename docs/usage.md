@@ -174,6 +174,17 @@ if not client.deployments.exists(research_project=1):
 `False` means that the account sees none. A text filter such as `search` matches parts of a value: for an exact one
 add `filter_fn`.
 
+### `sole()` — exactly one
+
+`sole()` is `first()` for when there must be only one: it raises `err.NotFoundError` if no item matches and
+`err.MultipleResultsError` if more than one does.
+
+```python
+loc = client.locations.sole(search="don-01", filter_fn=lambda l: l.location_id == "don-01")
+```
+
+`search` alone matches parts of a value (`don-01` also finds `don-010`), hence the `filter_fn`.
+
 ## Beyond the six patterns: component-specific methods
 
 Several components add their own methods on top of the six above, because their underlying

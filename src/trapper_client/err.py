@@ -56,6 +56,10 @@ class APIError(Exception):
         return [item for item in self.errors if isinstance(item, dict) and item.get("field") == field]
 
 
+class MultipleResultsError(APIError):
+    """``sole()`` was asked for the only item that matches, and several do."""
+
+
 class UnsupportedVersionError(APIError):
     """The feature is not available in the Trapper version the server runs."""
     pass

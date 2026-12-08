@@ -15,7 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
-### `first()` and `exists()`
+### `first()`, `exists()` and `sole()`
+- **New:** `sole()` gives the only item that matches; it raises `NotFoundError` if there is none and the new
+  `err.MultipleResultsError` if there are several.
 - **New:** `exists()` says whether `where()` with the same filters gives any item.
 - **New:** every component has `first()`: the first item of `where()` with the same filters. It raises
   `NotFoundError` when there is none, or returns `None` with `raise_if_missing=False`.

@@ -4,6 +4,8 @@
 
 ::: trapper_client.err.NotFoundError
 
+::: trapper_client.err.MultipleResultsError
+
 ::: trapper_client.err.UnauthorizedError
 
 ::: trapper_client.err.ForbiddenError
