@@ -175,15 +175,7 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
                 page_query["page"] = requested
                 page_query["page_size"] = self._page_size
 
-                # Resolve placeholders like {id} in the endpoint
-                endpoint_resolved = self.endpoint
-                for key in re.findall(r"\{([^}]+)\}", self.endpoint):
-                    if key in page_query:
-                        endpoint_resolved = endpoint_resolved.replace(
-                            "{" + key + "}", str(page_query.pop(key))
-                        )
-                    else:
-                        raise ValueError(f"{self.endpoint} needs a value for {key!r}")
+                endpoint_resolved = self._resolve(page_query)
 
                 logger.debug(f"Loading page {page_query['page']} from {endpoint_resolved}")
                 try:
@@ -266,6 +258,113 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
         if self._refine is None:
             raise TypeError("this query cannot be narrowed with where(): give every filter to the first call")
         return self._refine(query, filter_fn, kwargs)
+
+    def _resolve(self, query: dict[str, Any]) -> str:
+        """The endpoint with its placeholders like ``{id}`` filled in from ``query``, which loses those keys."""
+        endpoint = self.endpoint
+        for key in re.findall(r"\{([^}]+)\}", self.endpoint):
+            if key not in query:
+                raise ValueError(f"{self.endpoint} needs a value for {key!r}")
+            endpoint = endpoint.replace("{" + key + "}", str(query.pop(key)))
+        return endpoint
+
+    def count(self, exact: bool = False) -> int:
+        """How many items the query gives. It leaves the query as it was.
+
+        Without a ``filter_fn`` it is the total that the server states, asked for with a single row. Trapper keeps
+        that total in a cache, which may be behind its data: the new API is asked to rebuild it (``clear_cache``),
+        but that does not reach every cached total. With ``exact=True``, with a ``filter_fn``, on queries over a
+        whole file and on lists without a stable order, every row is read and counted.
+
+        Args:
+            exact: Count the rows themselves instead of asking for the total.
+
+        Returns:
+            The number of items.
+
+        Example::
+
+            client.deployments.where(research_project=1).count()
+        """
+        if not exact and self.filter_fn is None and not self.unique_by:
+            total = self._server_total()
+            if total is not None:
+                return total
+        return sum(1 for _ in self._restarted(MAX_PAGE_SIZE))
+
+    def _server_total(self) -> int | None:
+        """The ``count`` of the first page, or ``None`` when it cannot be trusted and the rows must be read."""
+        from trapper_client import err
+
+        # No order: it does not change the total, and with ``sort_by`` the new API does not rebuild its cached one.
+        query = {k: v for k, v in self.query.items() if k not in ("sort_by", "reverse")}
+        query.update(page=1, page_size=1)
+        endpoint = self._resolve(query)
+        extra = {"clear_cache": True} if getattr(self.client, "api_flavor", None) == "ninja" else {}
+        try:
+            try:
+                response = self.client.get(endpoint, {**query, **extra}, raise_on_error=True)
+            except err.BadRequestError as exc:
+                if not (extra and exc.errors_for("clear_cache")):
+                    raise
+                response = self.client.get(endpoint, query, raise_on_error=True)  # a list without that cache
+        except Exception as exc:
+            if self.empty_if is not None and self.empty_if(exc):
+                return 0
+            raise
+        total = (response.get("pagination") or {}).get("count")
+        # A CSV answer is wrapped with the number of rows of this page as its count: with one row asked for, a
+        # total of 0 or 1 says nothing, and reading so few rows costs little.
+        return int(total) if total is not None and int(total) > 1 else None
+
+    def take(self, number: int) -> list[TModel | dict]:
+        """The first ``number`` items, or all of them if there are fewer.
+
+        It reads from the beginning and leaves the query as it was.
+
+        Args:
+            number: How many items, ``0`` or more.
+
+        Returns:
+            A list of at most ``number`` items.
+
+        Raises:
+            ValueError: ``number`` is negative.
+
+        Example::
+
+            client.locations.where(research_project=1).take(10)
+        """
+        if number < 0:
+            raise ValueError("take(): the number of items cannot be negative")
+        if number == 0:
+            return []
+        return list(islice(self._restarted(min(number, MAX_PAGE_SIZE)), number))
+
+    def chunk(self, size: int) -> Iterator[list[TModel | dict]]:
+        """The items in lists of ``size`` (the last one may be shorter), read as the lists are asked for.
+
+        It reads from the beginning and leaves the query as it was. The pages are numbered, so deleting rows, or
+        changing what the filters look at, while reading them makes some be skipped: collect first, then change.
+
+        Args:
+            size: Items per list, ``1`` or more.
+
+        Returns:
+            An iterator of lists; none if there are no items.
+
+        Raises:
+            ValueError: ``size`` is less than ``1`` (at the call, not on the first list).
+
+        Example::
+
+            for batch in client.resources.where(deployment=1).chunk(100):
+                process(batch)
+        """
+        if size < 1:
+            raise ValueError("chunk(): the size must be 1 or more")
+        rows = self._restarted(min(size, MAX_PAGE_SIZE))
+        return iter(lambda: list(islice(rows, size)), [])
 
     def _restarted(self, rows: int) -> "APIQuery[TModel]":
         """The same query from the beginning, asking for no more than ``rows`` at a time when that is enough."""
@@ -451,6 +550,10 @@ class LazyRows(APIQuery[TModel]):
         if query or kwargs:
             raise TypeError("this query reads a whole file: only filter_fn can narrow it; give the filters to the first call")
         return LazyRows(self._loader, both(self.filter_fn, filter_fn))
+
+    def _server_total(self) -> int | None:
+        """The file states no total: its rows are counted."""
+        return None
 
     def _restarted(self, rows: int) -> "LazyRows[TModel]":
         """The same query from the beginning; the file is read again, whole."""

@@ -220,6 +220,23 @@ Each call gives a new query and leaves the previous one as it was. Giving a filt
 `ValueError`, not a replacement. On the queries over a whole file (v2 observations and media) only `filter_fn` can be
 added. There is no "or" yet.
 
+### `count()`, `take()` and `chunk()`
+
+On a component, with filters, or on a query:
+
+```python
+client.deployments.count(research_project=1)               # how many
+client.locations.where(research_project=1).take(10)        # a list with the first 10
+
+for batch in client.resources.where(deployment=1).chunk(100):
+    process(batch)                                         # lists of 100; the last one may be shorter
+```
+
+`count()` asks the server for its total with a single row. Trapper caches that total, so it can be behind the data
+for a while (on v2 the SDK asks to rebuild it, which does not reach every cached total): `count(exact=True)` reads
+and counts the rows, as `count()` with a `filter_fn` does. `chunk()` reads page by page: do not delete or change what
+the filters look at while reading, or some rows are skipped.
+
 ## Beyond the six patterns: component-specific methods
 
 Several components add their own methods on top of the six above, because their underlying

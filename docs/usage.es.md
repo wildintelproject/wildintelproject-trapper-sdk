@@ -224,6 +224,23 @@ Cada llamada da una consulta nueva y deja la anterior como estaba. Dar otra vez 
 `ValueError`, no una sustitución. En las consultas sobre un fichero entero (observaciones y medios en v2) solo se
 puede añadir `filter_fn`. Todavía no hay un "o".
 
+### `count()`, `take()` y `chunk()`
+
+En un componente, con filtros, o sobre una consulta:
+
+```python
+client.deployments.count(research_project=1)               # cuántos hay
+client.locations.where(research_project=1).take(10)        # una lista con los 10 primeros
+
+for batch in client.resources.where(deployment=1).chunk(100):
+    process(batch)                                         # listas de 100; la última puede ser menor
+```
+
+`count()` pide al servidor su total con una sola fila. Trapper guarda ese total en caché, así que puede ir
+retrasado un rato (en v2 el SDK pide reconstruirlo, lo que no alcanza a todos los totales guardados):
+`count(exact=True)` lee y cuenta las filas, como hace `count()` con un `filter_fn`. `chunk()` lee página a página: no borres ni
+cambies lo que miran los filtros mientras lees, o se saltarán filas.
+
 ## Más allá de los seis patrones: métodos propios de cada componente
 
 Varios componentes añaden sus propios métodos a los seis anteriores, porque su endpoint necesita algo
