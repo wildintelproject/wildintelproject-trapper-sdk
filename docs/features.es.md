@@ -44,12 +44,10 @@
   `media_classification/api/classifications/import/` para volver a aplicar datos de clasificación de
   expertos o de IA (especie, recuento, aprobación, ...) a observaciones existentes, emparejadas por su
   `_id` interno.
-- **Importación de localizaciones y despliegues: una solución documentada:** la API REST es de solo
-  lectura para estos dos recursos, así que `client.locations.import_locations()` y
-  `client.deployments.import_deployments()` simulan los formularios de importación de la interfaz web
-  (en Trapper v2, la acción de importación del admin de Django) con autenticación por cookie/sesión en
-  lugar del token de la API. Esto **no** es un contrato estable de la API: consulta la guía de cada
-  componente antes de depender de ello.
+- **Localizaciones y despliegues:** en Trapper v2 se crean, modifican, borran e importan por la API con el
+  token. La API de v1 es de solo lectura para ellos, así que allí `import_locations()` e `import_deployments()`
+  simulan los formularios de importación de la web con una sesión: una solución documentada, **no** un contrato
+  estable de la API.
 - **Subidas por fragmentos para CSV grandes:** los tres métodos de importación aceptan
   `split`/`delay`/`chunk_size` para dividir un CSV grande en varios fragmentos autocontenidos (cada
   uno repite la fila de cabecera), subidos de uno en uno con una pausa entre ellos. Es una solución

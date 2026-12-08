@@ -36,11 +36,9 @@
   `client.classification_results.import_classifications()` posts a CSV to
   `media_classification/api/classifications/import/` to re-apply expert/AI classification data
   (species, count, approval, ...) to existing observations, matched by their internal `_id`.
-- **Locations/deployments import — a documented workaround** — the REST API is read-only for these
-  two resources, so `client.locations.import_locations()`/`client.deployments.import_deployments()`
-  simulate the classic web UI's own import forms via cookie/session authentication instead of the
-  API's token auth. This is explicitly **not** a stable API contract — see each component's guide
-  for the caveats before relying on it.
+- **Locations and deployments** — on Trapper v2 they are created, changed, deleted and imported through the
+  API with the token. The API of v1 is read-only for them, so `import_locations()`/`import_deployments()` simulate
+  the web UI's import forms with a session login there: a documented workaround, **not** a stable API contract.
 - **Chunked uploads for large CSVs** — all three import methods accept `split`/`delay`/`chunk_size`
   to break a large CSV into several smaller, self-contained chunks (each repeating the header row),
   uploaded one at a time with a delay in between — a workaround for servers that reject or time out
