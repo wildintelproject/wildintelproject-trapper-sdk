@@ -16,7 +16,7 @@ collections, research projects, classification projects and their results — is
 interface for pagination, filtering and CSV export. It works with **Trapper v1 and Trapper v2**: the version of the
 server is detected on first use.
 
-Where Trapper's REST API is read-only, the SDK also **writes**: it imports locations, deployments and classifications,
+Where Trapper's REST API is read-only, the SDK also **writes**: it imports locations, deployments and classifications, creates, changes and deletes locations and deployments (Trapper v2),
 creates research projects, classification projects (with their members) and classificators, and uploads data
 packages — resumable on Trapper v2. It is the layer that the other tools of the WildINTEL toolchain, such as
 [wildintel-uploader](https://github.com/wildintelproject/wildintel-uploader) and

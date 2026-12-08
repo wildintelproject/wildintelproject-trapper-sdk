@@ -15,6 +15,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Writes of locations and deployments on the new API
+Follows Trapper's branch `refactor/api-ninja` at `899aaecd`.
+- **New (v2):** `locations.create()`, `update()`, `delete()`; `deployments.create()`, `update()`, `delete()`,
+  `shift_timestamps()`.
+- **Changed:** on v2 `import_locations()` and `import_deployments()` post to `api/v2/…/import/` with the token, not
+  to the Django admin. A refused table raises `BadRequestError`. They need an image with these routes: older ones
+  answer `404`.
+
 ### Pending work after the review rounds (issue #152)
 - **Changed:** `Sequence.created_at`, `created_at`/`updated_at` of user and AI classifications and the `date_recorded`
   of their resources are `datetime`, not text.

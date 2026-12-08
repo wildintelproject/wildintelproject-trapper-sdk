@@ -12,6 +12,9 @@ from typing import Any, Dict, Iterable, Iterator
 
 from tenacity import Retrying
 
+from trapper_client._pk import takes_pk
+from trapper_client.components._annotations import require_new_api
+from trapper_client.components._geomap_writes import GeomapWritesMixin
 from trapper_client.components._web_forms import WebFormsMixin
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.geo import distance_m, in_bbox
@@ -20,7 +23,7 @@ from trapper_client.retry_utils import retrying_for_chunk_upload
 from trapper_client.schemas import Location, LocationExport
 
 
-class LocationsComponent(WebFormsMixin, TrapperComponent[Location]):
+class LocationsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Location]):
     """The locations (camera sites) of Trapper (``client.locations``).
 
     - ``GET /geomap/api/locations`` (and ``/{pk}``): the **list**, paginated and filterable.
@@ -28,9 +31,11 @@ class LocationsComponent(WebFormsMixin, TrapperComponent[Location]):
 
     On the new API (v2) the routes are under ``api/v2/locations/``.
 
-    The API cannot create locations: ``import_locations()`` simulates the web form (on v1,
-    ``geomap/location/import/``; on v2, the Django admin action) with a session login (see
-    :meth:`~trapper_client.api_client_base.APIClientBase.session_login`).
+    On the new API :meth:`create`, :meth:`update`, :meth:`delete` and :meth:`import_locations` use its
+    routes, with the token. The API of Trapper v1 cannot create locations: ``import_locations()`` simulates the
+    web form ``geomap/location/import/`` there, with a session login (see
+    :meth:`~trapper_client.api_client_base.APIClientBase.session_login`), and the other three raise
+    ``UnsupportedVersionError``.
 
     **Filters**:
 
@@ -154,6 +159,86 @@ class LocationsComponent(WebFormsMixin, TrapperComponent[Location]):
             filters["radius"] = f"{float(center[0])!r},{float(center[1])!r},{float(radius) * 1.01!r}"
         return iter(self.where(filter_fn=inside, **filters))
 
+    def create(
+        self,
+        location_id: str,
+        longitude: float,
+        latitude: float,
+        research_project: int,
+        validate: bool = True,
+        **fields: Any,
+    ) -> Location:
+        """Create a location (**new API only**).
+
+        Args:
+            location_id: Identifier, unique within the research project. Trapper stores it slugified.
+            longitude: WGS 84 degrees.
+            latitude: WGS 84 degrees.
+            research_project: Research project, as its pk or the object.
+            validate: Whether to give the answer as a :class:`Location`.
+            **fields: ``name``, ``description``, ``coordinate_uncertainty``, ``timezone`` (inferred from the
+                coordinates when left out), ``ignore_dst``, ``is_public``, ``managers``.
+
+        Returns:
+            The new location.
+
+        Raises:
+            err.UnsupportedVersionError: On Trapper v1.
+            err.BadRequestError: A value is refused; ``errors_for(field)`` says why.
+            err.ForbiddenError: The account may not create locations.
+
+        Example::
+
+            client.locations.create("don-07", -6.44, 37.05, research_project=1, name="Marisma")
+        """
+        return self._create(
+            {"location_id": location_id, "longitude": longitude, "latitude": latitude,
+             "research_project": research_project, **fields},
+            validate,
+        )
+
+    @takes_pk(pk=Location)
+    def update(self, pk: int | Location, validate: bool = True, **fields: Any) -> Location:
+        """Change the given fields of a location (**new API only**).
+
+        Args:
+            pk: Location, as its pk or the object.
+            validate: Whether to give the answer as a :class:`Location`.
+            **fields: Those of :meth:`create` but ``research_project``. ``longitude`` and ``latitude`` go
+                together. ``managers`` replaces the list. ``None`` clears a field; ``timezone=None`` infers it
+                from the coordinates, as does moving the location without giving it.
+
+        Returns:
+            The location as it is now.
+
+        Raises:
+            err.UnsupportedVersionError: On Trapper v1.
+            ValueError: No field is given.
+
+        Example::
+
+            client.locations.update(7, name="Marisma sur", is_public=True)
+        """
+        return self._update(pk, fields, validate)
+
+    @takes_pk(pk=Location)
+    def delete(self, pk: int | Location) -> None:
+        """Delete a location that no deployment uses (**new API only**).
+
+        Args:
+            pk: Location, as its pk or the object.
+
+        Raises:
+            err.UnsupportedVersionError: On Trapper v1.
+            err.ConflictError: Deployments use the location, which is kept.
+
+        Example::
+
+            client.locations.delete(7)
+        """
+        require_new_api(self.client, "delete")
+        self.client.delete(f"{self.endpoint}{pk}/")
+
     import_endpoint = "geomap/location/import/"
     #: Trapper v2 moved the import forms into the Django admin.
     import_endpoint_v2 = "admin/geomap/location/import-locations/"
@@ -175,7 +260,9 @@ class LocationsComponent(WebFormsMixin, TrapperComponent[Location]):
     ) -> bool:
         """Import locations from a CSV file or from a GPX file (one of the two: Trapper refuses both).
 
-        The locations REST API is read-only, so this simulates the classic
+        On the new API this posts the file to ``api/v2/locations/import/`` with the token: no session login nor
+        staff account is needed, and a refused table raises ``BadRequestError`` with one item per error in
+        ``errors``. The rest of this description is about Trapper v1, whose locations API is read-only, so this simulates the classic
         Trapper web UI's ``geomap/location/import/`` form instead — a plain
         Django ``FormView`` behind ``LoginRequiredMixin``, authenticated with
         cookies/CSRF rather than the API's token auth (see
@@ -337,7 +424,17 @@ class LocationsComponent(WebFormsMixin, TrapperComponent[Location]):
         raise_on_error: bool,
         retrying: Retrying,
     ) -> bool:
-        """Perform one ``geomap/location/import/`` POST for a single CSV file."""
+        """Perform one import request for a single CSV or GPX file."""
+        if is_ninja(self.client):
+            if gpx_file is not None:
+                path = Path(gpx_file)
+                # The server reads the file as GPX when its name says so.
+                name = path.name if path.name.lower().endswith(".gpx") else f"{path.name}.gpx"
+                content_type = "application/gpx+xml"
+            else:
+                path, name, content_type = csv_file, csv_file.name, "text/csv"
+            return self._api_import(data, path, name, content_type, raise_on_error, retrying)
+
         files: Dict[str, Any] = {}
         handles = []
         with ExitStack() as stack:

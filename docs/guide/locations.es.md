@@ -7,8 +7,8 @@
 
 **Endpoint:** `GET /geomap/api/locations` (listado + detalle), `GET /geomap/api/locations/export/` (exportación CSV).
 
-Por lo demás, la API REST es de solo lectura para este recurso; consulta [Importar localizaciones](#importar-localizaciones-acceso-de-escritura)
-más abajo para la única operación de escritura que admite este componente.
+Para escribir, consulta [Crear, modificar y borrar](#crear-modificar-y-borrar-v2) (solo v2) e
+[Importar localizaciones](#importar-localizaciones-acceso-de-escritura) (v1 y v2).
 
 ## Filtros
 
@@ -148,17 +148,29 @@ for loc in client.locations.where(**filters):
 Trapper construye cada forma con su propio serializador y su propia lista de campos, y por eso difieren
 (entrada 23 de `TRAPPER_API_IMPROVEMENTS.md`).
 
+## Crear, modificar y borrar (v2)
+
+```python
+location = client.locations.create("don-07", -6.44, 37.05, research_project=1, name="Marisma")
+client.locations.update(location, is_public=True)
+client.locations.delete(location)   # ConflictError mientras la use un despliegue
+```
+
+Usan `api/v2/locations/` con el token; en v1 lanzan `UnsupportedVersionError`. Trapper guarda `location_id`
+convertido en *slug* y deduce la zona horaria de las coordenadas si no la das. Un valor rechazado lanza
+`BadRequestError`, y `errors_for("location_id")` dice por qué.
+
 ## Importar localizaciones (acceso de escritura)
 
-`/geomap/api/locations` es de solo lectura, así que `import_locations()` lo resuelve simulando el
+**En v2** `import_locations()` envía el fichero a `api/v2/locations/import/` con el token: no necesita
+`user_password` ni una cuenta staff, solo ser propietario, administrador o colaborador del proyecto de
+investigación. El servidor comprueba la tabla en la propia petición: una rechazada lanza `BadRequestError` con un
+elemento por error en `errors`, y una aceptada se importa en segundo plano. Las notas sobre el formulario web son
+de v1.
+
+**En v1** la API es de solo lectura, así que `import_locations()` lo resuelve simulando el
 formulario `geomap/location/import/` de la interfaz web clásica, con autenticación por cookie/sesión en
 lugar del token de la API (consulta [`APIClientBase.session_login`](../api/api_client_base.md)).
-
-En **Trapper v2**, el mismo método envía la petición a la acción de importación del admin de Django
-(`admin/geomap/location/import-locations/`). La cuenta debe ser un usuario staff con permiso de
-creación, y el servidor importa de forma asíncrona: `True` significa que la tabla superó la validación
-y quedó en cola. Las tablas rechazadas lanzan `APIError` con el mensaje del servidor y los errores por
-fila.
 
 !!! warning "No es un contrato estable de la API"
     Esto depende de un formulario HTML sin versionar, no de un endpoint documentado: un cambio de

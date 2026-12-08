@@ -9,13 +9,15 @@ import math
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
-from datetime import date
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, Iterator, Literal, Mapping
 
 from tenacity import Retrying
 
 from trapper_client import err
+from trapper_client.components._annotations import require_new_api
+from trapper_client.components._geomap_writes import GeomapWritesMixin
 from trapper_client.components._web_forms import WebFormsMixin
 from trapper_client.components.base import csv_row, TrapperComponent, is_ninja, versioned
 from trapper_client.components.locations import LocationsComponent
@@ -26,7 +28,7 @@ from trapper_client.schemas import Deployment, DeploymentExport
 from trapper_client._pk import takes_pk
 
 
-class DeploymentsComponent(WebFormsMixin, TrapperComponent[Deployment]):
+class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Deployment]):
     """Component for the ``/geomap/api/deployments`` resource.
 
     **Available endpoints:**
@@ -65,8 +67,10 @@ class DeploymentsComponent(WebFormsMixin, TrapperComponent[Deployment]):
         # Export to CSV
         client.deployments.export_by_collection(5, research_project=3, file="/tmp/deps.csv")
 
-    ``import_deployments()`` is different from the rest of this component: the
-    REST API is read-only for deployments, so it simulates the classic web
+    On the new API :meth:`create`, :meth:`update`, :meth:`delete`, :meth:`shift_timestamps` and
+    ``import_deployments()`` use its routes, with the token. On Trapper v1 the first four raise
+    ``UnsupportedVersionError``, and ``import_deployments()`` is different from the rest of this component: the
+    REST API is read-only for deployments there, so it simulates the classic web
     UI's ``geomap/deployment/import/`` form via cookie/session auth instead
     (see :meth:`~trapper_client.api_client_base.APIClientBase.session_login`).
     """
@@ -142,6 +146,129 @@ class DeploymentsComponent(WebFormsMixin, TrapperComponent[Deployment]):
 
         return deployments()
 
+    def create(
+        self,
+        deployment_code: str,
+        research_project: int,
+        start_date: str | datetime | None,
+        validate: bool = True,
+        **fields: Any,
+    ) -> Deployment:
+        """Create a deployment (**new API only**).
+
+        Args:
+            deployment_code: Code of the deployment; Trapper builds ``deployment_id`` from it and the location.
+            research_project: Research project, as its pk or the object.
+            start_date: Start, a ``datetime`` or ISO 8601 text. Without an offset it is the clock time at the
+                location. Required by Trapper, though it may be ``None``.
+            validate: Whether to give the answer as a :class:`Deployment`.
+            **fields: ``location`` (pk or object) or ``location_id``, ``end_date``, ``camera_model``,
+                ``bait_type``, ``feature_type``, ``tags``, ``managers``, ... as the API names them.
+
+        Returns:
+            The new deployment.
+
+        Raises:
+            err.UnsupportedVersionError: On Trapper v1.
+            err.BadRequestError: A value is refused; ``errors_for(field)`` says why.
+            err.ForbiddenError: The account may not create deployments.
+
+        Example::
+
+            client.deployments.create("2024A", research_project=1, start_date="2024-03-01T10:00:00",
+                                      location_id="don-01")
+        """
+        return self._create(
+            {"deployment_code": deployment_code, "research_project": research_project,
+             "start_date": start_date, **fields},
+            validate,
+        )
+
+    @takes_pk(pk=Deployment)
+    def update(self, pk: int | Deployment, validate: bool = True, **fields: Any) -> Deployment:
+        """Change the given fields of a deployment (**new API only**).
+
+        Args:
+            pk: Deployment, as its pk or the object.
+            validate: Whether to give the answer as a :class:`Deployment`.
+            **fields: Those of :meth:`create` but ``research_project``. ``tags`` and ``managers`` replace the
+                lists.
+
+        Returns:
+            The deployment as it is now.
+
+        Raises:
+            err.UnsupportedVersionError: On Trapper v1.
+            ValueError: No field is given.
+
+        Example::
+
+            client.deployments.update(7, comments="battery changed", correct_setup=True)
+        """
+        return self._update(pk, fields, validate)
+
+    @takes_pk(pk=Deployment)
+    def delete(self, pk: int | Deployment, cascade: bool = False) -> str | None:
+        """Delete a deployment (**new API only**).
+
+        Args:
+            pk: Deployment, as its pk or the object.
+            cascade: Also delete its resources and the collections uploaded to it. This cannot be undone.
+
+        Returns:
+            ``None`` without ``cascade`` (it is deleted when this returns). With it, the id of the background
+            task that deletes everything.
+
+        Raises:
+            err.UnsupportedVersionError: On Trapper v1.
+            err.ConflictError: It has resources and ``cascade`` is ``False``, or the cascade would delete
+                approved work of volunteers.
+
+        Example::
+
+            client.deployments.delete(7)
+        """
+        require_new_api(self.client, "delete")
+        response = self.client.delete(f"{self.endpoint}{pk}/", query={"cascade": "true"} if cascade else None)
+        return response.json()["task_id"] if response.status_code == 202 else None
+
+    @takes_pk(pk=Deployment)
+    def shift_timestamps(
+        self,
+        pk: int | Deployment,
+        offset: int | timedelta,
+        media_type: Literal["I", "V", "A"] | None = None,
+    ) -> Dict[str, Any]:
+        """Add an offset to the recording times of a deployment's media (**new API only**).
+
+        The media are moved when this returns; their classifications are re-dated and the sequences rebuilt later,
+        in a background task. Calling it twice moves them twice.
+
+        Args:
+            pk: Deployment, as its pk or the object.
+            offset: Seconds (negative moves them earlier) or a ``timedelta``, in whole seconds.
+            media_type: Only the images (``"I"``), videos (``"V"``) or audio (``"A"``).
+
+        Returns:
+            ``{"task_id": ..., "message": ...}``; the message says how many media moved.
+
+        Raises:
+            err.UnsupportedVersionError: On Trapper v1.
+            ValueError: The offset is not a whole number of seconds.
+
+        Example::
+
+            client.deployments.shift_timestamps(7, timedelta(hours=-1))
+        """
+        require_new_api(self.client, "shift_timestamps")
+        seconds = offset.total_seconds() if isinstance(offset, timedelta) else offset
+        if seconds != int(seconds):
+            raise ValueError("shift_timestamps(): the offset is a whole number of seconds")
+        body: Dict[str, Any] = {"time_offset": int(seconds)}
+        if media_type is not None:
+            body["media_type"] = media_type
+        return self.client.post(f"{self.endpoint}{pk}/shift-timestamps/", body=body).json()
+
     import_endpoint = "geomap/deployment/import/"
     #: Trapper v2 moved the import forms into the Django admin.
     import_endpoint_v2 = "admin/geomap/deployment/import-deployments/"
@@ -165,7 +292,9 @@ class DeploymentsComponent(WebFormsMixin, TrapperComponent[Deployment]):
     ) -> bool:
         """Import deployments from a CSV file.
 
-        The deployments REST API is read-only, so this simulates the classic
+        On the new API this posts the file to ``api/v2/deployments/import/`` with the token: no session login nor
+        staff account is needed, and a refused table raises ``BadRequestError`` with one item per error in
+        ``errors``. The rest of this description is about Trapper v1, whose deployments API is read-only, so this simulates the classic
         Trapper web UI's ``geomap/deployment/import/`` form instead — a plain
         Django ``FormView`` behind ``LoginRequiredMixin``, authenticated with
         cookies/CSRF rather than the API's token auth (see
@@ -333,7 +462,10 @@ class DeploymentsComponent(WebFormsMixin, TrapperComponent[Deployment]):
         raise_on_error: bool,
         retrying: Retrying,
     ) -> bool:
-        """Perform one ``geomap/deployment/import/`` POST for a single CSV file."""
+        """Perform one import request for a single CSV file."""
+        if is_ninja(self.client):
+            return self._api_import(data, csv_file, csv_file.name, "text/csv", raise_on_error, retrying)
+
         with ExitStack() as stack:
             fh = stack.enter_context(csv_file.open("rb"))
             files = {"csv_file": (csv_file.name, fh, "text/csv")}

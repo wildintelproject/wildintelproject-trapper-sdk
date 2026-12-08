@@ -7,7 +7,8 @@
 
 **Endpoints:** `GET /geomap/api/deployments` (list + detail), `GET /geomap/api/deployments/export/` (CSV export).
 
-The REST API is otherwise read-only for this resource; see [Importing deployments](#importing-deployments-write-access)
+On v2 see [Creating, changing and deleting](#creating-changing-and-deleting-v2); for both versions,
+[Importing deployments](#importing-deployments-write-access)
 below for the one write operation this component supports.
 
 ## Filters
@@ -178,17 +179,32 @@ list gives an empty result. A few fields of a deployment are in **neither** shap
 the API: `view_quality`, `date_created`, `managers`, `capture_method`, `is_incomplete` and `status` (taken from
 Trapper's model, not checked on a server).
 
+## Creating, changing and deleting (v2)
+
+```python
+from datetime import timedelta
+
+dep = client.deployments.create("2024A", research_project=1, start_date="2024-03-01T10:00:00", location_id="don-01")
+client.deployments.update(dep, comments="battery changed", correct_setup=True)
+client.deployments.shift_timestamps(dep, timedelta(hours=-1))   # the camera clock was an hour ahead
+client.deployments.delete(dep)                                  # ConflictError if it has resources
+client.deployments.delete(dep, cascade=True)                    # with its resources; cannot be undone
+```
+
+These use `api/v2/deployments/` with the token; on v1 they raise `UnsupportedVersionError`. A date without an offset
+is the clock time at the location. With `cascade=True` the server deletes in the background and the call returns the
+task id; it refuses (`ConflictError`) when approved work of volunteers would be lost. `shift_timestamps()` moves the
+media at once and re-dates their classifications later: calling it twice moves them twice.
+
 ## Importing deployments (write access)
 
-`/geomap/api/deployments` is read-only, so `import_deployments()` works around that by simulating
+**On v2** `import_deployments()` posts the file to `api/v2/deployments/import/` with the token: it needs neither
+`user_password` nor a staff account, only to be owner, admin or collaborator of the research project. A refused
+table raises `BadRequestError` with one item per error in `errors`; an accepted one is imported in the background.
+
+**On v1** the API is read-only, so `import_deployments()` works around that by simulating
 the classic web UI's `geomap/deployment/import/` form via cookie/session auth instead of the API's
 token auth (see [`APIClientBase.session_login`](../api/api_client_base.md)).
-
-On **Trapper v2** the same method posts to the import action of the Django admin
-(`admin/geomap/deployment/import-deployments/`). The account must be a staff user with the add
-permission, and the server imports asynchronously: `True` means the table passed validation and was
-queued, so poll `client.deployments` if you need the rows to be there. Rejected tables raise
-`APIError` with the server's message and the per-row errors.
 
 !!! warning "Not a stable API contract"
     Same caveat as [locations import](locations.md#importing-locations-write-access): this depends
@@ -228,7 +244,7 @@ Pass `raise_on_timeout=False` to get `False` back instead. It works the same on 
 
 ### Updating deployments
 
-Trapper has no endpoint to edit a deployment, but the import updates the ones that exist when it gets
+On v2 `update()` changes one deployment. To change many at once, or on v1, which has no endpoint to edit them, the import updates the ones that exist when it gets
 `update=True` and an `_id` column with their primary keys. The CSV that Trapper exports has that column, so the
 way to correct deployments is **export, edit, import**:
 
@@ -263,7 +279,7 @@ applied a moment later. `wait_for_import()` cannot tell, because the IDs exist a
 `DeploymentExport` (numbers are compared with a tolerance). It raises `TimeoutError`, or returns `False` with
 `raise_on_timeout=False`, if they do not arrive in `timeout` seconds. Give it the stored ID: Trapper slugifies
 the `deploymentID` of an import (`"Don 01"` is stored as `"don-01"`). Checked on Trapper v1 and v2. As on the rest of the
-imports, the account must be staff on v2.
+imports, v2 takes the token.
 
 ### What you get in the exception when the CSV itself is rejected
 

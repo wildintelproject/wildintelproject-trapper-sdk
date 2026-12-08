@@ -46,7 +46,8 @@ En la API nueva:
 | `client.maps`, `client.locations_geojson`, `classifications_map` | ✔ | `UnsupportedVersionError` (usa `deployments.geojson()` y las listas paginadas de clasificaciones) |
 | `deployments.geojson()` | `UnsupportedVersionError` | ✔ |
 | `collections.where_map()`, `where_append()`, `*_ondemand` | ✔ | `UnsupportedVersionError` (usa `where(owner=True)`) |
-| `locations.import_locations`, `deployments.import_deployments` | ✔ (formulario web de importación) | ✔ (acción de importación del admin de Django; necesita cuenta staff, corre de forma asíncrona) |
+| `locations.import_locations`, `deployments.import_deployments` | ✔ (formulario web de importación) | ✔ (`api/v2/…/import/` con el token, asíncrona) |
+| `locations` y `deployments`: `create`, `update`, `delete`; `deployments.shift_timestamps` | ✘ | ✔ |
 | `classification_results.import_classifications(overwrite_attrs=True)` | ✔ | `UnsupportedVersionError` (usa `overwrite=True`) |
 | `bboxes` en `import_classifications` | una lista de cajas por fila | una caja por fila |
 | `classification_projects.create()`, `.add_collections()`, `.remove_collection()` | ✔ (formularios web) | `UnsupportedVersionError` |

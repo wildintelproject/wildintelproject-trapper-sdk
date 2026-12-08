@@ -7,8 +7,8 @@
 
 **Endpoints:** `GET /geomap/api/deployments` (listado + detalle), `GET /geomap/api/deployments/export/` (exportación CSV).
 
-Por lo demás, la API REST es de solo lectura para este recurso; consulta [Importar despliegues](#importar-despliegues-acceso-de-escritura)
-más abajo para la única operación de escritura que admite este componente.
+Para escribir, consulta [Crear, modificar y borrar](#crear-modificar-y-borrar-v2) (solo v2) e
+[Importar despliegues](#importar-despliegues-acceso-de-escritura) (v1 y v2).
 
 ## Filtros
 
@@ -180,17 +180,33 @@ exportación vacía con un `400`; la lista da un resultado vacío. Algunos campo
 **ninguna** de las dos formas, así que no se pueden leer por la API: `view_quality`, `date_created`, `managers`,
 `capture_method`, `is_incomplete` y `status` (según el modelo de Trapper, sin comprobar en un servidor).
 
+## Crear, modificar y borrar (v2)
+
+```python
+from datetime import timedelta
+
+dep = client.deployments.create("2024A", research_project=1, start_date="2024-03-01T10:00:00", location_id="don-01")
+client.deployments.update(dep, comments="pila cambiada", correct_setup=True)
+client.deployments.shift_timestamps(dep, timedelta(hours=-1))   # el reloj de la cámara iba una hora adelantado
+client.deployments.delete(dep)                                  # ConflictError si tiene recursos
+client.deployments.delete(dep, cascade=True)                    # con sus recursos; no se puede deshacer
+```
+
+Usan `api/v2/deployments/` con el token; en v1 lanzan `UnsupportedVersionError`. Una fecha sin desfase es la hora
+local de la localización. Con `cascade=True` el servidor borra en segundo plano y la llamada devuelve el id de la
+tarea; se niega (`ConflictError`) si se perdería trabajo aprobado de voluntarios. `shift_timestamps()` mueve los
+medios al momento y vuelve a fechar sus clasificaciones después: llamarlo dos veces los mueve dos veces.
+
 ## Importar despliegues (acceso de escritura)
 
-`/geomap/api/deployments` es de solo lectura, así que `import_deployments()` lo resuelve simulando el
+**En v2** `import_deployments()` envía el fichero a `api/v2/deployments/import/` con el token: no necesita
+`user_password` ni una cuenta staff, solo ser propietario, administrador o colaborador del proyecto de
+investigación. Una tabla rechazada lanza `BadRequestError` con un elemento por error en `errors`; una aceptada se
+importa en segundo plano.
+
+**En v1** la API es de solo lectura, así que `import_deployments()` lo resuelve simulando el
 formulario `geomap/deployment/import/` de la interfaz web clásica, con autenticación por cookie/sesión
 en lugar del token de la API (consulta [`APIClientBase.session_login`](../api/api_client_base.md)).
-
-En **Trapper v2**, el mismo método envía la petición a la acción de importación del admin de Django
-(`admin/geomap/deployment/import-deployments/`). La cuenta debe ser un usuario staff con permiso de
-creación, y el servidor importa de forma asíncrona: `True` significa que la tabla superó la validación
-y quedó en cola, así que consulta `client.deployments` si necesitas que las filas ya estén. Las tablas
-rechazadas lanzan `APIError` con el mensaje del servidor y los errores por fila.
 
 !!! warning "No es un contrato estable de la API"
     La misma advertencia que en la [importación de localizaciones](locations.md#importar-localizaciones-acceso-de-escritura):
@@ -231,7 +247,7 @@ Pasa `raise_on_timeout=False` para recibir `False` en su lugar. Funciona igual e
 
 ### Actualizar despliegues
 
-Trapper no tiene un endpoint para editar un despliegue, pero la importación actualiza los que ya existen cuando
+En v2 `update()` cambia un despliegue. Para cambiar muchos a la vez, o en v1, que no tiene endpoint para editarlos, la importación actualiza los que ya existen cuando
 recibe `update=True` y una columna `_id` con sus claves primarias. El CSV que exporta Trapper tiene esa columna,
 así que la forma de corregir despliegues es **exportar, editar, importar**:
 
@@ -265,7 +281,7 @@ aplican un momento después. `wait_for_import()` no puede saberlo, porque los ID
 `wait_for_update()` consulta la exportación hasta que cada despliegue tiene los valores que le das, con los
 nombres de campo de `DeploymentExport` (los números se comparan con tolerancia). Lanza `TimeoutError`, o devuelve
 `False` con `raise_on_timeout=False`, si no llegan en `timeout` segundos. Dale el ID guardado: Trapper convierte
-en *slug* el `deploymentID` de una importación (`"Don 01"` se guarda como `"don-01"`). Comprobado en Trapper v1 y v2. Como en el resto de las importaciones, la cuenta debe ser staff en v2.
+en *slug* el `deploymentID` de una importación (`"Don 01"` se guarda como `"don-01"`). Comprobado en Trapper v1 y v2. Como en el resto de las importaciones, v2 usa el token.
 
 ### Qué obtienes en la excepción cuando se rechaza el CSV
 

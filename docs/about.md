@@ -13,10 +13,9 @@ Camtrap DP packages from a Trapper classification project for publication to ope
 — a single, typed, well-tested way to talk to a Trapper server, instead of every tool re-implementing
 its own HTTP calls and pagination handling.
 
-The library covers Trapper's read-only REST API in full, and adds write access for the two resources
-the API doesn't expose (locations and deployments) by simulating the classic web UI's import forms —
-a documented workaround, not a stable API contract, kept clearly separated from the rest of the
-client's interface.
+The library covers Trapper's REST API and writes locations and deployments: through the API on
+Trapper v2, and on v1, whose API is read-only for them, by simulating the classic web UI's import forms —
+a documented workaround, not a stable API contract.
 
 ---
 

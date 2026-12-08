@@ -7,8 +7,8 @@
 
 **Endpoint:** `GET /geomap/api/locations` (list + detail), `GET /geomap/api/locations/export/` (CSV export).
 
-The REST API is otherwise read-only for this resource; see [Importing locations](#importing-locations-write-access)
-below for the one write operation this component supports.
+To write, see [Creating, changing and deleting](#creating-changing-and-deleting-v2) (v2 only) and
+[Importing locations](#importing-locations-write-access) (v1 and v2).
 
 ## Filters
 
@@ -146,16 +146,28 @@ for loc in client.locations.where(**filters):
 Trapper builds each shape from its own serializer, with its own list of fields, which is why they differ
 (entry 23 of `TRAPPER_API_IMPROVEMENTS.md`).
 
+## Creating, changing and deleting (v2)
+
+```python
+location = client.locations.create("don-07", -6.44, 37.05, research_project=1, name="Marisma")
+client.locations.update(location, is_public=True)
+client.locations.delete(location)   # ConflictError while a deployment uses it
+```
+
+These use `api/v2/locations/` with the token; on v1 they raise `UnsupportedVersionError`. Trapper stores
+`location_id` slugified and infers the time zone from the coordinates when you do not give one. A refused value
+raises `BadRequestError`, and `errors_for("location_id")` says why.
+
 ## Importing locations (write access)
 
-`/geomap/api/locations` is read-only, so `import_locations()` works around that by simulating the
+**On v2** `import_locations()` posts the file to `api/v2/locations/import/` with the token: it needs neither
+`user_password` nor a staff account, only to be owner, admin or collaborator of the research project. The server
+checks the table in the request, so a refused one raises `BadRequestError` with one item per error in `errors`, and
+imports it in the background: `True` means it was accepted. The notes below about the web form are for v1.
+
+**On v1** the API is read-only, so `import_locations()` works around that by simulating the
 classic web UI's `geomap/location/import/` form via cookie/session auth instead of the API's token
 auth (see [`APIClientBase.session_login`](../api/api_client_base.md)).
-
-On **Trapper v2** the same method posts to the import action of the Django admin
-(`admin/geomap/location/import-locations/`). The account must be a staff user with the add
-permission, and the server imports asynchronously: `True` means the table passed validation and was
-queued. Rejected tables raise `APIError` with the server's message and the per-row errors.
 
 !!! warning "Not a stable API contract"
     This depends on an unversioned HTML form, not a documented endpoint — a Trapper change to that

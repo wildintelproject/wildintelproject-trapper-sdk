@@ -14,10 +14,9 @@ Camtrap DP de un proyecto de clasificación de Trapper para publicarlos en repos
 abiertos, una forma única, tipada y bien probada de comunicarse con un servidor Trapper, en lugar de
 que cada herramienta reimplemente sus propias llamadas HTTP y su gestión de paginación.
 
-La biblioteca cubre por completo la API REST de Trapper, y añade acceso de escritura a los dos recursos
-que la API no expone (localizaciones y despliegues) simulando los formularios de importación de la
-interfaz web: una solución documentada, no un contrato estable de la API, y claramente separada del
-resto de la interfaz del cliente. Funciona con Trapper v1 y v2.
+La biblioteca cubre la API REST de Trapper y escribe localizaciones y despliegues: por la API en Trapper v2, y en
+v1, cuya API es de solo lectura para ellos, simulando los formularios de importación de la interfaz web: una
+solución documentada, no un contrato estable de la API.
 
 ---
 
