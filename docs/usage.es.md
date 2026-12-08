@@ -208,6 +208,22 @@ client.resources.where_by_location(42).exists()
 Leen desde el principio, aunque ya hayas recorrido parte de la consulta, y no la consumen. En las consultas que
 Trapper v2 responde con un fichero entero (observaciones, medios) cada llamada vuelve a leerlo.
 
+### Encadenar `where()`
+
+Una consulta se puede acotar con otro `where()`; los filtros se suman (**y**):
+
+```python
+deployments = client.deployments.where(research_project=1)
+if only_mine:
+    deployments = deployments.where(owner=True)
+
+deployments.where(filter_fn=lambda d: d.camera_model == "X").first(raise_if_missing=False)
+```
+
+Cada llamada da una consulta nueva y deja la anterior como estaba. Dar otra vez un filtro con otro valor es un
+`ValueError`, no una sustitución. En las consultas sobre un fichero entero (observaciones y medios en v2) solo se
+puede añadir `filter_fn`. Todavía no hay un "o".
+
 ## Más allá de los seis patrones: métodos propios de cada componente
 
 Varios componentes añaden sus propios métodos a los seis anteriores, porque su endpoint necesita algo

@@ -15,7 +15,7 @@ from pydantic import BaseModel
 
 from trapper_client import err
 from trapper_client._pk import as_pk
-from trapper_client.api_query import APIQuery, parse_row, warn_unstable_order
+from trapper_client.api_query import APIQuery, both, parse_row, warn_unstable_order
 from trapper_client.schemas import PaginatedResult, Pagination
 
 if TYPE_CHECKING:
@@ -516,12 +516,13 @@ class TrapperComponent(Generic[TModel]):
             A lazy :class:`~trapper_client.api_query.APIQuery` over the rows; nothing is requested until it is iterated.
         """
         self._ensure_supported()
+        given = {**(query or {}), **kwargs}  # as the caller wrote them, for a later .where()
         q = self._ninja_order(self._merge_query(query, kwargs))
         endpoint = overwrite_endpoint or self.endpoint
         schema =  overwrite_schema or self.schema
         unstable = self._unstable(overwrite_endpoint)
 
-        return APIQuery(
+        built = APIQuery(
             client=self.client,
             endpoint=endpoint,
             query=q,
@@ -532,6 +533,43 @@ class TrapperComponent(Generic[TModel]):
             empty_if=self._is_empty_result,
             unique_by="pk" if unstable else None,
         )
+
+        def refine(
+            more_query: Dict[str, Any] | None,
+            more_fn: Callable[[TModel | dict], bool] | None,
+            more: Dict[str, Any],
+        ) -> APIQuery[TModel]:
+            more = dict(more)
+            size, check = more.pop("page_size", page_size), more.pop("validate", validate)
+            added = {**(more_query or {}), **more}
+            self._reject_repeated(given, added)
+            return self.where(
+                query={**given, **added},
+                filter_fn=both(filter_fn, more_fn),
+                page_size=size,
+                validate=check,
+                overwrite_endpoint=overwrite_endpoint,
+                overwrite_schema=overwrite_schema,
+            )
+
+        built._refine = refine
+        return built
+
+    def _reject_repeated(self, given: Dict[str, Any], added: Dict[str, Any]) -> None:
+        """Refuse a filter that is given twice with two values: one would replace the other without a word.
+
+        Raises:
+            ValueError: ``added`` changes a filter of ``given``, under the same name or another name of it.
+        """
+        with warnings.catch_warnings():  # where() warns about unknown filters when it builds the query
+            warnings.simplefilter("ignore")
+            old, new = self._merge_query(given, {}), self._merge_query(added, {})
+        repeated = sorted(name for name in old.keys() & new.keys() if old[name] != new[name])
+        if repeated:
+            raise ValueError(
+                f"where(): {', '.join(repeated)} already has another value in this query; "
+                "for several values give a list in one call, if the filter takes it"
+            )
 
     def first(
         self,

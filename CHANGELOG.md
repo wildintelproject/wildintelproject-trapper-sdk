@@ -15,6 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Chained `where()`
+- **New:** the query of `where()` has `where()` too: the filters add up. A filter given again with another value is a
+  `ValueError`.
+
 ### `first()`, `exists()` and `sole()`
 - **New:** the query of `where()` has them too: `client.locations.where(research_project=1).first()`.
 - **New:** `find()` takes `raise_if_missing`, as `first()` does: with `False` it returns `None` when there is no such
