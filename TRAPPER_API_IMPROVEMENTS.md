@@ -2896,18 +2896,20 @@ New for clients: `sort_by`/`reverse` on every list (ties by `id`), `page_size` u
 | `/api/v2/collections/{id}/` | GET | collections | GET: Get one collection |
 | `/api/v2/collections/upload-auth/` | GET | client.upload_auth | GET: Confirm that the caller may upload packages |
 | `/api/v2/collections/process/` | POST | collections.trigger_collection | POST: Start processing a collection package already uploaded |
-| `/api/v2/locations/` | GET | locations | GET: List locations |
+| `/api/v2/locations/` | GET, POST | locations | GET: List locations; POST: Create a location |
 | `/api/v2/locations/export/` | GET | locations | GET: Download the filtered locations as a table file |
-| `/api/v2/locations/{id}/` | GET | locations | GET: Get one location |
-| `/api/v2/deployments/` | GET | deployments | GET: List deployments |
+| `/api/v2/locations/import/` | POST | locations | POST: Import locations from a CSV or GPX file |
+| `/api/v2/locations/{id}/` | GET, PATCH, DELETE | locations | GET: Get one location; PATCH: Change it; DELETE: Delete it |
+| `/api/v2/deployments/` | GET, POST | deployments | GET: List deployments; POST: Create a deployment |
 | `/api/v2/deployments/geojson/` | GET | deployments | GET: The deployments map feed |
 | `/api/v2/deployments/export/` | GET | deployments | GET: Download the filtered deployments as a table file |
-| `/api/v2/deployments/{id}/` | GET | deployments | GET: Get one deployment |
+| `/api/v2/deployments/import/` | POST | deployments | POST: Import deployments from a CSV file |
+| `/api/v2/deployments/{id}/` | GET, PATCH, DELETE | deployments | GET: Get one deployment; PATCH: Change it; DELETE: Delete it (`cascade=true`) |
+| `/api/v2/deployments/{id}/shift-timestamps/` | POST | deployments | POST: Shift the recorded time of the deployment's media |
 | `/api/v2/cs/projects/{cs_project_slug}/deployments/` | GET |  | GET: List a citizen-science project's deployments |
 | `/api/v2/cs/projects/{cs_project_slug}/locations/` | GET |  | GET: The locations of a project's deployments |
-| `/api/v2/cs/projects/{cs_project_slug}/deployments/{id}/` | GET, PATCH, DELETE |  | GET: One deployment; PATCH: Edit a deployment; DELETE: Delete a deployment and everything left orphaned by it |
+| `/api/v2/cs/projects/{cs_project_slug}/deployments/{id}/` | GET, PATCH |  | GET: One deployment; PATCH: Edit a deployment |
 | `/api/v2/cs/projects/{cs_project_slug}/deployments/{id}/progress/` | GET |  | GET: Per-stage AI progress, polled while the deployment is processing |
-| `/api/v2/cs/projects/{cs_project_slug}/deployments/{id}/timestamps/` | PUT |  | PUT: Shift the recorded time of the deployment's media |
 | `/api/v2/classifications/` | GET | classification_results | GET: List final classifications |
 | `/api/v2/classifications/{id}/` | GET | classification_results | GET: Get one final classification |
 | `/api/v2/user-classifications/` | GET | user_classifications | GET: List user and feedback classifications |
@@ -2954,6 +2956,11 @@ New for clients: `sort_by`/`reverse` on every list (ties by `id`), `page_size` u
 
 ### Issues on the new API
 
+**Change of 8 Dec 2026 (`899aaecd`).** Locations and deployments can be created, changed, deleted and imported through
+`/api/v2/`. The citizen-science `deployments/<id>/timestamps/` route and the `DELETE` of its deployments are gone,
+replaced by `deployments/<id>/shift-timestamps/` and `DELETE deployments/<id>/?cascade=true`. Entries that say the data
+API is read-only predate this.
+
 **Change of the image of 4 Dec 2026 (`b66fc3d3`, `9242d1d5`).** The `cs-classifications/<slug>/...` write routes are
 gone. One set of routes now annotates, approves and gives feedback on **any** classification project (see the table
 above and #53). They were run on 4 Dec 2026 on a test instance with the first dataset. Lists, filters, errors, paging,
@@ -2967,8 +2974,12 @@ lists), `bboxes` is `has_bboxes`, `ftype` is `resource_type`, `ignore_DST` is `i
 say so. The SDK still gives `pk` and sends the old names of the filters, translated.
 
 
-Every issue of this file, as it is on the new API (`/api/v2/`, image of 27 Nov 2026; entries marked 1, 2 or 3 Dec were rechecked on the image of 1 Dec, 2 Dec or 3 Dec, the last one being the one of the branch at `107a948d`): 22 open, 14 partly, 0 worse, 48
-solved, 0 not checked, 5 dropped. Each entry is complete on its own, with an example taken from a live server (the test
+Every issue of this file, as it is on the new API (`/api/v2/`): 21 open, 17 partly, 0 worse, 49 solved, 0 not checked,
+5 dropped. The open and partly entries were rechecked on 8 Dec 2026 on an image built from `899aaecd` (the registry still
+had the one of 4 Dec), on a fresh test instance with the first dataset: **#8 is solved, #22 and #27 are partly**; the rest
+did not change. Each was run on its main point (not every example of the entry) but #73, #46 and #80, whose code the
+commit does not touch or which are about a policy. The solved entries were not run again one by one; the dates in
+each entry say when it was last checked. Each entry is complete on its own, with an example taken from a live server (the test
 instances with dataset 1; the token header is left out).
 
 *On <version>*: **yes**, the problem is there; **partly**; **no**, it does not happen on this version; **solved**, fixed
@@ -2985,7 +2996,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 6 | Manage research project roles through the API | research | yes | yes | no |
 | 6bis | Link and unlink collections of a research project through the API | research | yes | yes | no |
 | 7 | ~~Add create endpoints for classification projects and classificators~~ | media_classification | ~~yes~~ **dropped** | ~~yes~~ | ~~yes~~ |
-| 8 | Import locations and deployments through the API | geomap | yes | yes | yes |
+| 8 | Import locations and deployments through the API | geomap | **solved** | yes | yes |
 | 9 | Expose the outcome of asynchronous imports | cross-cutting | yes | partly | partly |
 | 10 | Answer an invalid classification import with a `400` and the report | media_classification | solved | partly | partly |
 | 11 | Reject a blank `timezone` and `research_project` on import | geomap | solved | yes | yes |
@@ -2999,12 +3010,12 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 19 | Expose the valid values of the research project choice fields | research | partly | yes | yes |
 | 20 | Return the primary keys of the owner and the members of a research project | research | solved | partly | partly |
 | 21 | Use one URL convention, and answer API paths with JSON | cross-cutting | partly | yes | yes |
-| 22 | Create, update and delete locations through the API | geomap | yes | partly | partly |
+| 22 | Create, update and delete locations through the API | geomap | partly | partly | partly |
 | 23 | Return every field of a location, and its related objects as keys | geomap | **solved** | yes | no |
 | 24 | Return the coordinates of a location as numbers | geomap | partly | yes | yes |
 | 25 | Filter the list of locations by area | geomap | solved | yes | yes |
 | 26 | Reject the filters and the ordering the list does not apply | cross-cutting | **solved** | partly | partly |
-| 27 | Create, update and delete deployments through the API | geomap | yes | partly | partly |
+| 27 | Create, update and delete deployments through the API | geomap | partly | partly | partly |
 | 28 | Return every field of a deployment, and its related objects as keys | geomap | **solved** | yes | no |
 | 29 | Give `session`, `array` and the bait type their own columns in the deployment export | geomap | **solved** | yes | yes |
 | 30 | Write the dates of a deployment in one format | geomap | solved | yes | yes |
@@ -3373,7 +3384,7 @@ simulate the forms. `classificators.create()` did too and was removed on 2 Dec 2
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Open**
+**On the new API:** **Solved** (checked on 8 Dec 2026)
 
 **Problem (new API).** No import route on `/api/v2/`. The imports are still the Django-admin actions of v2
 (`/admin/geomap/location/import-locations/`, `/admin/geomap/deployment/import-deployments/`): a token is sent to the
@@ -3412,7 +3423,13 @@ def import_locations(
     ...
 ```
 
-**In the SDK.** `locations.import_locations()` and `deployments.import_deployments()` simulate the forms. (the admin ones on the new API; the import is accepted: checked on 2 Dec 2026).
+**Solved on 8 Dec 2026** (image of `899aaecd`). `POST /api/v2/locations/import/` (CSV or GPX) and
+`POST /api/v2/deployments/import/` take the token, declare their multipart fields, require `research_project`, answer
+`202` with a `task_id` and report a refused table with one item per cell (`location: file`, `row`). Following the task is
+still #9.
+
+**In the SDK.** `locations.import_locations()` and `deployments.import_deployments()` post to these routes with the
+token (they used to simulate the admin forms). On an older image they answer `404`.
 
 *Since the image of 4 Dec 2026 the annotation routes (#53) are writes too, so what this entry says about the only writes of the API predates them. What it asks for still does not exist.*
 
@@ -3573,6 +3590,9 @@ GET /admin/geomap/location/import-locations/
 
 **Proposal.** Give each operation marked as wanted its `/api/v2/` route, as its entry describes, so that a token is
 enough. The table is updated as the entries are reviewed.
+
+**Checked again on 8 Dec 2026** (image of `899aaecd`): the writes and imports of locations and deployments take the token now
+(#8, #22, #27). The admin forms still need a session.
 
 **In the SDK.** `session_login()` and `session_post_multipart()` open the session the admin forms need (the location
 import works with them on ninja, checked on 2 Dec 2026). The SDK detects the new API by itself since 2 Dec 2026: the
@@ -4005,7 +4025,7 @@ final slash (`/api/v2/locations/1/`) and is answered at once, with no redirect.
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open** (checked on 2 Dec 2026)
+**On the new API:** **Partly** (checked on 8 Dec 2026)
 
 **Problem (new API).** No `POST` on `/api/v2/locations/` and no `PATCH`/`PUT`/`DELETE` on `/api/v2/locations/<pk>/`
 (`405`). Locations are created by the admin import (#8) and edited in the admin. Outside citizen science,
@@ -4063,8 +4083,20 @@ The options for the API:
 
 Whichever is chosen, the admin should do the same, so that the API and the admin do not leave different data.
 
-**In the SDK.** `locations.import_locations()` creates locations from a CSV, one row or many (it works on ninja through the admin,
-see #11). There is no way to correct or delete one, and none can be added until the API has the routes.
+**Checked again on 8 Dec 2026** (image of `899aaecd`). `POST /api/v2/locations/` and `PATCH`/`DELETE locations/<id>/` exist, take
+the token, validate the time zone and refuse (`409`) to delete a location that deployments use. `PUT` is a `405`, which
+does not matter with `PATCH`.
+
+**What is left:** the question about `timezone`. A `PATCH` accepts a new one and keeps the instants in UTC, so the clock
+time that the camera recorded changes without a word (none of the three options above):
+
+```text
+location 1, Europe/Madrid:    deployment 1 start_date 2024-03-01T10:00:00+01:00, resource 2024-03-19T13:30:31+01:00
+PATCH /api/v2/locations/1/  {"timezone": "America/New_York"}  → 200
+                              deployment 1 start_date 2024-03-01T04:00:00-05:00, resource 2024-03-19T08:30:31-04:00
+```
+
+**In the SDK.** `locations.create()`, `update()` and `delete()` (new API only).
 
 *Since the image of 4 Dec 2026 the annotation routes (#53) are writes too, so what this entry says about the only writes of the API predates them. What it asks for still does not exist.*
 
@@ -4266,7 +4298,7 @@ request, saying that the server "answers 400"; on v1 and v2 it says that the ser
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open** (checked on 2 Dec 2026)
+**On the new API:** **Partly** (checked on 8 Dec 2026)
 
 **Problem (new API).** No `POST` on `/api/v2/deployments/` and no `PATCH`/`PUT`/`DELETE` on `/api/v2/deployments/<pk>/`
 (`405`). The only deployment writes are those of citizen-science projects (`PATCH`/`DELETE
@@ -4314,12 +4346,21 @@ about: there is a precedent.
 3. **Creating.** CS has no `POST` of a single deployment: they are made by the upload (`create-upload/`). Other
    projects need a `POST /api/v2/deployments/`.
 
-**In the SDK.** `deployments.import_deployments(update=True)` with the CSV that `deployments.export(raw=True)` gives (it keeps `_id`),
-and `deployments.wait_for_update()` to know when the new values are there. Checked against ninja on 2 Dec 2026: the round
-trip works (export, import with `update=True`, nothing changes). For that the SDK now asks the new API for `format=trapper`,
-because its default export (`camtrapdp`) leaves out `_id`, `timezone` and `ignoreDST`, which the import needs, and the
-deployments without a start or end date. There is no way to create or delete a single deployment, and a `0` cannot be
-written.
+**Checked again on 8 Dec 2026** (image of `899aaecd`). `POST /api/v2/deployments/`, `PATCH`/`DELETE deployments/<id>/` and
+`POST deployments/<id>/shift-timestamps/` exist for every project and take the token. An explicit `0` is stored
+(`camera_interval`, `camera_tilt`, `camera_heading`), and deleting a deployment with resources is a `409` unless
+`cascade=true` is sent. The citizen-science `DELETE` and `timestamps/` routes are gone.
+
+**What is left:** moving a deployment to a location with another time zone, without sending its dates, keeps the instants
+and changes the camera's clock time (point 1 above):
+
+```text
+PATCH /api/v2/deployments/1/  {"location": <location in America/New_York>}  → 200
+start_date 2024-03-01T10:00:00+01:00 → 2024-03-01T04:00:00-05:00   (resource 13:30:31+01:00 → 08:30:31-04:00)
+```
+
+**In the SDK.** `deployments.create()`, `update()`, `delete()` and `shift_timestamps()` (new API only).
+`import_deployments(update=True)` still serves to change many at once.
 
 *Since the image of 4 Dec 2026 the annotation routes (#53) are writes too, so what this entry says about the only writes of the API predates them. What it asks for still does not exist.*
 
@@ -6050,6 +6091,9 @@ The rows are never lost (the page is cut from the real rows, #74), so a client t
 
 *Other way, and why not.* Bumping a version per model (or per list) when a row is created or deleted, as the project version does, keeps the cached number right, but it keeps the cache and the cost of invalidating it on every write; and the page is still sliced with the real queryset, not the cached count (as v2 does).
 
+**Checked again on 8 Dec 2026** (image of `899aaecd`): still there, also when the row is created through the API:
+`GET locations/?page_size=3` says `count: 6`, `POST locations/` creates one, and the same `GET` still says `6`.
+
 **In the SDK.** `get_all()`, `where()` and `export()` keep asking for the next page while the last one came back full,
 past the `pages` the server gives, until a page is short, empty or a `404`: on v2 they get every row (before, they
 stopped at `pages` and lost the last ones). A count read from `pagination` can still be low.
@@ -6087,6 +6131,10 @@ GET /api/v2/species/?all_filtered=true
 | `?page_size=501` and `?page_size=0` | `200`, silently `page_size` 500 and 10 (#83) |
 
 The shift is real. Reading `locations/?page_size=3&sort_by=id&reverse=true` (newest first): page 1 gives `[6, 5, 4]`; a location is created; page 2 gives `[4, 3, 2]`: row 4 is **read twice** (and the new one is never read). The same happens in the other direction when a row is deleted: one row is skipped.
+
+**Checked again on 4 Dec 2026** (image of `9242d1d5`): the data lists still take no cursor (`after`, `cursor`, `limit` and
+`offset` are `400`). Trapper does have a cursor by id (`CSCursorPagination`), but only for the media scroll of
+citizen-science projects (`cs/projects/<slug>/media/scroll/`): the same could serve the data lists.
 
 **Proposal.** A **cursor by key** for the lists that can be large (classifications, user and AI classifications, resources, species, sequences): `?after=<id>&limit=<n>`, answered with the rows with `id` greater than `after`, in `id` order, and a `next`
 link to the following page (or none at the end). Keep `page` for the web grids if they need it, and give the limit a documented maximum (#83).
@@ -6396,6 +6444,8 @@ SDK's tables of routes grow with every inconsistency.
 **Checked again on 4 Dec 2026** (image of `9242d1d5`): the `cs-classifications/<slug>/classify/.../delete/` routes are
 gone. The new ones call the same classification `{classification_id}` (`annotation/`, `feedback/`, `ai-annotations/`,
 `group-annotations/`) and `{id}` (`approve/`).
+Of *what is left* above, the `cs-classifications/` bullets no longer apply; the parameter names of the teams
+(`{team_id}` and `{id}`) and of the annotation routes still differ.
 
 #### 88. Remove the operations that do nothing
 
@@ -6531,7 +6581,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 5 | Answer rejected create/update requests with a JSON `400` | cross-cutting | yes | partly | partly | partly |
 | 6 | Manage research project roles and collections through the API | research | yes | yes | yes | no |
 | 7 | Add create endpoints for classification projects and classificators | media_classification | yes | **dropped** | yes | yes |
-| 8 | Import locations and deployments through the API | geomap | yes | yes | yes | yes |
+| 8 | Import locations and deployments through the API | geomap | yes | **solved** | yes | yes |
 | 9 | Expose the outcome of asynchronous imports | cross-cutting | yes | yes | partly | partly |
 | 10 | Answer an invalid classification import with a `400` and the report | media_classification | yes | solved | partly | partly |
 | 11 | Reject a blank `timezone` and `research_project` on import | geomap | yes | solved | yes | yes |
@@ -6545,12 +6595,12 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 19 | Expose the valid values of the research project choice fields | research | yes | partly | yes | yes |
 | 20 | Return the primary keys of the owner and the members of a research project | research | yes | solved | partly | partly |
 | 21 | Use one URL convention, and answer API paths with JSON | cross-cutting | yes | partly | yes | yes |
-| 22 | Create, update and delete locations through the API | geomap | yes | yes | partly | partly |
+| 22 | Create, update and delete locations through the API | geomap | yes | partly | partly | partly |
 | 23 | Return every field of a location, and its related objects as keys | geomap | yes | **solved** | yes | no |
 | 24 | Return the coordinates of a location as numbers | geomap | yes | partly | yes | yes |
 | 25 | Filter the list of locations by area | geomap | yes | solved | yes | yes |
 | 26 | Reject the filters and the ordering the list does not apply | cross-cutting | yes | **solved** | partly | partly |
-| 27 | Create, update and delete deployments through the API | geomap | yes | yes | partly | partly |
+| 27 | Create, update and delete deployments through the API | geomap | yes | partly | partly | partly |
 | 28 | Return every field of a deployment, and its related objects as keys | geomap | yes | **solved** | yes | no |
 | 29 | Give `session`, `array` and the bait type their own columns in the deployment export | geomap | ? | **solved** | yes | yes |
 | 30 | Write the dates of a deployment in one format | geomap | yes | solved | yes | yes |
@@ -6665,7 +6715,7 @@ For each entry, what the SDK does about it today (the columns *SDK can* and *SDK
 | 4 | `create()` returns `None` when the project cannot be read back |
 | 5 | the HTML error is scraped into the exception |
 | 7 | `classification_projects.create()`, `add_collections()`, `remove_collection()` (forms); `classificators.create()` was removed (2 Dec 2026) |
-| 8 | `import_locations()`, `import_deployments()` (forms) |
+| 8 | `import_locations()`, `import_deployments()` (the API on v2, forms on v1) |
 | 9 | `wait_for_import()` polls; a failed import looks like a slow one |
 | 10 | `check_table=True` catches the usual causes before sending; on the new API the error carries `code` and one item per bad cell (`e.errors_for("sex")`), on v1/v2 the `500` lists what to check |
 | 11 | both arguments are mandatory |
@@ -6677,12 +6727,12 @@ For each entry, what the SDK does about it today (the columns *SDK can* and *SDK
 | 19 | `trapper_client.enums` |
 | 20 | members matched by user name |
 | 21 | each component knows its URL |
-| 22 | create by import; no update or delete |
+| 22 | v2: `create()`, `update()`, `delete()`; v1: create by import |
 | 23 | the export has the missing fields; no join |
 | 24 | `Location` reads `longitude`/`latitude`; `coordinates` stays a string |
 | 25 | `locations.in_area()` on the client |
 | 26 | `UnknownFilterWarning` |
-| 27 | update by export, edit and import; no create or delete |
+| 27 | v2: `create()`, `update()`, `delete()`, `shift_timestamps()`; v1: update by export, edit and import |
 | 28 | the guide gives the join |
 | 29 | `DeploymentExport` splits the columns |
 | 30 | timezone-aware dates |
