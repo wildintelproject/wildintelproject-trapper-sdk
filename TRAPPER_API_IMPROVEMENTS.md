@@ -6073,6 +6073,17 @@ Today, with the cache expired: GET /api/v2/locations/ → count 6, rows read 6.
 
 The rows are never lost (the page is cut from the real rows, #74), so a client that reads past `pages` gets every row. What is stale is the number (`count`, `pages`): a client that trusts `pages` or shows a total says 6 when there are 7, until the cache expires or the caller passes `clear_cache`.
 
+**Checked on 9 Dec 2026** (image of `899aaecd`): `clear_cache` does not rebuild the count of a sorted list. The cached
+count is keyed by the SQL of the query, which includes the order, and the one that is deleted is not that one:
+
+```text
+GET /api/v2/locations/?page=1&page_size=500&sort_by=id&clear_cache=true  → count 6, 9 rows
+GET /api/v2/locations/?clear_cache=true                                  → count 9, 9 rows
+```
+
+The same on `resources/` (26 against 28) and `collections/` (2 against 3). In the source (`common/count_cache.py`),
+`clear_cache` does not delete the counts kept per project either. The SDK's `count()` asks without `sort_by`.
+
 **Proposal.** Do not send the count in every answer, and do not cache it: send it only when the client has not asked for a specific page, and compute it fresh.
 
 1. **No `page` (the first request of a read):** the answer carries `count` and `pages`, computed on the spot, with no cache.
