@@ -85,6 +85,7 @@ from trapper_client.components import (
 if TYPE_CHECKING:  # the uploaders import optional packages (the ``upload`` extra) only when used
     from trapper_client.components.http_uploader import HTTPUploader
     from trapper_client.components.tus_uploader import TusUploader
+    from trapper_client.uploader import UploaderProtocol
 
 logger = logging.getLogger(__name__)
 
@@ -182,7 +183,7 @@ class TrapperClient(APIClientBase):
 
     # ── Uploader ──────────────────────────────────────────────────────────────
 
-    def get_uploader(self, **kwargs: Any) -> "HTTPUploader | TusUploader":
+    def get_uploader(self, **kwargs: Any) -> "UploaderProtocol":
         """Return the package uploader that matches the server's Trapper version.
 
         * v1 → :class:`~trapper_client.components.http_uploader.HTTPUploader`

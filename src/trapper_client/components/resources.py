@@ -14,6 +14,7 @@ from typing import Any, Callable, Dict, Iterable, Literal
 
 import httpx
 
+from trapper_client import _web_session
 from trapper_client import err
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.retry_utils import retrying_for_download
@@ -265,7 +266,12 @@ class ResourcesComponent(TrapperComponent[Resource]):
         if str(file).endswith(("/", os.sep)):
             Path(file).mkdir(parents=True, exist_ok=True)  # "downloads/" is a directory, there or not
         retrying = retrying_for_download(retry_attempts, retry_min_wait, retry_max_wait)
-        return retrying(self._download_once, url, pk, kind, Path(file))
+        try:
+            return retrying(self._download_once, url, pk, kind, Path(file))
+        except (err.NotFoundError, err.UnauthorizedError, err.ForbiddenError):
+            if not _web_session.renew(self.client):  # an expired session gets 404 too
+                raise
+            return retrying(self._download_once, url, pk, kind, Path(file))
 
     def _download_once(self, url: str, pk: int, kind: str, target: Path) -> Path:
         """One attempt at :meth:`download`: stream to ``<target>.part`` and move it into place."""

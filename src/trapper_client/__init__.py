@@ -7,6 +7,7 @@ from trapper_client.api_client_base import APIClientBase
 from trapper_client.api_query import APIQuery
 from trapper_client.trapper_client import TrapperClient
 from trapper_client import err
+from trapper_client.uploader import UploaderProtocol
 from trapper_client.enums import (
     AnimalTypes,
     BaitUse,
@@ -33,6 +34,7 @@ __all__ = [
     "APIQuery",
     "TrapperClient",
     "err",
+    "UploaderProtocol",
     "AnimalTypes",
     "BaitUse",
     "ClassificationProjectRoleType",

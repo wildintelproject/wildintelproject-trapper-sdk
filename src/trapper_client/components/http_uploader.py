@@ -33,7 +33,7 @@ def _may_pass(error: BaseException) -> bool:
     return isinstance(error, httpx.TransportError)
 
 
-class HTTPUploaderError(Exception):
+class HTTPUploaderError(err.UploaderError):
     """Base exception for HTTP uploader errors.
 
     Attributes:
@@ -47,8 +47,7 @@ class HTTPUploaderError(Exception):
             message: The text of the error.
             status: HTTP status of the answer, when the server refused a request.
         """
-        super().__init__(message)
-        self.status = status
+        super().__init__(message, status=status)
 
 
 def _check(response: httpx.Response, what: str) -> None:
@@ -329,8 +328,15 @@ class HTTPUploader:
 
         Raises:
             HTTPUploaderError: ``file_path`` does not exist, or the server refuses a request (``status`` then has
-                the HTTP status).
+                the HTTP status), or the server cannot be reached after the retries.
         """
+        try:
+            await self._upload(file_path, remote_path)
+        except httpx.HTTPError as exc:  # what is left after the retries
+            raise HTTPUploaderError(f"The upload of {file_path} failed: {type(exc).__name__}: {exc}") from exc
+
+    async def _upload(self, file_path: Path, remote_path: str) -> None:
+        """:meth:`upload_file`, with the errors of ``httpx`` as they come."""
         if self.client.server_version == "v2":
             raise err.UnsupportedVersionError(
                 "HTTPUploader is the uploader of Trapper v1; on v2 use client.get_uploader(), which gives a TusUploader"
