@@ -232,7 +232,8 @@ classDiagram
     NullListsAreEmpty <|-- Sequence
     NullListsAreEmpty <|-- User
     BaseModel <|-- Species
-    BaseModel <|-- ResourceUser
+    BaseModel <|-- EmbeddedResource
+    EmbeddedResource <|-- ResourceUser
 
     class NullListsAreEmpty {
         _null_list(value) null → []

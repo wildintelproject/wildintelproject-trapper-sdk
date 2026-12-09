@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Embedded resource models
+- `ClassificationResource`, `ResourceAI` and `ResourceUser` share the new base `EmbeddedResource` (#253).
+
 ### Type hints for who installs the SDK
 - Added `py.typed` (PEP 561), so mypy and pyright read the annotations of the installed package (#252).
 

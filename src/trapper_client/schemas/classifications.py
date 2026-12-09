@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Discriminator, Field, HttpUrl, Tag, 
 
 from trapper_client.enums import ClassificationProjectRoleType
 
-from .base import NullListsAreEmpty, TrapperSchema, choice, read_datetime, renamed_keys
+from .base import EmbeddedResource, NullListsAreEmpty, TrapperSchema, choice, read_datetime, renamed_keys
 from .classificators import Classificator
 from .research_projects import ResearchProject
 from .resources import Resource
@@ -43,25 +43,8 @@ class BBox(BaseModel):
     height: float
 
 
-class ClassificationResource(BaseModel):
+class ClassificationResource(EmbeddedResource):
     """Embedded resource inside a classification record."""
-
-    ninja_names = renamed_keys({"mime_type": "mime"})
-
-    pk: int
-    name: str | None = None
-    resource_type: str | None = None
-    thumbnail_url: str | None = None
-    url: str | None = None
-    mime: str | None = None
-    date_recorded: datetime | str | None = None
-    deployment: int | None = None
-    deployment_id: str | None = None
-
-    @field_validator("date_recorded", mode="before")
-    @classmethod
-    def _date_as_datetime(cls, v):
-        return read_datetime(v)
 
 
 class DynamicAttrValue(BaseModel):
