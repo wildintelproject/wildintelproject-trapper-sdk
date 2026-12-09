@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### CSV of the aggregated results
+- Its export uses `to_csv_row()` like the other exports (#216).
+
 ### Typing of the location import
 - Narrowed the type of `csv_file` (#215).
 
