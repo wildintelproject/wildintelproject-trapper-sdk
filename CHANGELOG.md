@@ -15,6 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Booleans as primary keys
+- **Fix:** `ClassificationProjectCreate` and `ClassificationProjectMember` refuse `True` and `False`, which were read
+  as `1` and `0` (#227).
+
 ### Errors of the v2 uploader
 - **Changed:** network errors and server errors left after the retries, and answers without `Upload-Offset`, raise
   `TusUploaderError` (not `httpx.TransportError` or `KeyError`). Code that caught the former must change (#226).
