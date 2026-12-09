@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Type hints for who installs the SDK
+- Added `py.typed` (PEP 561), so mypy and pyright read the annotations of the installed package (#252).
+
 ### Release workflow
 - The version and the ref names reach the shell through `env`, and a version that is not well formed (such as
   `0.2.0`, `0.2.0rc1` or `0.2.0.dev0`) stops the release (#247).
