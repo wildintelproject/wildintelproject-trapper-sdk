@@ -15,6 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Errors of the v1 uploader
+- **Changed:** a request the server refuses raises `HTTPUploaderError` (with `status`), not `httpx.HTTPStatusError`.
+  Code that caught the latter must catch the former (#214).
+
 ### `find_many()`: tests and order
 - End-to-end tests of `find_many()`, and the docs say that a `set` of keys has no order (#206).
 
