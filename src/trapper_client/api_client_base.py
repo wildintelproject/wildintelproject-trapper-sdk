@@ -715,7 +715,9 @@ class APIClientBase:
             further from what's handled here.
 
         Idempotent: does nothing if a session cookie is already present, unless
-        ``force=True``.
+        ``force=True``. A cookie may be of a session that has expired: the
+        downloads, forms and imports of the SDK notice it when the server refuses
+        them, log in again and retry once.
 
         Note: this server has ``ACCOUNT_LOGIN_METHODS = {"email"}`` configured,
         so ``user_name`` must be the account's email address — a plain

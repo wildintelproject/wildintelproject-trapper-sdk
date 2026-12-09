@@ -15,6 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Expired web session
+- **Fix:** downloads, forms and imports log in again, once, when the web session has expired, instead of failing. An
+  expired session gets `404` or `403` from some views, so the SDK checks the session before retrying (#251).
+
 ### One base for the errors of the uploaders
 - `HTTPUploaderError` and `TusUploaderError` inherit from the new `err.UploaderError` (an `APIError`), and
   `get_uploader()` is typed with `UploaderProtocol`.

@@ -7,6 +7,7 @@ The functions take the client, which keeps the ``httpx.Client`` of the session a
 """
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, Any, Dict
 from urllib.parse import urlsplit
 
@@ -16,6 +17,60 @@ from trapper_client import _html_errors, err
 
 if TYPE_CHECKING:
     from trapper_client.api_client_base import APIClientBase
+
+
+_REDIRECTS = (301, 302, 303, 307, 308)
+
+
+def to_login(response: Any) -> bool:
+    """Whether a redirect goes to a login page of Trapper or of its admin (a project slug may say "login" too)."""
+    path = urlsplit(str(response.headers.get("location") or "")).path.lower()
+    return re.search(r"/(?:accounts?|admin)/login/?$", path) is not None
+
+
+def renew(client: "APIClientBase") -> bool:
+    """Log in again if the web session has expired.
+
+    Trapper does not always say so: an expired session gets ``404`` from the file views and ``403`` from some forms,
+    the same as a lack of permission. So the login page is asked, which shows its form only to who is not logged in.
+
+    Returns:
+        ``True`` if it had expired and there is a new one: what failed is worth one more try.
+    """
+    if not (client.user_name and client.user_password):
+        return False
+    try:
+        page = client._web_client.get(f"{client.base_url.rstrip('/')}/account/login/", follow_redirects=True)
+    except httpx.HTTPError:  # let the error that brought us here be the one reported
+        return False
+    if page.status_code != 200 or 'name="password"' not in str(page.text):
+        return False
+    client.session_login(force=True)
+    return True
+
+
+def refused_by_expiry(client: "APIClientBase", response: Any) -> bool:
+    """:func:`renew`, only if ``response`` is one an expired session could get.
+
+    Returns:
+        ``True`` if the request is worth repeating.
+    """
+    status = response.status_code
+    if status in _REDIRECTS:
+        return to_login(response) and renew(client)  # any other redirect is how a saved form answers
+    return status in (403, 404) and renew(client)
+
+
+def get(client: "APIClientBase", url: str) -> httpx.Response:
+    """``GET`` a web view, logging in again once if the session had expired.
+
+    Returns:
+        The response; redirects are not followed.
+    """
+    response = client._web_client.get(url)
+    if refused_by_expiry(client, response):
+        response = client._web_client.get(url)
+    return response
 
 
 def csrf_cookie_value(client: "APIClientBase") -> str:
@@ -107,6 +162,28 @@ def post_multipart(
     """
     client.session_login()
     url = f"{client.base_url.rstrip('/')}/{endpoint.lstrip('/')}"
+    response = _post_form(client, url, data, files, csrf_from_page)
+    if refused_by_expiry(client, response):  # refused before reaching the form: nothing was saved
+        for part in (files or {}).values():
+            content = part[1] if isinstance(part, tuple) else part
+            if hasattr(content, "seek"):
+                content.seek(0)
+        response = _post_form(client, url, data, files, csrf_from_page)
+    return response
+
+
+def _post_form(
+    client: "APIClientBase",
+    url: str,
+    data: Dict[str, Any] | None,
+    files: Dict[str, Any] | None,
+    csrf_from_page: bool,
+) -> httpx.Response:
+    """One attempt at :func:`post_multipart`.
+
+    Returns:
+        The raw response; redirects are not followed.
+    """
     form_data = dict(data or {})
     token = None
     if csrf_from_page:
