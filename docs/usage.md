@@ -304,7 +304,7 @@ It sends the keys in batches of 100. A key without an item raises `NotFoundError
 works on locations, deployments, resources, collections, research and classification projects, classificators,
 sequences, species, users, classification results and user and AI classifications. Users are the exception to the
 batches: v1 ignores the filter, so the list is read and filtered here, and on v2 an account that is not staff asks for
-one profile at a time.
+one profile at a time. Since v1 ignores every filter of the users, `users.find_many()` refuses extra filters there.
 
 ## Beyond the six patterns: component-specific methods
 

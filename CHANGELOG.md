@@ -18,6 +18,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### `find_many()`: tests and order
 - End-to-end tests of `find_many()`, and the docs say that a `set` of keys has no order (#206).
 
+### What `find_many()` accepts
+- **Fix:** `page`, `page_size`, `overwrite_endpoint` and `overwrite_schema` are refused with a clear `TypeError`:
+  they are not filters, and `page_size` gave an obscure error (#205).
+
+### `users.find_many()` on v1
+- **Fix:** it refuses extra filters, which v1 ignores: it returned users that did not meet them (#204).
+
 ### Small improvements from a code review
 - **Fix (v2):** `sort_by` is translated in `where()`, `get()` and the rest, not only by `order_by()`:
   `sort_by="date_created"` answered `400` (#198).

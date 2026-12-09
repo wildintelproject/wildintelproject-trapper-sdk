@@ -71,6 +71,23 @@ def test_the_keys_cannot_be_given_as_a_filter_too():
         LocationsComponent(_client()).find_many([1], pk=2)
 
 
+@pytest.mark.parametrize("given", [
+    {"page": 2}, {"page_size": 5}, {"overwrite_endpoint": "x/"}, {"overwrite_schema": dict},
+    {"query": {"page_size": 5}}, {"query": {"pk": 2}},
+])
+def test_what_is_not_a_filter_is_refused_before_any_request(given):
+    client = _client()
+    with pytest.raises(TypeError, match="find_many"):
+        LocationsComponent(client).find_many([1], **given)
+    client.get.assert_not_called()
+
+
+def test_filters_in_query_and_filter_fn_still_work():
+    component = LocationsComponent(_client())
+    assert _pks(component.find_many([1, 2], query={"search": "a"}, validate=False)) == [1, 2]
+    assert _pks(component.find_many([1, 2], filter_fn=lambda r: True, validate=False)) == [1, 2]
+
+
 def test_a_component_without_it():
     with pytest.raises(TypeError, match="find_many"):
         ClassificationMediaComponent(_client()).find_many([1])
@@ -80,6 +97,19 @@ def test_users_of_v1_are_filtered_here():
     client = _client(stored=range(1, 7))
     assert _pks(UsersComponent(client).find_many([5, 2], validate=False)) == [5, 2]
     assert "pk" not in client.get.call_args.args[1]
+
+
+def test_users_of_v1_refuse_the_filters_they_would_ignore():
+    client = _client(stored=range(1, 7))
+    with pytest.raises(TypeError, match="search"):
+        UsersComponent(client).find_many([5, 2], search="luis")
+    client.get.assert_not_called()
+
+
+def test_users_of_the_new_api_take_filters():
+    client = _client("ninja", stored=[1, 2])
+    UsersComponent(client).find_many([1, 2], search="a", validate=False)
+    assert client.get.call_args.args[1]["search"] == "a"
 
 
 def test_users_of_the_new_api_for_who_is_not_staff():
