@@ -39,6 +39,7 @@ logger = logging.getLogger(__name__)
 TUS_VERSION = "1.0.0"
 TUS_ENDPOINT = "uploader/tus/"
 CHUNK_SIZE = 16 * 1024 * 1024  # 16 MB per PATCH
+MAX_CONFLICTS = 5  # "409" answers in a row before giving up
 
 
 class TusUploaderError(Exception):
@@ -148,11 +149,30 @@ class TusUploader:
         wait=wait_exponential(min=0.5, max=8),
         reraise=True,
     )
-    async def _request(self, http: httpx.AsyncClient, method: str, url: str, **kwargs: Any) -> httpx.Response:
+    async def _attempt(self, http: httpx.AsyncClient, method: str, url: str, **kwargs: Any) -> httpx.Response:
         response = await http.request(method, url, **kwargs)
         if response.status_code >= 500:
             raise _RetryableHTTPError(f"{method} {url} -> {response.status_code}")
         return response
+
+    async def _request(self, http: httpx.AsyncClient, method: str, url: str, **kwargs: Any) -> httpx.Response:
+        """:meth:`_attempt` with its retries; what is left of them comes out as :class:`TusUploaderError`."""
+        try:
+            return await self._attempt(http, method, url, **kwargs)
+        except (httpx.TransportError, _RetryableHTTPError) as exc:
+            raise TusUploaderError(f"{method} {url} failed: {type(exc).__name__.lstrip('_')}: {exc}") from exc
+
+    @staticmethod
+    def _offset_of(response: httpx.Response) -> int:
+        """The ``Upload-Offset`` of an answer.
+
+        Raises:
+            TusUploaderError: The answer has none, or it is not a number (a proxy that drops it, for example).
+        """
+        value = response.headers.get("Upload-Offset", "")
+        if not value.strip().isdigit():
+            raise TusUploaderError(f"The server answered HTTP {response.status_code} without a valid Upload-Offset")
+        return int(value)
 
     async def _create(self, http: httpx.AsyncClient, file_path: Path, remote_path: str, size: int) -> str:
         """``POST`` the creation request; return the new upload's URL."""
@@ -177,10 +197,11 @@ class TusUploader:
             return None
         if response.status_code != 200:
             raise self._error(response, "Reading the upload offset")
-        return int(response.headers["Upload-Offset"])
+        return self._offset_of(response)
 
     async def _send(self, http: httpx.AsyncClient, file_path: Path, url: str, size: int, offset: int) -> None:
         """``PATCH`` the file from ``offset`` to the end, ``chunk_size`` bytes at a time."""
+        conflicts = 0
         with open(file_path, "rb") as f:
             while offset < size:
                 f.seek(offset)
@@ -192,6 +213,11 @@ class TusUploader:
                     headers={"Upload-Offset": str(offset), "Content-Type": "application/offset+octet-stream"},
                 )
                 if response.status_code == 409:  # offset mismatch: ask where the server really is
+                    conflicts += 1
+                    if conflicts > MAX_CONFLICTS:
+                        raise TusUploaderError(
+                            f"The server refused the chunk at byte {offset} {conflicts} times in a row (HTTP 409)"
+                        )
                     server_offset = await self._offset(http, url)
                     if server_offset is None:
                         raise TusUploaderError("The upload disappeared from the server mid-transfer")
@@ -199,7 +225,8 @@ class TusUploader:
                     continue
                 if response.status_code != 204:
                     raise self._error(response, "Sending a chunk")
-                offset = int(response.headers["Upload-Offset"])
+                conflicts = 0
+                offset = self._offset_of(response)
                 self._emit("progress", bytes=offset, total=size)
 
     # ── public API ────────────────────────────────────────────────────────────
@@ -208,7 +235,8 @@ class TusUploader:
         """Upload ``file_path`` to ``remote_path`` (relative to the user's directory), resuming if possible.
 
         Raises:
-            TusUploaderError: ``file_path`` does not exist.
+            TusUploaderError: ``file_path`` does not exist, the server refuses the upload or answers something that
+                is not the tus protocol, or it cannot be reached after the retries.
         """
         file_path = Path(file_path)
         if not file_path.exists():
