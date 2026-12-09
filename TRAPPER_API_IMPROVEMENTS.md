@@ -243,7 +243,7 @@ resource, follows the web URL the API gives):
 
 ### Issues on v1
 
-Every issue of this file, as it is on Trapper v1 (1.7.4): 78 open, 1 partly, 4 do not happen, 5 not checked. Each entry
+Every issue of this file, as it is on Trapper v1 (1.7.4): 79 open, 1 partly, 4 do not happen, 5 not checked. Each entry
 is complete on its own, with an example taken from a live server (the test instances with dataset 1; the token header is
 left out).
 
@@ -341,6 +341,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 87 | Name the routes of the API consistently | cross-cutting | yes | yes | yes |
 | 88 | Remove the operations that do nothing | citizen_science | no | no | no |
 | 89 | Describe the error answers and the CSV answers in the API schema | cross-cutting | yes | no | no |
+| 94 | Apply `approved` to the resources of a project's collection | media_classification | yes | yes | no |
 
 #### 1. Add an endpoint to create research projects
 
@@ -2823,6 +2824,29 @@ columns; then a generated client knows what it will receive, and the docs page s
 
 ---
 
+#### 94. Apply `approved` to the resources of a project's collection
+
+**Labels:** bug, media_classification  
+**Fixed by the SDK:** yes (not done)  
+**On v1:** **Open** (found on 9 Dec 2026)
+
+**Problem (v1).** The resources of a project's collection accept `approved` and ignore it: with `True` or `False` they
+answer every resource of the collection. Other parameters of the same route are applied (`classified=False` gives none,
+an unknown species is a `400`).
+
+**Example (v1).** A collection of 18 resources, 16 of them approved.
+
+```text
+GET /media_classification/api/collection/1/resources/?approved=True   → 200  count 18 (16 rows approved)
+GET /media_classification/api/collection/1/resources/?approved=False  → 200  count 18
+```
+
+**Proposal.** Apply the filter, or answer `400` to it.
+
+**In the SDK.** Nothing: `where_collection_resources(..., approved=True)` returns every resource on v1. Meanwhile:
+`filter_fn=lambda r: r.classification_data.is_approved`.
+
+
 ## Trapper v2 API (the new API, ninja: `refactor-api-ninja`, not released yet)
 
 Trapper v1 and v2 (up to 2.0.0a2) serve their API with **Django REST Framework** (DRF): `ViewSet`s and `Serializer`s
@@ -2974,7 +2998,7 @@ lists), `bboxes` is `has_bboxes`, `ftype` is `resource_type`, `ignore_DST` is `i
 say so. The SDK still gives `pk` and sends the old names of the filters, translated.
 
 
-Every issue of this file, as it is on the new API (`/api/v2/`): 22 open, 17 partly, 0 worse, 49 solved, 0 not checked,
+Every issue of this file, as it is on the new API (`/api/v2/`): 23 open, 17 partly, 0 worse, 49 solved, 0 not checked,
 5 dropped. The open and partly entries were rechecked on 8 Dec 2026 on an image built from `899aaecd` (the registry still
 had the one of 4 Dec), on a fresh test instance with the first dataset: **#8 is solved, #22 and #27 are partly**; the rest
 did not change. Each was run on its main point (not every example of the entry) but #73, #46 and #80, whose code the
@@ -3081,6 +3105,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 91 | Reject unknown keys in the body of an annotation | media_classification | yes | yes | yes |
 | 92 | Say whether a classification project follows the citizen-science rules | media_classification | yes | partly | no |
 | 93 | Order every list by its creation date | cross-cutting | yes | partly | partly |
+| 95 | Give a project collection's resources with their sequence, and a `404` for a link that does not exist | media_classification | yes | partly | partly |
 
 #### 1. ~~Add an endpoint to create research projects~~ (dropped)
 
@@ -6612,6 +6637,32 @@ date where it is missing, and list in the schema the fields each list can be ord
 **In the SDK.** `latest()` and `oldest()` order by `pk` unless a field is given, which follows the order of creation but
 is not the date.
 
+#### 95. Give a project collection's resources with their sequence, and a `404` for a link that does not exist
+
+**Labels:** enhancement, api, media_classification  
+**Fixed by the SDK:** partly (no more can be done on the client)  
+**On the new API:** **Open** (found on 9 Dec 2026, image of `899aaecd`)
+
+**Problem (new API).** With `classification-collections/<pk>/resources/` gone (#87), the resources of a project's
+collection are `classifications/?project_collection=<link>`. Two things are lost:
+
+- The rows have no sequence of the resource. It takes a second listing, `sequences/?project_collection=<link>`, read
+  whole, since it cannot be filtered by resource.
+- A link that does not exist answers `200` with no rows, as an empty collection does.
+
+There is also no window around one resource (`current` and `size` of the old route).
+
+```text
+GET /api/v2/classifications/?project_collection=999999  → 200  count 0
+GET /api/v2/classifications/?project_collection=1       → rows without "sequence"
+```
+
+**Proposal.** Return `sequence` in each row, answer `404` for an unknown link, and offer the position of a resource in
+the listing, or a window around it.
+
+**In the SDK.** The four `..._collection_resources()` methods join both listings, and read the whole collection for
+`where_...()` and for the window. An unknown link gives no rows.
+
 
 ## Summary
 
@@ -6715,6 +6766,8 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 91 | Reject unknown keys in the body of an annotation | media_classification | ? | yes | yes | yes |
 | 92 | Say whether a classification project follows the citizen-science rules | media_classification | ? | yes | partly | no |
 | 93 | Order every list by its creation date | cross-cutting | no | yes | partly | partly |
+| 94 | Apply `approved` to the resources of a project's collection | media_classification | yes | no | yes | no |
+| 95 | Give a project collection's resources with their sequence, and a `404` for a link that does not exist | media_classification | no | yes | partly | partly |
 
 ---
 
@@ -6846,6 +6899,8 @@ For each entry, what the SDK does about it today (the columns *SDK can* and *SDK
 | 91 | `Observation` refuses unknown keys |
 | 92 | nothing: a note in the guide |
 | 93 | `latest()` and `oldest()` order by `pk` by default |
+| 94 | nothing yet: `filter_fn` does it |
+| 95 | the resources are built from the classifications and the sequences |
 
 In numbers, of 91 entries: the SDK **can** make up for 45 fully and 40 partly (6 only Trapper can fix), and **does** it
 fully for 33 and partly for 34 (24 not done: 18 of them could be).
