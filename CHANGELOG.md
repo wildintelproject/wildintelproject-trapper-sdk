@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Repeated conflicts in the v2 upload
+- **Fix:** after five `409` answers in a row the upload raises `TusUploaderError` instead of looping (#225).
+
 ### `where_by_location()` read more than once
 - **Fix (v2):** the `deployments` filter was lost from the second reading on, returning rows not asked for (#224).
 
