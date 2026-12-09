@@ -39,6 +39,7 @@ logger = logging.getLogger(__name__)
 TUS_VERSION = "1.0.0"
 TUS_ENDPOINT = "uploader/tus/"
 CHUNK_SIZE = 16 * 1024 * 1024  # 16 MB per PATCH
+MAX_CONFLICTS = 5  # "409" answers in a row before giving up
 
 
 class TusUploaderError(Exception):
@@ -200,6 +201,7 @@ class TusUploader:
 
     async def _send(self, http: httpx.AsyncClient, file_path: Path, url: str, size: int, offset: int) -> None:
         """``PATCH`` the file from ``offset`` to the end, ``chunk_size`` bytes at a time."""
+        conflicts = 0
         with open(file_path, "rb") as f:
             while offset < size:
                 f.seek(offset)
@@ -211,6 +213,11 @@ class TusUploader:
                     headers={"Upload-Offset": str(offset), "Content-Type": "application/offset+octet-stream"},
                 )
                 if response.status_code == 409:  # offset mismatch: ask where the server really is
+                    conflicts += 1
+                    if conflicts > MAX_CONFLICTS:
+                        raise TusUploaderError(
+                            f"The server refused the chunk at byte {offset} {conflicts} times in a row (HTTP 409)"
+                        )
                     server_offset = await self._offset(http, url)
                     if server_offset is None:
                         raise TusUploaderError("The upload disappeared from the server mid-transfer")
@@ -218,6 +225,7 @@ class TusUploader:
                     continue
                 if response.status_code != 204:
                     raise self._error(response, "Sending a chunk")
+                conflicts = 0
                 offset = self._offset_of(response)
                 self._emit("progress", bytes=offset, total=size)
 
