@@ -112,6 +112,11 @@ class TrapperComponent(Generic[TModel]):
     #: :class:`~trapper_client.err.UnsupportedVersionError` instead of a bare 404.
     supported_versions: tuple[str, ...] = ("v1", "v2")
 
+    #: Whether the list can be asked for several rows by ``pk`` (:meth:`find_many`).
+    supports_find_many: bool = False
+    #: Keys sent in one request of :meth:`find_many`: many more make a URL the server refuses.
+    FIND_MANY_BATCH = 100
+
     def __init__(self, client: "APIClientBase"):
         """Create the component.
 
@@ -1035,6 +1040,77 @@ class TrapperComponent(Generic[TModel]):
             data = results[0]
 
         return self._to_model(data, validate=validate, schema=schema)
+
+    def find_many(
+        self,
+        pks: Iterable[int | TModel],
+        raise_if_missing: bool = True,
+        validate: bool = True,
+        **kwargs: Any,
+    ) -> list[TModel]:
+        """Retrieve several items by primary key, with one request for each 100 of them.
+
+        Args:
+            pks: Primary keys, or objects of the component. Repeated ones are asked for once.
+            raise_if_missing: Whether to raise when some key has no item; if ``False``, give those found.
+            validate: Whether to validate the rows with Pydantic.
+            **kwargs: Extra filters, which the items must meet too.
+
+        Returns:
+            The items, in the order of ``pks``. No keys give an empty list, without any request.
+
+        Raises:
+            err.NotFoundError: Some key has no item (that the user can see and that meets the filters) and
+                ``raise_if_missing`` is ``True``.
+            TypeError: The component cannot do it, or ``pks`` is not a collection of keys.
+
+        Example::
+
+            deployments = client.deployments.find_many([1, 2, 3])
+        """
+        self._ensure_supported()
+        if not self.supports_find_many:
+            raise TypeError(f"{type(self).__name__} has no find_many(): its list cannot be asked for several keys")
+        if isinstance(pks, (str, bytes)) or not isinstance(pks, Iterable):
+            raise TypeError(f"find_many() takes a list of primary keys, not {type(pks).__name__}")
+        if "pk" in kwargs or "id" in kwargs:
+            raise TypeError("find_many(): give the keys in pks only")
+        expected = self.schema if isinstance(self.schema, type) else ()
+        keys = [as_pk(value, expected, "pks") for value in pks]
+        if None in keys:
+            raise TypeError("find_many(): None is not a primary key")
+        keys = list(dict.fromkeys(keys))
+        if not keys:
+            return []
+
+        found = self._rows_by_pk(keys, validate, kwargs)
+        missing = [key for key in keys if key not in found]
+        if missing and raise_if_missing:
+            shown = ", ".join(map(str, missing[:10])) + (", ..." if len(missing) > 10 else "")
+            raise err.NotFoundError(f"{self.endpoint}: no item with pk {shown} ({len(missing)} of {len(keys)} missing)")
+        return [found[key] for key in keys if key in found]
+
+    def _rows_by_pk(self, keys: list[int], validate: bool, filters: Dict[str, Any]) -> Dict[int, TModel]:
+        """The items of ``keys`` that the list gives, by primary key."""
+        found: Dict[int, TModel] = {}
+        size = self.FIND_MANY_BATCH
+        for start in range(0, len(keys), size):
+            batch = keys[start:start + size]
+            rows = self.where(pk=",".join(map(str, batch)), page_size=size, validate=validate, **filters)
+            self._keep_wanted(rows, set(batch), found)
+        return found
+
+    @staticmethod
+    def _keep_wanted(rows: Iterable[Any], wanted: set, found: Dict[int, Any]) -> None:
+        """Add to ``found`` the rows with a wanted key, and stop reading when none is left."""
+        left = set(wanted)
+        for row in rows:
+            key = row.get("pk", row.get("id")) if isinstance(row, dict) else getattr(row, "pk", None)
+            if key in left:
+                found[key] = row
+                left.discard(key)
+                if not left:
+                    return
 
     def __repr__(self) -> str:
         """Return debug-friendly representation of the component.

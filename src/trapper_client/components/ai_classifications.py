@@ -66,6 +66,7 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
     endpoint = versioned("/media_classification/api/ai-classifications", ninja="api/v2/ai-classifications/")
     export_endpoint = "/media_classification/api/ai-classifications/results/{project_pk}/"
     schema = AIClassification
+    supports_find_many = True
     #: Not ordered on the old routes (v1): pages repeat and skip rows (issue #136).
     unstable_order = True
     export_schema = AIClassificationRecordExport

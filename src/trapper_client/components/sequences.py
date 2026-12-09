@@ -43,6 +43,7 @@ class SequencesComponent(TrapperComponent[Sequence]):
 
     endpoint = versioned("media_classification/api/sequences", ninja="api/v2/sequences/")
     schema = Sequence
+    supports_find_many = True
     known_filters = {"v1": _SEQUENCE_FILTERS}
     broken_filters = {"search": "answers 500 (it searches a field 'name' that sequences do not have)"}
     ninja_broken_filters = {

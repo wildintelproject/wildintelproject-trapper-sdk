@@ -167,6 +167,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
     unstable_order = True
     unstable_sub_routes = ("collection/",)
     schema = Resource
+    supports_find_many = True
 
     # What each version applies (checked live on v1 and v2): a parameter that is not here is ignored.
     _COMMON_FILTERS = frozenset({

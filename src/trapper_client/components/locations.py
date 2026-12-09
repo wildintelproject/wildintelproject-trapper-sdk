@@ -79,6 +79,7 @@ class LocationsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Loca
     export_endpoint = versioned("/geomap/api/locations/export/", ninja="api/v2/locations/export/")
     export_is_file_on_ninja = True
     schema = Location
+    supports_find_many = True
     export_schema = LocationExport
 
     def in_area(

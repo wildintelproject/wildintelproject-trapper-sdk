@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### `find_many()`
+- **New:** several items by `pk` with one request for each 100 (#183).
+
 ### Ordering, `pluck()`, `when()` and create-or-update
 - **New:** `order_by()`, `latest()` and `oldest()` on the components and queries (#174, #175, #176); `pluck()` (#177)
   and `when()` (#178).

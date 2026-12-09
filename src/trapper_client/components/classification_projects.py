@@ -48,6 +48,7 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
 
     endpoint = versioned("/media_classification/api/projects", ninja="api/v2/classification-projects/")
     schema = ClassificationProject
+    supports_find_many = True
     known_filters = {
         "ninja": frozenset({"status", "research_project", "search", "id"}),
     }
