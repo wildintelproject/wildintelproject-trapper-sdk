@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### `CollectionStatus` in `enums.__all__`
+- **Fix:** `from trapper_client.enums import *` exports it (#230).
+
 ### CSV of the aggregated results
 - Its export uses `to_csv_row()` like the other exports (#216).
 
