@@ -569,6 +569,14 @@ class ClassificationProjectMember(BaseModel):
     user: int | User = Field(description="The user the SDK returns, or their primary key.")
     role: Annotated[ClassificationProjectRoleType, choice(ClassificationProjectRoleType)]
 
+    @field_validator("user", mode="before")
+    @classmethod
+    def _not_a_bool(cls, value: Any) -> Any:
+        """Refuse ``True`` and ``False``: a bool is an int, and they would be read as the pks 1 and 0."""
+        if isinstance(value, bool):
+            raise ValueError("a primary key cannot be True or False")
+        return value
+
     @field_validator("user")
     @classmethod
     def _primary_key(cls, value: int | User) -> int:
@@ -602,6 +610,14 @@ class ClassificationProjectCreate(BaseModel):
         default_factory=list,
         description="The users that join the project besides its creator, who is its administrator.",
     )
+
+    @field_validator("research_project", "classificator", mode="before")
+    @classmethod
+    def _not_a_bool(cls, value: Any) -> Any:
+        """Refuse ``True`` and ``False``: a bool is an int, and they would be read as the pks 1 and 0."""
+        if isinstance(value, bool):
+            raise ValueError("a primary key cannot be True or False")
+        return value
 
     @field_validator("research_project", "classificator")
     @classmethod
