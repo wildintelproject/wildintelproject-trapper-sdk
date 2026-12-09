@@ -19,6 +19,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Changed:** a request the server refuses raises `HTTPUploaderError` (with `status`), not `httpx.HTTPStatusError`.
   Code that caught the latter must catch the former (#214).
 
+### Tidy-up in `find_ondemand()`
+- Removed a check that could never act (#213).
+
+### `download_resources()` and paging
+- **Fix:** a `page` or `page_size` among the filters is ignored instead of raising `TypeError` (#212).
+
+### Documentation of `find_project()`
+- `find_project(validate=False)` returns the model built without validation, not a `dict` (#211).
+
+### Resuming an upload with incomplete data
+- **Fix:** an incomplete `.uploadmeta.json` is built again instead of raising `KeyError` (#210).
+
 ### `find_many()`: tests and order
 - End-to-end tests of `find_many()`, and the docs say that a `set` of keys has no order (#206).
 

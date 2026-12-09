@@ -155,11 +155,11 @@ class ResearchProjectsCollectionsComponent(TrapperComponent[ResearchProjectColle
         query: Dict[str, Any] | None = None,
         validate: bool = True,
         **kwargs: Any,
-    ) -> ResearchProjectCollection | dict:
+    ) -> ResearchProjectCollection:
         """Retrieve a single project-collection link by PK.
 
         Returns:
-            The link, or a ``dict`` if ``validate`` is false.
+            The link; with ``validate=False`` the same model, built without validating the row.
         """
         entrypoint = self.endpoint.format(project_pk=project_pk)
 
