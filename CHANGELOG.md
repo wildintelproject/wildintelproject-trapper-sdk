@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Tidy-up in `find_ondemand()`
+- Removed a check that could never act (#213).
+
 ### `download_resources()` and paging
 - **Fix:** a `page` or `page_size` among the filters is ignored instead of raising `TypeError` (#212).
 
