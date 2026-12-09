@@ -66,7 +66,7 @@
 ## Error handling
 
 - **Mapped exception types** — `err.NotFoundError`, `err.BadRequestError`, `err.UnauthorizedError`,
-  `err.ForbiddenError`, `err.ConflictError`, `err.UnprocessableEntityError`, and a generic
+  `err.ForbiddenError`, `err.ConflictError`, `err.UnprocessableEntityError`, `err.TooManyRequestsError`, and a generic
   `err.ServerError`/`err.APIError`, chosen from the response status code.
 - **Real server error details, not just a status code** — where the server embeds structured
   validation errors (Django form errors, a [frictionless](https://framework.frictionlessdata.io/)

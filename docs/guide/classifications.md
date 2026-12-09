@@ -190,6 +190,8 @@ client.ai_classifications.annotate(                                     # a mode
 | `approve` | Make one user's annotation the result (one resource at a time) |
 | `give_feedback`, `give_feedback_many` | Comment, with observations, on approved resources |
 | `delete_annotations`, `delete_user_annotation` | Delete yours, or one user's (admins) |
+| `mark_favorite` | Add a resource to your favourites, or remove it (`is_favorite=False`); not a toggle |
+| `request_new_species` | Ask the project's admins to add a species (50 and 500 characters at most; Trapper allows 10 an hour per user, then `err.TooManyRequestsError`) |
 | `ai_classifications.annotate` | Record the annotation of a model |
 
 Take into account:

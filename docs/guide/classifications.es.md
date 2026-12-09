@@ -190,6 +190,8 @@ client.ai_classifications.annotate(                                     # la ano
 | `approve` | Convierte la anotación de un usuario en el resultado (de un recurso en un recurso) |
 | `give_feedback`, `give_feedback_many` | Comenta, con observaciones, recursos aprobados |
 | `delete_annotations`, `delete_user_annotation` | Borra las tuyas, o la de un usuario (administradores) |
+| `mark_favorite` | Añade un recurso a tus favoritos, o lo quita (`is_favorite=False`); no alterna |
+| `request_new_species` | Pide a los administradores del proyecto que añadan una especie (50 y 500 caracteres como máximo; Trapper permite 10 por hora y usuario, después `err.TooManyRequestsError`) |
 | `ai_classifications.annotate` | Registra la anotación de un modelo |
 
 Ten en cuenta:

@@ -145,3 +145,61 @@ def test_v1_has_no_route_for_them(call):
     with pytest.raises(err.UnsupportedVersionError):
         call(client)
     assert sent == []
+
+
+def test_favourites_are_set_not_toggled():
+    client, sent = _client(status=201)
+
+    assert client.classification_results.mark_favorite(23) is None
+    client.classification_results.mark_favorite(23, False)
+
+    assert sent == [("POST", "/api/v2/classifications/23/mark-as-favorite/", {"is_favorite": True}),
+                    ("POST", "/api/v2/classifications/23/mark-as-favorite/", {"is_favorite": False})]
+
+
+@pytest.mark.parametrize("value", [1, 0, "yes", None])
+def test_a_favourite_must_be_a_bool(value):
+    client, sent = _client(status=201)
+    with pytest.raises(ValueError, match="True or False"):
+        client.classification_results.mark_favorite(23, value)
+    assert sent == []
+
+
+def test_a_new_species_request_sends_both_texts():
+    client, sent = _client(status=201)
+
+    client.classification_results.request_new_species(23, "Lynx lynx", "seen at dusk")
+
+    assert sent == [("POST", "/api/v2/classifications/23/request-new-species/",
+                     {"species": "Lynx lynx", "comment": "seen at dusk"})]
+
+
+@pytest.mark.parametrize("species, comment, message", [
+    ("x" * 51, "ok", "species is 51"),
+    ("ok", "x" * 501, "comment is 501"),
+    (None, "ok", "species must be text"),
+    ("ok", 3, "comment must be text"),
+])
+def test_a_wrong_new_species_request_is_refused_before_any_request(species, comment, message):
+    client, sent = _client(status=201)
+    with pytest.raises(ValueError, match=message):
+        client.classification_results.request_new_species(23, species, comment)
+    assert sent == []
+
+
+def test_the_limit_of_requests_has_its_own_error():
+    client, _ = _client({"status": 429, "code": "throttled", "title": "Too many requests", "detail": "slow down"}, 429)
+    with pytest.raises(err.TooManyRequestsError) as caught:
+        client.classification_results.request_new_species(23, "Lynx lynx", "")
+    assert isinstance(caught.value, err.APIError)
+
+
+@pytest.mark.parametrize("call", [
+    lambda c: c.classification_results.mark_favorite(23),
+    lambda c: c.classification_results.request_new_species(23, "a", "b"),
+])
+def test_favourites_and_species_requests_need_the_new_api(call):
+    client, sent = _client(status=201, version="v1")
+    with pytest.raises(err.UnsupportedVersionError):
+        call(client)
+    assert sent == []

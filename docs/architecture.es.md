@@ -343,6 +343,7 @@ classDiagram
     APIError <|-- NotFoundError : 404
     APIError <|-- ConflictError : 409
     APIError <|-- UnprocessableEntityError : 422
+    APIError <|-- TooManyRequestsError : 429
     APIError <|-- ServerError : 500, 502, 503, 504
     APIError <|-- TransientDownloadError : 502, 503, 504 en descargas (se reintenta)
     APIError <|-- MultipleResultsError : sole() encontró varios

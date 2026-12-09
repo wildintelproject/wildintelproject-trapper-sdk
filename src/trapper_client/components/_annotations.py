@@ -283,6 +283,55 @@ class AnnotationsMixin:
         self.client.post(_PROJECT.format(pk=project_pk) + "feedback/", body=body)
 
     @takes_pk(classification_pk=Classification)
+    def mark_favorite(self, classification_pk: int | Classification, is_favorite: bool = True) -> None:
+        """Add a resource to your favourites, or remove it (**Trapper v2 only**).
+
+        Not a toggle: ``is_favorite`` says what you want, so repeating the call is harmless, and removing a resource
+        that is not a favourite is not an error.
+
+        Args:
+            classification_pk: The resource's final classification.
+            is_favorite: ``True`` adds it to your favourites, ``False`` removes it.
+
+        Raises:
+            UnsupportedVersionError: On Trapper v1.
+            ValueError: ``is_favorite`` is not a ``bool``.
+            APIError: Trapper refuses it (you may not annotate that resource...).
+        """
+        require_new_api(self.client, "mark_favorite")
+        if not isinstance(is_favorite, bool):
+            raise ValueError(f"is_favorite must be True or False, not {is_favorite!r}")
+        self.client.post(_CLASSIFICATION.format(pk=classification_pk) + "mark-as-favorite/", body={"is_favorite": is_favorite})
+
+    @takes_pk(classification_pk=Classification)
+    def request_new_species(self, classification_pk: int | Classification, species: str, comment: str) -> None:
+        """Ask the admins of the resource's project to add a species its classificator lacks (**Trapper v2 only**).
+
+        Every Admin of the project gets an in-app message and an e-mail with the species, your comment and a link
+        to the resource. Trapper limits it for every caller (by default 10 an hour per user and 30 an hour per IP):
+        over the limit it answers ``429`` before anything else, even for a resource that does not exist.
+
+        Args:
+            classification_pk: The resource's final classification.
+            species: The species to add, as free text (at most 50 characters).
+            comment: Your comment for the admins (at most 500 characters).
+
+        Raises:
+            UnsupportedVersionError: On Trapper v1.
+            ValueError: ``species`` or ``comment`` is not a string, or is longer than Trapper accepts.
+            err.TooManyRequestsError: Over the rate limit.
+            APIError: Trapper refuses it.
+        """
+        require_new_api(self.client, "request_new_species")
+        for name, value, limit in (("species", species, 50), ("comment", comment, 500)):
+            if not isinstance(value, str):
+                raise ValueError(f"{name} must be text, not {value!r}")
+            if len(value) > limit:
+                raise ValueError(f"{name} is {len(value)} characters long: Trapper accepts at most {limit}")
+        self.client.post(_CLASSIFICATION.format(pk=classification_pk) + "request-new-species/",
+                         body={"species": species, "comment": comment})
+
+    @takes_pk(classification_pk=Classification)
     def set_group_annotations(self, classification_pk: int | Classification, observations: Observations) -> int:
         """Replace your group-level annotations of a resource: counts not tied to one object (**Trapper v2 only**).
 

@@ -17,3 +17,5 @@
 ::: trapper_client.err.ConflictError
 
 ::: trapper_client.err.UnprocessableEntityError
+
+::: trapper_client.err.TooManyRequestsError

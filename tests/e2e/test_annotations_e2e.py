@@ -100,3 +100,25 @@ def test_the_server_refuses_a_species_that_does_not_exist(client, target):
     final, _ = target
     with pytest.raises(err.BadRequestError):
         client.classification_results.annotate(final, [{"observation_type": "animal", "species": 99999999}])
+
+
+@pytest.mark.e2e
+def test_favourites_are_set_and_removed(client, target):
+    final, _ = target
+    results = client.classification_results
+    assert results.mark_favorite(final) is None
+    assert results.mark_favorite(final) is None            # not a toggle: asking twice is the same
+    assert results.mark_favorite(final, False) is None
+    assert results.mark_favorite(final, False) is None     # removing what is not there is not an error
+
+
+@pytest.mark.e2e
+def test_a_new_species_request_and_the_server_refusals(client, target):
+    final, _ = target
+    results = client.classification_results
+    try:
+        assert results.request_new_species(final, "Lynx lynx", "asked by the e2e tests") is None
+    except err.TooManyRequestsError:
+        pytest.skip("Trapper limits new-species requests (10 an hour): this account used them already")
+    with pytest.raises(err.NotFoundError):                 # the limit is consumed first, then the resource is looked up
+        results.request_new_species(999999999, "Lynx lynx", "")

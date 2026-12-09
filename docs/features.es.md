@@ -80,8 +80,8 @@
 ## Gestión de errores
 
 - **Tipos de excepción asignados:** `err.NotFoundError`, `err.BadRequestError`,
-  `err.UnauthorizedError`, `err.ForbiddenError`, `err.ConflictError`, `err.UnprocessableEntityError`
-  y los genéricos `err.ServerError`/`err.APIError`, elegidos según el código de estado de la
+  `err.UnauthorizedError`, `err.ForbiddenError`, `err.ConflictError`, `err.UnprocessableEntityError`,
+  `err.TooManyRequestsError` y los genéricos `err.ServerError`/`err.APIError`, elegidos según el código de estado de la
   respuesta.
 - **Detalles reales del error del servidor, no solo un código de estado:** cuando el servidor incluye
   errores de validación estructurados (errores de formularios de Django, un informe de validación de
