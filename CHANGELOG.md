@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Resuming an upload with incomplete data
+- **Fix:** an incomplete `.uploadmeta.json` is built again instead of raising `KeyError` (#210).
+
 ### `find_many()`: tests and order
 - End-to-end tests of `find_many()`, and the docs say that a `set` of keys has no order (#206).
 
