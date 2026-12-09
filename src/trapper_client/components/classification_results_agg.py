@@ -10,7 +10,7 @@ from typing import Any, Dict
 
 from trapper_client import err
 from trapper_client.components._classification_filters import ClassificationFiltersMixin
-from trapper_client.components.base import TrapperComponent, is_ninja
+from trapper_client.components.base import TrapperComponent, csv_row, is_ninja
 from trapper_client.schemas import ClassificationAgg, PaginatedResult
 from trapper_client._pk import takes_pk
 from trapper_client.schemas import ClassificationProject  # noqa: F401  (pk parameters)
@@ -182,7 +182,7 @@ class ClassificationResultsAggComponent(ClassificationFiltersMixin, TrapperCompo
                 return self.client.export_all(self._NINJA_ENDPOINT, query=q, file=file)
             parsed = self._to_paginated({"pagination": {}, "results": self._csv_rows(self._NINJA_ENDPOINT, q)}, validate=True)
             output_path = self.client._select_file(file)
-            self.client._write_csv([item.model_dump(mode="json") for item in parsed.results], output_path)
+            self.client._write_csv([csv_row(item) for item in parsed.results], output_path)
             return output_path
         endpoint = self._endpoint_for(project_pk)
         if raw or not validate:
@@ -198,6 +198,6 @@ class ClassificationResultsAggComponent(ClassificationFiltersMixin, TrapperCompo
         data = self._get_all_or_empty(endpoint, q)
         parsed = self._to_paginated(data, validate=True)
         output_path = self.client._select_file(file)
-        rows = [item.model_dump(mode="json") for item in parsed.results]
+        rows = [csv_row(item) for item in parsed.results]
         self.client._write_csv(rows, output_path)
         return output_path

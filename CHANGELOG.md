@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### CSV of the aggregated results
+- Its export uses `to_csv_row()` like the other exports (#216).
+
 ### `find_many()`: tests and order
 - End-to-end tests of `find_many()`, and the docs say that a `set` of keys has no order (#206).
 
