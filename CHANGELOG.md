@@ -15,6 +15,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Resources of a project's collection on v2
+- **Fix:** `where_collection_resources()`, `get_collection_resources()`, `get_all_collection_resources()` and
+  `get_collection_resources_around()` answered `404` on v2, whose route is gone. They now read the classifications of
+  the collection (#195). `where_collection_resources()` also takes `filter_fn`.
+
 ### Fixes from a code review
 - `filter_fn` is applied on the client by `where_project_media()`, `where_collection_media()` and
   `where_project_results()`: v2 answered `400`, and v1 returned a collection's media unfiltered (#186).

@@ -100,6 +100,16 @@ for res in page.results:
     print(res.pk, res.name)
 ```
 
+!!! note "En Trapper v2"
+    La API nueva no tiene ruta para estos recursos, así que el SDK los compone con las clasificaciones y las
+    secuencias de la colección. Las filas tienen los mismos campos, con estas diferencias:
+
+    - `where_collection_resources()` lee la colección entera al pedir la primera fila: da los filtros del servidor en
+      la llamada (`.where()` y `.order_by()` no la acotan después; `filter_fn` sí).
+    - `get_collection_resources_around()` también lee la colección entera y recorta la ventana en el cliente.
+    - `classification_data.url` es `None`.
+    - Un vínculo que no existe no da filas, en lugar de `NotFoundError`.
+
 ## Crear un proyecto de clasificación (Trapper v1)
 
 La API REST es de solo lectura para los proyectos de clasificación, así que `create()`,

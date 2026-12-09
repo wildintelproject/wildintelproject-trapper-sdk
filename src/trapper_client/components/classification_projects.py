@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Component for the /api/cs/projects/ (classification projects) resource."""
-from typing import Dict, Any, Iterable
+from typing import Any, Callable, Dict, Iterable
 
 from trapper_client import APIQuery, err
+from trapper_client.api_query import LazyRows
 from trapper_client.components._web_forms import WebFormsMixin
-from trapper_client.components.base import TrapperComponent, versioned
+from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.schemas import (
     ClassificationProject,
     ClassificationProjectCreate,
@@ -419,11 +420,58 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
 
     # ── classification resources sub-endpoint ────────────────────────────────
 
-    endpoint_resources = versioned("media_classification/api/collection/{collection_pk}/resources/",
-                                   ninja="api/v2/classification-collections/{collection_pk}/resources/")
+    endpoint_resources = "media_classification/api/collection/{collection_pk}/resources/"
 
     def _resources_entrypoint(self, collection_pk: int) -> str:
         return self.endpoint_resources.format(collection_pk=collection_pk)
+
+    # The new API has no route for the resources of a project's collection (issue #195): they are the rows of the
+    # classifications of that link, one per resource. There ``id`` is the classification's, so ``pk`` is sent as
+    # ``resource``.
+    _NINJA_CLASSIFICATIONS = "api/v2/classifications/"
+    _NINJA_SEQUENCES = "api/v2/sequences/"
+
+    def _ninja_resources_query(self, collection_pk: int, query: Dict[str, Any] | None, kwargs: Dict[str, Any]) -> dict:
+        q = {**(query or {}), **kwargs}
+        if "pk" in q:
+            q["resource"] = q.pop("pk")
+        q = self._ninja_names(self._normalize_query(q))
+        q.setdefault("sort_by", "date_recorded")  # the order of the old route
+        q["project_collection"] = collection_pk
+        return q
+
+    def _ninja_sequences(self, collection_pk: int) -> Dict[int, int]:
+        """``{resource pk: sequence_id}`` of the collection: the rows of the classifications do not say it."""
+        data = self.client.get_all(
+            self._NINJA_SEQUENCES, query={"project_collection": collection_pk, "page_size": 500, "sort_by": "id"}
+        )
+        return {resource: row["sequence_id"] for row in data["results"] for resource in row.get("resources") or []}
+
+    @staticmethod
+    def _ninja_resource_row(row: Dict[str, Any], sequences: Dict[int, int]) -> Dict[str, Any]:
+        """A row of the classifications as a row of the old resources route."""
+        resource = row["resource"]
+        return {
+            **{key: resource.get(key) for key in ("name", "thumbnail_url", "url", "resource_type", "date_recorded")},
+            "pk": resource["id"],
+            "mime": resource.get("mime_type"),
+            "sequence": sequences.get(resource["id"]),
+            "classification_data": {
+                "pk": row["id"],
+                "url": None,
+                "is_approved": row.get("is_approved"),
+                "is_classified": row.get("is_classified"),
+            },
+        }
+
+    def _ninja_resources(self, collection_pk: int, data: Dict[str, Any], validate: bool):
+        sequences = self._ninja_sequences(collection_pk) if data["results"] else {}
+        rows = [self._ninja_resource_row(row, sequences) for row in data["results"]]
+        return self._to_paginated({**data, "results": rows}, validate=validate, schema=ClassifiedResource)
+
+    def _ninja_all_resources(self, collection_pk: int, q: Dict[str, Any], validate: bool):
+        data = self.client.get_all(self._NINJA_CLASSIFICATIONS, query={**q, "page_size": 500})
+        return self._ninja_resources(collection_pk, data, validate)
 
     @takes_pk(collection_pk=ClassificationProjectCollection)
     def get_collection_resources(
@@ -449,6 +497,11 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
         Returns:
             ``PaginatedResult[ClassifiedResource]`` for the requested page.
         """
+        if is_ninja(self.client):
+            q = self._ninja_resources_query(collection_pk, query, kwargs)
+            q.update(page=page, page_size=page_size)
+            data = self.client.get(self._NINJA_CLASSIFICATIONS, query=q)
+            return self._ninja_resources(collection_pk, data, validate)
         return self.get(
             query=query,
             page=page,
@@ -466,6 +519,7 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
         query: Dict[str, Any] | None = None,
         page_size: int = 50,
         validate: bool = True,
+        filter_fn: Callable[[Any], bool] | None = None,
         **kwargs: Any,
     ) -> APIQuery[ClassifiedResource]:
         """Return a lazy iterator over classified resources within a project-collection link.
@@ -475,15 +529,23 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
             query: Base query parameters (accepts ``ClassificationFilter`` fields).
             page_size: Number of items requested per API page.
             validate: Whether to validate each row with Pydantic.
+            filter_fn: Client-side condition the rows must meet.
             **kwargs: Extra query parameters merged into ``query``.
+
+        On the new API the whole collection is read on the first row, so the query cannot be narrowed with server
+        filters or ordered afterwards: give them here, or use ``filter_fn``.
 
         Returns:
             Lazy ``APIQuery[ClassifiedResource]`` iterator.
         """
+        if is_ninja(self.client):
+            q = self._ninja_resources_query(collection_pk, query, kwargs)
+            return LazyRows(lambda: self._ninja_all_resources(collection_pk, q, validate).results, filter_fn)
         return self.where(
             query=query,
             page_size=page_size,
             validate=validate,
+            filter_fn=filter_fn,
             overwrite_endpoint=self._resources_entrypoint(collection_pk),
             overwrite_schema=ClassifiedResource,
             **kwargs,
@@ -510,6 +572,9 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
         Returns:
             ``PaginatedResult[ClassifiedResource]`` with all items merged.
         """
+        if is_ninja(self.client):
+            q = self._ninja_resources_query(collection_pk, query, kwargs)
+            return self._ninja_all_resources(collection_pk, q, validate)
         return self.get_all(
             query=query,
             page_size=page_size,
@@ -551,6 +616,11 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
             ``PaginatedResult[ClassifiedResource]`` with
             ``pagination.total`` and ``pagination.filtered`` populated.
 
+        The new API has no such window: there the whole collection is read and the window is cut here.
+
+        Raises:
+            err.NotFoundError: The resource is not among those of the collection that meet the filters.
+
         Example::
 
             page = client.classification_projects.get_collection_resources_around(
@@ -558,8 +628,29 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
             )
             print(page.pagination.total, page.pagination.filtered)
         """
+        if is_ninja(self.client):
+            return self._ninja_around(collection_pk, resource_pk, size, query, kwargs, validate)
         q = self._merge_query(query, kwargs)
         q["current"] = resource_pk
         q["size"] = size
         data = self.client.get(self._resources_entrypoint(collection_pk), query=q)
         return self._to_paginated(data, validate=validate, schema=ClassifiedResource)
+
+    def _ninja_around(self, collection_pk, resource_pk, size, query, kwargs, validate):
+        q = self._ninja_resources_query(collection_pk, query, kwargs)
+        data = self.client.get_all(self._NINJA_CLASSIFICATIONS, query={**q, "page_size": 500})
+        rows = data["results"]
+        keys = [row["resource"]["id"] for row in rows]
+        if resource_pk not in keys:
+            raise err.NotFoundError(f"resource {resource_pk} is not among those of the collection link {collection_pk}")
+        at = keys.index(resource_pk)
+        total = len(rows)
+        if set(q) - {"project_collection", "sort_by", "reverse"}:  # there are filters: the total is without them
+            whole = self.client.get(
+                self._NINJA_CLASSIFICATIONS,
+                query={"project_collection": collection_pk, "page": 1, "page_size": 1, "clear_cache": True},
+            )
+            total = whole["pagination"]["count"]
+        window = {"pagination": {"total": total, "filtered": len(rows)},
+                  "results": rows[max(0, at - size):at + size + 1]}
+        return self._ninja_resources(collection_pk, window, validate)

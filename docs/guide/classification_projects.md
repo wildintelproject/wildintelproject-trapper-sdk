@@ -100,6 +100,16 @@ for res in page.results:
     print(res.pk, res.name)
 ```
 
+!!! note "On Trapper v2"
+    The new API has no route for these resources, so the SDK builds them from the classifications and the sequences
+    of the collection. The rows have the same fields, with these differences:
+
+    - `where_collection_resources()` reads the whole collection on the first row: give the server filters in the call
+      (`.where()` and `.order_by()` cannot narrow it afterwards; `filter_fn` can).
+    - `get_collection_resources_around()` also reads the whole collection and cuts the window on the client.
+    - `classification_data.url` is `None`.
+    - A link that does not exist gives no rows, not `NotFoundError`.
+
 ## Creating a classification project (Trapper v1)
 
 The REST API is read-only for classification projects, so `create()`, `add_collections()` and
