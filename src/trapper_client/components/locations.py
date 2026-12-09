@@ -525,6 +525,7 @@ class LocationsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Loca
                 name = path.name if path.name.lower().endswith(".gpx") else f"{path.name}.gpx"
                 content_type = "application/gpx+xml"
             else:
+                assert csv_file is not None  # one of the two files is always given
                 path, name, content_type = csv_file, csv_file.name, "text/csv"
             return self._api_import(data, path, name, content_type, raise_on_error, retrying)
 

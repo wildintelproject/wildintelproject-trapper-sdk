@@ -100,7 +100,7 @@ def test_a_chunk_is_retried_on_server_errors_only(status, attempts, tmp_path, mo
         async with _http(lambda r: calls.append(1) or httpx.Response(status)) as http:
             await HTTPUploader(_client(_recording([])))._upload_chunk(http, str(tmp_path / "f"), "r", 0, 0, 10, "h")
 
-    with pytest.raises(httpx.HTTPStatusError):
+    with pytest.raises(HTTPUploaderError):
         asyncio.run(run())
     assert len(calls) == attempts
 

@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from trapper_client import err
-from trapper_client.components.http_uploader import HTTPUploader, _UploadState
+from trapper_client.components.http_uploader import HTTPUploaderError, HTTPUploader, _UploadState
 from trapper_client.trapper_client import TrapperClient
 
 BASE = "https://trapper.test"
@@ -109,7 +109,7 @@ def test_upload_file_takes_a_str_and_has_a_timeout(tmp_path):
 
     (tmp_path / "f").write_bytes(b"x")
     uploader = HTTPUploader(_client(), transport=httpx.MockTransport(handler))
-    with pytest.raises(httpx.HTTPStatusError):
+    with pytest.raises(HTTPUploaderError):
         asyncio.run(uploader.upload_file(str(tmp_path / "f"), "r"))
     assert seen[0]["read"] and seen[0]["connect"]
 
