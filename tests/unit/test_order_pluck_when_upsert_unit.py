@@ -40,6 +40,13 @@ def test_ordering_on_v1_is_sent_without_a_warning():
     assert query.query == {"research_project": 1, "sort_by": "pk", "reverse": True}
 
 
+@pytest.mark.parametrize("given, sent", [("date_created", "created_at"), ("-date_created", "-created_at"),
+                                         ("pk", "id"), ("start_date", "start_date")])
+def test_sort_by_given_by_hand_is_translated_too(given, sent):
+    assert DeploymentsComponent(_client()).where(sort_by=given).query["sort_by"] == sent
+    assert DeploymentsComponent(_client("legacy")).where(sort_by=given).query["sort_by"] == given
+
+
 def test_latest_without_a_field_goes_by_pk():
     assert LocationsComponent(_client()).latest().query == {"sort_by": "id", "reverse": True}
     assert LocationsComponent(_client("legacy")).oldest().query == {"sort_by": "pk"}

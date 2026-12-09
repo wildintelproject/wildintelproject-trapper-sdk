@@ -206,7 +206,18 @@ client.resources.where_by_location(42).exists()
 ```
 
 Leen desde el principio, aunque ya hayas recorrido parte de la consulta, y no la consumen. En las consultas que
-Trapper v2 responde con un fichero entero (observaciones, medios) cada llamada vuelve a leerlo.
+Trapper v2 responde con un fichero entero cada llamada vuelve a leerlo.
+
+!!! warning "Consultas sobre un fichero entero (v2)"
+    En v2 las observaciones, los medios y los recursos de una colección de un proyecto no se leen por páginas: `exists()`, `first()`, `sole()`, `count()`, `take()`, `pluck()`, `chunk()` y recorrer la consulta
+    **lo vuelven a descargar todo cada vez**. No se guarda nada en caché, para que nunca recibas filas desfasadas. Si
+    vas a usar el resultado más de una vez, léelo una sola:
+
+    ```python
+    rows = list(client.classification_media.where_project_media(1))
+    if rows:
+        print(len(rows), rows[0])
+    ```
 
 ### Encadenar `where()`
 

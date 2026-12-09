@@ -348,8 +348,7 @@ class APIClientBase:
         response = self.make_request(endpoint, method="GET", query=query, raise_on_error=raise_on_error)
         if _unraised_error(response, raise_on_error):
             return None
-        data = self._handle_success(response)
-        return with_pk(data) if endpoint.lstrip("/").startswith(NINJA_PREFIX) else data
+        return self._handle_success(response, endpoint)
 
     def get_one(
             self,
@@ -964,11 +963,12 @@ class APIClientBase:
         """Check whether response contains JSON payload."""
         return _codecs.is_json(response)
 
-    def _handle_success(self, response: httpx.Response) -> Dict[str, Any]:
+    def _handle_success(self, response: httpx.Response, endpoint: str = "") -> Dict[str, Any]:
         """Normalize successful response into a common dictionary structure.
 
         Args:
             response: HTTP response object.
+            endpoint: Endpoint asked for; an ``api/v2/`` one is of the new API.
 
         Returns:
             Dictionary containing parsed data with pagination/results envelope.
@@ -979,7 +979,7 @@ class APIClientBase:
         content_type = response.headers.get("Content-Type", "").lower()
 
         if "application/json" in content_type:
-            return self._handle_json_response(response)
+            return self._handle_json_response(response, endpoint)
 
         if self.is_csv(response) or self.is_zip(response) or self.is_gzip(response) or self.is_bzip2(response):
             return self._handle_csv_response(response)
@@ -987,17 +987,18 @@ class APIClientBase:
         self.logger.warning(f"Received response with unsupported content type: {content_type}")
         raise ValueError(f"Unsupported content type: {content_type}")
 
-    def _handle_json_response(self, response: httpx.Response) -> Dict[str, Any]:
+    def _handle_json_response(self, response: httpx.Response, endpoint: str = "") -> Dict[str, Any]:
         """Normalize JSON response into pagination/results envelope.
 
         Args:
             response: HTTP response object.
+            endpoint: Endpoint asked for; an ``api/v2/`` one is of the new API.
 
         Returns:
             Dictionary with ``pagination`` and ``results`` keys.
         """
         data = response.json()
-        if self._known_ninja():
+        if self._known_ninja(endpoint):  # the only place where the rows of a list get their ``pk``
             data = with_pk(data)
 
         if isinstance(data, dict) and "pagination" in data and "results" in data:

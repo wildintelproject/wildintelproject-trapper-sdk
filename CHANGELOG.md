@@ -15,6 +15,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Small improvements from a code review
+- **Fix (v2):** `sort_by` is translated in `where()`, `get()` and the rest, not only by `order_by()`:
+  `sort_by="date_created"` answered `400` (#198).
+- The rows of the new API get their `pk` in one walk, not two (#199).
+- The guide says that a query over a whole file downloads it again on each method (#200).
+- Removed an unused argument (#201) and the unused test dependencies `responses` and `pytest-mock` (#202).
+
 ### Resources of a project's collection on v2
 - **Fix:** `where_collection_resources()`, `get_collection_resources()`, `get_all_collection_resources()` and
   `get_collection_resources_around()` answered `404` on v2, whose route is gone. They now read the classifications of
