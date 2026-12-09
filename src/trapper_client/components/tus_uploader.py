@@ -114,16 +114,16 @@ class TusUploader:
             meta = json.loads(self._meta_path(file_path).read_text())
         except (OSError, ValueError):
             return None
-        mtime = int(file_path.stat().st_mtime)
+        mtime = file_path.stat().st_mtime_ns
         if (meta.get("remote") == remote_path and meta.get("size") == size
-                and meta.get("mtime") == mtime and meta.get("server") == self.client.base_url):
+                and meta.get("mtime_ns") == mtime and meta.get("server") == self.client.base_url):
             return meta.get("url")
         return None
 
     def _save_state(self, file_path: Path, remote_path: str, size: int, url: str) -> None:
         self._meta_path(file_path).write_text(json.dumps({
             "url": url, "remote": remote_path, "size": size,
-            "mtime": int(file_path.stat().st_mtime), "server": self.client.base_url,
+            "mtime_ns": file_path.stat().st_mtime_ns, "server": self.client.base_url,
         }))
 
     def _clear_state(self, file_path: Path) -> None:

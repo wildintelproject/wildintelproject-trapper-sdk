@@ -15,6 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Resuming a v2 upload of a file that changed
+- **Fix:** the state compares the modification time in nanoseconds. An upload left half done by an earlier version
+  starts again (#228).
+
 ### CSV of the aggregated results
 - Its export uses `to_csv_row()` like the other exports (#216).
 
