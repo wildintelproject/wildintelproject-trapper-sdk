@@ -1075,8 +1075,16 @@ class TrapperComponent(Generic[TModel]):
             raise TypeError(f"{type(self).__name__} has no find_many(): its list cannot be asked for several keys")
         if isinstance(pks, (str, bytes)) or not isinstance(pks, Iterable):
             raise TypeError(f"find_many() takes a list of primary keys, not {type(pks).__name__}")
-        if "pk" in kwargs or "id" in kwargs:
+        query = kwargs.get("query") or {}
+        if any(name in given for name in ("pk", "id") for given in (kwargs, query)):
             raise TypeError("find_many(): give the keys in pks only")
+        reserved = ("page", "page_size", "overwrite_endpoint", "overwrite_schema")
+        refused = sorted({name for name in reserved for given in (kwargs, query) if name in given})
+        if refused:
+            raise TypeError(
+                f"find_many() takes filters only, not {', '.join(refused)}: it asks for the pages itself and reads "
+                "the list of the component"
+            )
         expected = self.schema if isinstance(self.schema, type) else ()
         keys = [as_pk(value, expected, "pks") for value in pks]
         if None in keys:

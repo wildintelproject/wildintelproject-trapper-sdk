@@ -15,6 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### What `find_many()` accepts
+- **Fix:** `page`, `page_size`, `overwrite_endpoint` and `overwrite_schema` are refused with a clear `TypeError`:
+  they are not filters, and `page_size` gave an obscure error (#205).
+
 ### Small improvements from a code review
 - **Fix (v2):** `sort_by` is translated in `where()`, `get()` and the rest, not only by `order_by()`:
   `sort_by="date_created"` answered `400` (#198).
