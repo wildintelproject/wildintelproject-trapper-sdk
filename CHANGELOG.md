@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Documentation: diagrams
+- The architecture page now also shows the web session, which method to use and the errors and warnings.
+
 ### Defaults of two schemas
 - `static_attrs` and `classification_projects` use `default_factory` (#233).
 

@@ -1,6 +1,6 @@
 # Architecture
 
-How the SDK is built, in five diagrams. Trapper has two APIs: **v1** (Django REST Framework) and **v2**, written with Django Ninja (`/api/v2/`). See [Trapper versions](guide/versions.md).
+How the SDK is built, in diagrams. Trapper has two APIs: **v1** (Django REST Framework) and **v2**, written with Django Ninja (`/api/v2/`). See [Trapper versions](guide/versions.md).
 
 ## Components
 
@@ -35,6 +35,7 @@ flowchart TB
         end
         base["APIClientBase<br/>HTTP, authentication, paging, errors, version detection"]
         up["HTTPUploader / TusUploader"]
+        web["Web session<br/>login, CSRF, cookies"]
     end
     v1[("Trapper v1<br/>Django REST Framework")]
     v2[("Trapper v2<br/>Django Ninja, /api/v2/")]
@@ -44,6 +45,9 @@ flowchart TB
     facade -- "get_uploader()" --> up
     facade -. "inherits" .-> base
     comps --> base
+    comps --> web
+    web -- "downloads, forms, imports" --> v1
+    web -- "downloads, forms, imports" --> v2
     base -- "REST API" --> v1
     base -- "REST API" --> v2
     up -- "uploader/" --> v1
@@ -85,6 +89,25 @@ sequenceDiagram
     Q-->>U: StopIteration
 ```
 
+### Downloads, forms and imports
+
+Some operations have no REST route: they use the web pages of Trapper. They need `user_name` and `user_password`; a token is not enough.
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant C as TrapperClient
+    participant T as Trapper (web)
+
+    U->>C: client.resources.download(pk, "dir/")
+    C->>T: GET /account/login/
+    T-->>C: HTML + csrftoken
+    C->>T: POST /account/login/ (user_name, user_password, CSRF)
+    T-->>C: 302 + cookie sessionid
+    C->>T: GET /storage/resource/media/{pk}/file/
+    T-->>C: bytes, written to .part and then renamed
+```
+
 ### Uploading a package
 
 `get_uploader()` chooses by the version of the server. Both uploaders keep a file next to the one being sent, so that an interrupted upload can go on. Uploading does not create the collection: call `client.collections.trigger_collection()` afterwards.
@@ -123,7 +146,7 @@ sequenceDiagram
         end
         loop each chunk from the offset
             Up->>T: PATCH uploader/tus/{id}
-            T-->>Up: 204
+            T-->>Up: 204 (or 409, and HEAD again)
         end
     end
     Up-->>U: upload complete
@@ -135,6 +158,7 @@ The main entities and how they relate, as Trapper models them. A research projec
 
 ```mermaid
 erDiagram
+    USER ||--o{ RESEARCH_PROJECT : "owns"
     RESEARCH_PROJECT ||--o{ LOCATION : "owns"
     RESEARCH_PROJECT ||--o{ DEPLOYMENT : "owns"
     LOCATION ||--o{ DEPLOYMENT : "hosts"
@@ -153,8 +177,8 @@ erDiagram
     USER ||--o{ USER_CLASSIFICATION : "makes"
     USER }o--o{ RESEARCH_PROJECT : "has a role in"
     USER }o--o{ CLASSIFICATION_PROJECT : "has a role in"
-    SPECIES |o--o{ CLASSIFICATION : "observed in"
-    SPECIES |o--o{ USER_CLASSIFICATION : "observed in"
+    SPECIES }o--o{ CLASSIFICATION : "observed in"
+    SPECIES }o--o{ USER_CLASSIFICATION : "observed in"
 ```
 
 ## Compatibility layer
@@ -266,3 +290,64 @@ classDiagram
 ```
 
 **For audits:** three models have `ninja_names` and inherit neither base class: `ClassificationResource`, `ResourceAI` and `ResourceUser`. They get no `extra="allow"` and no `null` → `[]`. Three more (`AIClassification`, `Classificator`, `UserClassification`) have `ninja_names` and inherit only `NullListsAreEmpty`.
+
+## Which method to use
+
+A query from `where()` is an iterator: once read, ask for a new one.
+
+```mermaid
+flowchart TD
+    Start["What do you need to do?"] --> Q1{"A single item by pk?"}
+    Q1 -- Yes --> Find["component.find(pk)<br/>(an int or the model)"]
+    Q1 -- No --> Q2{"Export to CSV?"}
+
+    Q2 -- Yes --> Export["component.export(file=...)"]
+    Q2 -- No --> Q3{"One particular page?"}
+
+    Q3 -- Yes --> Get["component.get(page=1, page_size=50)<br/>PaginatedResult"]
+    Q3 -- No --> Q4{"Many rows?"}
+
+    Q4 -- "Yes (recommended)" --> Where["component.where(...)<br/>(lazy, read it once)"]
+    Q4 -- "No, all in memory" --> GetAll["component.get_all()<br/>(merges every page)"]
+
+    Start --> Q5{"Files or packages?"}
+    Q5 -- Download --> DL["resources.download(pk, path)<br/>resources.download_many(...)"]
+    Q5 -- Upload a package --> Up["client.get_uploader().upload(...)<br/>(v1 HTTP or v2 tus, chosen for you)"]
+```
+
+## Errors and warnings
+
+What to catch in `try`/`except`, and the warnings to expect.
+
+```mermaid
+classDiagram
+    class Exception
+    class UserWarning
+
+    Exception <|-- APIError
+    Exception <|-- TusUploaderError
+    Exception <|-- HTTPUploaderError
+
+    APIError : +int status
+    APIError : +str code
+    APIError : +str title
+    APIError : +str detail
+    APIError : +list errors
+    APIError : +errors_for(field)
+    HTTPUploaderError : +int status
+
+    APIError <|-- BadRequestError : 400
+    APIError <|-- UnauthorizedError : 401, or redirected to login
+    APIError <|-- ForbiddenError : 403
+    APIError <|-- NotFoundError : 404
+    APIError <|-- ConflictError : 409
+    APIError <|-- UnprocessableEntityError : 422
+    APIError <|-- ServerError : 500, 502, 503, 504
+    APIError <|-- TransientDownloadError : 502, 503, 504 in downloads (retried)
+    APIError <|-- MultipleResultsError : sole() found several
+    APIError <|-- UnsupportedVersionError : not in this Trapper version
+
+    UserWarning <|-- UnknownFilterWarning : filter the server ignores
+    UserWarning <|-- UnstableOrderWarning : paging without a stable order
+    UserWarning <|-- SkippedAnnotationsWarning : resources left out of a bulk call
+```
