@@ -4,6 +4,8 @@
 """Schema for the Users Trapper endpoint."""
 from typing import Optional
 
+from pydantic import Field
+
 from trapper_client._deprecated import deprecated_getattr
 
 from .base import NullListsAreEmpty
@@ -25,7 +27,7 @@ class User(NullListsAreEmpty):
     avatar: Optional[str] = None
     institution: Optional[str] = None  # new API: only in the profile of one user (``find``)
     about_me: Optional[str] = None  # new API: only in the profile of one user (``find``)
-    classification_projects: list[str] = []  # new API: only in the profile of one user (``find``)
+    classification_projects: list[str] = Field(default_factory=list)  # new API: only in the profile of one user (``find``)
 
 
 __getattr__ = deprecated_getattr(__name__)

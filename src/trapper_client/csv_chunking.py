@@ -31,14 +31,18 @@ def _row_bytes(row: list[str]) -> int:
 
 def _write_chunk(header: list[str], rows: list[list[str]]) -> Path:
     """Write one header + rows chunk to a new temporary CSV file."""
-    tmp = tempfile.NamedTemporaryFile(
+    with tempfile.NamedTemporaryFile(
         mode="w", suffix=".csv", delete=False, newline="", encoding="utf-8"
-    )
-    writer = csv.writer(tmp)
-    writer.writerow(header)
-    writer.writerows(rows)
-    tmp.close()
-    return Path(tmp.name)
+    ) as tmp:
+        path = Path(tmp.name)
+        try:
+            writer = csv.writer(tmp)
+            writer.writerow(header)
+            writer.writerows(rows)
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+    return path
 
 
 def split_csv_by_size(
@@ -62,31 +66,31 @@ def split_csv_by_size(
         at least one path, even for a header-only or empty source file. The
         caller is responsible for deleting these temp files once done.
     """
-    path = Path(file)
-    with path.open("r", newline="", encoding="utf-8") as f:
-        reader = csv.reader(f)
-        rows = list(reader)
-
-    if not rows:
-        return [_write_chunk([], [])]
-
-    header, data_rows = rows[0], rows[1:]
-    header_bytes = _row_bytes(header)
-
     chunks: list[Path] = []
-    buffer: list[list[str]] = []
-    buffer_bytes = header_bytes
+    try:
+        with Path(file).open("r", newline="", encoding="utf-8") as f:
+            reader = csv.reader(f)  # row by row: the file may be too large to hold
+            header = next(reader, None)
+            if header is None:
+                return [_write_chunk([], [])]
 
-    for row in data_rows:
-        row_bytes = _row_bytes(row)
-        if buffer and buffer_bytes + row_bytes > max_bytes:
-            chunks.append(_write_chunk(header, buffer))
-            buffer = []
+            header_bytes = _row_bytes(header)
+            buffer: list[list[str]] = []
             buffer_bytes = header_bytes
-        buffer.append(row)
-        buffer_bytes += row_bytes
+            for row in reader:
+                row_bytes = _row_bytes(row)
+                if buffer and buffer_bytes + row_bytes > max_bytes:
+                    chunks.append(_write_chunk(header, buffer))
+                    buffer = []
+                    buffer_bytes = header_bytes
+                buffer.append(row)
+                buffer_bytes += row_bytes
 
-    if buffer or not chunks:
-        chunks.append(_write_chunk(header, buffer))
+            if buffer or not chunks:
+                chunks.append(_write_chunk(header, buffer))
+    except BaseException:
+        for chunk in chunks:  # nobody else knows their names
+            chunk.unlink(missing_ok=True)
+        raise
 
     return chunks
