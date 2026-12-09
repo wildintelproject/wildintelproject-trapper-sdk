@@ -177,6 +177,11 @@ class Classification(TrapperSchema):
     bboxes: bool
 
 
+def _empty_to_none(value: Any) -> Any:
+    """An empty CSV cell is ``None``."""
+    return None if isinstance(value, str) and not value.strip() else value
+
+
 class ClassificationResultRecordCamtrapDP(TrapperSchema):
     """CamtrapDP-flavoured row from ``/media_classification/api/classifications/results/{project_pk}``."""
 
@@ -217,60 +222,13 @@ class ClassificationResultRecordCamtrapDP(TrapperSchema):
     observationTags: Optional[str] = None
     observationComments: Optional[str] = None
 
-    @field_validator(
-        "lifeStage", "sex", "behavior", "individualID",
-        "cameraSetupType", "scientificName", "observationTags",
-        "observationComments", "classificationMethod", "classifiedBy",
+    _empty = field_validator(
+        "lifeStage", "sex", "behavior", "individualID", "cameraSetupType", "scientificName",
+        "observationTags", "observationComments", "classificationMethod", "classifiedBy",
+        "individualPositionRadius", "individualPositionAngle", "individualSpeed", "bboxX", "bboxY",
+        "bboxWidth", "bboxHeight", "classificationProbability", "count", "classificationTimestamp",
         mode="before",
-    )
-    @classmethod
-    def empty_str_to_none(cls, v: Any) -> Any:
-        """Read an empty text as ``None``.
-
-        Args:
-            v: Raw value.
-
-        Returns:
-            ``None`` for an empty or blank string; ``v`` otherwise.
-        """
-        if isinstance(v, str) and v.strip() == "":
-            return None
-        return v
-
-    @field_validator(
-        "individualPositionRadius", "individualPositionAngle", "individualSpeed",
-        "bboxX", "bboxY", "bboxWidth", "bboxHeight",
-        "classificationProbability", "count",
-        mode="before",
-    )
-    @classmethod
-    def empty_numeric_to_none(cls, v: Any) -> Any:
-        """Read an empty number as ``None``.
-
-        Args:
-            v: Raw value.
-
-        Returns:
-            ``None`` for an empty or blank string; ``v`` otherwise.
-        """
-        if isinstance(v, str) and v.strip() == "":
-            return None
-        return v
-
-    @field_validator("classificationTimestamp", mode="before")
-    @classmethod
-    def empty_datetime_to_none(cls, v: Any) -> Any:
-        """Read an empty date as ``None``.
-
-        Args:
-            v: Raw value.
-
-        Returns:
-            ``None`` for an empty or blank string; ``v`` otherwise.
-        """
-        if isinstance(v, str) and v.strip() == "":
-            return None
-        return v
+    )(_empty_to_none)
 
 
 class ClassificationResultRecordTrapper(TrapperSchema):
@@ -317,60 +275,14 @@ class ClassificationResultRecordTrapper(TrapperSchema):
     englishName: Optional[str] = None
     bboxes: Optional[List[BBox]] = None
 
-    @field_validator(
-        "lifeStage", "sex", "behavior", "individualID", "cameraSetupType",
-        "scientificName", "observationTags", "observationComments",
-        "classificationMethod", "classifiedBy", "englishName",
+    _empty = field_validator(
+        "lifeStage", "sex", "behavior", "individualID", "cameraSetupType", "scientificName",
+        "observationTags", "observationComments", "classificationMethod", "classifiedBy", "englishName",
+        "individualPositionRadius", "individualPositionAngle", "individualSpeed", "bboxX", "bboxY",
+        "bboxWidth", "bboxHeight", "classificationProbability", "count", "countNew",
+        "classificationTimestamp",
         mode="before",
-    )
-    @classmethod
-    def empty_str_to_none(cls, v: Any) -> Any:
-        """Read an empty text as ``None``.
-
-        Args:
-            v: Raw value.
-
-        Returns:
-            ``None`` for an empty or blank string; ``v`` otherwise.
-        """
-        if isinstance(v, str) and v.strip() == "":
-            return None
-        return v
-
-    @field_validator(
-        "individualPositionRadius", "individualPositionAngle", "individualSpeed",
-        "bboxX", "bboxY", "bboxWidth", "bboxHeight",
-        "classificationProbability", "count", "countNew",
-        mode="before",
-    )
-    @classmethod
-    def empty_numeric_to_none(cls, v: Any) -> Any:
-        """Read an empty number as ``None``.
-
-        Args:
-            v: Raw value.
-
-        Returns:
-            ``None`` for an empty or blank string; ``v`` otherwise.
-        """
-        if isinstance(v, str) and v.strip() == "":
-            return None
-        return v
-
-    @field_validator("classificationTimestamp", mode="before")
-    @classmethod
-    def empty_datetime_to_none(cls, v: Any) -> Any:
-        """Read an empty date as ``None``.
-
-        Args:
-            v: Raw value.
-
-        Returns:
-            ``None`` for an empty or blank string; ``v`` otherwise.
-        """
-        if isinstance(v, str) and v.strip() == "":
-            return None
-        return v
+    )(_empty_to_none)
 
     @field_validator("bboxes", mode="before")
     @classmethod
@@ -406,7 +318,6 @@ class ClassificationResultRecordTrapper(TrapperSchema):
             return parsed
         return v
 
-
 def _record_kind(row: Any) -> str:
     """Pick the row class by what the row is, not by which one happens to validate.
 
@@ -418,7 +329,6 @@ def _record_kind(row: Any) -> str:
         return "trapper" if "_id" in row else "camtrapdp"
     return "trapper" if isinstance(row, ClassificationResultRecordTrapper) else "camtrapdp"
 
-
 ClassificationRecordExport = Annotated[
     Union[
         Annotated[ClassificationResultRecordCamtrapDP, Tag("camtrapdp")],
@@ -427,17 +337,11 @@ ClassificationRecordExport = Annotated[
     Discriminator(_record_kind),
 ]
 
-
 def _observation_id(value: Any) -> Any:
     """An observation id is an integer, or ``"final-<pk>"`` for a media that has no classification (new API)."""
     if isinstance(value, str) and value.strip().isdigit():
         return int(value)
     return value
-
-
-def _empty_to_none(value: Any) -> Any:
-    """An empty CSV cell is ``None``."""
-    return None if isinstance(value, str) and not value.strip() else value
 
 
 class ClassificationAgg(TrapperSchema):

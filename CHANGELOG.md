@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Observation schemas
+- One validator for the empty cells instead of six copies (#232).
+
 ### Splitting large CSV files
 - `split_csv_by_size()` reads the file row by row instead of loading it, and removes its temporary files if it
   fails (#231).
