@@ -66,7 +66,7 @@ from .classifications_map import (
 from .classificators import Classificator
 from .species import Species
 from .maps import Map
-from .sequences import Sequence
+from .sequences import CSSequence, Sequence
 from .users import User
 from .annotations import (
     BulkAnnotationResult,
@@ -149,6 +149,7 @@ __all__ = [
     "Map",
     # sequences
     "Sequence",
+    "CSSequence",
     # users
     "User",
 ]
