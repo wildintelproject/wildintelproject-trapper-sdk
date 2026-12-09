@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Sequences of a citizen-science project (new API)
+- `sequences.of_cs_project(slug, sequences, classifications=None, **filters)` covers `GET /api/v2/cs/projects/{slug}/sequences/`, where Trapper moved them, and returns `CSSequence` rows (#261).
+
 ### Favourites and new-species requests (new API)
 - `classification_results.mark_favorite()` and `.request_new_species()` cover the routes that Trapper moved out of its dissolved `classify` group (`classifications/{id}/mark-as-favorite/` and `.../request-new-species/`). The limits of the text (50 and 500 characters) are checked before any request (#260).
 - New `err.TooManyRequestsError` for HTTP 429 (a rate limit: new-species requests, logins, volunteers' writes); it is an `APIError`, as the generic error it replaces.

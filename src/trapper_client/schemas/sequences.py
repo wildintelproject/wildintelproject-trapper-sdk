@@ -39,4 +39,19 @@ class Sequence(NullListsAreEmpty):
         return v
 
 
+class CSSequence(NullListsAreEmpty):
+    """One item of ``GET /api/v2/cs/projects/{slug}/sequences/`` (new API only).
+
+    Attributes:
+        id: Primary key of the sequence (the ``sequence.id`` of the citizen-science media listing).
+        sequence_id: Its number inside its collection.
+        classifications: Ids of the classifications of the sequence that the user can see, as in the ``id`` of the
+            project's media listing; the ones that the filters leave out are not here, so it may be empty.
+    """
+
+    id: int
+    sequence_id: Optional[int] = None
+    classifications: List[int] = Field(default_factory=list)
+
+
 __getattr__ = deprecated_getattr(__name__)

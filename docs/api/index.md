@@ -53,7 +53,7 @@ Referencia completa de la API pública de `trapper_client`.
 | [Classificators](schemas/classificators.md) | `Classificator` |
 | [Species](schemas/species.md) | `Species` |
 | [Maps](schemas/maps.md) | `Map` |
-| [Sequences](schemas/sequences.md) | `Sequence` |
+| [Sequences](schemas/sequences.md) | `Sequence`, `CSSequence` |
 | [Users](schemas/users.md) | `User` |
 
 ## Errores

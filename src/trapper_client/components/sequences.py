@@ -5,10 +5,12 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any, Dict, Iterable, List
 
-from trapper_client.components.base import TrapperComponent, versioned
-from trapper_client.schemas import Sequence
+from trapper_client.components.base import TrapperComponent, is_ninja, versioned
+from trapper_client import err
+from trapper_client._pk import as_pk
+from trapper_client.schemas import Classification, CSSequence, Sequence
 
 _SEQUENCE_FILTERS = frozenset({"sequence_id", "sequence_uuid", "interval", "collection", "deployment", "pk"})
 
@@ -54,3 +56,53 @@ class SequencesComponent(TrapperComponent[Sequence]):
     def _normalize_query(self, query: Dict[str, Any]) -> Dict[str, Any]:
         """``deployment`` as Trapper reads it: comma-separated PKs."""
         return self._normalize_lists(query, comma=("deployment",))
+
+    def of_cs_project(
+        self,
+        cs_project_slug: str,
+        sequences: Iterable[int | Sequence],
+        classifications: Iterable[int] | None = None,
+        **filters: Any,
+    ) -> List[CSSequence]:
+        """The classifications that make up each sequence of a citizen-science project (**Trapper v2 only**).
+
+        ``GET /api/v2/cs/projects/{slug}/sequences/``. For each sequence asked for that belongs to the project,
+        Trapper lists the ids of its classifications that the account can see, as in the ``id`` of the project's
+        citizen-science media listing. The answer is not paginated and comes ordered by ``sequence_id``. A sequence
+        of another project is left out, without an error.
+
+        Args:
+            cs_project_slug: The **slug** of the classification project (it must be a citizen-science one).
+            sequences: The sequences: their primary keys, or :class:`~trapper_client.schemas.Sequence` objects.
+                Without any, Trapper answers an empty list.
+            classifications: Keep only these classifications (ids of the media listing) in each sequence.
+            **filters: The filters of the citizen-science media listing (``species``, ``observation_type``,
+                ``deployment``...) narrow the classifications. A wrong value is a ``400``; Trapper ignores a name it
+                does not know.
+
+        Returns:
+            A :class:`~trapper_client.schemas.CSSequence` per sequence.
+
+        Raises:
+            UnsupportedVersionError: On Trapper v1, which has no such route in the SDK.
+            ValueError: ``cs_project_slug`` is empty.
+            NotFoundError: The project does not exist or is not a citizen-science project you can see.
+            ForbiddenError: The account has not accepted the GDPR terms and the terms of service.
+
+        Example::
+
+            rows = client.sequences.of_cs_project("lynx-watch", [12, 15], species=[8650])
+            print({row.id: row.classifications for row in rows})
+        """
+        if not is_ninja(self.client):
+            raise err.UnsupportedVersionError("of_cs_project() needs the new API of Trapper (v2): v1 has no route for it")
+        if not isinstance(cs_project_slug, str) or not cs_project_slug.strip():
+            raise ValueError("cs_project_slug must be the slug of a citizen-science project")
+        pks = [as_pk(s, Sequence, "sequences") for s in sequences]
+        if not pks:
+            return []
+        query = {**filters, "id": ",".join(str(pk) for pk in pks)}
+        if classifications is not None:
+            query["classifications"] = ",".join(str(as_pk(c, Classification, "classifications")) for c in classifications)
+        response = self.client.make_request(f"api/v2/cs/projects/{cs_project_slug.strip()}/sequences/", "GET", query=query)
+        return [CSSequence.model_validate(row) for row in response.json()]

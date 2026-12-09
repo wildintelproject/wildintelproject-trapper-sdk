@@ -40,3 +40,21 @@ for seq in client.sequences.where(collection=3, deployment=[9, 3]):
 seq = client.sequences.find(1)
 client.sequences.export(file="secuencias.csv")
 ```
+
+## Secuencias de un proyecto de ciencia ciudadana
+
+Un proyecto de ciencia ciudadana se identifica por su **slug**, y sus secuencias tienen su propia ruta (**solo Trapper
+v2**, `GET /api/v2/cs/projects/{slug}/sequences/`; la cuenta debe haber aceptado los términos del RGPD y las
+condiciones de servicio). Para cada secuencia que pidas, `of_cs_project()` devuelve los ids de sus clasificaciones que
+la cuenta puede ver, el `id` del listado de media del proyecto:
+
+```python
+rows = client.sequences.of_cs_project("lynx-watch", [12, 15])
+print({row.id: row.classifications for row in rows})              # {12: [301, 302], 15: [410]}
+rows = client.sequences.of_cs_project("lynx-watch", [12, 15], species=[8650], classifications=[301, 410])
+```
+
+- Sin secuencias devuelve `[]` y no envía nada. Una secuencia de otro proyecto se omite, sin error.
+- `classifications=[...]` deja solo esos elementos, y los filtros del listado de media (`species`, `observation_type`,
+  `deployment`...) acotan el resto. Un valor erróneo es un `400`; Trapper ignora un nombre que no conoce.
+- No está paginada y viene ordenada por `sequence_id`. Las filas son `CSSequence` (`id`, `sequence_id`, `classifications`).
