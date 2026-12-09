@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Repeated conflicts in the v2 upload
+- **Fix:** after five `409` answers in a row the upload raises `TusUploaderError` instead of looping (#225).
+
 ### CSV of the aggregated results
 - Its export uses `to_csv_row()` like the other exports (#216).
 
