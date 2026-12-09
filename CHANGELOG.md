@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Documentation of `find_project()`
+- `find_project(validate=False)` returns the model built without validation, not a `dict` (#211).
+
 ### Resuming an upload with incomplete data
 - **Fix:** an incomplete `.uploadmeta.json` is built again instead of raising `KeyError` (#210).
 
