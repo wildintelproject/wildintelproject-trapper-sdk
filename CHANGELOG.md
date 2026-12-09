@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### `find_many()`: tests and order
+- End-to-end tests of `find_many()`, and the docs say that a `set` of keys has no order (#206).
+
 ### What `find_many()` accepts
 - **Fix:** `page`, `page_size`, `overwrite_endpoint` and `overwrite_schema` are refused with a clear `TypeError`:
   they are not filters, and `page_size` gave an obscure error (#205).

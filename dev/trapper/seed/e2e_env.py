@@ -75,6 +75,7 @@ def variables(instance: str, dataset: str) -> dict[str, object]:
     return {
         "WILDINTEL_BASE_URL": base_url,
         "WILDINTEL_ACCESS_TOKEN": token,
+        "WILDINTEL_PLAIN_ACCESS_TOKEN": seed["tokens"].get("plainuser"),  # not staff
         "WILDINTEL_USER_NAME": "sdktest@example.org",
         "WILDINTEL_USER_PASSWORD": password,
         "WILDINTEL_SMOKE_ENABLED": "1",

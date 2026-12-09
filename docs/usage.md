@@ -299,6 +299,7 @@ client.deployments.find_many([3, 1, 2])                        # in that order
 client.locations.find_many([1, 999], raise_if_missing=False)   # only those found
 ```
 
+The answer follows the order of the keys, so give a list or a tuple: a `set` has no order of its own.
 It sends the keys in batches of 100. A key without an item raises `NotFoundError` unless `raise_if_missing=False`. It
 works on locations, deployments, resources, collections, research and classification projects, classificators,
 sequences, species, users, classification results and user and AI classifications. Users are the exception to the

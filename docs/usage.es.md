@@ -304,6 +304,7 @@ client.deployments.find_many([3, 1, 2])                        # en ese orden
 client.locations.find_many([1, 999], raise_if_missing=False)   # solo los que haya
 ```
 
+La respuesta sigue el orden de las claves, así que pasa una lista o una tupla: un `set` no tiene orden propio.
 Envía las claves en tandas de 100. Una clave sin elemento lanza `NotFoundError` salvo con `raise_if_missing=False`.
 Funciona en localizaciones, despliegues, recursos, colecciones, proyectos de investigación y de clasificación,
 clasificadores, secuencias, especies, usuarios, resultados de clasificación y clasificaciones de usuario y de IA. Los

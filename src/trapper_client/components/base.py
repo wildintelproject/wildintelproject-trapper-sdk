@@ -1053,7 +1053,8 @@ class TrapperComponent(Generic[TModel]):
         """Retrieve several items by primary key, with one request for each 100 of them.
 
         Args:
-            pks: Primary keys, or objects of the component. Repeated ones are asked for once.
+            pks: Primary keys, or objects of the component. Repeated ones are asked for once. The answer follows
+                their order: give a list or a tuple, since a ``set`` has no order of its own.
             raise_if_missing: Whether to raise when some key has no item; if ``False``, give those found.
             validate: Whether to validate the rows with Pydantic.
             **kwargs: Extra filters, which the items must meet too.
