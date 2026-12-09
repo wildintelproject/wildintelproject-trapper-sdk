@@ -95,3 +95,24 @@ class PaginatedResult(BaseModel, Generic[TTrapperSchema]):
 
     pagination: Pagination
     results: list[TTrapperSchema]
+
+
+class EmbeddedResource(BaseModel):
+    """The resource inside a classification record, as the three kinds of classification send it."""
+
+    ninja_names = renamed_keys({"mime_type": "mime"})
+
+    pk: int
+    name: str | None = None
+    resource_type: str | None = None
+    thumbnail_url: str | None = None
+    url: str | None = None
+    mime: str | None = None
+    date_recorded: datetime | str | None = None
+    deployment: int | None = None
+    deployment_id: str | None = None
+
+    @field_validator("date_recorded", mode="before")
+    @classmethod
+    def _date_as_datetime(cls, v):
+        return read_datetime(v)

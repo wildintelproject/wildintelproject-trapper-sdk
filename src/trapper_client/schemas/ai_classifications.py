@@ -4,7 +4,7 @@
 """Schemas for AI classification Trapper endpoints."""
 from datetime import datetime
 
-from .base import NullListsAreEmpty, read_datetime, renamed_keys
+from .base import EmbeddedResource, NullListsAreEmpty, read_datetime, renamed_keys
 from typing import Annotated, Any, Dict, List, Optional, Union
 
 from pydantic import BaseModel, Discriminator, Field, Tag, field_validator
@@ -14,25 +14,8 @@ from .user_classifications import UserObservationAttr
 from trapper_client._deprecated import deprecated_getattr
 
 
-class ResourceAI(BaseModel):
+class ResourceAI(EmbeddedResource):
     """Resource entry embedded inside an AI classification record."""
-
-    ninja_names = renamed_keys({"mime_type": "mime"})
-
-    pk: int
-    name: str | None = None
-    resource_type: str | None = None
-    thumbnail_url: str | None = None
-    url: str | None = None
-    mime: str | None = None
-    date_recorded: datetime | str | None = None
-    deployment: int | None = None
-    deployment_id: str | None = None
-
-    @field_validator("date_recorded", mode="before")
-    @classmethod
-    def _date_as_datetime(cls, v):
-        return read_datetime(v)
 
 
 class AIObservationAttr(UserObservationAttr):
