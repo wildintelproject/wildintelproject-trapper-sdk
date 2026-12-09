@@ -15,6 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Errors of the v2 uploader
+- **Changed:** network errors and server errors left after the retries, and answers without `Upload-Offset`, raise
+  `TusUploaderError` (not `httpx.TransportError` or `KeyError`). Code that caught the former must change (#226).
+
 ### Repeated conflicts in the v2 upload
 - **Fix:** after five `409` answers in a row the upload raises `TusUploaderError` instead of looping (#225).
 
