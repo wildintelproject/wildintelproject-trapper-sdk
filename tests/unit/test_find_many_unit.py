@@ -71,6 +71,23 @@ def test_the_keys_cannot_be_given_as_a_filter_too():
         LocationsComponent(_client()).find_many([1], pk=2)
 
 
+@pytest.mark.parametrize("given", [
+    {"page": 2}, {"page_size": 5}, {"overwrite_endpoint": "x/"}, {"overwrite_schema": dict},
+    {"query": {"page_size": 5}}, {"query": {"pk": 2}},
+])
+def test_what_is_not_a_filter_is_refused_before_any_request(given):
+    client = _client()
+    with pytest.raises(TypeError, match="find_many"):
+        LocationsComponent(client).find_many([1], **given)
+    client.get.assert_not_called()
+
+
+def test_filters_in_query_and_filter_fn_still_work():
+    component = LocationsComponent(_client())
+    assert _pks(component.find_many([1, 2], query={"search": "a"}, validate=False)) == [1, 2]
+    assert _pks(component.find_many([1, 2], filter_fn=lambda r: True, validate=False)) == [1, 2]
+
+
 def test_a_component_without_it():
     with pytest.raises(TypeError, match="find_many"):
         ClassificationMediaComponent(_client()).find_many([1])

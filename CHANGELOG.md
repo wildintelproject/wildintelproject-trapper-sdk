@@ -15,6 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### What `find_many()` accepts
+- **Fix:** `page`, `page_size`, `overwrite_endpoint` and `overwrite_schema` are refused with a clear `TypeError`:
+  they are not filters, and `page_size` gave an obscure error (#205).
+
 ### `users.find_many()` on v1
 - **Fix:** it refuses extra filters, which v1 ignores: it returned users that did not meet them (#204).
 
