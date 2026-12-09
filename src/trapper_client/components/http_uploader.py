@@ -162,7 +162,16 @@ class HTTPUploader:
         if state.meta.get("chunk_size") != CHUNK_SIZE:
             return False
         expected_chunks = (size + CHUNK_SIZE - 1) // CHUNK_SIZE
-        return state.meta.get("total_chunks") == expected_chunks
+        if state.meta.get("total_chunks") != expected_chunks:
+            return False
+        # what the upload reads afterwards: an incomplete file is built again
+        hashes = state.meta.get("chunk_hashes")
+        return (
+            isinstance(state.meta.get("file_hash"), str)
+            and isinstance(hashes, list)
+            and len(hashes) == expected_chunks
+            and isinstance(state.meta.get("completed"), dict)
+        )
 
     async def _load_or_create_metadata(
         self, state: _UploadState, file_path: Path, remote_path: str, size: int
