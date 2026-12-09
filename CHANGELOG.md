@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Tidy-up in `find_ondemand()`
+- Removed a check that could never act (#213).
+
 ### `find_many()`: tests and order
 - End-to-end tests of `find_many()`, and the docs say that a `set` of keys has no order (#206).
 

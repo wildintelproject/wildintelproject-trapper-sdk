@@ -272,7 +272,6 @@ class CollectionsComponent(TrapperComponent[Collection]):
             print(col)
         """
         self._require_version("v1", feature="collections.find_ondemand (storage/api/collections_ondemand)")
-        self._reject_removed_route(self._ondemand_endpoint)
         return self.find(
             pk=pk,
             validate=validate,
