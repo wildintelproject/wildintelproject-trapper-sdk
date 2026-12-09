@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Observation schemas
+- One validator for the empty cells instead of six copies (#232).
+
 ### CSV of the aggregated results
 - Its export uses `to_csv_row()` like the other exports (#216).
 
