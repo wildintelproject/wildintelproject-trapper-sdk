@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Defaults of two schemas
+- `static_attrs` and `classification_projects` use `default_factory` (#233).
+
 ### Observation schemas
 - One validator for the empty cells instead of six copies (#232).
 

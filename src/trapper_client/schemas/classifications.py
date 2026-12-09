@@ -152,7 +152,7 @@ class Classification(TrapperSchema):
     updated_at: datetime
 
     is_setup: bool
-    static_attrs: Dict[str, Any] = {}
+    static_attrs: Dict[str, Any] = Field(default_factory=dict)
 
     dynamic_attrs: List[DynamicAttr]
 
