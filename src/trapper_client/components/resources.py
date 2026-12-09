@@ -750,6 +750,9 @@ class ResourcesComponent(TrapperComponent[Resource]):
             extension = ".jpg"
         name = safe_filename(resource.name, fallback=f"resource-{resource.pk}")
         if kind != "original":
+            own = Path(name).suffix
+            if (mimetypes.types_map.get(own.lower()) or "").startswith(("image/", "video/", "audio/")):  # a media extension
+                name = name[: -len(own)]
             name = f"{name}-{kind}"          # next to the original, not over it
         if extension and name.lower().endswith(extension.lower()):
             name, extension = name[: -len(extension)], name[-len(extension):]       # keep its own spelling
