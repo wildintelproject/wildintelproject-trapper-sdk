@@ -326,8 +326,9 @@ classDiagram
     class UserWarning
 
     Exception <|-- APIError
-    Exception <|-- TusUploaderError
-    Exception <|-- HTTPUploaderError
+    APIError <|-- UploaderError
+    UploaderError <|-- TusUploaderError
+    UploaderError <|-- HTTPUploaderError
 
     APIError : +int status
     APIError : +str code
@@ -335,7 +336,6 @@ classDiagram
     APIError : +str detail
     APIError : +list errors
     APIError : +errors_for(field)
-    HTTPUploaderError : +int status
 
     APIError <|-- BadRequestError : 400
     APIError <|-- UnauthorizedError : 401, o redirigido al login

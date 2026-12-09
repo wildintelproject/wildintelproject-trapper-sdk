@@ -18,6 +18,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Embedded resource models
 - `ClassificationResource`, `ResourceAI` and `ResourceUser` share the new base `EmbeddedResource` (#253).
 
+### Type hints for who installs the SDK
+- Added `py.typed` (PEP 561), so mypy and pyright read the annotations of the installed package (#252).
+
+### Expired web session
+- **Fix:** downloads, forms and imports log in again, once, when the web session has expired, instead of failing. An
+  expired session gets `404` or `403` from some views, so the SDK checks the session before retrying (#251).
+
+### One base for the errors of the uploaders
+- `HTTPUploaderError` and `TusUploaderError` inherit from the new `err.UploaderError` (an `APIError`), and
+  `get_uploader()` is typed with `UploaderProtocol`.
+- **Changed:** the v1 uploader raises `HTTPUploaderError` when the server cannot be reached, not an `httpx` error (#250).
+
 ### Release workflow
 - The version and the ref names reach the shell through `env`, and a version that is not well formed (such as
   `0.2.0`, `0.2.0rc1` or `0.2.0.dev0`) stops the release (#247).

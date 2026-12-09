@@ -56,6 +56,13 @@ class APIError(Exception):
         return [item for item in self.errors if isinstance(item, dict) and item.get("field") == field]
 
 
+class UploaderError(APIError):
+    """Base of the errors of the two uploaders, whichever :meth:`get_uploader` gives.
+
+    ``status`` has the HTTP status when the server refused a request, and is ``None`` otherwise.
+    """
+
+
 class MultipleResultsError(APIError):
     """``sole()`` was asked for the only item that matches, and several do."""
 
