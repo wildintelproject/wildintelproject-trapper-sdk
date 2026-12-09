@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### `users.find_many()` on v1
+- **Fix:** it refuses extra filters, which v1 ignores: it returned users that did not meet them (#204).
+
 ### Small improvements from a code review
 - **Fix (v2):** `sort_by` is translated in `where()`, `get()` and the rest, not only by `order_by()`:
   `sort_by="date_created"` answered `400` (#198).
