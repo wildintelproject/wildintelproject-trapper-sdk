@@ -591,6 +591,8 @@ class CollectionsComponent(TrapperComponent[Collection]):
         collection = self.find(collection_pk)
         folder = Path(directory) / safe_filename(collection.name, fallback=f"collection-{collection_pk}")
         resources = ResourcesComponent(self.client)
+        for paging in ("page", "page_size"):  # the method reads the pages itself
+            filters.pop(paging, None)
         total = None if filter_fn else resources.get_by_collection(collection_pk, page_size=1, **filters).pagination.count
         return resources.download_many(
             resources.where_by_collection(collection_pk, filter_fn=filter_fn, page_size=100, **filters), folder, kind=kind,

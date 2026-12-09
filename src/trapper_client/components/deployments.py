@@ -828,6 +828,8 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
         deployment = self.find(deployment_pk)
         folder = Path(directory) / safe_filename(deployment.deployment_id, fallback=f"deployment-{deployment_pk}")
         resources = ResourcesComponent(self.client)
+        for paging in ("page", "page_size"):  # the method reads the pages itself
+            filters.pop(paging, None)
         total = None if filter_fn else resources.get(page_size=1, deployments=deployment_pk, **filters).pagination.count
         return resources.download_many(
             resources.where(deployments=deployment_pk, filter_fn=filter_fn, page_size=100, **filters), folder, kind=kind,
