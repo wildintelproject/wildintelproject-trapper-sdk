@@ -18,6 +18,35 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Observation schemas
 - One validator for the empty cells instead of six copies (#232).
 
+### Splitting large CSV files
+- `split_csv_by_size()` reads the file row by row instead of loading it, and removes its temporary files if it
+  fails (#231).
+
+### `CollectionStatus` in `enums.__all__`
+- **Fix:** `from trapper_client.enums import *` exports it (#230).
+
+### Names of thumbnails and previews
+- **Fix:** `IMG_1.jpg` is saved as `IMG_1-thumbnail.jpg`, not `IMG_1.jpg-thumbnail.jpg`. Files saved with the old name
+  are downloaded again (#229).
+
+### Resuming a v2 upload of a file that changed
+- **Fix:** the state compares the modification time in nanoseconds. An upload left half done by an earlier version
+  starts again (#228).
+
+### Booleans as primary keys
+- **Fix:** `ClassificationProjectCreate` and `ClassificationProjectMember` refuse `True` and `False`, which were read
+  as `1` and `0` (#227).
+
+### Errors of the v2 uploader
+- **Changed:** network errors and server errors left after the retries, and answers without `Upload-Offset`, raise
+  `TusUploaderError` (not `httpx.TransportError` or `KeyError`). Code that caught the former must change (#226).
+
+### Repeated conflicts in the v2 upload
+- **Fix:** after five `409` answers in a row the upload raises `TusUploaderError` instead of looping (#225).
+
+### `where_by_location()` read more than once
+- **Fix (v2):** the `deployments` filter was lost from the second reading on, returning rows not asked for (#224).
+
 ### CSV of the aggregated results
 - Its export uses `to_csv_row()` like the other exports (#216).
 

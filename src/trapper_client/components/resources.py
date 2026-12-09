@@ -534,14 +534,15 @@ class ResourcesComponent(TrapperComponent[Resource]):
                 print(res.pk, res.name)
         """
         def scoped() -> APIQuery[Resource]:
-            endpoint, scoped_query = self._in_location(location_pk, query, kwargs)
+            filters = dict(kwargs)  # a copy: it is read again by every reading, and _in_location() takes from it
+            endpoint, scoped_query = self._in_location(location_pk, query, filters)
             return self.where(
                 query=scoped_query,
                 filter_fn=filter_fn,
                 page_size=page_size,
                 validate=validate,
                 overwrite_endpoint=endpoint,
-                **kwargs
+                **filters
             )
 
         if is_ninja(self.client):
@@ -749,6 +750,9 @@ class ResourcesComponent(TrapperComponent[Resource]):
             extension = ".jpg"
         name = safe_filename(resource.name, fallback=f"resource-{resource.pk}")
         if kind != "original":
+            own = Path(name).suffix
+            if (mimetypes.types_map.get(own.lower()) or "").startswith(("image/", "video/", "audio/")):  # a media extension
+                name = name[: -len(own)]
             name = f"{name}-{kind}"          # next to the original, not over it
         if extension and name.lower().endswith(extension.lower()):
             name, extension = name[: -len(extension)], name[-len(extension):]       # keep its own spelling
