@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### `download_resources()` and paging
+- **Fix:** a `page` or `page_size` among the filters is ignored instead of raising `TypeError` (#212).
+
 ### Documentation of `find_project()`
 - `find_project(validate=False)` returns the model built without validation, not a `dict` (#211).
 
