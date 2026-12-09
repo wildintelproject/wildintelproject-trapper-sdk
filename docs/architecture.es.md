@@ -1,6 +1,6 @@
 # Arquitectura
 
-Cómo está construido el SDK, en cinco diagramas. Trapper tiene dos API: **v1** (Django REST Framework) y **v2**, escrita con Django Ninja (`/api/v2/`). Véase [Versiones de Trapper](guide/versions.md).
+Cómo está construido el SDK, en diagramas. Trapper tiene dos API: **v1** (Django REST Framework) y **v2**, escrita con Django Ninja (`/api/v2/`). Véase [Versiones de Trapper](guide/versions.md).
 
 ## Componentes
 
@@ -35,6 +35,7 @@ flowchart TB
         end
         base["APIClientBase<br/>HTTP, autenticación, paginación, errores, detección de versión"]
         up["HTTPUploader / TusUploader"]
+        web["Sesión web<br/>login, CSRF, cookies"]
     end
     v1[("Trapper v1<br/>Django REST Framework")]
     v2[("Trapper v2<br/>Django Ninja, /api/v2/")]
@@ -44,6 +45,9 @@ flowchart TB
     facade -- "get_uploader()" --> up
     facade -. "hereda" .-> base
     comps --> base
+    comps --> web
+    web -- "descargas, formularios, importaciones" --> v1
+    web -- "descargas, formularios, importaciones" --> v2
     base -- "API REST" --> v1
     base -- "API REST" --> v2
     up -- "uploader/" --> v1
@@ -85,6 +89,25 @@ sequenceDiagram
     Q-->>U: StopIteration
 ```
 
+### Descargas, formularios e importaciones
+
+Algunas operaciones no tienen ruta REST: usan las páginas web de Trapper. Necesitan `user_name` y `user_password`; un token no basta.
+
+```mermaid
+sequenceDiagram
+    actor U as Usuario
+    participant C as TrapperClient
+    participant T as Trapper (web)
+
+    U->>C: client.resources.download(pk, "dir/")
+    C->>T: GET /account/login/
+    T-->>C: HTML + csrftoken
+    C->>T: POST /account/login/ (user_name, user_password, CSRF)
+    T-->>C: 302 + cookie sessionid
+    C->>T: GET /storage/resource/media/{pk}/file/
+    T-->>C: bytes, escritos en .part y luego renombrados
+```
+
 ### Subida de un paquete
 
 `get_uploader()` elige según la versión del servidor. Los dos guardan un fichero junto al que se envía, para poder continuar una subida interrumpida. Subir no crea la colección: llama después a `client.collections.trigger_collection()`.
@@ -123,7 +146,7 @@ sequenceDiagram
         end
         loop cada trozo desde la posición
             Up->>T: PATCH uploader/tus/{id}
-            T-->>Up: 204
+            T-->>Up: 204 (o 409, y nuevo HEAD)
         end
     end
     Up-->>U: subida completa
@@ -135,6 +158,7 @@ Las entidades principales y cómo se relacionan, tal como las modela Trapper. Un
 
 ```mermaid
 erDiagram
+    USER ||--o{ RESEARCH_PROJECT : "es dueño de"
     RESEARCH_PROJECT ||--o{ LOCATION : "posee"
     RESEARCH_PROJECT ||--o{ DEPLOYMENT : "posee"
     LOCATION ||--o{ DEPLOYMENT : "acoge"
@@ -153,8 +177,8 @@ erDiagram
     USER ||--o{ USER_CLASSIFICATION : "hace"
     USER }o--o{ RESEARCH_PROJECT : "tiene un rol en"
     USER }o--o{ CLASSIFICATION_PROJECT : "tiene un rol en"
-    SPECIES |o--o{ CLASSIFICATION : "observada en"
-    SPECIES |o--o{ USER_CLASSIFICATION : "observada en"
+    SPECIES }o--o{ CLASSIFICATION : "observada en"
+    SPECIES }o--o{ USER_CLASSIFICATION : "observada en"
 ```
 
 ## Capa de compatibilidad
@@ -266,3 +290,64 @@ classDiagram
 ```
 
 **Para auditorías:** tres modelos tienen `ninja_names` y no heredan de ninguna de las dos clases base: `ClassificationResource`, `ResourceAI` y `ResourceUser`. No tienen `extra="allow"` ni `null` → `[]`. Otros tres (`AIClassification`, `Classificator`, `UserClassification`) tienen `ninja_names` y solo heredan de `NullListsAreEmpty`.
+
+## Qué método usar
+
+Una consulta de `where()` es un iterador: una vez leída, pide otra.
+
+```mermaid
+flowchart TD
+    Start["¿Qué necesitas hacer?"] --> Q1{"¿Un único elemento por pk?"}
+    Q1 -- Sí --> Find["component.find(pk)<br/>(un int o el objeto modelo)"]
+    Q1 -- No --> Q2{"¿Exportar a CSV?"}
+
+    Q2 -- Sí --> Export["component.export(file=...)"]
+    Q2 -- No --> Q3{"¿Una página concreta?"}
+
+    Q3 -- Sí --> Get["component.get(page=1, page_size=50)<br/>PaginatedResult"]
+    Q3 -- No --> Q4{"¿Muchas filas?"}
+
+    Q4 -- "Sí (recomendado)" --> Where["component.where(...)<br/>(perezoso, se recorre una vez)"]
+    Q4 -- "No, todo en memoria" --> GetAll["component.get_all()<br/>(une todas las páginas)"]
+
+    Start --> Q5{"¿Ficheros o paquetes?"}
+    Q5 -- Descargar --> DL["resources.download(pk, path)<br/>resources.download_many(...)"]
+    Q5 -- Subir un paquete --> Up["client.get_uploader().upload(...)<br/>(elige v1 HTTP o v2 tus)"]
+```
+
+## Errores y avisos
+
+Qué capturar en `try`/`except` y qué avisos esperar.
+
+```mermaid
+classDiagram
+    class Exception
+    class UserWarning
+
+    Exception <|-- APIError
+    Exception <|-- TusUploaderError
+    Exception <|-- HTTPUploaderError
+
+    APIError : +int status
+    APIError : +str code
+    APIError : +str title
+    APIError : +str detail
+    APIError : +list errors
+    APIError : +errors_for(field)
+    HTTPUploaderError : +int status
+
+    APIError <|-- BadRequestError : 400
+    APIError <|-- UnauthorizedError : 401, o redirigido al login
+    APIError <|-- ForbiddenError : 403
+    APIError <|-- NotFoundError : 404
+    APIError <|-- ConflictError : 409
+    APIError <|-- UnprocessableEntityError : 422
+    APIError <|-- ServerError : 500, 502, 503, 504
+    APIError <|-- TransientDownloadError : 502, 503, 504 en descargas (se reintenta)
+    APIError <|-- MultipleResultsError : sole() encontró varios
+    APIError <|-- UnsupportedVersionError : no existe en esta versión
+
+    UserWarning <|-- UnknownFilterWarning : filtro que el servidor ignora
+    UserWarning <|-- UnstableOrderWarning : paginación sin orden estable
+    UserWarning <|-- SkippedAnnotationsWarning : recursos omitidos en una operación en lote
+```
