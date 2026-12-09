@@ -126,6 +126,11 @@ print(report)        # 40 downloaded, 0 already there, 0 failed, in downloads/do
   misma llamada y continúa.
 - **Un fallo no detiene el resto** (`on_error="continue"`): queda en `report.failed` (`{pk del resource: mensaje}`).
   `on_error="raise"` se detiene en el primero. Cada fichero se reintenta como en `download()` (`retry_attempts`, ...).
+- **Varios ficheros a la vez.** `max_workers=4` descarga cuatro ficheros a la vez (por defecto, `1`, uno tras otro).
+  Los nombres y las omisiones se deciden antes de empezar ninguna descarga, `progress_callback` se sigue llamando
+  desde tu hilo, y un iterador perezoso (o `filter_fn`) solo se lee un poco por delante. Con más de un worker las
+  listas del informe salen en el orden en que terminaron las descargas. Empieza con pocos: todos atacan al mismo
+  servidor de Trapper.
 - **El informe** (`DownloadReport`): `downloaded`, `skipped` (listas de rutas), `failed`, `ok` y `total`.
 - **Nombres.** `<name><extensión>`, la extensión sale del `mime` del resource; se añade `-<pk>` cuando dos resources
   comparten nombre; el nombre se limpia de los caracteres que un sistema de ficheros rechaza. `kind="thumbnail"` o

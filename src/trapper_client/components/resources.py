@@ -8,6 +8,8 @@ from __future__ import annotations
 import mimetypes
 import os
 import re
+from collections import deque
+from concurrent.futures import Future, ThreadPoolExecutor, wait, FIRST_COMPLETED
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, Literal
@@ -266,10 +268,11 @@ class ResourcesComponent(TrapperComponent[Resource]):
         if str(file).endswith(("/", os.sep)):
             Path(file).mkdir(parents=True, exist_ok=True)  # "downloads/" is a directory, there or not
         retrying = retrying_for_download(retry_attempts, retry_min_wait, retry_max_wait)
+        session = _web_session.epoch(self.client)
         try:
             return retrying(self._download_once, url, pk, kind, Path(file))
         except (err.NotFoundError, err.UnauthorizedError, err.ForbiddenError):
-            if not _web_session.renew(self.client):  # an expired session gets 404 too
+            if not _web_session.renew(self.client, since=session):  # an expired session gets 404 too
                 raise
             return retrying(self._download_once, url, pk, kind, Path(file))
 
@@ -682,6 +685,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
         retry_attempts: int = 3,
         retry_min_wait: float = 1.0,
         retry_max_wait: float = 10.0,
+        max_workers: int = 1,
     ) -> DownloadReport:
         """Download the files of some resources into one folder.
 
@@ -705,17 +709,26 @@ class ResourcesComponent(TrapperComponent[Resource]):
             retry_attempts: Attempts for each file, the first one included (see :meth:`download`).
             retry_min_wait: Minimum backoff in seconds.
             retry_max_wait: Maximum backoff in seconds.
+            max_workers: How many files are downloaded at once (``1``, the default, one after another). The
+                names are chosen, and ``skip_existing`` checked, before any download starts, and
+                ``progress_callback`` is called from the calling thread, so it needs no locking. With more than
+                one worker the lists of the report are in the order the downloads finished, and ``"index"`` is
+                the position of the resource in ``resources``. At most ``2 * max_workers`` resources are read
+                ahead, so a lazy iterator is not loaded whole. An expired web session is renewed once.
 
         Returns:
             A :class:`DownloadReport`.
 
         Raises:
-            ValueError: ``kind`` or ``on_error`` is not valid, or ``user_name``/``user_password`` are missing.
+            ValueError: ``kind`` or ``on_error`` is not valid, ``max_workers`` is below 1, or
+                ``user_name``/``user_password`` are missing.
         """
         if kind not in self.media_fields:
             raise ValueError(f"kind must be one of {', '.join(self.media_fields)}, not {kind!r}")
         if on_error not in ("continue", "raise"):
             raise ValueError("on_error must be 'continue' or 'raise'")
+        if isinstance(max_workers, bool) or not isinstance(max_workers, int) or max_workers < 1:
+            raise ValueError(f"max_workers must be a whole number of 1 or more, not {max_workers!r}")
         self.client.session_login()
 
         folder = Path(directory)
@@ -727,23 +740,65 @@ class ResourcesComponent(TrapperComponent[Resource]):
             if progress_callback:
                 progress_callback(event, {"resource": resource, "index": index, "total": total, **extra})
 
-        for index, resource in enumerate(resources, start=1):
-            target = folder / self._file_name(resource, kind, used)
-            try:
+        def fetch(resource: Resource, target: Path) -> Path:
+            return self.download(resource.pk, target, kind=kind, retry_attempts=retry_attempts,
+                                 retry_min_wait=retry_min_wait, retry_max_wait=retry_max_wait)
+
+        def done(resource: Resource, index: int, target: Path, error: BaseException | None) -> None:
+            if error is None:
+                report.downloaded.append(target)
+                notify("downloaded", resource, index, path=target)
+            else:
+                report.failed[resource.pk] = str(error)
+                notify("failed", resource, index, path=target, error=error)
+
+        if max_workers == 1:
+            for index, resource in enumerate(resources, start=1):
+                target = folder / self._file_name(resource, kind, used)
                 if skip_existing and target.exists():
                     report.skipped.append(target)
                     notify("skipped", resource, index, path=target)
                     continue
-                self.download(resource.pk, target, kind=kind, retry_attempts=retry_attempts,
-                              retry_min_wait=retry_min_wait, retry_max_wait=retry_max_wait)
-            except Exception as exc:
-                if on_error == "raise":
-                    raise
-                report.failed[resource.pk] = str(exc)
-                notify("failed", resource, index, path=target, error=exc)
-                continue
-            report.downloaded.append(target)
-            notify("downloaded", resource, index, path=target)
+                try:
+                    fetch(resource, target)
+                except Exception as exc:
+                    if on_error == "raise":
+                        raise
+                    done(resource, index, target, exc)
+                    continue
+                done(resource, index, target, None)
+            return report
+
+        running: dict[Future, tuple[Resource, int, Path]] = {}
+
+        def collect(finished: set[Future]) -> None:
+            for future in finished:
+                resource, index, target = running.pop(future)
+                error = future.exception()
+                if error is None:
+                    done(resource, index, target, None)
+                elif on_error == "raise" or not isinstance(error, Exception):
+                    raise error
+                else:
+                    done(resource, index, target, error)
+
+        with ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="trapper-download") as pool:
+            try:
+                for index, resource in enumerate(resources, start=1):
+                    target = folder / self._file_name(resource, kind, used)
+                    if skip_existing and target.exists():
+                        report.skipped.append(target)
+                        notify("skipped", resource, index, path=target)
+                        continue
+                    running[pool.submit(fetch, resource, target)] = (resource, index, target)
+                    while len(running) >= 2 * max_workers:  # a window, not the whole iterator
+                        collect(wait(running, return_when=FIRST_COMPLETED).done)
+                while running:
+                    collect(wait(running, return_when=FIRST_COMPLETED).done)
+            except BaseException:
+                for future in running:
+                    future.cancel()  # what has not started never will; what is running is waited for on exit
+                raise
         return report
 
     @staticmethod

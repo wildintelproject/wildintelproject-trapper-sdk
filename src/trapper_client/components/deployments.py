@@ -784,6 +784,7 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
         retry_attempts: int = 3,
         retry_min_wait: float = 1.0,
         retry_max_wait: float = 10.0,
+        max_workers: int = 1,
         **filters: Any,
     ) -> DownloadReport:
         """Download the files of the resources of a deployment into ``<directory>/<deployment_id>/``.
@@ -806,6 +807,7 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
             retry_attempts: Attempts per file (see :meth:`ResourcesComponent.download`).
             retry_min_wait: Minimum backoff in seconds.
             retry_max_wait: Maximum backoff in seconds.
+            max_workers: How many files are downloaded at once (see :meth:`ResourcesComponent.download_many`).
             **filters: Any filter of the resource list: ``resource_type``, ``status``, ``rdate_from``/``rdate_to``,
                 ``rtime_from``/``rtime_to``, ``tags``, ``species``, ``observation_type``, ``timestamp_error``,
                 ``search``, ... (see ``client.resources``).
@@ -835,6 +837,7 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
             resources.where(deployments=deployment_pk, filter_fn=filter_fn, page_size=100, **filters), folder, kind=kind,
             skip_existing=skip_existing, on_error=on_error, progress_callback=progress_callback, total=total,
             retry_attempts=retry_attempts, retry_min_wait=retry_min_wait, retry_max_wait=retry_max_wait,
+            max_workers=max_workers,
         )
 
     def wait_for_import(

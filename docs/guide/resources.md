@@ -127,6 +127,10 @@ print(report)        # 40 downloaded, 0 already there, 0 failed, in downloads/do
   run the same call again and it carries on.
 - **A failure does not stop the rest** (`on_error="continue"`): it goes in `report.failed` (`{resource pk: message}`).
   `on_error="raise"` stops at the first one. Each file is retried like `download()` does (`retry_attempts`, ...).
+- **Several files at once.** `max_workers=4` downloads four files at a time (the default, `1`, is one after another).
+  The names and the skipping are decided before any download starts, `progress_callback` is still called from your
+  thread, and a lazy `filter_fn`/iterator is only read a little ahead. With more than one worker the lists of the
+  report are in the order the downloads finished. Start with a few workers: they all hit the same Trapper server.
 - **The report** (`DownloadReport`): `downloaded`, `skipped` (lists of paths), `failed`, `ok` and `total`.
 - **Names.** `<name><extension>`, the extension from the resource's `mime`; `-<pk>` is added when two resources share a
   name; a file name is cleaned of characters a file system refuses. `kind="thumbnail"` or `"preview"` saves

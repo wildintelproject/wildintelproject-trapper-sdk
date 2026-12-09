@@ -3,6 +3,7 @@
 # Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """HTTP client base of the SDK: requests, errors, pages, file downloads and the web session of Trapper."""
 
+import threading
 import csv
 import io
 import re
@@ -117,6 +118,9 @@ class APIClientBase:
         # Cookie-authenticated calls to the classic web views (imports of locations/deployments).
         self._web_client = httpx.Client(verify=self.verify_ssl, timeout=self.timeout)
         self._web_csrf_token: str | None = None
+        self._web_lock = threading.RLock()  # one login at a time, whatever threads share this client
+        self._web_epoch = 0  # how many logins this client has made: see _web_session.renew
+        self._web_renew_failed: tuple[int, float, Exception] | None = None  # the last login that failed
         self._detected_version: str | None = None
         self._detected_flavor: str | None = None
         self._server_release: str | None = None

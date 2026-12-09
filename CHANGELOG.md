@@ -15,6 +15,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Parallel downloads
+- `resources.download_many()`, `deployments.download_resources()` and `collections.download_resources()` take `max_workers` (default `1`, as before) to download several files at once. Names and `skip_existing` are decided in the calling thread, `progress_callback` is called from it too, and `on_error="raise"` stops starting new files (#258).
+- An expired web session is renewed once, not once per thread: the web login is guarded by a lock on the client.
+- If the login that renews an expired session is refused (Trapper rate-limits logins with `429`), it is not asked again for ten seconds: the files report that error instead of each one hitting the login form.
+
 ### Embedded resource models
 - `ClassificationResource`, `ResourceAI` and `ResourceUser` share the new base `EmbeddedResource` (#253).
 
