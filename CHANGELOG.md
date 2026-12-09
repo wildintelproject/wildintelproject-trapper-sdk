@@ -15,6 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Errors of the v2 uploader
+- **Changed:** network errors and server errors left after the retries, and answers without `Upload-Offset`, raise
+  `TusUploaderError` (not `httpx.TransportError` or `KeyError`). Code that caught the former must change (#226).
+
 ### CSV of the aggregated results
 - Its export uses `to_csv_row()` like the other exports (#216).
 
