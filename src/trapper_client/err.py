@@ -103,6 +103,11 @@ class BadRequestError(APIError):
     pass
 
 
+class TooManyRequestsError(APIError):
+    """HTTP 429 Too Many Requests: a rate limit of the server (new-species requests, logins, volunteers' writes)."""
+    pass
+
+
 class ServerError(APIError):
     """HTTP 5xx Server Error."""
     pass
@@ -186,6 +191,7 @@ HTTP_ERRORS_MAP = {
     404: NotFoundError,
     409: ConflictError,
     422: UnprocessableEntityError,
+    429: TooManyRequestsError,
     500: ServerError,
     502: ServerError,
     503: ServerError,

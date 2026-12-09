@@ -15,6 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Favourites and new-species requests (new API)
+- `classification_results.mark_favorite()` and `.request_new_species()` cover the routes that Trapper moved out of its dissolved `classify` group (`classifications/{id}/mark-as-favorite/` and `.../request-new-species/`). The limits of the text (50 and 500 characters) are checked before any request (#260).
+- New `err.TooManyRequestsError` for HTTP 429 (a rate limit: new-species requests, logins, volunteers' writes); it is an `APIError`, as the generic error it replaces.
+
 ### Parallel downloads
 - `resources.download_many()`, `deployments.download_resources()` and `collections.download_resources()` take `max_workers` (default `1`, as before) to download several files at once. Names and `skip_existing` are decided in the calling thread, `progress_callback` is called from it too, and `on_error="raise"` stops starting new files (#258).
 - An expired web session is renewed once, not once per thread: the web login is guarded by a lock on the client.
