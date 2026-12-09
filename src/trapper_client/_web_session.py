@@ -8,6 +8,7 @@ The functions take the client, which keeps the ``httpx.Client`` of the session a
 from __future__ import annotations
 
 import re
+import time
 from typing import TYPE_CHECKING, Any, Dict
 from urllib.parse import urlsplit
 
@@ -20,6 +21,8 @@ if TYPE_CHECKING:
 
 
 _REDIRECTS = (301, 302, 303, 307, 308)
+#: Seconds during which a login that failed is not tried again for the same expired session.
+RENEW_RETRY_AFTER = 10.0
 
 
 def to_login(response: Any) -> bool:
@@ -28,25 +31,57 @@ def to_login(response: Any) -> bool:
     return re.search(r"/(?:accounts?|admin)/login/?$", path) is not None
 
 
-def renew(client: "APIClientBase") -> bool:
+def epoch(client: "APIClientBase") -> int:
+    """How many web logins the client has made: read it before a request, and give it to :func:`renew`."""
+    return client._web_epoch
+
+
+def _raise_if_just_refused(client: "APIClientBase") -> None:
+    """Raise the error of a renewal that failed a moment ago, instead of asking the server again for every file."""
+    failed = client._web_renew_failed
+    if failed and failed[0] == client._web_epoch and time.monotonic() - failed[1] < RENEW_RETRY_AFTER:
+        raise failed[2]
+
+
+def renew(client: "APIClientBase", since: int | None = None) -> bool:
     """Log in again if the web session has expired.
 
     Trapper does not always say so: an expired session gets ``404`` from the file views and ``403`` from some forms,
     the same as a lack of permission. So the login page is asked, which shows its form only to who is not logged in.
 
+    Threads that share the client may fail with the same expired session. Only one logs in: the others wait, and
+    must not take the new session for "it was alive, so the refusal was real". They say which session they used
+    (``since``, the :func:`epoch` they read before the request): if there has been a login since, it is worth a retry.
+
+    Args:
+        client: The client.
+        since: The :func:`epoch` before the request that was refused.
+
     Returns:
         ``True`` if it had expired and there is a new one: what failed is worth one more try.
+
+    Raises:
+        err.APIError: The login was refused (a rate limit, a changed password). It is not asked again for
+            :data:`RENEW_RETRY_AFTER` seconds: the same error is raised again.
     """
     if not (client.user_name and client.user_password):
         return False
-    try:
-        page = client._web_client.get(f"{client.base_url.rstrip('/')}/account/login/", follow_redirects=True)
-    except httpx.HTTPError:  # let the error that brought us here be the one reported
-        return False
-    if page.status_code != 200 or 'name="password"' not in str(page.text):
-        return False
-    client.session_login(force=True)
-    return True
+    with client._web_lock:
+        if since is not None and client._web_epoch != since:
+            return True  # another thread has already logged in again
+        _raise_if_just_refused(client)
+        try:
+            page = client._web_client.get(f"{client.base_url.rstrip('/')}/account/login/", follow_redirects=True)
+        except httpx.HTTPError:  # let the error that brought us here be the one reported
+            return False
+        if page.status_code != 200 or 'name="password"' not in str(page.text):
+            return False
+        try:
+            client.session_login(force=True)
+        except err.APIError as exc:  # rate limited, wrong password...: the next file would get the same
+            client._web_renew_failed = (client._web_epoch, time.monotonic(), exc)
+            raise
+        return True
 
 
 def refused_by_expiry(client: "APIClientBase", response: Any) -> bool:
@@ -98,6 +133,13 @@ def login(client: "APIClientBase", force: bool = False) -> None:
         ValueError: The client has no ``user_name``/``user_password``.
         err.APIError: The server did not open a session.
     """
+    with client._web_lock:
+        if not force and not client._web_client.cookies.get("sessionid"):
+            _raise_if_just_refused(client)  # the cookie went with the session that expired
+        _login(client, force)
+
+
+def _login(client: "APIClientBase", force: bool) -> None:
     if not force and client._web_client.cookies.get("sessionid"):
         return
     if force:  # an old cookie would pass for the new session, and the login form redirects who has one
@@ -146,6 +188,7 @@ def login(client: "APIClientBase", force: bool = False) -> None:
             "be the account email on this server), or inspect the response body "
             "for a rendered error message."
         )
+    client._web_epoch += 1
 
 
 def post_multipart(
