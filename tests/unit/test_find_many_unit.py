@@ -99,6 +99,19 @@ def test_users_of_v1_are_filtered_here():
     assert "pk" not in client.get.call_args.args[1]
 
 
+def test_users_of_v1_refuse_the_filters_they_would_ignore():
+    client = _client(stored=range(1, 7))
+    with pytest.raises(TypeError, match="search"):
+        UsersComponent(client).find_many([5, 2], search="luis")
+    client.get.assert_not_called()
+
+
+def test_users_of_the_new_api_take_filters():
+    client = _client("ninja", stored=[1, 2])
+    UsersComponent(client).find_many([1, 2], search="a", validate=False)
+    assert client.get.call_args.args[1]["search"] == "a"
+
+
 def test_users_of_the_new_api_for_who_is_not_staff():
     client = _client("ninja")
     client.get.side_effect = err.BadRequestError("no", errors=[{"field": "search"}])

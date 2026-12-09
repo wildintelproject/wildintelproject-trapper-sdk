@@ -308,7 +308,8 @@ Envía las claves en tandas de 100. Una clave sin elemento lanza `NotFoundError`
 Funciona en localizaciones, despliegues, recursos, colecciones, proyectos de investigación y de clasificación,
 clasificadores, secuencias, especies, usuarios, resultados de clasificación y clasificaciones de usuario y de IA. Los
 usuarios son la excepción a las tandas: v1 ignora el filtro, así que se lee la lista y se filtra en el cliente, y en v2
-una cuenta que no es de personal pide los perfiles de uno en uno.
+una cuenta que no es de personal pide los perfiles de uno en uno. Como v1 ignora todos los filtros de usuarios, allí `users.find_many()`
+rechaza los filtros adicionales.
 
 ## Más allá de los seis patrones: métodos propios de cada componente
 
