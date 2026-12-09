@@ -114,14 +114,15 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
         Args:
             project_pk: Classification project primary key.
             query: Base query parameters.
-            validate: Whether to validate the payload with Pydantic.
+            validate: Whether to validate the payload with Pydantic. ``False`` builds the same model without validating
+                it, so its nested values stay as the server sends them (plain dictionaries).
             raise_on_error: Whether to raise mapped API exceptions (e.g. a
                 generation failure returned as a 400, or an invalid project).
             **kwargs: Extra query parameters merged into ``query``.
 
         Returns:
-            ``ResultsDataPackageResponse`` when ``validate=True``.
-            Otherwise, raw dict-like payload from the endpoint.
+            ``ResultsDataPackageResponse`` (built without validation when ``validate=False``). The raw dictionary only
+            for a failed request with ``raise_on_error=False``.
 
         Raises:
             err.APIError: If the request fails (a 4xx/5xx response) and

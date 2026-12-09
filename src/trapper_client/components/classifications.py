@@ -18,7 +18,7 @@ from trapper_client import err
 from trapper_client.api_query import APIQuery, LazyRows
 from trapper_client.components._annotations import AnnotationsMixin
 from trapper_client.components._classification_filters import ClassificationFiltersMixin, RequireProjectMixin, check_page
-from trapper_client.components.base import TrapperComponent, is_ninja, versioned
+from trapper_client.components.base import TrapperComponent, csv_row, is_ninja, versioned
 from trapper_client.csv_chunking import DEFAULT_MAX_CHUNK_BYTES, split_csv_by_size
 from trapper_client.retry_utils import retrying_for_chunk_upload
 from trapper_client.schemas import (
@@ -163,6 +163,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
             query: Dict[str, Any] | None = None,
             page_size: int = 50,
             validate: bool = True,
+            filter_fn: Callable[[Any], bool] | None = None,
             **kwargs: Any,
     ) -> APIQuery[ClassificationRecordExport]:
         """Return a lazy iterator over observation rows for a project.
@@ -172,6 +173,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
             query: Base query parameters.
             page_size: Number of items requested per API page.
             validate: Whether to validate each row with Pydantic.
+            filter_fn: Client-side condition the rows must meet.
             **kwargs: Extra query parameters merged into ``query``.
 
         Returns:
@@ -179,11 +181,12 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
         """
         if is_ninja(self.client):
             q = self._merge_query(query, kwargs)
-            return LazyRows(lambda: self._ninja_results(project_pk, q, validate))
+            return LazyRows(lambda: self._ninja_results(project_pk, q, validate), filter_fn)
         return self.where(
             query=query,
             page_size=page_size,
             validate=validate,
+            filter_fn=filter_fn,
             overwrite_endpoint=self._resolve_export_endpoint(project_pk),
             overwrite_schema=self.export_schema,
             **kwargs,
@@ -228,7 +231,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
             if file is None:
                 return items
             output_path = self.client._select_file(file)
-            self.client._write_csv([item.model_dump(mode="json") for item in items], output_path)
+            self.client._write_csv([csv_row(item) for item in items], output_path)
             return output_path
         return self.export(
             query=query,

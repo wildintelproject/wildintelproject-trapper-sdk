@@ -121,7 +121,7 @@ class ClassifiedResource(TrapperSchema):
     mime: str
     resource_type: str
     date_recorded: datetime
-    sequence: str | None = None
+    sequence: int | str | None = None
     classification_data: ClassificationResourceClassificationData
 
 

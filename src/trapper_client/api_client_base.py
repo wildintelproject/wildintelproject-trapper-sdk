@@ -497,9 +497,9 @@ class APIClientBase:
             if next_page is None:
                 return None  # part of the list would read as all of it
             for k, v in next_page.items():
-                if isinstance(v, list) and k in results:
+                if isinstance(v, list) and isinstance(results.get(k), list):
                     results[k].extend(v)
-                elif k not in results:
+                elif results.get(k) is None:
                     results[k] = v
             pagination = next_page.get("pagination", pagination)
 

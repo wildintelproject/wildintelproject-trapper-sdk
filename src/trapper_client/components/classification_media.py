@@ -6,11 +6,13 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import os
+import mimetypes
 import logging
 import tempfile
 import zipfile
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Callable, Dict, List
 
 from pydantic import BaseModel
 
@@ -19,7 +21,7 @@ from urllib.parse import urljoin
 from trapper_client import err
 from trapper_client.api_query import APIQuery, LazyRows
 from trapper_client.components._classification_filters import check_page as _check_page, ClassificationFiltersMixin, true_false
-from trapper_client.components.base import TrapperComponent, is_ninja
+from trapper_client.components.base import TrapperComponent, csv_row, is_ninja
 from trapper_client.components.classification_projects import ClassificationProjectsComponent
 from trapper_client.retry_utils import retrying_for_download
 from trapper_client.schemas import Media, PaginatedResult
@@ -35,19 +37,22 @@ class DownloadedFiles(list):
     Attributes:
         failed: ``{media id: message}`` of the files that could not be downloaded, once their retries ran out.
         skipped: Paths that were already there (``skip_existing=True``).
+        archive: Path of the ZIP made with ``compress=True``; ``None`` if none was made.
     """
 
-    def __init__(self, downloaded=(), failed=None, skipped=None):
+    def __init__(self, downloaded=(), failed=None, skipped=None, archive=None):
         """Create the result of a download.
 
         Args:
             downloaded: Paths of the files saved.
             failed: Reason of each failure, by media pk.
             skipped: Paths of the files that were already there.
+            archive: Path of the ZIP, if one was made.
         """
         super().__init__(downloaded)
         self.failed: Dict[int, str] = dict(failed or {})
         self.skipped: List[Path] = list(skipped or [])
+        self.archive: Path | None = archive
 
     @property
     def ok(self) -> bool:
@@ -207,7 +212,7 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
         if file is None:
             return items
         output_path = self.client._select_file(file)
-        self.client._write_csv([item.model_dump(mode="json") for item in items], output_path)
+        self.client._write_csv([csv_row(item) for item in items], output_path)
         return output_path
 
     # ── internal helpers ──────────────────────────────────────────────────────
@@ -381,7 +386,8 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
             skip_existing: Leave alone a file that is already there, so that an interrupted run can be repeated.
 
         Returns:
-            A :class:`DownloadedFiles` (a list of the downloaded paths, with ``.failed`` and ``.skipped``).
+            A :class:`DownloadedFiles` (a list of the downloaded paths, with ``.failed``, ``.skipped`` and
+            ``.archive``).
         """
         output_path.mkdir(parents=True, exist_ok=True)
         if on_error not in ("continue", "raise"):
@@ -436,10 +442,11 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
                 len(failed), len(pending), ", ".join(str(k) for k in sorted(failed)[:10]),
             )
 
+        archive = None
         if compress and (downloaded or skipped):  # the archive has what was there already too
-            self._compress_files(skipped + downloaded, archive_file=archive_file)
+            archive = self._compress_files(skipped + downloaded, archive_file=archive_file)
 
-        return DownloadedFiles(downloaded, failed, skipped)
+        return DownloadedFiles(downloaded, failed, skipped, archive)
 
     # ── project media ─────────────────────────────────────────────────────────
 
@@ -484,6 +491,7 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
         query: Dict[str, Any] | None = None,
         page_size: int = 50,
         validate: bool = True,
+        filter_fn: Callable[[Any], bool] | None = None,
         **kwargs: Any,
     ) -> APIQuery[Media]:
         """Return a lazy iterator over media rows for a classification project.
@@ -493,6 +501,7 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
             query: Base query parameters.
             page_size: Number of items requested per API page.
             validate: Whether to validate each row with Pydantic.
+            filter_fn: Client-side condition the rows must meet.
             **kwargs: Extra query parameters merged into ``query``.
 
         Returns:
@@ -500,11 +509,12 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
         """
         if is_ninja(self.client):
             q = self._merge_query(query, kwargs)
-            return LazyRows(lambda: self._ninja_models(project_pk, q, validate))
+            return LazyRows(lambda: self._ninja_models(project_pk, q, validate), filter_fn)
         return self.where(
             query=query,
             page_size=page_size,
             validate=validate,
+            filter_fn=filter_fn,
             overwrite_endpoint=self._resolve_endpoint(project_pk),
             **kwargs,
         )
@@ -690,6 +700,7 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
         query: Dict[str, Any] | None = None,
         page_size: int = 50,
         validate: bool = True,
+        filter_fn: Callable[[Any], bool] | None = None,
         **kwargs: Any,
     ) -> APIQuery[Media]:
         """Return a lazy iterator over media rows for a collection within a project.
@@ -700,6 +711,7 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
             query: Base query parameters.
             page_size: Number of items requested per API page.
             validate: Whether to validate each row with Pydantic.
+            filter_fn: Client-side condition the rows must meet.
             **kwargs: Extra query parameters merged into ``query``.
 
         Returns:
@@ -708,13 +720,14 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
         if is_ninja(self.client):
             q = self._merge_query(query, kwargs)
             q["collection"] = collection_pk
-            return LazyRows(lambda: self._ninja_models(project_pk, q, validate))
+            return LazyRows(lambda: self._ninja_models(project_pk, q, validate), filter_fn)
         link_pk = self._resolve_collection_pk(project_pk, collection_pk)
         q = {**(query or {}), **kwargs, "collection": link_pk}
         return self.where(
             query=q,
             page_size=page_size,
             validate=validate,
+            filter_fn=filter_fn,
             overwrite_endpoint=self._resolve_endpoint(project_pk),
         )
 
@@ -852,7 +865,8 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
                 private resources too, since it already carries the
                 resource's access token in the query string. Nothing else is
                 sent: no API token and no session.
-            file: Output file path. If ``None``, a temp file is created.
+            file: Output file path. If ``None``, a temp file is created, with the extension of the type the server
+                says the file is (``.jpg``, ``.mp4``...).
             retry_attempts: Attempts in total, the first one included (``1`` disables the retries).
             retry_min_wait: Minimum exponential backoff delay in seconds.
             retry_max_wait: Maximum exponential backoff delay in seconds.
@@ -864,12 +878,26 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
             err.NotFoundError: The file does not exist or the token is not valid (Trapper answers ``404``).
             err.APIError: Any other failure.
         """
-        output_path = self.client._select_file(file)
+        temporary = file is None
+        if temporary:
+            handle, name = tempfile.mkstemp(prefix="media_")
+            os.close(handle)
+            output_path = Path(name)
+        else:
+            output_path = self.client._select_file(file)
         retrying = retrying_for_download(retry_attempts, retry_min_wait, retry_max_wait)
-        return retrying(self._download_once, file_url, output_path)
+        try:
+            return retrying(self._download_once, file_url, output_path, temporary)
+        except BaseException:
+            if temporary:
+                output_path.unlink(missing_ok=True)
+            raise
 
-    def _download_once(self, file_url: str, target: Path) -> Path:
-        """One attempt at :meth:`download_media_file`: stream to ``<target>.part`` and move it into place."""
+    def _download_once(self, file_url: str, target: Path, add_suffix: bool = False) -> Path:
+        """One attempt at :meth:`download_media_file`: stream to ``<target>.part`` and move it into place.
+
+        With ``add_suffix`` the extension of the answer's content type is added to ``target``.
+        """
         url = file_url
         if "://" not in file_url:  # a relative one is of the server
             url = urljoin(f"{self.client.base_url.rstrip('/')}/", file_url)
@@ -893,8 +921,14 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
                 with part.open("wb") as handle:
                     for chunk in response.iter_bytes():
                         handle.write(chunk)
-                part.replace(target)
+                final = target
+                if add_suffix:
+                    kind = str(response.headers.get("content-type") or "").split(";")[0].strip()
+                    final = target.with_name(target.name + (mimetypes.guess_extension(kind) or ""))
+                part.replace(final)
+                if final != target:
+                    target.unlink(missing_ok=True)  # the empty file that reserved the name
             except BaseException:
                 part.unlink(missing_ok=True)
                 raise
-        return target
+        return final
