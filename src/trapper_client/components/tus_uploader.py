@@ -31,6 +31,7 @@ import attr
 import httpx
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
+from trapper_client import err
 from trapper_client.api_client_base import APIClientBase
 from trapper_client.components._run_sync import run_sync
 
@@ -42,7 +43,7 @@ CHUNK_SIZE = 16 * 1024 * 1024  # 16 MB per PATCH
 MAX_CONFLICTS = 5  # "409" answers in a row before giving up
 
 
-class TusUploaderError(Exception):
+class TusUploaderError(err.UploaderError):
     """Base exception for tus uploader errors."""
 
 
@@ -143,7 +144,9 @@ class TusUploader:
             detail = response.json().get("detail", response.text)
         except Exception:
             detail = response.text
-        return TusUploaderError(f"{action} failed: HTTP {response.status_code} - {str(detail)[:300]}")
+        return TusUploaderError(
+            f"{action} failed: HTTP {response.status_code} - {str(detail)[:300]}", status=response.status_code
+        )
 
     # ── protocol ──────────────────────────────────────────────────────────────
 
@@ -156,15 +159,19 @@ class TusUploader:
     async def _attempt(self, http: httpx.AsyncClient, method: str, url: str, **kwargs: Any) -> httpx.Response:
         response = await http.request(method, url, **kwargs)
         if response.status_code >= 500:
-            raise _RetryableHTTPError(f"{method} {url} -> {response.status_code}")
+            error = _RetryableHTTPError(f"{method} {url} -> {response.status_code}")
+            error.status = response.status_code
+            raise error
         return response
 
     async def _request(self, http: httpx.AsyncClient, method: str, url: str, **kwargs: Any) -> httpx.Response:
         """:meth:`_attempt` with its retries; what is left of them comes out as :class:`TusUploaderError`."""
         try:
             return await self._attempt(http, method, url, **kwargs)
-        except (httpx.TransportError, _RetryableHTTPError) as exc:
-            raise TusUploaderError(f"{method} {url} failed: {type(exc).__name__.lstrip('_')}: {exc}") from exc
+        except (httpx.HTTPError, _RetryableHTTPError) as exc:
+            raise TusUploaderError(
+                f"{method} {url} failed: {type(exc).__name__.lstrip('_')}: {exc}", status=getattr(exc, "status", None)
+            ) from exc
 
     @staticmethod
     def _offset_of(response: httpx.Response) -> int:
