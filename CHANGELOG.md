@@ -19,6 +19,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The version and the ref names reach the shell through `env`, and a version that is not well formed (such as
   `0.2.0`, `0.2.0rc1` or `0.2.0.dev0`) stops the release (#247).
 
+### Offsets of the v2 upload
+- **Fix:** an upload is no longer reported as complete when the server says it holds more bytes than the file has. A
+  saved upload that does not fit the file (offset or `Upload-Length`) starts again, and an answer to a chunk that does
+  not advance, or advances more than what was sent, raises `TusUploaderError` instead of looping or skipping (#246).
+
 ### Documentation: diagrams
 - The architecture page now also shows the web session, which method to use and the errors and warnings.
 

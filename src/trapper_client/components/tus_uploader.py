@@ -46,6 +46,10 @@ class TusUploaderError(Exception):
     """Base exception for tus uploader errors."""
 
 
+class _NotThisUpload(TusUploaderError):
+    """What the server says it holds does not fit the file being sent."""
+
+
 class _RetryableHTTPError(Exception):
     """A response worth retrying (5xx)."""
 
@@ -190,14 +194,25 @@ class TusUploader:
             raise TusUploaderError("The server accepted the upload but sent no Location header")
         return self._resolve_location(location)
 
-    async def _offset(self, http: httpx.AsyncClient, url: str) -> Optional[int]:
-        """``HEAD`` the upload; return the bytes the server holds, or ``None`` if it is gone."""
+    async def _offset(self, http: httpx.AsyncClient, url: str, size: Optional[int] = None) -> Optional[int]:
+        """``HEAD`` the upload; return the bytes the server holds, or ``None`` if it is gone.
+
+        Raises:
+            TusUploaderError: The answer is not valid or, with ``size``, it does not fit a file of that size.
+        """
         response = await self._request(http, "HEAD", url)
         if response.status_code in (404, 410, 403):
             return None
         if response.status_code != 200:
             raise self._error(response, "Reading the upload offset")
-        return self._offset_of(response)
+        offset = self._offset_of(response)
+        if size is not None:
+            length = response.headers.get("Upload-Length", "").strip()
+            if length and length != str(size):
+                raise _NotThisUpload(f"The upload on the server is of {length} bytes, the file has {size}")
+            if offset > size:
+                raise _NotThisUpload(f"The server says it holds {offset} bytes of a file of {size}")
+        return offset
 
     async def _send(self, http: httpx.AsyncClient, file_path: Path, url: str, size: int, offset: int) -> None:
         """``PATCH`` the file from ``offset`` to the end, ``chunk_size`` bytes at a time."""
@@ -218,7 +233,7 @@ class TusUploader:
                         raise TusUploaderError(
                             f"The server refused the chunk at byte {offset} {conflicts} times in a row (HTTP 409)"
                         )
-                    server_offset = await self._offset(http, url)
+                    server_offset = await self._offset(http, url, size)
                     if server_offset is None:
                         raise TusUploaderError("The upload disappeared from the server mid-transfer")
                     offset = server_offset
@@ -226,7 +241,12 @@ class TusUploader:
                 if response.status_code != 204:
                     raise self._error(response, "Sending a chunk")
                 conflicts = 0
-                offset = self._offset_of(response)
+                accepted = self._offset_of(response)
+                if not offset < accepted <= offset + len(chunk):  # it would loop, or skip bytes never sent
+                    raise TusUploaderError(
+                        f"The server answered offset {accepted} to the {len(chunk)} bytes sent from {offset}"
+                    )
+                offset = accepted
                 self._emit("progress", bytes=offset, total=size)
 
     # ── public API ────────────────────────────────────────────────────────────
@@ -248,7 +268,10 @@ class TusUploader:
             verify=self.client.verify_ssl, transport=self.transport,
         ) as http:
             url = self._load_state(file_path, remote_path, size)
-            offset = await self._offset(http, url) if url else None
+            try:
+                offset = await self._offset(http, url, size) if url else None
+            except _NotThisUpload:  # the saved upload cannot be this file's: start again
+                offset = None
             if offset is None:
                 url = await self._create(http, file_path, remote_path, size)
                 self._save_state(file_path, remote_path, size, url)
