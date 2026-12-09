@@ -15,6 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Booleans as primary keys
+- **Fix:** `ClassificationProjectCreate` and `ClassificationProjectMember` refuse `True` and `False`, which were read
+  as `1` and `0` (#227).
+
 ### CSV of the aggregated results
 - Its export uses `to_csv_row()` like the other exports (#216).
 
