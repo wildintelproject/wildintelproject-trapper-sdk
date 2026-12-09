@@ -15,6 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Splitting large CSV files
+- `split_csv_by_size()` reads the file row by row instead of loading it, and removes its temporary files if it
+  fails (#231).
+
 ### CSV of the aggregated results
 - Its export uses `to_csv_row()` like the other exports (#216).
 
