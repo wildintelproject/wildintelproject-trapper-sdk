@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### `CollectionStatus` in `enums.__all__`
+- **Fix:** `from trapper_client.enums import *` exports it (#230).
+
 ### Names of thumbnails and previews
 - **Fix:** `IMG_1.jpg` is saved as `IMG_1-thumbnail.jpg`, not `IMG_1.jpg-thumbnail.jpg`. Files saved with the old name
   are downloaded again (#229).
