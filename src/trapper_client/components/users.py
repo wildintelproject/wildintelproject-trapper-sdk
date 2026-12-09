@@ -39,7 +39,12 @@ class UsersComponent(TrapperComponent[User]):
         """Trapper v1 ignores every filter, and the new API lists no keys to a user who is not staff."""
         found: Dict[int, User] = {}
         if not is_ninja(self.client):
-            self._keep_wanted(self.where(page_size=500, validate=validate, **filters), set(keys), found)
+            if filters:
+                raise TypeError(
+                    f"users.find_many(): Trapper v1 ignores every filter of the users ({', '.join(sorted(filters))}): "
+                    "filter the users returned instead"
+                )
+            self._keep_wanted(self.where(page_size=500, validate=validate), set(keys), found)
             return found
         try:
             return super()._rows_by_pk(keys, validate, filters)
