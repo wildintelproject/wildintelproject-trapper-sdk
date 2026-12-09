@@ -4,6 +4,7 @@
 """Component for the /api/cs/projects/ (classification projects) resource."""
 from typing import Any, Callable, Dict, Iterable
 
+from trapper_client import _web_session
 from trapper_client import APIQuery, err
 from trapper_client.api_query import LazyRows
 from trapper_client.components._web_forms import WebFormsMixin
@@ -384,7 +385,7 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
             return False
         self.client.session_login()
         url = f"{self.client.base_url.rstrip('/')}/{self.remove_collection_endpoint.format(link_pk=link_pk)}"
-        response = self.client._web_client.get(url)
+        response = _web_session.get(self.client, url)
         if response.status_code >= 400:  # the answer was thrown away: a refusal only showed as "still linked"
             raise err.HTTP_ERRORS_MAP.get(response.status_code, err.APIError)(
                 f"Trapper refused to unlink collection {collection_pk} from project {project_pk} "
