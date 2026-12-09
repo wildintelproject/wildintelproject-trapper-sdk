@@ -28,13 +28,35 @@ READ_CHUNK_SIZE = 4 * 1024 * 1024  # 4 MB
 
 def _may_pass(error: BaseException) -> bool:
     """Whether another attempt may work: a network error or a server error, not a refusal (4xx)."""
-    if isinstance(error, httpx.HTTPStatusError):
-        return error.response.status_code >= 500
+    if isinstance(error, HTTPUploaderError):
+        return error.status is not None and error.status >= 500
     return isinstance(error, httpx.TransportError)
 
 
 class HTTPUploaderError(Exception):
-    """Base exception for HTTP uploader errors."""
+    """Base exception for HTTP uploader errors.
+
+    Attributes:
+        status: The HTTP status of a refused request; ``None`` for the other errors.
+    """
+
+    def __init__(self, message: str = "", status: int | None = None) -> None:
+        """Create the error.
+
+        Args:
+            message: The text of the error.
+            status: HTTP status of the answer, when the server refused a request.
+        """
+        super().__init__(message)
+        self.status = status
+
+
+def _check(response: httpx.Response, what: str) -> None:
+    """Raise :class:`HTTPUploaderError` unless the server accepted the request."""
+    if not response.is_success:
+        raise HTTPUploaderError(
+            f"{what}: the server answered {response.status_code}: {response.text[:300]}", status=response.status_code
+        )
 
 
 @attr.s
@@ -81,7 +103,7 @@ class HTTPUploader:
             "uploader/auth/login",
             json={"username": self.client.user_name, "password": self.client.user_password},
         )
-        response.raise_for_status()
+        _check(response, "login")
         data = response.json()
         # The login answers {"sessionid": …} — or, wrapped like the rest of Trapper's API, {"results": [{"sessionid": …}]}.
         answer = data if isinstance(data, dict) else {}
@@ -202,7 +224,7 @@ class HTTPUploader:
             "uploader/upload/init",
             json={"path": path, "size": size, "file_hash": file_hash},
         )
-        response.raise_for_status()
+        _check(response, "start of the upload")
         return response.json()
 
     @retry(
@@ -245,7 +267,7 @@ class HTTPUploader:
             params={"path": remote_path, "offset": offset, "size": size, "hash": chunk_hash},
             content=_body(),
         )
-        response.raise_for_status()
+        _check(response, "chunk")
         result = response.json()
         if result.get("status") != "ok":
             raise HTTPUploaderError(f"Server rejected chunk {index}: {result}")
@@ -286,7 +308,7 @@ class HTTPUploader:
                 "chunk_hashes": state.meta["chunk_hashes"],
             },
         )
-        response.raise_for_status()
+        _check(response, "end of the upload")
         if self.progress_callback:
             self.progress_callback("upload_complete", {"path": remote_path})
         try:
@@ -306,7 +328,8 @@ class HTTPUploader:
         fail on the server and must be re-uploaded.
 
         Raises:
-            HTTPUploaderError: ``file_path`` does not exist.
+            HTTPUploaderError: ``file_path`` does not exist, or the server refuses a request (``status`` then has
+                the HTTP status).
         """
         if self.client.server_version == "v2":
             raise err.UnsupportedVersionError(

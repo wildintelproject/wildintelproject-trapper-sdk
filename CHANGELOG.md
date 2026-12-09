@@ -15,6 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Errors of the v1 uploader
+- **Changed:** a request the server refuses raises `HTTPUploaderError` (with `status`), not `httpx.HTTPStatusError`.
+  Code that caught the latter must catch the former (#214).
+
 ### Tidy-up in `find_ondemand()`
 - Removed a check that could never act (#213).
 
