@@ -10,7 +10,7 @@ import re
 import tempfile
 
 from pathlib import Path
-from typing import Any, Dict, Iterator
+from typing import Any, Callable, Dict, Iterator
 import httpx
 import attr
 from typing_extensions import Literal
@@ -123,6 +123,7 @@ class APIClientBase:
         self._web_renew_failed: tuple[int, float, Exception] | None = None  # the last login that failed
         self._detected_version: str | None = None
         self._detected_flavor: str | None = None
+        self._without_after: set[str] = set()  # listings that answered 400 to ``after``
         self._server_release: str | None = None
         self._release_probed = False
 
@@ -491,12 +492,16 @@ class APIClientBase:
         query = {} if query is None else query.copy()
         query.pop("page", None)
 
-        data = self.get(endpoint, query=query, raise_on_error=raise_on_error)
+        data = self._first_of_all(
+            endpoint, query, raise_on_error, lambda q: self.get(endpoint, query=q, raise_on_error=raise_on_error)
+        )
         if data is None:
             return None
         results = {k: (v[:] if isinstance(v, list) else v) for k, v in data.items()}
         pagination = data.get("pagination", {"page": 1, "pages": 1})
+        requests = 1
         for next_page in self._next_pages(endpoint, query, raise_on_error, data):
+            requests += 1
             if next_page is None:
                 return None  # part of the list would read as all of it
             for k, v in next_page.items():
@@ -506,8 +511,44 @@ class APIClientBase:
                     results[k] = v
             pagination = next_page.get("pagination", pagination)
 
+        if "next_after" in pagination:  # read by ``after``: the server counted nothing, so say what was read
+            rows = len(results.get("results") or [])
+            pagination = {"page": requests, "pages": requests, "page_size": pagination.get("page_size"), "count": rows}
         results["pagination"] = pagination
         return results
+
+    def _reads_by_after(self, endpoint: str, query: Dict[str, Any]) -> bool:
+        """Whether every row of this listing can be asked for with ``after=<id>``.
+
+        That is the new API's way to read a whole list (since Trapper ``f2f6b02a``): in ``id`` order, with no
+        ``count`` and no page numbers, so that rows added or deleted meanwhile do not shift what comes next. It only
+        replaces pages where they would be in the same order (``sort_by=id``, ascending).
+        """
+        return (
+            endpoint.lstrip("/").startswith(NINJA_PREFIX)
+            and endpoint not in self._without_after
+            and query.get("sort_by") == "id"
+            and str(query.get("reverse") or "false").lower() in ("false", "0")
+            and "page" not in query
+        )
+
+    def _first_of_all(
+        self,
+        endpoint: str,
+        query: Dict[str, Any],
+        raise_on_error: bool,
+        request: Callable[[Dict[str, Any]], Any],
+    ) -> Any:
+        """The first request of a full read: with ``after=0`` where it can be, as ``query`` says otherwise."""
+        if not raise_on_error or not self._reads_by_after(endpoint, query):
+            return request(query)
+        try:
+            return request({**query, "after": 0})
+        except err.BadRequestError as exc:
+            if not exc.errors_for("after"):
+                raise
+            self._without_after.add(endpoint)  # a listing, or a server, that only has pages
+            return request(query)
 
     def _next_pages(
         self,
@@ -530,6 +571,9 @@ class APIClientBase:
             Each following page, as :meth:`get` returns it; ``None`` for an error with ``raise_on_error=False``.
         """
         pagination = first.get("pagination", {"page": 1, "pages": 1})
+        if "next_after" in pagination:
+            yield from self._next_after(endpoint, query, raise_on_error, pagination["next_after"])
+            return
         page = pagination.get("page", 1)
         pages = pagination.get("pages") or 1
         last_rows = len(first.get("results") or [])
@@ -556,6 +600,21 @@ class APIClientBase:
             pagination = next_page.get("pagination", pagination)
             pages = pagination.get("pages") or pages  # it may change while the list is read
 
+    def _next_after(
+        self, endpoint: str, query: Dict[str, Any], raise_on_error: bool, after: int | None
+    ) -> Iterator[Dict[str, Any] | None]:
+        """The rest of a read by ``after``, until the server says there is no more."""
+        while after is not None:
+            try:
+                answer = self.get(endpoint, query={**query, "after": after}, raise_on_error=True)
+            except err.APIError:
+                if raise_on_error:
+                    raise
+                yield None
+                return
+            yield answer
+            after = answer["pagination"]["next_after"]
+
     def export_all(
         self,
         endpoint: str,
@@ -577,7 +636,10 @@ class APIClientBase:
         """
         query = {} if query is None else query.copy()
         query.pop("page", None)  # every page is read, as get_all_pages() does
-        response = self.make_request(endpoint, method="GET", query=query or None, raise_on_error=raise_on_error)
+        response = self._first_of_all(
+            endpoint, query, raise_on_error,
+            lambda q: self.make_request(endpoint, method="GET", query=q or None, raise_on_error=raise_on_error),
+        )
         if _unraised_error(response, raise_on_error):
             return None
 

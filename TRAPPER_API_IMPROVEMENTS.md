@@ -2980,6 +2980,11 @@ New for clients: `sort_by`/`reverse` on every list (ties by `id`), `page_size` u
 
 ### Issues on the new API
 
+**Change of 10 Dec 2026 (`9e63c165` to `f2f6b02a`).** The generic lists take `after=<id>` to read every row in `id`
+order (#79 solved), and the cached `count` is kept once per set of filters, so `clear_cache` works with any `sort_by`
+(#78, now partly: the count can still be an hour old, which the schema now says). AI run snapshots record every default.
+Only #78 and #79 were checked again; the table of routes above is still the one of 4 Dec.
+
 **Change of 9 Dec 2026 (`836f0be9` to `9e63c165`).** Built locally from `9e63c165` and run on the test instance with the
 first dataset. The rows of `dynamic` are typed: custom attributes go in `attrs`, `source_row_id` is `derived_from`, an
 unknown or switched-off attribute is a `400`, a species off the classificator is saved and named in `warnings`, and
@@ -3007,8 +3012,8 @@ lists), `bboxes` is `has_bboxes`, `ftype` is `resource_type`, `ignore_DST` is `i
 say so. The SDK still gives `pk` and sends the old names of the filters, translated.
 
 
-Every issue of this file, as it is on the new API (`/api/v2/`): 20 open, 19 partly, 0 worse, 51 solved, 0 not checked,
-5 dropped. The open and partly entries were rechecked on 8 Dec 2026 on an image built from `899aaecd` (the registry still
+Every issue of this file, as it is on the new API (`/api/v2/`): 17 open, 20 partly, 0 worse, 52 solved, 0 not checked,
+5 dropped, 1 that does not happen here. The open and partly entries were rechecked on 8 Dec 2026 on an image built from `899aaecd` (the registry still
 had the one of 4 Dec), on a fresh test instance with the first dataset: **#8 is solved, #22 and #27 are partly**; the rest
 did not change. Each was run on its main point (not every example of the entry) but #73, #46 and #80, whose code the
 commit does not touch or which are about a policy. The solved entries were not run again one by one; the dates in
@@ -3098,8 +3103,8 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 75 | Check the shape of `bboxes` on import, so that it cannot break every export of the project (v2) | media_classification | partly | yes | yes |
 | 76 | Let the experts and collaborators of a classification project import their classifications, or say why not | media_classification | solved | partly | partly |
 | 77 | Page the lists of sequences, the classifications map and the resources of a location | cross-cutting | solved | partly | partly |
-| 78 | Refresh the cached count of a list when rows are added | cross-cutting | yes | partly | partly |
-| 79 | Page large lists with a cursor | cross-cutting | yes | partly | partly |
+| 78 | Refresh the cached count of a list when rows are added | cross-cutting | partly | partly | partly |
+| 79 | Page large lists with a cursor | cross-cutting | solved | partly | partly |
 | 80 | Give clients a transition when routes are removed, and version the API | cross-cutting | partly | partly | partly |
 | 81 | Do not put exception texts in error responses | cross-cutting | solved | no | no |
 | 82 | Reject unknown values of the classification import flags | media_classification | solved | yes | yes |
@@ -6089,7 +6094,7 @@ resources of the deployments of the location, through `?deployments=` (checked a
 
 **Labels:** bug, cache, cross-cutting  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open** (checked on 3 Dec 2026)
+**On the new API:** **Partly** (checked on 10 Dec 2026)
 
 **Problem (new API).** Seen on 29 Nov: after an import added a user classification, `user-classifications/` answered
 `count: 6` and returned 7 rows (the page is sliced with the real queryset, as on v2). Lists have a `clear_cache`
@@ -6151,15 +6156,30 @@ The same on `resources/` (26 against 28) and `collections/` (2 against 3). In th
 `user-classifications/?sort_by=id` said `count: 29` for 27 rows, and `clear_cache=true` did not change it; the same
 request without `sort_by` said 27.
 
-**In the SDK.** `get_all()`, `where()` and `export()` keep asking for the next page while the last one came back full,
-past the `pages` the server gives, until a page is short, empty or a `404`: on v2 they get every row (before, they
-stopped at `pages` and lost the last ones). A count read from `pagination` can still be low.
+**Checked on 10 Dec 2026** (image of `f2f6b02a`): **`clear_cache` is fixed**, and the cache is now one count per set of
+filters, whatever the order. The count is still stale until then, and the schema says it can be an hour old:
+
+```text
+GET locations/?page_size=500&sort_by=id                    → count 37, 40 rows
+POST locations/ (one more)
+GET locations/?page_size=500&sort_by=id                    → count 37, 41 rows
+GET locations/?page_size=500&sort_by=id&clear_cache=true   → count 41, 41 rows
+GET locations/?page_size=500                               → count 41, 41 rows
+```
+
+**What is left.** A client that does not ask with `clear_cache` still reads a wrong `count` and `pages`. The proposal
+above stands for the numbered pages; a read by `after` (#79) has no count at all.
+
+**In the SDK.** `get_all()`, `where()` and `export()` read by `after` where the list is ordered by `id`, so they do not
+depend on the count, and `get_all()` gives the number of rows it read. Otherwise they ask for the next page while the
+last one came back full, past the `pages` the server gives. `count()` sends `clear_cache`. The `pagination` of a single
+page (`get()`) is the server's and can be old.
 
 #### 79. Page large lists with a cursor
 
 **Labels:** enhancement, api, performance  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open** (checked on 3 Dec 2026)
+**On the new API:** **Solved** (checked on 10 Dec 2026)
 
 **Problem (new API).** The new paginator keeps page numbers (`?page=`, `page_size` capped at 500) and adds `sort_by`,
 which with `sort_by=pk` stops the repeats of an unstable order (#71), and `all_filtered=true`, which returns only the
@@ -6213,9 +6233,23 @@ Leaving the numbered pages with a unique order (`sort_by=id`, what the SDK does)
 
 *This is not a bug of Django or of Django Ninja:* `OFFSET` pagination behaves like this in any framework; Trapper chose its paginator (`common/pagination.py`), and a cursor is a plain filter on the key, so Django can do it without anything special.
 
-**In the SDK.** Lists that can be long are read in pages of 500 (one request when the list fits) and the repeated rows
-of an unstable order are dropped with an `UnstableOrderWarning` (#71); on the new API it sends `sort_by=id`. The rows a
-page skipped cannot be read, and the number of requests cannot be reduced.
+**Checked on 10 Dec 2026** (image of `f2f6b02a`): **solved**. 15 lists take `after` (users, species, research projects
+and their collections, resources, collections, locations, deployments, the three classification lists, classificators,
+classification projects and their collections, sequences):
+
+```text
+GET locations/?after=0&page_size=3&sort_by=id   → {"pagination": {"page_size": 3, "next_after": 3}, "results": [1, 2, 3]}
+... a location is created while reading         → it comes at the end, nothing repeated
+GET resources/?after=0&sort_by=name             → 400, field "after": "Not allowed with page, reverse or a sort_by other than id."
+GET ai-runs/?after=0                            → 400, field "after": "Unknown parameter."
+```
+
+The citizen-science lists, `ai-runs/` (keys that have no order) and `teams/` only have pages, and `after` reads in `id`
+order only. Nothing more is asked here.
+
+**In the SDK.** `where()`, `get_all()` and `export()` use `after` for a list ordered by `id` (the SDK's default on the
+new API), and go back to pages when the server refuses it. A row deleted during such a read does not make another one be
+skipped.
 
 #### 80. Give clients a transition when routes are removed, and version the API
 
@@ -6829,8 +6863,8 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 75 | Check the shape of `bboxes` on import, so that it cannot break every export of the project (v2) | media_classification | partly | partly | yes | yes |
 | 76 | Let the experts and collaborators of a classification project import their classifications, or say why not | media_classification | yes | solved | partly | partly |
 | 77 | Page the lists of sequences, the classifications map and the resources of a location | cross-cutting | yes | solved | partly | partly |
-| 78 | Refresh the cached count of a list when rows are added | cross-cutting | yes | yes | partly | partly |
-| 79 | Page large lists with a cursor | cross-cutting | yes | yes | partly | partly |
+| 78 | Refresh the cached count of a list when rows are added | cross-cutting | yes | partly | partly | partly |
+| 79 | Page large lists with a cursor | cross-cutting | yes | solved | partly | partly |
 | 80 | Give clients a transition when routes are removed, and version the API | cross-cutting | yes | partly | partly | partly |
 | 81 | Do not put exception texts in error responses | cross-cutting | yes | solved | no | no |
 | 82 | Reject unknown values of the classification import flags | media_classification | ? | solved | yes | yes |
@@ -6963,8 +6997,8 @@ For each entry, what the SDK does about it today (the columns *SDK can* and *SDK
 | 75 | the boxes are checked before sending |
 | 76 | the error says only an admin may import |
 | 77 | the plain list read as one page |
-| 78 | v2: the reading goes on past a stale `pages` and gets every row; v1: the cut rows cannot be read (the `count` itself can be low on both) |
-| 79 | pages of 500, repeated rows dropped and warned; `sort_by=pk` on the new API |
+| 78 | `count()` asks with `clear_cache`; full reads do not depend on the count (new API: by `after`; v2: past a stale `pages`); v1: the cut rows cannot be read |
+| 79 | v1: pages of 500, repeated rows dropped and warned; new API: reads by `after` |
 | 80 | version detected at run time; one table of routes per version |
 | 81 | an explanation added for the known cases (#66-#68) |
 | 82 | booleans sent as Trapper reads them |
