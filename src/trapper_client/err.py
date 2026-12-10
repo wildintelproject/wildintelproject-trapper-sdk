@@ -207,6 +207,10 @@ class SkippedAnnotationsWarning(UserWarning):
     """A call on a set of resources left some alone: Trapper answers it with success all the same."""
 
 
+class AnnotationValueWarning(UserWarning):
+    """Trapper saved an annotation but flags a value, such as a species the classificator does not offer."""
+
+
 def user_stacklevel() -> int:
     """The ``stacklevel`` of a warning that points at the user's code, the first frame outside ``trapper_client``.
 

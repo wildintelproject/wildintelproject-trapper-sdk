@@ -26,6 +26,7 @@ from trapper_client.components.classificators import ClassificatorsComponent
 from trapper_client.components.species import SpeciesComponent
 from trapper_client.components.maps import MapsComponent
 from trapper_client.components.sequences import SequencesComponent
+from trapper_client.components.ai_runs import AIRunsComponent
 from trapper_client.components.users import UsersComponent
 from trapper_client.schemas import (
     Pagination,
@@ -67,6 +68,7 @@ __all__ = [
     "SpeciesComponent",
     "MapsComponent",
     "SequencesComponent",
+    "AIRunsComponent",
     "UsersComponent",
     "Pagination",
     "PaginatedResult",

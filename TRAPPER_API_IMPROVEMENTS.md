@@ -2980,6 +2980,15 @@ New for clients: `sort_by`/`reverse` on every list (ties by `id`), `page_size` u
 
 ### Issues on the new API
 
+**Change of 9 Dec 2026 (`836f0be9` to `9e63c165`).** Built locally from `9e63c165` and run on the test instance with the
+first dataset. The rows of `dynamic` are typed: custom attributes go in `attrs`, `source_row_id` is `derived_from`, an
+unknown or switched-off attribute is a `400`, a species off the classificator is saved and named in `warnings`, and
+group annotations are a `400` unless the classificator enables them. The multipart tracks file is `frames_msgpack`.
+Classifications and their observations say where they come from (`source_classification`, `ai_run`, `ai_provider`,
+`predictions`, `approved_by`/`approved_at`), with `frames_url` and `resource.original_url`; `ai-runs/` lists the AI runs;
+and the media files accept the API credentials. **#36 and #90 are solved, #86 and #91 are partly, #96 is new.** The
+other entries were not run again on this image, and the table of routes above is still the one of 4 Dec.
+
 **Change of 8 Dec 2026 (`899aaecd`).** Locations and deployments can be created, changed, deleted and imported through
 `/api/v2/`. The citizen-science `deployments/<id>/timestamps/` route and the `DELETE` of its deployments are gone,
 replaced by `deployments/<id>/shift-timestamps/` and `DELETE deployments/<id>/?cascade=true`. Entries that say the data
@@ -2998,7 +3007,7 @@ lists), `bboxes` is `has_bboxes`, `ftype` is `resource_type`, `ignore_DST` is `i
 say so. The SDK still gives `pk` and sends the old names of the filters, translated.
 
 
-Every issue of this file, as it is on the new API (`/api/v2/`): 23 open, 17 partly, 0 worse, 49 solved, 0 not checked,
+Every issue of this file, as it is on the new API (`/api/v2/`): 20 open, 19 partly, 0 worse, 51 solved, 0 not checked,
 5 dropped. The open and partly entries were rechecked on 8 Dec 2026 on an image built from `899aaecd` (the registry still
 had the one of 4 Dec), on a fresh test instance with the first dataset: **#8 is solved, #22 and #27 are partly**; the rest
 did not change. Each was run on its main point (not every example of the entry) but #73, #46 and #80, whose code the
@@ -3048,7 +3057,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 33 | Filter the list of deployments by area in every version | geomap | solved | yes | yes |
 | 34 | Create, update and delete resources through the API | storage | yes | partly | no |
 | 35 | Return every field of a resource, and its related objects as keys | storage | solved | partly | partly |
-| 36 | Serve the files of a resource with the API token | storage | yes | yes | yes |
+| 36 | Serve the files of a resource with the API token | storage | **solved** | yes | yes |
 | 37 | Do not answer `deployment__isnull` with a `500` | storage | solved | yes | yes |
 | 38 | Read every list filter of a resource the same way | storage | partly | yes | yes |
 | 39 | Do not turn every model field of a resource into a filter | storage | partly | partly | no |
@@ -3097,15 +3106,16 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 83 | Say when `page_size` is capped | cross-cutting | solved | yes | yes |
 | 84 | Publish the API schema without login | cross-cutting | yes | no | no |
 | 85 | Check the species of an import against the project's classificator | media_classification | yes | partly | no |
-| 86 | Expose AI providers, pipelines and runs through the API | media_classification | yes | no | no |
+| 86 | Expose AI providers, pipelines and runs through the API | media_classification | partly | partly | partly |
 | 87 | Name the routes of the API consistently | cross-cutting | partly | yes | yes |
 | 88 | Remove the operations that do nothing | citizen_science | solved | no | no |
 | 89 | Describe the error answers and the CSV answers in the API schema | cross-cutting | solved | no | no |
-| 90 | Reject annotations the classificator does not allow | media_classification | yes | yes | no |
-| 91 | Reject unknown keys in the body of an annotation | media_classification | yes | yes | yes |
+| 90 | Reject annotations the classificator does not allow | media_classification | **solved** | yes | yes |
+| 91 | Reject unknown keys in the body of an annotation | media_classification | partly | yes | yes |
 | 92 | Say whether a classification project follows the citizen-science rules | media_classification | yes | partly | no |
 | 93 | Order every list by its creation date | cross-cutting | yes | partly | partly |
 | 95 | Give a project collection's resources with their sequence, and a `404` for a link that does not exist | media_classification | yes | partly | partly |
+| 96 | Give the predictions of a final classification too | media_classification | yes | partly | no |
 
 #### 1. ~~Add an endpoint to create research projects~~ (dropped)
 
@@ -4731,7 +4741,7 @@ deployment or a collection to its resources.
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Open** (checked on 2 Dec 2026)
+**On the new API:** **Solved** (checked on 9 Dec 2026)
 
 **Problem (new API).** Unchanged: the `url`/`url_original` of the row (`/storage/resource/media/1/file/`) answer `404`
 with the token, and so do `pfile/` (preview) and `tfile/` (thumbnail). The media table's signed URLs (`?rt=<resource token>`)
@@ -4759,13 +4769,19 @@ GET /api/v2/resources/1/file/ (and preview/, thumbnail/)  → 404 application/pr
 **Proposal.** `GET /api/v2/resources/<pk>/file/` (and `preview/`, `thumbnail/`) with token authentication, and
 `401`/`403`/`404` told apart; signed URLs with an expiry if they stay.
 
-**In the SDK.** `resources.download()` logs in with a web session (`user_name`/`user_password`) and streams the file to disk,
-retrying network failures with tenacity: checked against ninja on 2 Dec 2026, it saved resource 1 (a 322-byte JPEG). The
-download of a project's media with only a token (`classification_media.download_project_media_files()` and
-`download_collection_media_files()`) uses those signed URLs, and since 2 Dec 2026 reads the media table from
-`classifications/export/media/` on the new API (a CSV, read in one request): checked against ninja, a collection of 8 images
-was downloaded whole, in parallel, and the project's 26 media gave 24 files, the same ones as on v1: the 2 left out are the
-private ones (humans or vehicles), which the table hides by default (`private_human`, `private_vehicle`).
+**Solved on 9 Dec 2026** (image of `9e63c165`): the files accept the API credentials, with the token or HTTP Basic.
+
+```text
+GET /storage/resource/media/1/file/   (pfile/, tfile/)   with the token  → 200 image/jpeg
+GET /storage/resource/media/1/file/                      HTTP Basic      → 200
+GET /storage/resource/media/1/file/                      no credentials  → 404
+GET /api/v2/files/classifications/54/frames/             with the token  → 200 application/x-msgpack+zstd
+```
+
+Left over: a file that does not exist and one the caller may not see are both an HTML `404`, not a JSON problem.
+
+**In the SDK.** On the new API `resources.download()` and `download_many()` send the client's credentials (a token is enough; no web
+session), and `classification_results.download_frames()` saves the frames file (9 Dec 2026). v1 still needs the web session.
 
 #### 37. Do not answer `deployment__isnull` with a `500`
 
@@ -6131,6 +6147,10 @@ The same on `resources/` (26 against 28) and `collections/` (2 against 3). In th
 **Checked again on 8 Dec 2026** (image of `899aaecd`): still there, also when the row is created through the API:
 `GET locations/?page_size=3` says `count: 6`, `POST locations/` creates one, and the same `GET` still says `6`.
 
+**Seen again on 9 Dec 2026** (image of `9e63c165`), this time after **deleting**: with two user annotations deleted,
+`user-classifications/?sort_by=id` said `count: 29` for 27 rows, and `clear_cache=true` did not change it; the same
+request without `sort_by` said 27.
+
 **In the SDK.** `get_all()`, `where()` and `export()` keep asking for the next page while the last one came back full,
 past the `pages` the server gives, until a page is short, empty or a `404`: on v2 they get every row (before, they
 stopped at `pages` and lost the last ones). A count read from `pagination` can still be low.
@@ -6384,8 +6404,8 @@ classes, for example), make that an explicit option of the import.
 #### 86. Expose AI providers, pipelines and runs through the API
 
 **Labels:** enhancement, api, ai  
-**Fixed by the SDK:** no (only Trapper can fix it)  
-**On the new API:** **Open** (checked on 3 Dec 2026)
+**Fixed by the SDK:** partly (no more can be done on the client)  
+**On the new API:** **Partly** (checked on 9 Dec 2026)
 
 **Problem (new API).** The 27 Nov image replaced the callbacks with **AI pipeline runs**: a pipeline (an ordered list of
 stages, each a model with its settings) is selected by a classification project, a run is submitted to the "AI Manager"
@@ -6412,8 +6432,20 @@ and classes) and the pipelines (`GET /api/v2/ai/pipelines/`); `POST /api/v2/ai/r
 filter of its media), `GET /api/v2/ai/runs/<pk>/` for its state, batches and errors, and `POST .../cancel/`. Each AI
 classification should then say which run, model and version produced it (see #61).
 
-**In the SDK.** The SDK reads the AI classifications and filters them by `ai_provider` (a pk it cannot list); it cannot
-start or follow an AI run.
+**Now (image of `9e63c165`, 9 Dec 2026).** Runs can be read: `GET ai-runs/` (filters `project`, `collection`,
+`project_collection`, `kind`, `status`, `id`), `ai-runs/<uuid>/` (state, times, media counts, error, stages with their
+provider and version) and `ai-runs/<uuid>/snapshot/`. Classifications, observations and predictions name their `ai_run`.
+
+```text
+GET /api/v2/ai-runs/                 → 200  count 1, {"kind": "imported", "status": "done", "stages": [...]}
+POST /api/v2/ai-runs/                → 405
+GET /api/v2/ai-providers/, ai/pipelines/  → 404
+```
+
+**Remaining.** No route for providers or pipelines, and none to start or cancel a run.
+
+**In the SDK.** `client.ai_runs` lists and reads the runs and their snapshot, and `classification_results.predictions()` reads the
+predictions of a classification. It cannot start a run or list the providers.
 
 #### 87. Name the routes of the API consistently
 
@@ -6533,7 +6565,7 @@ GET /api/v2/deployments/export/   responses: 200 (text/csv | application/gzip | 
 
 **Labels:** bug, api  
 **Fixed by the SDK:** no (it could do it fully)  
-**On the new API:** **Open** (found on 4 Dec 2026)
+**On the new API:** **Solved** (checked on 9 Dec 2026)
 
 **Problem (new API).** The annotation routes accept any species of the database, not only those of the project's
 classificator, and group annotations although the classificator has `group_level_annotations: false`. Checked on a
@@ -6554,13 +6586,25 @@ non-numeric `count` are a `400`.
 **Proposal.** A `400` (`field: dynamic.<n>.species`) for a species outside the classificator, and for group annotations
 when it does not enable them. If any species is meant to be allowed, say so in the route's description.
 
-**In the SDK.** The annotation methods do not check it; their documentation warns of it.
+**Solved on 9 Dec 2026** (image of `9e63c165`). Any species is still accepted, now on purpose and said so, and group
+annotations are refused:
+
+```text
+POST classifications/60/annotation/        {"dynamic": [{"observation_type": "animal", "species": 17513, "count": 1}]}
+→ 200 {"warnings": [{"field": "dynamic.0.species", "message": "This species is neither on the project's classificator
+                     nor an ancestor of one of its species."}], ...}
+PUT  classifications/60/group-annotations/ {"dynamic": [{"observation_type": "animal", "count": 3}]}
+→ 400 "Group-level annotations are not enabled in this project's classificator."
+```
+
+**In the SDK.** The annotation methods pass on the `warnings` as `err.AnnotationValueWarning` (`BulkAnnotationResult.warnings` too);
+the `400` raises `BadRequestError`.
 
 #### 91. Reject unknown keys in the body of an annotation
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** yes  
-**On the new API:** **Open** (found on 4 Dec 2026)
+**On the new API:** **Partly** (checked on 9 Dec 2026)
 
 **Problem (new API).** An unknown query parameter is a `400`, but an unknown key in the body of an annotation is
 ignored: a misspelt `dynamic` answers success and changes no observation.
@@ -6575,7 +6619,19 @@ so.
 
 **Proposal.** A `400` ("Unknown parameter.") for unknown keys, as for the query.
 
-**In the SDK.** The `Observation` model refuses an unknown key before sending it.
+**Now (image of `9e63c165`, 9 Dec 2026).** An unknown key **of a row** is a `400`; an unknown key **of the body** is
+still ignored, and here it even creates an annotation with no observations:
+
+```text
+POST classifications/60/annotation/ {"dynamic": [{"observation_type": "animal", "cuont": 5}]}
+→ 400 errors: [{"field": "dynamic.0.cuont", "message": "Unknown or read-only field."}]
+POST classifications/60/annotation/ {"dinamic": [{"observation_type": "animal"}]}   (no annotation of the caller yet)
+→ 201, an annotation without observations
+```
+
+**Remaining.** The same `400` for the keys of the body.
+
+**In the SDK.** The `Observation` model refuses an unknown key before sending it, and the methods build the body themselves.
 
 #### 92. Say whether a classification project follows the citizen-science rules
 
@@ -6663,6 +6719,29 @@ the listing, or a window around it.
 **In the SDK.** The four `..._collection_resources()` methods join both listings, and read the whole collection for
 `where_...()` and for the window. An unknown link gives no rows.
 
+#### 96. Give the predictions of a final classification too
+
+**Labels:** enhancement, api, media_classification  
+**Fixed by the SDK:** partly (no more can be done on the client)  
+**On the new API:** **Open** (found on 9 Dec 2026, image of `9e63c165`)
+
+**Problem (new API).** `classifications/<id>/predictions/` answers `404` for the id of a **final** classification, the
+one `classifications/` lists, although the resource exists and the caller is its administrator. It takes only the ids of
+its AI, user and feedback classifications. The other routes under `classifications/<id>/` (annotation, feedback,
+approve, favourite) take the final one, and `frames_url` of a final classification gives its source's frames.
+
+```text
+GET /api/v2/classifications/1/             → 200  "source_classification": {"id": 32, ...}, "ai_classifications": [54]
+GET /api/v2/classifications/1/predictions/ → 404 not_found
+GET /api/v2/classifications/32/predictions/ → 200
+```
+
+**Proposal.** Answer a final classification with the predictions behind the observations it shows (those of its source),
+or say in the route's description which ids it takes.
+
+**In the SDK.** `classification_results.predictions()` takes an AI or user classification (or the
+`source_classification` of a final one); its documentation says that a final one is a `404`.
+
 
 ## Summary
 
@@ -6709,7 +6788,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 33 | Filter the list of deployments by area in every version | geomap | yes | solved | yes | yes |
 | 34 | Create, update and delete resources through the API | storage | yes | yes | partly | no |
 | 35 | Return every field of a resource, and its related objects as keys | storage | yes | solved | partly | partly |
-| 36 | Serve the files of a resource with the API token | storage | yes | yes | yes | yes |
+| 36 | Serve the files of a resource with the API token | storage | yes | **solved** | yes | yes |
 | 37 | Do not answer `deployment__isnull` with a `500` | storage | yes | solved | yes | yes |
 | 38 | Read every list filter of a resource the same way | storage | yes | partly | yes | yes |
 | 39 | Do not turn every model field of a resource into a filter | storage | yes | partly | partly | no |
@@ -6758,16 +6837,17 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 83 | Say when `page_size` is capped | cross-cutting | yes | solved | yes | yes |
 | 84 | Publish the API schema without login | cross-cutting | yes | yes | no | no |
 | 85 | Check the species of an import against the project's classificator | media_classification | ? | yes | partly | no |
-| 86 | Expose AI providers, pipelines and runs through the API | media_classification | yes | yes | no | no |
+| 86 | Expose AI providers, pipelines and runs through the API | media_classification | yes | partly | partly | partly |
 | 87 | Name the routes of the API consistently | cross-cutting | yes | partly | yes | yes |
 | 88 | Remove the operations that do nothing | citizen_science | no | solved | no | no |
 | 89 | Describe the error answers and the CSV answers in the API schema | cross-cutting | yes | solved | no | no |
-| 90 | Reject annotations the classificator does not allow | media_classification | ? | yes | yes | no |
-| 91 | Reject unknown keys in the body of an annotation | media_classification | ? | yes | yes | yes |
+| 90 | Reject annotations the classificator does not allow | media_classification | ? | **solved** | yes | yes |
+| 91 | Reject unknown keys in the body of an annotation | media_classification | ? | partly | yes | yes |
 | 92 | Say whether a classification project follows the citizen-science rules | media_classification | ? | yes | partly | no |
 | 93 | Order every list by its creation date | cross-cutting | no | yes | partly | partly |
 | 94 | Apply `approved` to the resources of a project's collection | media_classification | yes | no | yes | no |
 | 95 | Give a project collection's resources with their sequence, and a `404` for a link that does not exist | media_classification | no | yes | partly | partly |
+| 96 | Give the predictions of a final classification too | media_classification | no | yes | partly | no |
 
 ---
 
@@ -6843,7 +6923,7 @@ For each entry, what the SDK does about it today (the columns *SDK can* and *SDK
 | 32 | `deployments.by_collection()` (one request per deployment) |
 | 33 | `deployments.in_area()` |
 | 35 | from a deployment or collection to its resources, not back |
-| 36 | token downloads for project media; a web session for the rest |
+| 36 | v2: the download sends the API credentials; v1: logs in with a web session |
 | 37 | warned, not sent |
 | 38 | lists and comma strings sent the way each filter is read |
 | 39 | the guide lists the real filters |
@@ -6891,19 +6971,20 @@ For each entry, what the SDK does about it today (the columns *SDK can* and *SDK
 | 83 | never asks for more than 500 |
 | 84 | none |
 | 85 | none |
-| 86 | none |
+| 86 | `ai_runs` and `predictions()`; nothing to start a run with |
 | 87 | each component knows the routes of each version |
 | 88 | none (citizen science is not covered) |
 | 89 | error classes and row models written by hand |
-| 90 | nothing yet: the guide warns of it |
+| 90 | passes on the server's warnings |
 | 91 | `Observation` refuses unknown keys |
 | 92 | nothing: a note in the guide |
 | 93 | `latest()` and `oldest()` order by `pk` by default |
 | 94 | nothing yet: `filter_fn` does it |
 | 95 | the resources are built from the classifications and the sequences |
+| 96 | nothing: its documentation says which ids it takes |
 
-In numbers, of 91 entries: the SDK **can** make up for 45 fully and 40 partly (6 only Trapper can fix), and **does** it
-fully for 33 and partly for 34 (24 not done: 18 of them could be).
+In numbers, of 95 entries: the SDK **can** make up for 46 fully and 44 partly (5 only Trapper can fix), and **does** it
+fully for 34 and partly for 37 (24 not done: 19 of them could be).
 
 ---
 

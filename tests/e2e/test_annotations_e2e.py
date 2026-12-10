@@ -75,8 +75,13 @@ def test_a_set_and_its_skipped_resources(client, project, target):
 
     with pytest.warns(err.SkippedAnnotationsWarning):
         assert [s.reason for s in results.annotate_many(project, [final, 999999], observation).skipped] == ["not_found"]
-    assert results.set_group_annotations(final, [observation]) == 1
-    assert results.set_group_annotations(final, []) == 0
+    classificator = client.classificators.find(client.classification_projects.find(project).classificator)
+    if getattr(classificator, "group_level_annotations", False):
+        assert results.set_group_annotations(final, [observation]) == 1
+        assert results.set_group_annotations(final, []) == 0
+    else:
+        with pytest.raises(err.BadRequestError, match="not enabled"):
+            results.set_group_annotations(final, [observation])
     assert results.delete_annotations(project, [final]).deleted == [final]
 
 
@@ -122,3 +127,50 @@ def test_a_new_species_request_and_the_server_refusals(client, target):
         pytest.skip("Trapper limits new-species requests (10 an hour): this account used them already")
     with pytest.raises(err.NotFoundError):                 # the limit is consumed first, then the resource is looked up
         results.request_new_species(999999999, "Lynx lynx", "")
+
+
+@pytest.mark.e2e
+def test_an_attribute_the_classificator_lacks_is_refused(client, target):
+    final, species = target
+    row = {"observation_type": "animal", "species": species, "attributes": {"e2e_unknown": "x"}}
+    with pytest.raises(err.BadRequestError, match="not supported"):
+        client.classification_results.annotate(final, [row])
+
+
+@pytest.mark.e2e
+def test_a_species_off_the_classificator_is_saved_with_a_warning(client, project, target):
+    final, _ = target
+    results = client.classification_results
+    classificator = client.classificators.find(client.classification_projects.find(project).classificator)
+    listed = {s.pk for s in classificator.species}
+    other = next(s.pk for s in client.species.where() if s.pk not in listed)
+    with pytest.warns(err.AnnotationValueWarning, match="dynamic.0.species"):
+        results.annotate(final, [{"observation_type": "animal", "species": other}])
+    results.delete_annotations(project, [final])
+
+
+@pytest.mark.e2e
+def test_provenance_runs_predictions_and_frames(client, project, tmp_path):
+    ai = next((c for c in client.ai_classifications.where(project=project, with_candidates=True)
+               if c.ai_run and c.dynamic_attrs), None)
+    if ai is None:
+        pytest.skip("The project has no AI classification with a run")
+    results = client.classification_results
+
+    run = client.ai_runs.find(ai.ai_run)
+    assert run.pk == ai.ai_run and run.project == project
+    assert ai.ai_run in [r.pk for r in client.ai_runs.where(project=project)]
+    assert isinstance(client.ai_runs.snapshot(run), dict)
+
+    predicted = results.predictions(ai)
+    assert predicted.classification == ai.pk
+    assert {o.pk for o in predicted.dynamic_attrs} == {o.pk for o in ai.dynamic_attrs}
+
+    final = results.find(ai.final_classification)
+    assert ai.pk in final.ai_classifications
+    with pytest.raises(err.NotFoundError):       # only AI, user and feedback classifications have the route
+        client.make_request(f"api/v2/classifications/{final.pk}/predictions/", method="GET")
+
+    if ai.frames_url:
+        assert results.download_frames(ai, tmp_path / "frames").stat().st_size > 0
+    assert client.resources.download(ai.resource.pk, tmp_path / "original").stat().st_size > 0

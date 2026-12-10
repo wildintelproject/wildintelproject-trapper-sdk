@@ -143,10 +143,12 @@ nav:
           - Species: api/components/species.md
           - Maps: api/components/maps.md
           - Sequences: api/components/sequences.md
+          - AI Runs: api/components/ai_runs.md
           - Users: api/components/users.md
       - Schemas:
           - Common: api/schemas/common.md
           - Annotations: api/schemas/annotations.md
+          - Provenance: api/schemas/provenance.md
           - Locations: api/schemas/locations.md
           - Deployments: api/schemas/deployments.md
           - Resources: api/schemas/resources.md

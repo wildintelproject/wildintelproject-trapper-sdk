@@ -196,14 +196,29 @@ client.ai_classifications.annotate(                                     # la ano
 
 Ten en cuenta:
 
-- **Comprueba tú la especie.** Trapper acepta cualquier especie que tenga, aunque no esté en el clasificador, y
-  anotaciones de grupo aunque el clasificador no las active.
+- **Una especie fuera del clasificador se guarda.** Trapper acepta cualquier especie que tenga; si el clasificador no
+  la ofrece, llega un `err.AnnotationValueWarning`. Los atributos que el clasificador no registra, y las anotaciones de
+  grupo que no activa, son un `err.BadRequestError`.
 - **Un conjunto puede quedar a medias.** Trapper responde con éxito; los recursos que deja están en `skipped` y se emite
   un `SkippedAnnotationsWarning`.
-- **`Observation` rechaza las claves desconocidas**, que Trapper ignoraría. Los atributos propios del clasificador van en
-  `attributes`.
+- **`Observation` rechaza las claves desconocidas.** Los atributos propios del clasificador van en `attributes`, y
+  `derived_from` indica la observación (su `pk`) de la que se editó la tuya, como la de la IA.
 - **En proyectos de ciencia ciudadana** la cuenta debe haber aceptado los términos RGPD y de uso (si no, `403`), y un
   experto solo anota lo que le muestra la aplicación de ciencia ciudadana.
+
+## De dónde vienen los resultados (Trapper v2)
+
+Una clasificación de la API nueva dice quién la hizo. La final tiene `approved_by`, `approved_at`,
+`source_classification` y `ai_classifications`; cada observación de una clasificación de usuario o de IA tiene
+`derived_from`, `ai_run`, `ai_provider` y `predictions`.
+
+```python
+ai = next(iter(client.ai_classifications.where(project=1, with_candidates=True)))  # candidatos de cada predicción
+run = client.ai_runs.find(ai.ai_run)                       # estado, tiempos, recuentos y etapas de los modelos
+client.ai_runs.snapshot(run)                               # los ajustes que usó
+client.classification_results.predictions(ai)              # por observación; no vale una clasificación final
+client.classification_results.download_frames(ai, "frames.msgpack.zst")   # todas las cajas, MessagePack zstd
+```
 
 ## Exportación de observaciones, limitada a un proyecto
 

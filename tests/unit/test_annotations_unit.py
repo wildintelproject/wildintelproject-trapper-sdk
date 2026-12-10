@@ -46,7 +46,8 @@ def test_annotate_sends_the_rows_and_the_static_values():
 def test_an_observation_takes_the_species_object_and_custom_attributes():
     row = Observation(observation_type="animal", species=Species(pk=8650), attributes={"collar": "yes"}).to_row()
 
-    assert row == {"observation_type": "animal", "species": 8650, "collar": "yes"}
+    assert row == {"observation_type": "animal", "species": 8650, "attrs": {"collar": "yes"}}
+    assert Observation(observation_type="blank", derived_from=7).to_row() == {"observation_type": "blank", "derived_from": 7}
 
 
 @pytest.mark.parametrize("observation", [

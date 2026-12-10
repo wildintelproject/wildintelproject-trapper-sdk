@@ -206,7 +206,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
         """
         return self._normalize_lists(query, repeated=self._REPEATED_FILTERS, comma=self._COMMA_FILTERS)
 
-    #: The web view that serves the files of a resource (not part of the REST API: it needs a web session).
+    #: The view that serves the files of a resource. v1 needs a web session; the new API takes the API credentials.
     media_endpoint = "storage/resource/media/{pk}/{field}/"
     #: What each ``kind`` of :meth:`download` is called in that view.
     media_fields = {"original": "file", "preview": "pfile", "thumbnail": "tfile"}
@@ -223,10 +223,11 @@ class ResourcesComponent(TrapperComponent[Resource]):
     ) -> Path:
         """Save the file of a resource (its image or video) to disk.
 
-        The REST API only lists resources: ``url`` and ``url_original`` are paths of a classic web view that
-        does not accept the API token, and that answers ``404`` both when the file does not exist and when
-        the account has no permission to see it. So this logs in with ``user_name``/``user_password`` (the
-        account's *email* on servers that log in by email) like the imports do, and streams the file to disk.
+        The REST API only lists resources: their files are served by a view that answers ``404`` both when the
+        file does not exist and when the account has no permission to see it. The new API (v2) accepts the
+        client's credentials there (the access token). On v1 the view does not, so this logs in with
+        ``user_name``/``user_password`` (the account's *email* on servers that log in by email) like the imports
+        do. The file is streamed to disk.
         Network failures and ``502``/``503``/``504`` answers are retried with exponential backoff (tenacity);
         any other answer is an error. The file is written to a temporary ``.part`` file first, so a failed
         download never leaves a half-written file where ``file`` should be.
@@ -248,7 +249,8 @@ class ResourcesComponent(TrapperComponent[Resource]):
             The ``Path`` of the saved file.
 
         Raises:
-            ValueError: If ``kind`` is not one of the three, or ``user_name``/``user_password`` are missing.
+            ValueError: If ``kind`` is not one of the three, or the credentials are missing (v1 needs
+                ``user_name``/``user_password``).
             err.NotFoundError: The file does not exist, or the account cannot see the resource.
             err.APIError: Any other failure, including a server that answers ``200`` with an empty body and
                 an ``X-Accel-Redirect`` header, which is a Trapper that is not behind the proxy that serves
@@ -262,12 +264,16 @@ class ResourcesComponent(TrapperComponent[Resource]):
         if kind not in self.media_fields:
             raise ValueError(f"kind must be one of {', '.join(self.media_fields)}, not {kind!r}")
         self._ensure_supported()
-        self.client.session_login()
+        with_api_credentials = is_ninja(self.client)
+        if not with_api_credentials:
+            self.client.session_login()
 
         url = f"{self.client.base_url.rstrip('/')}/{self.media_endpoint.format(pk=pk, field=self.media_fields[kind])}"
         if str(file).endswith(("/", os.sep)):
             Path(file).mkdir(parents=True, exist_ok=True)  # "downloads/" is a directory, there or not
         retrying = retrying_for_download(retry_attempts, retry_min_wait, retry_max_wait)
+        if with_api_credentials:
+            return retrying(self._download_once, url, pk, kind, Path(file))
         session = _web_session.epoch(self.client)
         try:
             return retrying(self._download_once, url, pk, kind, Path(file))
@@ -278,7 +284,12 @@ class ResourcesComponent(TrapperComponent[Resource]):
 
     def _download_once(self, url: str, pk: int, kind: str, target: Path) -> Path:
         """One attempt at :meth:`download`: stream to ``<target>.part`` and move it into place."""
-        with self.client._web_client.stream("GET", url) as response:
+        if is_ninja(self.client):
+            headers, auth = self.client._auth()
+            request = self.client._client.stream("GET", url, headers=headers, auth=auth)
+        else:
+            request = self.client._web_client.stream("GET", url)
+        with request as response:
             status = response.status_code
             if status != 200:
                 self._raise_download_error(response, pk, kind)
@@ -720,8 +731,8 @@ class ResourcesComponent(TrapperComponent[Resource]):
             A :class:`DownloadReport`.
 
         Raises:
-            ValueError: ``kind`` or ``on_error`` is not valid, ``max_workers`` is below 1, or
-                ``user_name``/``user_password`` are missing.
+            ValueError: ``kind`` or ``on_error`` is not valid, ``max_workers`` is below 1, or the credentials are
+                missing (v1 needs ``user_name``/``user_password``).
         """
         if kind not in self.media_fields:
             raise ValueError(f"kind must be one of {', '.join(self.media_fields)}, not {kind!r}")
@@ -729,7 +740,10 @@ class ResourcesComponent(TrapperComponent[Resource]):
             raise ValueError("on_error must be 'continue' or 'raise'")
         if isinstance(max_workers, bool) or not isinstance(max_workers, int) or max_workers < 1:
             raise ValueError(f"max_workers must be a whole number of 1 or more, not {max_workers!r}")
-        self.client.session_login()
+        if is_ninja(self.client):
+            self.client._auth()  # fail before the first file when there are no credentials
+        else:
+            self.client.session_login()
 
         folder = Path(directory)
         folder.mkdir(parents=True, exist_ok=True)

@@ -17,10 +17,12 @@ ObservationType = Literal["animal", "human", "vehicle", "blank", "unknown", "unc
 class Observation(BaseModel):
     """One observed object, as it is sent to annotate a resource.
 
-    A key that is not one of these fields is an error: Trapper ignores it, so a misspelt one would be lost without
-    notice. The custom attributes of the project's classificator go in ``attributes``, by name.
+    A key that is not one of these fields is an error, here and in Trapper. The custom attributes of the project's
+    classificator go in ``attributes``, by name (they travel as ``attrs``).
 
-    Trapper does **not** check that ``species`` is one of the classificator's: it accepts any species it has.
+    Trapper refuses an attribute the classificator does not record. A ``species`` that is neither on the
+    classificator nor an ancestor of one of its species is saved all the same: the SDK then emits an
+    :class:`~trapper_client.err.AnnotationValueWarning`.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -34,7 +36,9 @@ class Observation(BaseModel):
     count_new: int | None = None
     individual_id: str | None = None
     classification_confidence: float | None = None
-    source_row_id: int | None = None
+    derived_from: int | None = Field(
+        None, description="The observation (its ``pk``) this one was edited from, such as the AI's."
+    )
     frames: List[Dict[str, Any]] | None = None
     confidence: float | None = Field(None, ge=0, le=1, description="Only for the annotation of a model.")
     attr_confidence: Dict[str, float] | None = Field(None, description="Only for the annotation of a model.")
@@ -53,12 +57,13 @@ class Observation(BaseModel):
         return self
 
     def to_row(self) -> Dict[str, Any]:
-        """The row Trapper reads: the fields that are set, and the custom attributes next to them.
+        """The row Trapper reads: the fields that are set, and the custom attributes in ``attrs``.
 
         Returns:
             The row of the ``dynamic`` list.
         """
-        return {**self.model_dump(exclude_none=True, exclude={"attributes"}), **self.attributes}
+        row = self.model_dump(exclude_none=True, exclude={"attributes"})
+        return {**row, "attrs": dict(self.attributes)} if self.attributes else row
 
 
 class SkippedAnnotation(BaseModel):
@@ -68,10 +73,18 @@ class SkippedAnnotation(BaseModel):
     reason: str
 
 
+class AnnotationWarning(BaseModel):
+    """A value Trapper saved but flags as a possible mistake."""
+
+    field: str
+    message: str
+
+
 class BulkAnnotationResult(BaseModel):
     """The answer of annotating a set of resources."""
 
     skipped: List[SkippedAnnotation] = Field(default_factory=list)
+    warnings: List[AnnotationWarning] = Field(default_factory=list)
 
 
 class BulkDeleteResult(BaseModel):

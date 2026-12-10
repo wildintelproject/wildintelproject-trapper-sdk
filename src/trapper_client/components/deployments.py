@@ -792,7 +792,8 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
         The resources of the deployment are listed with ``resources.where(deployments=deployment_pk, **filters)`` and each one is
         saved with :meth:`ResourcesComponent.download` (see :meth:`ResourcesComponent.download_many` for the file names,
         the report and the errors): a file that is already in the folder is skipped, so a run can be repeated, and a
-        failure does not stop the others. Needs ``user_name`` and ``user_password``.
+        failure does not stop the others. The credentials are those of :meth:`ResourcesComponent.download` (a token is
+        enough on v2; v1 needs ``user_name``/``user_password``).
 
         Args:
             deployment_pk: Deployment primary key. (It is not called ``pk`` because ``pk`` is also a filter of the resource

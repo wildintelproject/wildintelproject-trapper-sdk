@@ -36,6 +36,8 @@ def as_pk(value: Any, expected: Expected, name: str = "pk", allow_text: bool = F
         pk = getattr(value, "pk", None)
         if isinstance(pk, int) and not isinstance(pk, bool):
             return pk
+        if allow_text and isinstance(pk, str):  # a UUID (an AI run)
+            return pk
         raise TypeError(f"{name}: this {type(value).__name__} has no pk")
     names = " or ".join(t.__name__ for t in types)
     raise TypeError(f"{name} takes a primary key (int) or a {names}, not {type(value).__name__}: {value!r:.80}")
