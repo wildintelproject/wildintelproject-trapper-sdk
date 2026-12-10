@@ -456,6 +456,10 @@ class TestLocationAndDeploymentWritesE2E:
                 code, research_project, "2024-03-01T10:00:00", location=location, tags=["e2e"]
             )
             assert deployment.location == location.pk
+            assert deployment.tags == ["e2e"]
+            assert deployment.pk in [d.pk for d in writer.deployments.where(tags="e2e")]
+            assert writer.deployments.update(deployment, tags=["e2e", "a, b"]).tags.count("a, b") == 1
+            assert deployment.pk in [d.pk for d in writer.deployments.where(tags=["a, b"])]
             assert writer.deployments.update(deployment, comments="changed").comments == "changed"
             assert writer.deployments.shift_timestamps(deployment, 60)["task_id"]
             with pytest.raises(err.ConflictError):

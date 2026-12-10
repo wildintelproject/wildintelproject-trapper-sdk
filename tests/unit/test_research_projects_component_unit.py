@@ -259,6 +259,6 @@ class TestFilters:
         component = self._component("v2", "ninja")
         with warnings.catch_warnings():
             warnings.simplefilter("error")
-            component._warn_unknown_filters({"name": "x", "status": True, "keyword_names": "k", "acronym": "A", "is_mine": True})
+            component._warn_unknown_filters({"name": "x", "status": True, "keywords": "k", "acronym": "A", "is_mine": True})
         with pytest.warns(err.UnknownFilterWarning, match="answers 400 to 'foo'"):
             component._warn_unknown_filters({"foo": 1})
