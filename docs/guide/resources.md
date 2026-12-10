@@ -74,14 +74,13 @@ is `None`. `export(file="x.csv")` writes it back as ISO text.
 
 ## Downloading the file
 
-The REST API lists resources but does not serve their files: `url` and `url_original` are paths of a classic web
-view (`/storage/resource/media/<pk>/file/`) that **does not accept the API token**. With a token, or with no
-login, it answers `404`, and it does so both when the file does not exist and when the account may not see it.
-`download()` logs in with `user_name` and `user_password` (the account's *email* on servers that log in by email),
-like the imports do, and saves the file:
+El API REST no da el fichero: lo sirve una vista (`/storage/resource/media/<pk>/file/`) que contesta `404` tanto
+cuando el fichero no existe como cuando la cuenta no puede verlo. En Trapper v2 acepta las credenciales de la API:
+**basta el token**. En v1 no lo acepta, y `download()` inicia sesión con `user_name` y `user_password` (el *email* de la
+cuenta en servidores que entran por email), como las importaciones.
 
 ```python
-client = TrapperClient(base_url=..., access_token=..., user_name="me@example.org", user_password="...")
+client = TrapperClient(base_url=..., access_token=..., user_name="me@example.org", user_password="...")   # v2 only needs access_token
 
 path = client.resources.download(29, "images/")                          # a directory: saved as 29-original.jpg
 path = client.resources.download(29, "photo.jpg")                        # or a file name
@@ -98,7 +97,7 @@ for res in client.resources.where_by_collection(5):
   started again from the beginning. A `404` and any other answer are not retried.
 - A `404` raises `NotFoundError` saying it can be the file or the permission. A preview or a thumbnail may not exist
   if Trapper did not generate them.
-- `download()` raises `ValueError` if the client has no `user_name`/`user_password`.
+- On v1, `download()` raises `ValueError` if the client has no `user_name`/`user_password`.
 - A Trapper that is not behind the proxy that serves its files (a development server on its own port) answers `200`
   with an empty body and an `X-Accel-Redirect` header; `download()` raises `APIError` saying so instead of saving
   an empty file. Checked on Trapper v2 (the original JPEG); on v1 only against such a server.
@@ -109,7 +108,7 @@ for res in client.resources.where_by_collection(5):
 ### Downloading all the files of a deployment or a collection
 
 Trapper has no endpoint for it: it is `download()` once per resource. `deployments.download_resources()` and
-`collections.download_resources()` do that loop, and need `user_name` and `user_password` like `download()`:
+`collections.download_resources()` do that loop, and take the same credentials as `download()`:
 
 ```python
 report = client.deployments.download_resources(12, "downloads/")          # downloads/<deployment_id>/<name>.jpg
