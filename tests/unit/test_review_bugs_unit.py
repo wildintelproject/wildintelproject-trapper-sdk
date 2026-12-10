@@ -88,6 +88,7 @@ def test_find_with_an_object_and_a_schema_that_is_not_a_class():
 def test_pages_whose_key_becomes_a_list_later():
     client = MagicMock()
     client.get.return_value = {"results": [1], "extra": None, "pagination": {"page": 1, "pages": 2}}
+    client._first_of_all.return_value = client.get.return_value
     client._next_pages.return_value = iter([{"results": [2], "extra": [3], "pagination": {"page": 2, "pages": 2}}])
     data = APIClientBase.get_all_pages(client, "x/")
     assert (data["results"], data["extra"]) == ([1, 2], [3])

@@ -30,7 +30,10 @@ saltarte la sonda pasa `trapper_version="v1"` o `"v2"` (`"ninja"` es sinónimo).
 En la API nueva:
 
 - Toda lista, exportación y detalle va por sus rutas. Una lista se ordena por `id` (`sort_by=id`) salvo que pases `sort_by`: sus páginas
-  no repiten ni se saltan filas. Las exportaciones (localizaciones, despliegues, medios, resultados, resultados de IA) son ficheros CSV
+  no repiten ni se saltan filas. Para leer una lista entera en ese orden (`where()`, `get_all()`, `export()`), el SDK pide
+  con `after=<id>` en vez de con números de página (Trapper `f2f6b02a` o posterior; las anteriores, y las listas que no lo
+  admiten, se leen por páginas): las filas que se añaden o borran entretanto no desplazan las demás, y `get_all()` cuenta las
+  filas que ha leído en vez de dar el `count` en caché del servidor. Las exportaciones (localizaciones, despliegues, medios, resultados, resultados de IA) son ficheros CSV
   que se leen en una sola petición.
 - **`id` y `pk`:** la API nueva llama `id` a la clave primaria. El SDK da `pk` en cada fila (también en los objetos anidados) y acepta los
   filtros de v1 (`pk`, `owner`, `approved`, `classified`, `ftype`...) enviándolos con los nombres nuevos, así que el mismo código vale en las dos.

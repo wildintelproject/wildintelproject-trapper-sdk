@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Whole lists read by `after` (new API, Trapper `f2f6b02a`)
+- `where()`, `get_all()` and `export()` read a list ordered by `id` with `after=<id>` instead of page numbers: rows added or deleted during the read neither repeat nor skip others, and `get_all().pagination.count` is the number of rows read, not the server's cached total. Lists without it (citizen science, AI runs) and earlier servers are read by pages, as before.
+
 ### Annotations, AI provenance and downloads (new API, Trapper `9e63c165`)
 - **Annotations:** the custom attributes of `Observation.attributes` travel nested in `attrs`, and `source_row_id` is now `derived_from`, as Trapper names them. Trapper refuses unknown attributes, and group annotations the classificator does not enable.
 - A value Trapper saves but flags (a species off the classificator) is emitted as `err.AnnotationValueWarning`.

@@ -177,3 +177,22 @@ def test_api_query_raises_stop_iteration_when_exhausted(real_api_base, locations
 
     with pytest.raises(StopIteration):
         next(query)
+
+@pytest.mark.e2e
+def test_api_query_reads_every_row_by_after(real_api_base):
+    """On the new API a list ordered by ``id`` is read with ``after`` and gives the rows the server counts."""
+    endpoint = "api/v2/locations/"
+    if real_api_base.api_flavor != "ninja":
+        pytest.skip("Only the new API reads by after")
+    counted = real_api_base.get(endpoint, {"page_size": 1, "sort_by": "id", "clear_cache": True})
+    first = real_api_base.get(endpoint, {"page_size": 2, "sort_by": "id", "after": 0}, raise_on_error=False)
+    if first is None:
+        pytest.skip("This Trapper has no after yet")
+
+    pks = [row["pk"] for row in APIQuery(real_api_base, endpoint, query={"sort_by": "id"}, page_size=2)]
+
+    assert pks == sorted(set(pks))
+    assert len(pks) == counted["pagination"]["count"]
+    merged = real_api_base.get_all(endpoint, query={"sort_by": "id", "page_size": 2})
+    assert [row["pk"] for row in merged["results"]] == pks
+    assert merged["pagination"]["count"] == len(pks)

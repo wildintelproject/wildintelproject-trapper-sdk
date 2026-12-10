@@ -133,6 +133,9 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
         self._last_results: list[TModel | dict] = []
         self._last_index = 0
         self._exhausted = False
+        #: Where a read by ``after`` goes on: ``None`` while reading by pages.
+        self._by_after = False
+        self._after: int | None = None
         self.validate = validate
         self.empty_if = empty_if
         self.unique_by = unique_by
@@ -165,21 +168,25 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
             if self._last_index >= len(self._last_results):
                 # Past the last page only when the last one came back full: Trapper's cached ``count`` (and so
                 # ``pages``) may be stale-low, with rows after the last "page" (see ``_maybe_more`` in the client).
-                beyond = self._page >= self._pages
+                beyond = not self._by_after and self._page >= self._pages
+                if self._by_after and self._after is None:
+                    self._exhausted = True
+                    raise StopIteration
                 if beyond and not (self._page > 0 and len(self._last_results) >= min(self._page_size, MAX_PAGE_SIZE)):
                     self._exhausted = True
                     raise StopIteration
 
                 requested = self._page + 1
                 page_query = self.query.copy()
-                page_query["page"] = requested
+                if not self._by_after:
+                    page_query["page"] = requested
                 page_query["page_size"] = self._page_size
 
                 endpoint_resolved = self._resolve(page_query)
 
-                logger.debug(f"Loading page {page_query['page']} from {endpoint_resolved}")
+                logger.debug(f"Loading page {requested} from {endpoint_resolved}")
                 try:
-                    response = self.client.get(endpoint_resolved, page_query, raise_on_error=True)
+                    response = self._request(endpoint_resolved, page_query)
                 except Exception as exc:
                     if beyond and _is_not_found(exc):    # v1: a page past the last one is a 404
                         self._exhausted = True
@@ -189,7 +196,7 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
                         raise StopIteration from None
                     raise
                 raw_results = response.get("results", [])
-                if beyond and int((response.get("pagination") or {}).get("page", page_query["page"])) != page_query["page"]:
+                if beyond and int((response.get("pagination") or {}).get("page", requested)) != requested:
                     self._exhausted = True
                     raise StopIteration
 
@@ -205,6 +212,8 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
                     raise StopIteration
 
                 first_page = self._page == 0
+                if "next_after" in pagination:
+                    self._by_after, self._after = True, pagination["next_after"]
                 self._page = int(pagination.get("page", requested))
                 self._pages = int(pagination.get("pages") or 1)
                 self._last_index = 0
@@ -370,6 +379,19 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
         rows = self._restarted(MAX_PAGE_SIZE)
         return [item[field] if isinstance(item, dict) else getattr(item, field) for item in rows]
 
+    def _request(self, endpoint: str, page_query: dict[str, Any]) -> dict[str, Any]:
+        """One request of the iteration: the first one asks for ``after=0`` where the list can be read that way."""
+        if self._by_after:
+            return self.client.get(endpoint, {**page_query, "after": self._after}, raise_on_error=True)
+        plain = {k: v for k, v in page_query.items() if k != "page"}
+        reads_by_after = getattr(self.client, "_reads_by_after", None)  # a client of one's own may not have it
+        if self._page > 0 or reads_by_after is None or reads_by_after(endpoint, plain) is not True:
+            return self.client.get(endpoint, page_query, raise_on_error=True)
+        return self.client._first_of_all(
+            endpoint, plain, True,
+            lambda q: self.client.get(endpoint, q if "after" in q else page_query, raise_on_error=True),
+        )
+
     def _resolve(self, query: dict[str, Any]) -> str:
         """The endpoint with its placeholders like ``{id}`` filled in from ``query``, which loses those keys."""
         endpoint = self.endpoint
@@ -455,8 +477,9 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
     def chunk(self, size: int) -> Iterator[list[TModel | dict]]:
         """The items in lists of ``size`` (the last one may be shorter), read as the lists are asked for.
 
-        It reads from the beginning and leaves the query as it was. The pages are numbered, so deleting rows, or
-        changing what the filters look at, while reading them makes some be skipped: collect first, then change.
+        It reads from the beginning and leaves the query as it was. Where the pages are numbered (Trapper v1, or an
+        order other than by ``id``), deleting rows, or changing what the filters look at, while reading them makes
+        some be skipped: collect first, then change.
 
         Args:
             size: Items per list, ``1`` or more.

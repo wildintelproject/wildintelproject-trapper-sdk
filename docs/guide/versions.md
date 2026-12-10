@@ -30,7 +30,10 @@ on v2), a route that exists only in v2: `404` on both is v1, `200`, `401` or `40
 On the new API:
 
 - Every list, export and detail goes through its routes. A list is ordered by `id` (`sort_by=id`) unless you pass `sort_by`:
-  its pages never repeat or skip rows. The exports (locations, deployments, media, results, AI results) are CSV files read in one
+  its pages never repeat or skip rows. To read a whole list in that order (`where()`, `get_all()`, `export()`), the SDK
+  asks with `after=<id>` instead of page numbers (Trapper `f2f6b02a` or later; earlier ones, and the lists without it, are
+  read by pages): rows added or deleted meanwhile do not shift the rest, and `get_all()` counts the rows it read instead of
+  giving the server's cached `count`. The exports (locations, deployments, media, results, AI results) are CSV files read in one
   request.
 - **`id` and `pk`:** the new API names the primary key `id`. The SDK gives `pk` in every row (nested objects too) and accepts
   the filters of v1 (`pk`, `owner`, `approved`, `classified`, `ftype`...) and sends them with the new names, so the same code works on both.
