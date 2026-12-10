@@ -215,7 +215,8 @@ class TrapperComponent(Generic[TModel]):
         "timestamp_error": ("is_within_deployment", True),
         "correct_setup": ("is_setup_correct", False),
         "correct_tstamp": ("is_timestamp_correct", False),
-        "keyword": ("keyword_names", False),
+        "keyword": ("keywords", False),
+        "keyword_names": ("keywords", False),
         "start_date_gte": ("sdate_from", False),
         "end_date_lte": ("edate_to", False),
         "all_dep": ("all_deployments", False),
@@ -387,8 +388,25 @@ class TrapperComponent(Generic[TModel]):
                 query[key] = ",".join(str(v) for v in values)
         return query
 
+    #: Filters that take primary keys on v1 and names on the new API.
+    _NINJA_NAME_FILTERS = ("tags", "keywords")
+
+    def _warn_pks_as_names(self, query: Dict[str, Any]) -> None:
+        """Warn about numbers in ``tags``/``keywords``: the new API would look for tags named ``"3"``, and find none."""
+        given = [
+            name for name in self._NINJA_NAME_FILTERS
+            if any(isinstance(value, int) for value in self._as_list(query.get(name)) or ())
+        ]
+        if given and is_ninja(self.client):
+            warnings.warn(
+                f"{self.endpoint}: Trapper new API takes the names of {' and '.join(given)}, not their primary keys",
+                err.UnknownFilterWarning,
+                stacklevel=err.user_stacklevel(),
+            )
+
     def _warn_unknown_filters(self, query: Dict[str, Any]) -> None:
         """Warn about the parameters of ``query`` that the server would ignore silently, or fail on."""
+        self._warn_pks_as_names(query)
         broken_filters = self._broken_filters()
         broken = sorted(k for k in query if k in broken_filters)
         if broken:

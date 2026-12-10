@@ -28,7 +28,6 @@ _WRITE_NAMES = {
     "ignore_DST": "ignore_dst",
     "correct_setup": "is_setup_correct",
     "correct_tstamp": "is_timestamp_correct",
-    "tags": "tag_names",
 }
 
 

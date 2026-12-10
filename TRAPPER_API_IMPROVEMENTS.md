@@ -2980,6 +2980,10 @@ New for clients: `sort_by`/`reverse` on every list (ties by `id`), `page_size` u
 
 ### Issues on the new API
 
+**Change of 10 Dec 2026 (`f2f6b02a` to `5c5396bd`).** Tags and keywords are **names**, under `tags` and `keywords`
+everywhere: rows, write bodies and filters (`tag_names` and `keyword_names` are gone, and so is filtering by their primary
+keys). Only #18 and #38 were checked again; older examples in this section use the previous names.
+
 **Change of 10 Dec 2026 (`9e63c165` to `f2f6b02a`).** The generic lists take `after=<id>` to read every row in `id`
 order (#79 solved), and the cached `count` is kept once per set of filters, so `clear_cache` works with any `sort_by`
 (#78, now partly: the count can still be an hour old, which the schema now says). AI run snapshots record every default.
@@ -3911,7 +3915,8 @@ The boolean is `is_mine`, as proposed; what is missing is `owners`.
 
 **Proposal.**
 
-- Remove the `keywords` filter; keep `keyword_names` (by name).
+- ~~Remove the `keywords` filter; keep `keyword_names` (by name).~~ Done on 10 Dec in the other direction: one filter,
+  `keywords`, by name (below).
 - Add **`owners`** (the pks of users, repeated or comma-separated, as the lists of locations, deployments, collections and classificators have it): the projects of those owners. No `owner` filter by pk next to it: `owner` is the pk in the row, and the filter takes the plural.
 
 **In the SDK.** Works on the new API since 2 Dec 2026: `where(name=..., status=..., keyword=..., acronym=..., search=...)`
@@ -3919,6 +3924,11 @@ return the rows (checked against ninja), and an unknown parameter raises `BadReq
 the item `foo: Unknown parameter.` in `errors`. On v1 and v2 `where()` now warns (`UnknownFilterWarning`) about a filter the
 server ignores, `name`, `status` and `keyword` among them, as every project comes back; the SDK did not warn before.
 `search=` and a comparison of the name in the client remain the way to look a project up by name there.
+
+**Checked on 10 Dec 2026** (image of `5c5396bd`, with the keyword `mammals` added to the test project and removed after):
+`?keywords=mammals` gives the project (`Mammals`: none), `?keywords=1` looks for a keyword named "1", and
+`?keyword_names=` is a `400` "Unknown parameter.". Only `owners` is left. The SDK sends `keyword` and `keyword_names` as
+`keywords`, and warns when it is given a number.
 
 #### 19. Expose the valid values of the research project choice fields
 
@@ -4859,6 +4869,10 @@ one list (and the 27 Nov build counted `deployment=1&deployment=2` as 3: it adde
 new API `resources.where(deployments=[1, 7])` gives the 9 resources, and `where(collections=[1, 2])` and `where(pk="1,2")` work
 (checked against ninja on 2 Dec 2026). With the singular `deployment` a list gives only the last (the server's way): use
 `deployments` for several. The SDK warns about `locations_map` on v2.
+
+**Change of 10 Dec 2026** (image of `5c5396bd`): `tags` of resources and deployments takes **names**, repeated only (a comma
+is part of the name), so the `tags.0` row above no longer happens: `?tags=3` is a `200` with no rows. The SDK does not
+split a tag name there, and warns when it is given a number. `deployment` (singular) was not checked again.
 
 #### 39. Do not turn every model field of a resource into a filter
 

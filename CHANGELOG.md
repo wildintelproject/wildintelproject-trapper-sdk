@@ -15,6 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Tags and keywords by name (new API, Trapper `5c5396bd`)
+- The `tags` of a deployment travel as `tags` when it is created or changed (Trapper dropped `tag_names`).
+- On the new API the `tags` filter of resources and deployments and the `keywords` filter of research projects take **names**, not primary keys: a number raises `err.UnknownFilterWarning`, and a tag name with a comma is no longer split. `keyword` and `keyword_names` are sent as `keywords`.
+
 ### Whole lists read by `after` (new API, Trapper `f2f6b02a`)
 - `where()`, `get_all()` and `export()` read a list ordered by `id` with `after=<id>` instead of page numbers: rows added or deleted during the read neither repeat nor skip others, and `get_all().pagination.count` is the number of rows read, not the server's cached total. Lists without it (citizen science, AI runs) and earlier servers are read by pages, as before.
 

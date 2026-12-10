@@ -114,7 +114,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
     +----------------------------+-----------------------------+--------------------------------------------------------------+
     | ``deployments``            | repeatable PKs              | Filter by deployment PKs                                     |
     +----------------------------+-----------------------------+--------------------------------------------------------------+
-    | ``tags``                   | list of PKs                 | Filter by tag PKs                                            |
+    | ``tags``                   | list of PKs (new API: names)| Filter by tag; on the new API a comma is part of the name    |
     +----------------------------+-----------------------------+--------------------------------------------------------------+
     | ``observation_type``       | string                      | Full-text search for ``observation_type:<value>``            |
     +----------------------------+-----------------------------+--------------------------------------------------------------+
@@ -204,7 +204,12 @@ class ResourcesComponent(TrapperComponent[Resource]):
         400, ``pk=[1, 2]`` keeps one pk and ``locations_map=[1, 2]`` finds nothing; the opposite forms work.
         A list, a tuple, a set or a comma-separated string is accepted for all of them.
         """
-        return self._normalize_lists(query, repeated=self._REPEATED_FILTERS, comma=self._COMMA_FILTERS)
+        repeated = self._REPEATED_FILTERS
+        if "tags" in query and is_ninja(self.client):  # names there: a comma is part of the name
+            repeated = repeated - {"tags"}
+            if isinstance(query["tags"], (tuple, set, frozenset)):
+                query = {**query, "tags": list(query["tags"])}
+        return self._normalize_lists(query, repeated=repeated, comma=self._COMMA_FILTERS)
 
     #: The view that serves the files of a resource. v1 needs a web session; the new API takes the API credentials.
     media_endpoint = "storage/resource/media/{pk}/{field}/"

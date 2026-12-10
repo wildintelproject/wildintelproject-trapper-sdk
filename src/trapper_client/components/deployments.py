@@ -41,7 +41,7 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
 
     - ``location`` (int or list): Filter by location ID(s)
     - ``research_project`` (int or list): Filter by research project ID(s)
-    - ``tags`` (int or list): Filter by tag ID(s)
+    - ``tags`` (int or list): Filter by tag ID(s); on the new API, by tag name(s) (str)
     - ``owner`` (bool): Filter by current user ownership (True/False)
     - ``sdate_from``, ``sdate_to`` (date): Filter by start date range (ISO format)
     - ``edate_from``, ``edate_to`` (date): Filter by end date range (ISO format)

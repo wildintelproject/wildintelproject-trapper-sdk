@@ -35,13 +35,13 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
 
     Filters for ``/research/api/projects``:
     - ``owner`` (bool): only projects owned/managed by current user
-    - ``keywords`` (repeated int): filter by keyword IDs
+    - ``keywords`` (repeated int): filter by keyword IDs (on the new API, by their names)
     - ``acronym`` (str): exact acronym filter
     - ``search`` (str): text search in name, acronym, abstract, owner username
     - ``no-pagination`` (any value): disables pagination in backend
 
-    The new API (ninja) adds ``name`` (exact, case-sensitive), ``status`` (bool) and ``keyword_names``
-    (a keyword by its name, repeatable), and answers ``400`` to a parameter it does not know. On Trapper
+    The new API (ninja) adds ``name`` (exact, case-sensitive), ``status`` (bool), takes names in
+    ``keywords`` (exact, repeatable; ``keyword`` is the same filter), and answers ``400`` to a parameter it does not know. On Trapper
     v1 and v2 a parameter that is not in the list is ignored silently (an ``UnknownFilterWarning``
     says so).
 
@@ -80,7 +80,7 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
     supports_find_many = True
     known_filters = {
         "v1": _RP_FILTERS,
-        "ninja": frozenset({"id", "name", "acronym", "status", "keyword_names", "keywords", "search", "is_mine"}),
+        "ninja": frozenset({"id", "name", "acronym", "status", "keywords", "search", "is_mine"}),
     }
 
     def __init__(self, client):

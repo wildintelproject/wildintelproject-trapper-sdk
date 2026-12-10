@@ -40,7 +40,7 @@ def test_update_deployment_writes_dates_and_keeps_none(client):
     )
     assert client.patch.call_args.args[0] == "api/v2/deployments/5/"
     assert client.patch.call_args.kwargs["body"] == {
-        "start_date": "2024-03-01T10:00:00", "tag_names": ["x"], "comments": None,
+        "start_date": "2024-03-01T10:00:00", "tags": ["x"], "comments": None,
     }
 
 
