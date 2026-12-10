@@ -7,3 +7,5 @@
 ::: trapper_client.schemas.annotations.BulkAnnotationResult
 
 ::: trapper_client.schemas.annotations.BulkDeleteResult
+
+::: trapper_client.schemas.annotations.AnnotationWarning

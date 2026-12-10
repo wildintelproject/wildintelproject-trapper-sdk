@@ -67,6 +67,7 @@ class AIClassification(NullListsAreEmpty):
     ai_provider: int | str | None = None
     ai_provider_name: Optional[str] = None  # new API only
     ai_run: Optional[str] = None  # new API only
+    frames_url: Optional[str] = None  # new API only
 
 
 class AIClassificationRecordExportCamTrap(ClassificationResultRecordCamtrapDP):

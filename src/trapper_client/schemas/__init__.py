@@ -68,7 +68,17 @@ from .species import Species
 from .maps import Map
 from .sequences import CSSequence, Sequence
 from .users import User
+from .provenance import (
+    AIRun,
+    AIRunStage,
+    ClassificationPredictions,
+    ClassificationRef,
+    ObservationPredictions,
+    Prediction,
+    PredictionCandidate,
+)
 from .annotations import (
+    AnnotationWarning,
     BulkAnnotationResult,
     BulkDeleteResult,
     Observation,
@@ -77,6 +87,15 @@ from .annotations import (
 from trapper_client._deprecated import deprecated_getattr
 
 __all__ = [
+    # provenance
+    "AIRun",
+    "AIRunStage",
+    "AnnotationWarning",
+    "ClassificationPredictions",
+    "ClassificationRef",
+    "ObservationPredictions",
+    "Prediction",
+    "PredictionCandidate",
     # annotations
     "BulkAnnotationResult",
     "BulkDeleteResult",

@@ -10,7 +10,7 @@ from typing import Any, Dict, Mapping
 
 from trapper_client import err
 from trapper_client.api_client_base import with_pk
-from trapper_client.components._annotations import Observations, observation_rows, require_new_api
+from trapper_client.components._annotations import Observations, observation_rows, require_new_api, warn_values
 from trapper_client.components._classification_filters import RequireProjectMixin, camtrapdp_param
 from trapper_client.components.base import TrapperComponent, csv_row, is_ninja, versioned
 from trapper_client.components.user_classifications import _LIST_COMMON
@@ -56,6 +56,9 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
     | owner, user, feedback | | v2 | As in the user list |
     | locations_map, rdate_from/rdate_to, rtime_from/rtime_to | | v2 | Location, date and time of the resource |
     | sex, age, classified, classified_ai | | v2 | As in the user list |
+
+    On the new API, ``with_candidates=True`` (list and ``find``) fills each prediction's ``candidates``, and ``ai_run``
+    filters the list by run (see ``client.ai_runs``).
 
     v1 also applies one filter per custom attribute of the project's classificator, when ``project`` is given.
 
@@ -192,4 +195,6 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
         if overwrite:
             body["overwrite"] = True
         response = self.client.post(f"api/v2/classifications/{classification_pk}/ai-annotations/", body=body)
-        return self._to_model(with_pk(response.json()), True)
+        answer = response.json()
+        warn_values(answer)
+        return self._to_model(with_pk(answer), True)

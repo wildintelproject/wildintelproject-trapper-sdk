@@ -100,10 +100,11 @@ class PaginatedResult(BaseModel, Generic[TTrapperSchema]):
 class EmbeddedResource(BaseModel):
     """The resource inside a classification record, as the three kinds of classification send it."""
 
-    ninja_names = renamed_keys({"mime_type": "mime"})
+    ninja_names = renamed_keys({"mime_type": "mime", "original_url": "url_original"})
 
     pk: int
     name: str | None = None
+    url_original: str | None = None  # new API only here: the original file (``url`` is the one to display)
     resource_type: str | None = None
     thumbnail_url: str | None = None
     url: str | None = None

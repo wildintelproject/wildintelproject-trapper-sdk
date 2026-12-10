@@ -12,6 +12,7 @@ from trapper_client.enums import ClassificationProjectRoleType
 
 from .base import EmbeddedResource, NullListsAreEmpty, TrapperSchema, choice, read_datetime, renamed_keys
 from .classificators import Classificator
+from .provenance import ClassificationRef
 from .research_projects import ResearchProject
 from .resources import Resource
 from .users import User
@@ -158,6 +159,14 @@ class Classification(TrapperSchema):
     update_data: str | None = None
 
     bboxes: bool
+
+    # new API only: the approval, where the observations come from and the frames (those of the source)
+    approved_by: int | None = None
+    approved_by_name: str | None = None
+    approved_at: datetime | None = None
+    source_classification: ClassificationRef | None = None
+    ai_classifications: List[int] = Field(default_factory=list)
+    frames_url: str | None = None
 
 
 def _empty_to_none(value: Any) -> Any:

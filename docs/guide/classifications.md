@@ -196,14 +196,29 @@ client.ai_classifications.annotate(                                     # a mode
 
 Take into account:
 
-- **Check the species yourself.** Trapper accepts any species it has, although the classificator does not list it, and
-  group annotations although the classificator does not enable them.
+- **A species off the classificator is saved.** Trapper accepts any species it has; one that the classificator does not
+  offer comes back as an `err.AnnotationValueWarning`. Attributes the classificator does not record, and group
+  annotations it does not enable, are an `err.BadRequestError`.
 - **A set can be done in part.** Trapper answers with success; the resources left alone are in `skipped` and a
   `SkippedAnnotationsWarning` is emitted.
-- **`Observation` refuses unknown keys**, which Trapper would ignore. The classificator's custom attributes go in
-  `attributes`.
+- **`Observation` refuses unknown keys.** The classificator's custom attributes go in `attributes`, and
+  `derived_from` names the observation (its `pk`) that yours was edited from, such as the AI's.
 - **Citizen-science projects** need the account to have accepted the GDPR terms and the terms of service (a `403`
   otherwise), and an expert only annotates what the citizen-science application shows them.
+
+## Where the results come from (Trapper v2)
+
+A classification of the new API says who made it. A final one has `approved_by`, `approved_at`,
+`source_classification` and `ai_classifications`; each observation of a user or AI classification has `derived_from`,
+`ai_run`, `ai_provider` and `predictions`.
+
+```python
+ai = next(iter(client.ai_classifications.where(project=1, with_candidates=True)))  # candidates of each prediction
+run = client.ai_runs.find(ai.ai_run)                       # state, times, media counts and model stages
+client.ai_runs.snapshot(run)                               # the settings it used
+client.classification_results.predictions(ai)              # per observation; not for a final classification
+client.classification_results.download_frames(ai, "frames.msgpack.zst")   # every box, zstd MessagePack
+```
 
 ## Observation export, scoped to a project
 

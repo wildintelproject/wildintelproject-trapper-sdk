@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from .provenance import ClassificationRef, Prediction
 from .species import Species
 from trapper_client._deprecated import deprecated_getattr
 
@@ -51,6 +52,14 @@ class UserObservationAttr(BaseModel):
     individual_id: Optional[str] = None
     bbox: Optional[List[float]] = None
     confidence: Optional[float] = None
+    pk: Optional[int] = None
+    attrs: Dict[str, Any] = Field(default_factory=dict)  # the classificator's custom attributes
+    #: New API only: where the observation comes from (see :class:`~trapper_client.schemas.Prediction`).
+    derived_from: Optional[int] = None
+    ai_run: Optional[str] = None
+    ai_provider: Optional[int] = None
+    ai_provider_name: Optional[str] = None
+    predictions: List[Prediction] = Field(default_factory=list)
 
     @model_validator(mode="before")
     @classmethod
@@ -130,6 +139,10 @@ class UserClassification(NullListsAreEmpty):
     detail_data: Optional[str] = None
     delete_data: Optional[str] = None
     ai_provider: int | str | None = None
+    # new API only
+    source_classification: Optional[ClassificationRef] = None
+    confirms_source: Optional[bool] = None  # confirmed as it is: ``dynamic_attrs`` is empty, see the source's
+    frames_url: Optional[str] = None
 
 
 __getattr__ = deprecated_getattr(__name__)

@@ -15,6 +15,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Annotations, AI provenance and downloads (new API, Trapper `9e63c165`)
+- **Annotations:** the custom attributes of `Observation.attributes` travel nested in `attrs`, and `source_row_id` is now `derived_from`, as Trapper names them. Trapper refuses unknown attributes, and group annotations the classificator does not enable.
+- A value Trapper saves but flags (a species off the classificator) is emitted as `err.AnnotationValueWarning`.
+- Classifications and observations read where they come from (`source_classification`, `ai_classifications`, `approved_by`/`approved_at`, `confirms_source`, `derived_from`, `ai_run`, `ai_provider`, `predictions`), `frames_url` and `resource.url_original`.
+- New `client.ai_runs` (list, find, `snapshot()`), `classification_results.predictions()` and `.download_frames()`.
+- `resources.download()` and `download_many()` use the API credentials on the new API: a token is enough, no web session.
+
 ### Sequences of a citizen-science project (new API)
 - `sequences.of_cs_project(slug, sequences, classifications=None, **filters)` covers `GET /api/v2/cs/projects/{slug}/sequences/`, where Trapper moved them, and returns `CSSequence` rows (#261).
 
