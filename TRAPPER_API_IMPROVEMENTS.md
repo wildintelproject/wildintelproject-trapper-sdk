@@ -2980,6 +2980,15 @@ New for clients: `sort_by`/`reverse` on every list (ties by `id`), `page_size` u
 
 ### Issues on the new API
 
+**Change of 13 Dec 2026 (`5c5396bd` to `c8b78863`).** The research project `status` is a word, `pending`, `approved` or
+`rejected` (it was `true`, `false` or `null`), and the `status` filter takes those words in any case. Owners and role
+holders see their projects in every status in the list and in the admin (#4 is solved on this API; the Django admin still
+approves). Storage packages put their collections in their own project, reuse only collections of the same project, take
+dates in one ISO pattern, and check duplicates by hash per deployment. Checked: `?status=approved` gives the test project,
+`?status=pending` and `rejected` none. The SDK reads `status` as the stored text, sends `True` and `False` as approved
+and rejected, refuses any other word before the request, and has `ResearchProjectStatus`. The package changes touch the
+upload of a package, not a call of the SDK.
+
 **Change of 10 Dec 2026 (`f2f6b02a` to `5c5396bd`).** Tags and keywords are **names**, under `tags` and `keywords`
 everywhere: rows, write bodies and filters (`tag_names` and `keyword_names` are gone, and so is filtering by their primary
 keys). Only #18 and #38 were checked again; older examples in this section use the previous names.
@@ -3924,6 +3933,9 @@ return the rows (checked against ninja), and an unknown parameter raises `BadReq
 the item `foo: Unknown parameter.` in `errors`. On v1 and v2 `where()` now warns (`UnknownFilterWarning`) about a filter the
 server ignores, `name`, `status` and `keyword` among them, as every project comes back; the SDK did not warn before.
 `search=` and a comparison of the name in the client remain the way to look a project up by name there.
+
+**Change of 13 Dec 2026** (`c8b78863`): `status` is `pending`, `approved` or `rejected`, in any case (a `bool` was read before;
+anything else is a `400`). The SDK sends `True` and `False` as approved and rejected.
 
 **Checked on 10 Dec 2026** (image of `5c5396bd`, with the keyword `mammals` added to the test project and removed after):
 `?keywords=mammals` gives the project (`Mammals`: none), `?keywords=1` looks for a keyword named "1", and
