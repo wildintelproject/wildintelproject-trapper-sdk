@@ -74,7 +74,7 @@ def _pop_float_flag(args: list, flag: str, default: float) -> float:
 def fetch_sample(client: TrapperClient, project_id: str, csv_file: str, n: int) -> None:
     """Write N real, currently-existing observation rows for a project to csv_file."""
     page = client.classification_results.get_project_results(
-        project_pk=project_id, page=1, page_size=n, camtrapdp=False,
+        project_id=project_id, page=1, page_size=n, camtrapdp=False,
     )
     if not page.results:
         sys.exit(f"No observations found for project {project_id} — nothing to fetch.")

@@ -70,16 +70,16 @@ class TestResearchProjectCollections:
         """get_project_collections() devuelve PaginatedResult con items tipados."""
         client.get.return_value = paginated_response([VALID_COLLECTION])
 
-        result = component.get_project_collections(project_pk=PROJECT_PK)
+        result = component.get_project_collections(project_id=PROJECT_PK)
 
         assert isinstance(result, PaginatedResult)
         assert isinstance(result.results[0], ResearchProjectCollection)
 
     def test_get_project_collections_uses_correct_endpoint(self, component, client):
-        """get_project_collections() construye el endpoint con el project_pk."""
+        """get_project_collections() construye el endpoint con el project_id."""
         client.get.return_value = paginated_response([])
 
-        component.get_project_collections(project_pk=PROJECT_PK)
+        component.get_project_collections(project_id=PROJECT_PK)
 
         called_endpoint = client.get.call_args[0][0]
         assert f"research/api/project/{PROJECT_PK}/collections" in called_endpoint
@@ -88,7 +88,7 @@ class TestResearchProjectCollections:
         """get_project_collections() envía page y page_size al cliente."""
         client.get.return_value = paginated_response([])
 
-        component.get_project_collections(project_pk=PROJECT_PK, page=2, page_size=25)
+        component.get_project_collections(project_id=PROJECT_PK, page=2, page_size=25)
 
         call_params = client.get.call_args[1]["query"]
         assert call_params["page"] == 2
@@ -98,7 +98,7 @@ class TestResearchProjectCollections:
         """get_project_collections() con validate=False construye sin validación."""
         client.get.return_value = paginated_response([VALID_COLLECTION])
 
-        result = component.get_project_collections(project_pk=PROJECT_PK, validate=False)
+        result = component.get_project_collections(project_id=PROJECT_PK, validate=False)
 
         assert isinstance(result.results[0], ResearchProjectCollection)
 
@@ -106,7 +106,7 @@ class TestResearchProjectCollections:
         """get_project_collections() pasa kwargs como parámetros de consulta."""
         client.get.return_value = paginated_response([])
 
-        component.get_project_collections(project_pk=PROJECT_PK, search="test")
+        component.get_project_collections(project_id=PROJECT_PK, search="test")
 
         call_params = client.get.call_args[1]["query"]
         assert call_params["search"] == "test"
@@ -117,16 +117,16 @@ class TestResearchProjectCollections:
         """get_all_project_collections() devuelve PaginatedResult con todos los items."""
         client.get_all.return_value = paginated_response([VALID_COLLECTION])
 
-        result = component.get_all_project_collections(project_pk=PROJECT_PK)
+        result = component.get_all_project_collections(project_id=PROJECT_PK)
 
         assert isinstance(result, PaginatedResult)
         assert isinstance(result.results[0], ResearchProjectCollection)
 
     def test_get_all_project_collections_uses_correct_endpoint(self, component, client):
-        """get_all_project_collections() construye el endpoint con el project_pk."""
+        """get_all_project_collections() construye el endpoint con el project_id."""
         client.get_all.return_value = paginated_response([])
 
-        component.get_all_project_collections(project_pk=PROJECT_PK)
+        component.get_all_project_collections(project_id=PROJECT_PK)
 
         called_endpoint = client.get_all.call_args[0][0]
         assert f"research/api/project/{PROJECT_PK}/collections" in called_endpoint
@@ -135,7 +135,7 @@ class TestResearchProjectCollections:
         """get_all_project_collections() envía page_size al cliente."""
         client.get_all.return_value = paginated_response([])
 
-        component.get_all_project_collections(project_pk=PROJECT_PK, page_size=100)
+        component.get_all_project_collections(project_id=PROJECT_PK, page_size=100)
 
         call_params = client.get_all.call_args[1]["query"]
         assert call_params["page_size"] == 100
@@ -144,7 +144,7 @@ class TestResearchProjectCollections:
         """get_all_project_collections() con validate=False construye sin validación."""
         client.get_all.return_value = paginated_response([VALID_COLLECTION])
 
-        result = component.get_all_project_collections(project_pk=PROJECT_PK, validate=False)
+        result = component.get_all_project_collections(project_id=PROJECT_PK, validate=False)
 
         assert isinstance(result.results[0], ResearchProjectCollection)
 
@@ -152,27 +152,27 @@ class TestResearchProjectCollections:
 
     def test_where_project_collections_returns_api_query(self, component):
         """where_project_collections() devuelve un APIQuery."""
-        result = component.where_project_collections(project_pk=PROJECT_PK)
+        result = component.where_project_collections(project_id=PROJECT_PK)
         assert isinstance(result, APIQuery)
 
     def test_where_project_collections_uses_correct_endpoint(self, component):
         """where_project_collections() configura el endpoint correcto."""
-        query = component.where_project_collections(project_pk=PROJECT_PK)
+        query = component.where_project_collections(project_id=PROJECT_PK)
         assert f"research/api/project/{PROJECT_PK}/collections" in query.endpoint
 
     def test_where_project_collections_uses_correct_schema(self, component):
         """where_project_collections() usa ResearchProjectCollection como schema."""
-        query = component.where_project_collections(project_pk=PROJECT_PK)
+        query = component.where_project_collections(project_id=PROJECT_PK)
         assert query.schema is ResearchProjectCollection
 
     def test_where_project_collections_passes_page_size(self, component):
         """where_project_collections() pasa page_size al APIQuery."""
-        query = component.where_project_collections(project_pk=PROJECT_PK, page_size=25)
+        query = component.where_project_collections(project_id=PROJECT_PK, page_size=25)
         assert query._page_size == 25
 
     def test_where_project_collections_passes_extra_kwargs(self, component):
         """where_project_collections() pasa kwargs como parámetros de consulta."""
-        query = component.where_project_collections(project_pk=PROJECT_PK, search="test")
+        query = component.where_project_collections(project_id=PROJECT_PK, search="test")
         assert query.query["search"] == "test"
 
     # ── find_project_collection ───────────────────────────────────────────────
@@ -181,15 +181,15 @@ class TestResearchProjectCollections:
         """find_project_collection() devuelve instancia de ResearchProjectCollection."""
         client.get_one.return_value = VALID_COLLECTION
 
-        result = component.find_project_collection(project_pk=PROJECT_PK, pk=COLLECTION_PK)
+        result = component.find_project_collection(project_id=PROJECT_PK, pk=COLLECTION_PK)
 
         assert isinstance(result, ResearchProjectCollection)
 
     def test_find_project_collection_uses_correct_endpoint(self, component, client):
-        """find_project_collection() construye el endpoint con project_pk y pk."""
+        """find_project_collection() construye el endpoint con project_id y pk."""
         client.get_one.return_value = VALID_COLLECTION
 
-        component.find_project_collection(project_pk=PROJECT_PK, pk=COLLECTION_PK)
+        component.find_project_collection(project_id=PROJECT_PK, pk=COLLECTION_PK)
 
         called_endpoint = client.get_one.call_args[0][0]
         assert f"research/api/project/{PROJECT_PK}/collections/{COLLECTION_PK}" in called_endpoint
@@ -199,7 +199,7 @@ class TestResearchProjectCollections:
         client.get_one.return_value = VALID_COLLECTION
 
         result = component.find_project_collection(
-            project_pk=PROJECT_PK, pk=COLLECTION_PK, validate=False
+            project_id=PROJECT_PK, pk=COLLECTION_PK, validate=False
         )
 
         assert isinstance(result, ResearchProjectCollection)
@@ -230,7 +230,7 @@ class TestNinjaShape:
         client.server_version, client.api_flavor = "v2", "ninja"
         component = ResearchProjectsComponent(client)
         assert component.endpoint == "api/v2/research-projects/"
-        assert component.collections.endpoint == "api/v2/research-projects/{project_pk}/collections/"
+        assert component.collections.endpoint == "api/v2/research-projects/{project_id}/collections/"
 
 
 class TestFilters:

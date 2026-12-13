@@ -75,7 +75,7 @@ Consulta [Uso](../usage.md) si algo de esto te resulta desconocido: es la misma 
 
 !!! note "Recursos dentro de una colección"
     `CollectionsComponent` solo lista *las propias colecciones*; para los recursos de una, usa
-    [`client.resources.where_by_collection(collection_pk=...)`](resources.md#limitado-a-una-coleccion-o-a-una-localizacion).
+    [`client.resources.where_by_collection(collection_id=...)`](resources.md#limitado-a-una-coleccion-o-a-una-localizacion).
 
 ## Subendpoints bajo demanda, de mapa y de añadir
 

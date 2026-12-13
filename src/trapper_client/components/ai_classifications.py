@@ -16,7 +16,7 @@ from trapper_client.components.base import TrapperComponent, csv_row, is_ninja, 
 from trapper_client.components.user_classifications import _LIST_COMMON
 from trapper_client.schemas import AIClassification, AIClassificationRecordExport, Classification
 from trapper_client._pk import takes_pk
-from trapper_client.schemas import ClassificationProject  # noqa: F401  (pk parameters)
+from trapper_client.schemas import ClassificationProject
 
 
 #: The filters each Trapper version applies to the AI list and to the AI results table (``AIClassificationFilter``).
@@ -30,7 +30,7 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
 
     - ``GET /media_classification/api/ai-classifications`` (and ``/{pk}``): the **list**, one row per AI
       classification the user can see. Trapper v2 does not send ``owner``, ``classification`` or ``created_at``.
-    - ``GET /media_classification/api/ai-classifications/results/{project_pk}/``: the **AI results table** of a
+    - ``GET /media_classification/api/ai-classifications/results/{project_id}/``: the **AI results table** of a
       project, one row per observation, with the columns of the results table of ``client.classification_results``
       (``export``). ``camtrapdp=False`` gives Trapper's format (with ``_id`` and ``bboxes``).
 
@@ -67,7 +67,7 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
     """
 
     endpoint = versioned("/media_classification/api/ai-classifications", ninja="api/v2/ai-classifications/")
-    export_endpoint = "/media_classification/api/ai-classifications/results/{project_pk}/"
+    export_endpoint = "/media_classification/api/ai-classifications/results/{project_id}/"
     schema = AIClassification
     supports_find_many = True
     #: Not ordered on the old routes (v1): pages repeat and skip rows (issue #136).
@@ -88,12 +88,12 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
     #: On the new API the AI results are a CSV file, read in one request.
     _NINJA_RESULTS = "api/v2/ai-classifications/export/observations/"
 
-    def _export_ninja(self, project_pk, query, file, validate, raw, kwargs):
+    def _export_ninja(self, project_id, query, file, validate, raw, kwargs):
         """The AI results table on the new API: ``camtrapdp=False`` is its ``format=trapper``, and ``approved`` works there."""
         q = self._merge_query(query, kwargs)
         if "camtrapdp" in q:
             q["format"] = "camtrapdp" if str(q.pop("camtrapdp")).lower() == "true" else "trapper"
-        q = {"file_type": "csv", **{k: v for k, v in q.items() if k not in ("page", "page_size")}, "project": project_pk}
+        q = {"file_type": "csv", **{k: v for k, v in q.items() if k not in ("page", "page_size")}, "project": project_id}
         if raw or not validate:
             if file is None and raw:
                 raise ValueError("raw=True saves Trapper's CSV as it comes: give a file")
@@ -105,10 +105,10 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
         self.client._write_csv([csv_row(item) for item in items], output_path)
         return output_path
 
-    @takes_pk(classification_project_pk=ClassificationProject)
+    @takes_pk(classification_project_id=ClassificationProject)
     def export(
             self,
-            classification_project_pk: int | ClassificationProject,
+            classification_project_id: int | ClassificationProject,
             query: Dict[str, Any] | None = None,
             file: str | Path | None = None,
             validate: bool = True,
@@ -122,7 +122,7 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
         match the filters) gives no rows: ``[]``, or an empty file.
 
         Args:
-            classification_project_pk: Classification project primary key.
+            classification_project_id: Classification project primary key.
             query: Base query parameters (filters, ``camtrapdp``).
             file: Output CSV path. If ``None``, returns a list of rows.
             validate: Whether to parse the rows. ``False`` saves Trapper's CSV as it comes, like ``raw``.
@@ -134,8 +134,8 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
             ``AIClassificationRecordExportCamTrap`` / ``AIClassificationRecordExportTrapper``.
         """
         if is_ninja(self.client):
-            return self._export_ninja(classification_project_pk, query, file, validate, raw, kwargs)
-        endpoint = self.export_endpoint.format(project_pk=classification_project_pk)
+            return self._export_ninja(classification_project_id, query, file, validate, raw, kwargs)
+        endpoint = self.export_endpoint.format(project_id=classification_project_id)
         if not validate and not raw:
             # validate=False has always saved Trapper's CSV (to a default file when none was given): kept.
             q = self._merge_query(query, kwargs)
@@ -151,11 +151,11 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
             query=query, file=file, validate=validate, raw=raw, overwrite_endpoint=endpoint, **kwargs,
         )
 
-    @takes_pk(classification_pk=Classification)
+    @takes_pk(classification_id=Classification)
     def annotate(
         self,
-        classification_pk: int | Classification,
-        ai_provider_pk: int,
+        classification_id: int | Classification,
+        ai_provider_id: int,
         observations: Observations,
         *,
         is_setup: bool | None = None,
@@ -168,8 +168,8 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
         ``attr_confidence`` of the species as ``classificationProbability``, when it is sent.
 
         Args:
-            classification_pk: The resource's final classification.
-            ai_provider_pk: The registered model it is credited to (``ai_provider`` of the AI classifications).
+            classification_id: The resource's final classification.
+            ai_provider_id: The registered model it is credited to (``ai_provider`` of the AI classifications).
             observations: The observed objects; their ``confidence`` and ``attr_confidence`` go from 0 to 1.
             is_setup: The record is part of the camera setup.
             static_attributes: The classificator's custom static attributes.
@@ -185,7 +185,7 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
             APIError: Trapper refuses it.
         """
         require_new_api(self.client, "annotate")
-        body: Dict[str, Any] = {"ai_provider": ai_provider_pk,
+        body: Dict[str, Any] = {"ai_provider": ai_provider_id,
                                 "dynamic": observation_rows(observations, from_model=True)}
         static = dict(static_attributes or {})
         if is_setup is not None:
@@ -194,7 +194,7 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
             body["static"] = static
         if overwrite:
             body["overwrite"] = True
-        response = self.client.post(f"api/v2/classifications/{classification_pk}/ai-annotations/", body=body)
+        response = self.client.post(f"api/v2/classifications/{classification_id}/ai-annotations/", body=body)
         answer = response.json()
         warn_values(answer)
         return self._to_model(with_pk(answer), True)

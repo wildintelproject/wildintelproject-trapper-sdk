@@ -51,7 +51,7 @@ page = client.deployments.get(page=1, page_size=25)
 print(page.pagination.count, "deployments found")
 
 # Export classification results to CSV
-client.classification_results.export_project_results(project_pk=7, file="results.csv")
+client.classification_results.export_project_results(project_id=7, file="results.csv")
 ```
 
 The operations that Trapper only offers as web forms (imports, and the creation of projects and classificators)

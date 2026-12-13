@@ -174,10 +174,10 @@ class TestExport:
         return AIClassificationsComponent(client)
 
     def _expected_endpoint(self, component):
-        return component.export_endpoint.format(project_pk=PROJECT_PK)
+        return component.export_endpoint.format(project_id=PROJECT_PK)
 
     def test_export_uses_correct_endpoint(self, component, client):
-        """export() usa el export_endpoint con project_pk resuelto."""
+        """export() usa el export_endpoint con project_id resuelto."""
         client.get_all.return_value = paginated_response([])
 
         component.export(PROJECT_PK, file=None)

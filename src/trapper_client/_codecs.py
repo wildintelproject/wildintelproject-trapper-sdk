@@ -17,8 +17,7 @@ import httpx
 
 from trapper_client import err
 
-# the logger of the client: these lines were its own
-logger = logging.getLogger("trapper_client.api_client_base")
+logger = logging.getLogger(__name__)
 
 
 def is_csv(response: httpx.Response) -> bool:

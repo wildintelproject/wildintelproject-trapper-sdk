@@ -106,7 +106,7 @@ for dep, count in client.deployments.by_collection_with_counts(5, research_proje
 client.deployments.export_by_collection(5, research_project=3, file="deps.csv")
 ```
 
-`collection_id` is the storage collection's own pk — `collection_pk` in a classification project's
+`collection_id` is the storage collection's own pk — `collection_id` in a classification project's
 collection list (`classification_projects.get_all_project_collections()`).
 
 ## GeoJSON (Trapper v2 only)

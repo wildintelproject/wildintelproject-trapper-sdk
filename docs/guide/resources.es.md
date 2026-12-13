@@ -8,7 +8,7 @@
 **Endpoints:**
 
 - `GET /storage/api/resources` (listado + detalle)
-- `GET /storage/api/resources/collection/{collection_pk}` (limitado a una colección)
+- `GET /storage/api/resources/collection/{collection_id}` (limitado a una colección)
 - `GET /storage/api/resources/location/{location_pk}` (limitado a una localización)
 
 ## Filtros
@@ -119,7 +119,7 @@ print(report)        # 40 downloaded, 0 already there, 0 failed, in downloads/do
   (`resource_type="I"`, `rdate_from`/`rdate_to`, `rtime_from`/`rtime_to`, `tags`, `species`, `search`, `pk=[...]`, y
   `deployments=[...]` en una colección), y `filter_fn` lo hace en el cliente para lo que el servidor no puede filtrar:
   `client.deployments.download_resources(12, "out/", rdate_from="2024-03-01", filter_fn=lambda r: r.date_recorded.hour < 6)`.
-  El primer argumento se llama `deployment_pk` / `collection_pk` porque `pk` es uno de esos filtros.
+  El primer argumento se llama `deployment_pk` / `collection_id` porque `pk` es uno de esos filtros.
 - **Se puede repetir.** Un fichero que ya está en la carpeta se omite (`skip_existing=True`), y un fichero solo recibe
   su nombre cuando está completo (hasta entonces es un `.part`), así que tras una interrupción o un fallo repites la
   misma llamada y continúa.
@@ -142,17 +142,17 @@ print(report)        # 40 downloaded, 0 already there, 0 failed, in downloads/do
 ## Limitado a una colección o a una localización
 
 Cada patrón de acceso tiene una variante `_by_collection`/`_by_location`, que usa
-`/storage/api/resources/collection/{collection_pk}` o `/storage/api/resources/location/{location_pk}`
+`/storage/api/resources/collection/{collection_id}` o `/storage/api/resources/location/{location_pk}`
 en lugar del endpoint general:
 
 ```python
 # Todos los recursos de una colección (perezoso)
-for res in client.resources.where_by_collection(collection_pk=5):
+for res in client.resources.where_by_collection(collection_id=5):
     print(res)
 
-page = client.resources.get_by_collection(collection_pk=5, page=2, page_size=25)
-result = client.resources.get_all_by_collection(collection_pk=5)
-res = client.resources.find_by_collection(collection_pk=5, resource_pk=123)
+page = client.resources.get_by_collection(collection_id=5, page=2, page_size=25)
+result = client.resources.get_all_by_collection(collection_id=5)
+res = client.resources.find_by_collection(collection_id=5, resource_id=123)
 
 # Todos los recursos de una localización (perezoso)
 for res in client.resources.where_by_location(location_pk=42):
@@ -160,7 +160,7 @@ for res in client.resources.where_by_location(location_pk=42):
 
 page = client.resources.get_by_location(location_pk=42, page_size=10)
 result = client.resources.get_all_by_location(location_pk=42)
-res = client.resources.find_by_location(location_pk=42, resource_pk=99)
+res = client.resources.find_by_location(location_pk=42, resource_id=99)
 ```
 
 Así es también como se listan los recursos de una [colección](collections.md): `CollectionsComponent`

@@ -23,7 +23,7 @@ from trapper_client.retry_utils import retrying_for_download
 from trapper_client.schemas import PaginatedResult, Resource
 from trapper_client.api_query import APIQuery, LazyRows
 from trapper_client._pk import takes_pk
-from trapper_client.schemas import ClassifiedResource, Collection, Location  # noqa: F401  (pk parameters)
+from trapper_client.schemas import ClassifiedResource, Collection, Location
 
 
 @dataclass
@@ -84,8 +84,8 @@ class ResourcesComponent(TrapperComponent[Resource]):
 
     - ``GET /storage/api/resources``: Paginated resource list
     - ``GET /storage/api/resources/{pk}``: Single resource
-    - ``GET /storage/api/resources/collection/{collection_pk}``: Resources by collection
-    - ``GET /storage/api/resources/collection/{collection_pk}/{id}``: Single resource within a collection
+    - ``GET /storage/api/resources/collection/{collection_id}``: Resources by collection
+    - ``GET /storage/api/resources/collection/{collection_id}/{id}``: Single resource within a collection
     - ``GET /storage/api/resources/location/{location_pk}``: Resources by location
     - ``GET /storage/api/resources/location/{location_pk}/{id}``: Single resource at a location
 
@@ -147,7 +147,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
 
     All resources by collection (lazy)::
 
-        for res in client.resources.where_by_collection(collection_pk=5):
+        for res in client.resources.where_by_collection(collection_id=5):
             print(res)
 
     All resources by location (lazy)::
@@ -157,7 +157,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
 
     Single resource within a collection::
 
-        res = client.resources.find_by_collection(collection_pk=5, resource_pk=123)
+        res = client.resources.find_by_collection(collection_id=5, resource_id=123)
 
     Export all resources to CSV::
 
@@ -337,7 +337,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
 
     # ── collection sub-endpoint ───────────────────────────────────────────────
 
-    def _in_collection(self, collection_pk: int, query: Dict[str, Any] | None, kwargs: Dict[str, Any] | None = None) -> tuple[str, Dict[str, Any] | None]:
+    def _in_collection(self, collection_id: int, query: Dict[str, Any] | None, kwargs: Dict[str, Any] | None = None) -> tuple[str, Dict[str, Any] | None]:
         """The endpoint and query that list the resources of one collection.
 
         Trapper v1 and v2 have a route for it (``.../collection/<pk>``); the new API filters the list
@@ -345,15 +345,15 @@ class ResourcesComponent(TrapperComponent[Resource]):
         """
         if is_ninja(self.client):
             given = {**(query or {}), **(kwargs or {})}.get("collections")
-            if given is not None and [str(pk) for pk in self._as_list(given)] != [str(collection_pk)]:
-                raise ValueError(f"collections={given!r} would replace collection {collection_pk}: leave it out")
-            return self.endpoint, {**(query or {}), "collections": collection_pk}
-        return f"{self.endpoint.rstrip('/')}/collection/{collection_pk}", query
+            if given is not None and [str(pk) for pk in self._as_list(given)] != [str(collection_id)]:
+                raise ValueError(f"collections={given!r} would replace collection {collection_id}: leave it out")
+            return self.endpoint, {**(query or {}), "collections": collection_id}
+        return f"{self.endpoint.rstrip('/')}/collection/{collection_id}", query
 
-    @takes_pk(collection_pk=Collection)
+    @takes_pk(collection_id=Collection)
     def where_by_collection(
         self,
-        collection_pk: int | Collection,
+        collection_id: int | Collection,
         query: Dict[str, Any] | None = None,
         filter_fn: Callable[[Resource | dict], bool] | None = None,
         page_size: int = 50,
@@ -363,10 +363,10 @@ class ResourcesComponent(TrapperComponent[Resource]):
         """Return a lazy iterator over resources belonging to a collection.
 
         Fetches pages on demand from
-        ``/storage/api/resources/collection/{collection_pk}``.
+        ``/storage/api/resources/collection/{collection_id}``.
 
         Args:
-            collection_pk: Primary key of the collection.
+            collection_id: Primary key of the collection.
             query: Base query parameters.
             filter_fn: Optional client-side predicate applied to each item.
             page_size: Number of items requested per API page. Defaults to 50.
@@ -381,7 +381,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
             for res in client.resources.where_by_collection(5, status="Public"):
                 print(res.pk, res.name)
         """
-        endpoint, query = self._in_collection(collection_pk, query, kwargs)
+        endpoint, query = self._in_collection(collection_id, query, kwargs)
 
         return self.where(
             query=query,
@@ -393,10 +393,10 @@ class ResourcesComponent(TrapperComponent[Resource]):
         )
 
 
-    @takes_pk(collection_pk=Collection)
+    @takes_pk(collection_id=Collection)
     def get_by_collection(
         self,
-        collection_pk: int | Collection,
+        collection_id: int | Collection,
         query: Dict[str, Any] | None = None,
         page: int = 1,
         page_size: int = 50,
@@ -406,7 +406,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
         """Fetch one page of resources belonging to a collection.
 
         Args:
-            collection_pk: Primary key of the collection.
+            collection_id: Primary key of the collection.
             query: Base query parameters.
             page: Page number to request. Defaults to ``1``.
             page_size: Number of items per page. Defaults to 50.
@@ -421,7 +421,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
             page = client.resources.get_by_collection(5, page=2, page_size=25)
             print(page.pagination.count, len(page.results))
         """
-        endpoint, query = self._in_collection(collection_pk, query, kwargs)
+        endpoint, query = self._in_collection(collection_id, query, kwargs)
         return self.get(
             query=query,
             page=page,
@@ -431,10 +431,10 @@ class ResourcesComponent(TrapperComponent[Resource]):
             **kwargs
         )
 
-    @takes_pk(collection_pk=Collection)
+    @takes_pk(collection_id=Collection)
     def get_all_by_collection(
         self,
-        collection_pk: int | Collection,
+        collection_id: int | Collection,
         query: Dict[str, Any] | None = None,
         page_size: int = 50,
         validate: bool = True,
@@ -443,7 +443,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
         """Fetch all pages of resources belonging to a collection.
 
         Args:
-            collection_pk: Primary key of the collection.
+            collection_id: Primary key of the collection.
             query: Base query parameters.
             page_size: Number of items per page requested from the API.
             validate: Whether to run Pydantic validation on each item.
@@ -457,7 +457,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
             page = client.resources.get_all_by_collection(5)
             print(page.pagination.count, len(page.results))
         """
-        endpoint, query = self._in_collection(collection_pk, query, kwargs)
+        endpoint, query = self._in_collection(collection_id, query, kwargs)
         return self.get_all(
             query=query,
             page_size=page_size,
@@ -466,18 +466,18 @@ class ResourcesComponent(TrapperComponent[Resource]):
             **kwargs
         )
 
-    @takes_pk(collection_pk=Collection, resource_pk=(Resource, ClassifiedResource,))
+    @takes_pk(collection_id=Collection, resource_id=(Resource, ClassifiedResource,))
     def find_by_collection(
         self,
-        collection_pk: int | Collection,
-        resource_pk: int | Resource | ClassifiedResource,
+        collection_id: int | Collection,
+        resource_id: int | Resource | ClassifiedResource,
         validate: bool = True,
     ) -> Resource:
         """Retrieve a single resource by PK within a specific collection.
 
         Args:
-            collection_pk: Primary key of the collection.
-            resource_pk: Primary key of the resource.
+            collection_id: Primary key of the collection.
+            resource_id: Primary key of the resource.
             validate: Whether to return a validated ``Resource`` model.
                 If ``False``, the raw response dict is returned instead.
 
@@ -487,22 +487,22 @@ class ResourcesComponent(TrapperComponent[Resource]):
 
         Example::
 
-            res = client.resources.find_by_collection(collection_pk=5, resource_pk=123)
+            res = client.resources.find_by_collection(collection_id=5, resource_id=123)
             print(res.pk, res.name)
 
         Raises:
             err.NotFoundError: The resource is not in the collection.
         """
         if is_ninja(self.client):
-            resource = self.find(pk=resource_pk, validate=validate)
+            resource = self.find(pk=resource_id, validate=validate)
             collections = resource.get("collections") if isinstance(resource, dict) else getattr(resource, "collections", None)
-            if collection_pk not in (collections or []):
-                raise err.NotFoundError(f"resource {resource_pk} is not in collection {collection_pk}")
+            if collection_id not in (collections or []):
+                raise err.NotFoundError(f"resource {resource_id} is not in collection {collection_id}")
             return resource
-        endpoint = f"{self.endpoint.rstrip('/')}/collection/{collection_pk}/"
+        endpoint = f"{self.endpoint.rstrip('/')}/collection/{collection_id}/"
 
         return self.find(
-            pk=resource_pk,
+            pk=resource_id,
             validate=validate,
             overwrite_endpoint=endpoint,
         )
@@ -648,18 +648,18 @@ class ResourcesComponent(TrapperComponent[Resource]):
             **kwargs
         )
 
-    @takes_pk(location_pk=Location, resource_pk=(Resource, ClassifiedResource,))
+    @takes_pk(location_pk=Location, resource_id=(Resource, ClassifiedResource,))
     def find_by_location(
         self,
         location_pk: int | Location,
-        resource_pk: int | Resource | ClassifiedResource,
+        resource_id: int | Resource | ClassifiedResource,
         validate: bool = True,
     ) -> Resource:
         """Retrieve a single resource by PK at a specific location.
 
         Args:
             location_pk: Primary key of the location.
-            resource_pk: Primary key of the resource.
+            resource_id: Primary key of the resource.
             validate: Whether to return a validated ``Resource`` model.
                 If ``False``, the raw response dict is returned instead.
 
@@ -669,22 +669,22 @@ class ResourcesComponent(TrapperComponent[Resource]):
 
         Example::
 
-            res = client.resources.find_by_location(location_pk=42, resource_pk=99)
+            res = client.resources.find_by_location(location_pk=42, resource_id=99)
             print(res.pk, res.name)
 
         Raises:
             err.NotFoundError: The resource is not at the location.
         """
         if is_ninja(self.client):
-            resource = self.find(pk=resource_pk, validate=validate)
+            resource = self.find(pk=resource_id, validate=validate)
             deployment = resource.get("deployment") if isinstance(resource, dict) else getattr(resource, "deployment", None)
             if deployment is None or deployment not in [d.pk for d in self.client.deployments.where(location=location_pk, page_size=200)]:
-                raise err.NotFoundError(f"resource {resource_pk} is not at location {location_pk}")
+                raise err.NotFoundError(f"resource {resource_id} is not at location {location_pk}")
             return resource
         endpoint = f"{self.endpoint.rstrip('/')}/location/{location_pk}"
 
         return self.find(
-            pk=resource_pk,
+            pk=resource_id,
             validate=validate,
             overwrite_endpoint=endpoint,
         )

@@ -17,7 +17,7 @@ from trapper_client.schemas import (
     ClassifiedResource,
 )
 from trapper_client._pk import as_pk, takes_pk
-from trapper_client.schemas import Collection, Resource  # noqa: F401  (pk parameters)
+from trapper_client.schemas import Collection, Resource
 
 
 class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[ClassificationProject]):
@@ -25,8 +25,8 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
 
     - ``GET /media_classification/api/projects`` (and ``/{pk}``): the **list**, paginated and filterable.
     - ``GET /media_classification/api/project/{pk}/collections``: the collections of a classification project.
-    - ``GET /media_classification/api/collection/{collection_pk}/resources/``: the classified resources of one of
-      those links. ``collection_pk`` there is the pk of the **link** (what ``get_project_collections`` and
+    - ``GET /media_classification/api/collection/{collection_id}/resources/``: the classified resources of one of
+      those links. ``collection_id`` there is the pk of the **link** (what ``get_project_collections`` and
       ``find_project_collection`` return), not of the storage collection.
 
     On the new API (v2) the routes are under ``api/v2/classification-projects/``.
@@ -54,16 +54,16 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
     known_filters = {
         "ninja": frozenset({"status", "research_project", "search", "id"}),
     }
-    endpoint_collections = versioned("/media_classification/api/project/{project_pk}/collections",
-                                     ninja="api/v2/classification-projects/{project_pk}/collections/")
+    endpoint_collections = versioned("/media_classification/api/project/{project_id}/collections",
+                                     ninja="api/v2/classification-projects/{project_id}/collections/")
 
     def _collections_entrypoint(self, pk: int):
-        return self.endpoint_collections.format(project_pk=pk)
+        return self.endpoint_collections.format(project_id=pk)
 
-    @takes_pk(project_pk=ClassificationProject)
+    @takes_pk(project_id=ClassificationProject)
     def get_project_collections(
         self,
-        project_pk: int | ClassificationProject,
+        project_id: int | ClassificationProject,
         query: Dict[str, Any] | None = None,
         page: int = 1,
         page_size: int = 50,
@@ -73,7 +73,7 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
         """Fetch one page of collections linked to a classification project.
 
         Args:
-            project_pk: Classification project primary key.
+            project_id: Classification project primary key.
             query: Base query parameters.
             page: Page number to fetch.
             page_size: Number of items per page.
@@ -88,15 +88,15 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
             page=page,
             page_size=page_size,
             validate=validate,
-            overwrite_endpoint=self._collections_entrypoint(project_pk),
+            overwrite_endpoint=self._collections_entrypoint(project_id),
             overwrite_schema=ClassificationProjectCollection,
             **kwargs,
         )
 
-    @takes_pk(project_pk=ClassificationProject)
+    @takes_pk(project_id=ClassificationProject)
     def where_project_collections(
         self,
-        project_pk: int | ClassificationProject,
+        project_id: int | ClassificationProject,
         query: Dict[str, Any] | None = None,
         page_size: int = 50,
         validate: bool = True,
@@ -105,7 +105,7 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
         """Return a lazy iterator over collections linked to a project.
 
         Args:
-            project_pk: Classification project primary key.
+            project_id: Classification project primary key.
             query: Base query parameters.
             page_size: Number of items requested per API page.
             validate: Whether to validate each row with Pydantic.
@@ -117,16 +117,16 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
         return self.where(
             query=query,
             page_size=page_size,
-            overwrite_endpoint=self._collections_entrypoint(project_pk),
+            overwrite_endpoint=self._collections_entrypoint(project_id),
             overwrite_schema=ClassificationProjectCollection,
             validate=validate,
             **kwargs,
         )
 
-    @takes_pk(project_pk=ClassificationProject, pk=ClassificationProjectCollection)
+    @takes_pk(project_id=ClassificationProject, pk=ClassificationProjectCollection)
     def find_project_collection(
         self,
-        project_pk: int | ClassificationProject,
+        project_id: int | ClassificationProject,
         pk: int | ClassificationProjectCollection,
         query: Dict[str, Any] | None = None,
         validate: bool = True,
@@ -135,7 +135,7 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
         """Retrieve one project-collection link by primary key.
 
         Args:
-            project_pk: Classification project primary key.
+            project_id: Classification project primary key.
             pk: Project-collection link primary key. NOT collection pk
             query: Base query parameters.
             validate: Whether to validate the row with Pydantic.
@@ -146,17 +146,17 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
         """
         return self.find(
             pk=pk,
-            overwrite_endpoint=self._collections_entrypoint(project_pk),
+            overwrite_endpoint=self._collections_entrypoint(project_id),
             overwrite_schema=ClassificationProjectCollection,
             validate=validate,
             query=query,
             **kwargs,
         )
 
-    @takes_pk(project_pk=ClassificationProject)
+    @takes_pk(project_id=ClassificationProject)
     def get_all_project_collections(
         self,
-        project_pk: int | ClassificationProject,
+        project_id: int | ClassificationProject,
         query: Dict[str, Any] | None = None,
         page_size: int = 50,
         validate: bool = True,
@@ -165,7 +165,7 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
         """Fetch all pages of collections linked to a classification project.
 
         Args:
-            project_pk: Classification project primary key.
+            project_id: Classification project primary key.
             query: Base query parameters.
             page_size: Number of items requested per API page.
             validate: Whether to validate each row with Pydantic.
@@ -178,16 +178,16 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
             query=query,
             page_size=page_size,
             validate=validate,
-            overwrite_endpoint=self._collections_entrypoint(project_pk),
+            overwrite_endpoint=self._collections_entrypoint(project_id),
             overwrite_schema=ClassificationProjectCollection,
             **kwargs,
         )
 
-    @takes_pk(project_pk=ClassificationProject, collection_pk=Collection)
+    @takes_pk(project_id=ClassificationProject, collection_id=Collection)
     def find_collection_in_project(
             self,
-            project_pk: int | ClassificationProject,
-            collection_pk: int | Collection,
+            project_id: int | ClassificationProject,
+            collection_id: int | Collection,
             **kwargs: Any,
     ) -> int | None:
         """Check whether a collection is linked to a classification project.
@@ -197,8 +197,8 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
         the project.
 
         Args:
-            project_pk: Classification project primary key.
-            collection_pk: Collection primary key to search for.
+            project_id: Classification project primary key.
+            collection_id: Collection primary key to search for.
             **kwargs: Extra query parameters passed to the underlying request.
 
         Returns:
@@ -206,17 +206,17 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
 
         Example::
 
-            link_pk = client.classification_projects.find_collection_in_project(
-                project_pk=7,
-                collection_pk=42,
+            link_id = client.classification_projects.find_collection_in_project(
+                project_id=7,
+                collection_id=42,
             )
-            if link_pk:
-                print(f"Collection 42 is linked via pk={link_pk}")
+            if link_id:
+                print(f"Collection 42 is linked via pk={link_id}")
             else:
                 print("Collection 42 is not in this project")
         """
-        for link in self.where_project_collections(project_pk=project_pk, **kwargs):
-            if link.collection_pk == collection_pk:
+        for link in self.where_project_collections(project_id=project_id, **kwargs):
+            if link.collection_pk == collection_id:
                 return link.pk
         return None
 
@@ -224,7 +224,7 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
 
     create_endpoint = "media_classification/project/create/"
     add_collections_endpoint = "media_classification/project/collection/add/"
-    remove_collection_endpoint = "media_classification/project/collection/delete/{link_pk}/"
+    remove_collection_endpoint = "media_classification/project/collection/delete/{link_id}/"
     _ROLES_PREFIX = "classification_project_roles"
 
     def create(
@@ -292,10 +292,10 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
         ]
         return max(created, key=lambda p: p.pk, default=None)
 
-    @takes_pk(project_pk=ClassificationProject)
+    @takes_pk(project_id=ClassificationProject)
     def add_collections(
         self,
-        project_pk: int | ClassificationProject,
+        project_id: int | ClassificationProject,
         collection_pks: Iterable[int | Collection],
     ) -> list[ClassificationProjectCollection]:
         """Link storage collections to a classification project (**Trapper v1 only**).
@@ -306,7 +306,7 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
         does not cover. A collection that is already in the project is left as it is.
 
         Args:
-            project_pk: Classification project primary key.
+            project_id: Classification project primary key.
             collection_pks: Primary keys of the *storage collections* (``Collection.pk``), not of
                 the research-project or project links.
 
@@ -324,29 +324,29 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
             raise ValueError("collection_pks is empty")
 
         def links():
-            return {l.collection_pk: l for l in self.where_project_collections(project_pk=project_pk)}
+            return {l.collection_pk: l for l in self.where_project_collections(project_id=project_id)}
 
         present = links()
         missing = [pk for pk in wanted if pk not in present]
         if missing:
-            project = self.find(project_pk)
-            research_pk = self._research_project_pk(project.research_project)
+            project = self.find(project_id)
+            research_id = self._research_project_id(project.research_project)
             research_links = {
                 l.collection_pk: l.pk
-                for l in self.client.research_projects.where_project_collections(project_pk=research_pk)
+                for l in self.client.research_projects.where_project_collections(project_id=research_id)
             }
             unknown = [pk for pk in missing if pk not in research_links]
             if unknown:
                 raise ValueError(
                     f"collections {unknown} are not in the research project '{project.research_project}' "
-                    f"(pk {research_pk}); a classification project can only use the collections of its "
+                    f"(pk {research_id}); a classification project can only use the collections of its "
                     "research project"
                 )
             response = self.client.session_post_multipart(
                 self.add_collections_endpoint,
                 data={
-                    "project": project_pk,
-                    "rproject": research_pk,
+                    "project": project_id,
+                    "rproject": research_id,
                     "collections_pks": ",".join(str(research_links[pk]) for pk in missing),
                 },
             )
@@ -357,8 +357,8 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
                 raise err.APIError(f"Trapper accepted the request but collections {still} are still not linked")
         return [present[pk] for pk in wanted]
 
-    @takes_pk(project_pk=ClassificationProject, collection_pk=Collection)
-    def remove_collection(self, project_pk: int | ClassificationProject, collection_pk: int | Collection) -> bool:
+    @takes_pk(project_id=ClassificationProject, collection_id=Collection)
+    def remove_collection(self, project_id: int | ClassificationProject, collection_id: int | Collection) -> bool:
         """Unlink a collection from a classification project (**Trapper v1 only**).
 
         Simulates the web action ``media_classification/project/collection/delete/<pk>/``.
@@ -369,8 +369,8 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
             are not touched.
 
         Args:
-            project_pk: Classification project primary key.
-            collection_pk: Primary key of the *storage collection* to unlink.
+            project_id: Classification project primary key.
+            collection_id: Primary key of the *storage collection* to unlink.
 
         Returns:
             ``True`` once the collection is no longer linked; ``False`` if it never was.
@@ -380,26 +380,26 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
             err.APIError: Trapper did not remove it (typically: no permission to edit the project).
         """
         self._require_version("v1", feature="classification_projects.remove_collection()")
-        link_pk = self.find_collection_in_project(project_pk=project_pk, collection_pk=collection_pk)
-        if link_pk is None:
+        link_id = self.find_collection_in_project(project_id=project_id, collection_id=collection_id)
+        if link_id is None:
             return False
         self.client.session_login()
-        url = f"{self.client.base_url.rstrip('/')}/{self.remove_collection_endpoint.format(link_pk=link_pk)}"
+        url = f"{self.client.base_url.rstrip('/')}/{self.remove_collection_endpoint.format(link_id=link_id)}"
         response = _web_session.get(self.client, url)
         if response.status_code >= 400:  # the answer was thrown away: a refusal only showed as "still linked"
             raise err.HTTP_ERRORS_MAP.get(response.status_code, err.APIError)(
-                f"Trapper refused to unlink collection {collection_pk} from project {project_pk} "
+                f"Trapper refused to unlink collection {collection_id} from project {project_id} "
                 f"(HTTP {response.status_code}): {self.client._short_text(response)}",
                 **err.problem_fields(response),
             )
-        if self.find_collection_in_project(project_pk=project_pk, collection_pk=collection_pk) is not None:
+        if self.find_collection_in_project(project_id=project_id, collection_id=collection_id) is not None:
             raise err.APIError(
-                f"Trapper did not unlink collection {collection_pk} from project {project_pk}: "
+                f"Trapper did not unlink collection {collection_id} from project {project_id}: "
                 "the account may not be allowed to edit the project"
             )
         return True
 
-    def _research_project_pk(self, name: str) -> int:
+    def _research_project_id(self, name: str) -> int:
         """Primary key of a research project from its name (the project API gives only the name).
 
         Names are unique in Trapper, so an exact match identifies it.
@@ -421,10 +421,10 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
 
     # ── classification resources sub-endpoint ────────────────────────────────
 
-    endpoint_resources = "media_classification/api/collection/{collection_pk}/resources/"
+    endpoint_resources = "media_classification/api/collection/{collection_id}/resources/"
 
-    def _resources_entrypoint(self, collection_pk: int) -> str:
-        return self.endpoint_resources.format(collection_pk=collection_pk)
+    def _resources_entrypoint(self, collection_id: int) -> str:
+        return self.endpoint_resources.format(collection_id=collection_id)
 
     # The new API has no route for the resources of a project's collection (issue #195): they are the rows of the
     # classifications of that link, one per resource. There ``id`` is the classification's, so ``pk`` is sent as
@@ -432,19 +432,19 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
     _NINJA_CLASSIFICATIONS = "api/v2/classifications/"
     _NINJA_SEQUENCES = "api/v2/sequences/"
 
-    def _ninja_resources_query(self, collection_pk: int, query: Dict[str, Any] | None, kwargs: Dict[str, Any]) -> dict:
+    def _ninja_resources_query(self, collection_id: int, query: Dict[str, Any] | None, kwargs: Dict[str, Any]) -> dict:
         q = {**(query or {}), **kwargs}
         if "pk" in q:
             q["resource"] = q.pop("pk")
         q = self._ninja_names(self._normalize_query(q))
         q.setdefault("sort_by", "date_recorded")  # the order of the old route
-        q["project_collection"] = collection_pk
+        q["project_collection"] = collection_id
         return q
 
-    def _ninja_sequences(self, collection_pk: int) -> Dict[int, int]:
+    def _ninja_sequences(self, collection_id: int) -> Dict[int, int]:
         """``{resource pk: sequence_id}`` of the collection: the rows of the classifications do not say it."""
         data = self.client.get_all(
-            self._NINJA_SEQUENCES, query={"project_collection": collection_pk, "page_size": 500, "sort_by": "id"}
+            self._NINJA_SEQUENCES, query={"project_collection": collection_id, "page_size": 500, "sort_by": "id"}
         )
         return {resource: row["sequence_id"] for row in data["results"] for resource in row.get("resources") or []}
 
@@ -465,19 +465,19 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
             },
         }
 
-    def _ninja_resources(self, collection_pk: int, data: Dict[str, Any], validate: bool):
-        sequences = self._ninja_sequences(collection_pk) if data["results"] else {}
+    def _ninja_resources(self, collection_id: int, data: Dict[str, Any], validate: bool):
+        sequences = self._ninja_sequences(collection_id) if data["results"] else {}
         rows = [self._ninja_resource_row(row, sequences) for row in data["results"]]
         return self._to_paginated({**data, "results": rows}, validate=validate, schema=ClassifiedResource)
 
-    def _ninja_all_resources(self, collection_pk: int, q: Dict[str, Any], validate: bool):
+    def _ninja_all_resources(self, collection_id: int, q: Dict[str, Any], validate: bool):
         data = self.client.get_all(self._NINJA_CLASSIFICATIONS, query={**q, "page_size": 500})
-        return self._ninja_resources(collection_pk, data, validate)
+        return self._ninja_resources(collection_id, data, validate)
 
-    @takes_pk(collection_pk=ClassificationProjectCollection)
+    @takes_pk(collection_id=ClassificationProjectCollection)
     def get_collection_resources(
         self,
-        collection_pk: int | ClassificationProjectCollection,
+        collection_id: int | ClassificationProjectCollection,
         query: Dict[str, Any] | None = None,
         page: int = 1,
         page_size: int = 50,
@@ -487,7 +487,7 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
         """Fetch one page of classified resources within a project-collection link.
 
         Args:
-            collection_pk: Project-collection link primary key (see
+            collection_id: Project-collection link primary key (see
                 :meth:`get_project_collections`/:meth:`find_project_collection`).
             query: Base query parameters (accepts ``ClassificationFilter`` fields).
             page: Page number to fetch.
@@ -499,24 +499,24 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
             ``PaginatedResult[ClassifiedResource]`` for the requested page.
         """
         if is_ninja(self.client):
-            q = self._ninja_resources_query(collection_pk, query, kwargs)
+            q = self._ninja_resources_query(collection_id, query, kwargs)
             q.update(page=page, page_size=page_size)
             data = self.client.get(self._NINJA_CLASSIFICATIONS, query=q)
-            return self._ninja_resources(collection_pk, data, validate)
+            return self._ninja_resources(collection_id, data, validate)
         return self.get(
             query=query,
             page=page,
             page_size=page_size,
             validate=validate,
-            overwrite_endpoint=self._resources_entrypoint(collection_pk),
+            overwrite_endpoint=self._resources_entrypoint(collection_id),
             overwrite_schema=ClassifiedResource,
             **kwargs,
         )
 
-    @takes_pk(collection_pk=ClassificationProjectCollection)
+    @takes_pk(collection_id=ClassificationProjectCollection)
     def where_collection_resources(
         self,
-        collection_pk: int | ClassificationProjectCollection,
+        collection_id: int | ClassificationProjectCollection,
         query: Dict[str, Any] | None = None,
         page_size: int = 50,
         validate: bool = True,
@@ -526,7 +526,7 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
         """Return a lazy iterator over classified resources within a project-collection link.
 
         Args:
-            collection_pk: Project-collection link primary key.
+            collection_id: Project-collection link primary key.
             query: Base query parameters (accepts ``ClassificationFilter`` fields).
             page_size: Number of items requested per API page.
             validate: Whether to validate each row with Pydantic.
@@ -540,22 +540,22 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
             Lazy ``APIQuery[ClassifiedResource]`` iterator.
         """
         if is_ninja(self.client):
-            q = self._ninja_resources_query(collection_pk, query, kwargs)
-            return LazyRows(lambda: self._ninja_all_resources(collection_pk, q, validate).results, filter_fn)
+            q = self._ninja_resources_query(collection_id, query, kwargs)
+            return LazyRows(lambda: self._ninja_all_resources(collection_id, q, validate).results, filter_fn)
         return self.where(
             query=query,
             page_size=page_size,
             validate=validate,
             filter_fn=filter_fn,
-            overwrite_endpoint=self._resources_entrypoint(collection_pk),
+            overwrite_endpoint=self._resources_entrypoint(collection_id),
             overwrite_schema=ClassifiedResource,
             **kwargs,
         )
 
-    @takes_pk(collection_pk=ClassificationProjectCollection)
+    @takes_pk(collection_id=ClassificationProjectCollection)
     def get_all_collection_resources(
         self,
-        collection_pk: int | ClassificationProjectCollection,
+        collection_id: int | ClassificationProjectCollection,
         query: Dict[str, Any] | None = None,
         page_size: int = 50,
         validate: bool = True,
@@ -564,7 +564,7 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
         """Fetch all pages of classified resources within a project-collection link.
 
         Args:
-            collection_pk: Project-collection link primary key.
+            collection_id: Project-collection link primary key.
             query: Base query parameters (accepts ``ClassificationFilter`` fields).
             page_size: Number of items per page requested from the API.
             validate: Whether to validate each row with Pydantic.
@@ -574,22 +574,22 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
             ``PaginatedResult[ClassifiedResource]`` with all items merged.
         """
         if is_ninja(self.client):
-            q = self._ninja_resources_query(collection_pk, query, kwargs)
-            return self._ninja_all_resources(collection_pk, q, validate)
+            q = self._ninja_resources_query(collection_id, query, kwargs)
+            return self._ninja_all_resources(collection_id, q, validate)
         return self.get_all(
             query=query,
             page_size=page_size,
             validate=validate,
-            overwrite_endpoint=self._resources_entrypoint(collection_pk),
+            overwrite_endpoint=self._resources_entrypoint(collection_id),
             overwrite_schema=ClassifiedResource,
             **kwargs,
         )
 
-    @takes_pk(collection_pk=ClassificationProjectCollection, resource_pk=(Resource, ClassifiedResource,))
+    @takes_pk(collection_id=ClassificationProjectCollection, resource_id=(Resource, ClassifiedResource,))
     def get_collection_resources_around(
         self,
-        collection_pk: int | ClassificationProjectCollection,
-        resource_pk: int | Resource | ClassifiedResource,
+        collection_id: int | ClassificationProjectCollection,
+        resource_id: int | Resource | ClassifiedResource,
         size: int = 5,
         query: Dict[str, Any] | None = None,
         validate: bool = True,
@@ -599,16 +599,16 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
 
         Uses the server's windowed pagination (``current``/``size`` query
         params) instead of page-based pagination: returns up to ``size``
-        resources on each side of ``resource_pk`` (ordered by
+        resources on each side of ``resource_id`` (ordered by
         ``date_recorded``), which is how the classification UI implements
         "previous/next" navigation. The response's ``pagination`` block
         carries ``total``/``filtered`` counts instead of the usual
         ``page``/``pages``/``count`` fields.
 
         Args:
-            collection_pk: Project-collection link primary key.
-            resource_pk: Resource primary key to center the window on.
-            size: Number of resources to fetch on each side of ``resource_pk``.
+            collection_id: Project-collection link primary key.
+            resource_id: Resource primary key to center the window on.
+            size: Number of resources to fetch on each side of ``resource_id``.
             query: Base query parameters (accepts ``ClassificationFilter`` fields).
             validate: Whether to validate each row with Pydantic.
             **kwargs: Extra query parameters merged into ``query``.
@@ -625,33 +625,33 @@ class ClassificationProjectsComponent(WebFormsMixin, TrapperComponent[Classifica
         Example::
 
             page = client.classification_projects.get_collection_resources_around(
-                collection_pk=12, resource_pk=4831, size=5,
+                collection_id=12, resource_id=4831, size=5,
             )
             print(page.pagination.total, page.pagination.filtered)
         """
         if is_ninja(self.client):
-            return self._ninja_around(collection_pk, resource_pk, size, query, kwargs, validate)
+            return self._ninja_around(collection_id, resource_id, size, query, kwargs, validate)
         q = self._merge_query(query, kwargs)
-        q["current"] = resource_pk
+        q["current"] = resource_id
         q["size"] = size
-        data = self.client.get(self._resources_entrypoint(collection_pk), query=q)
+        data = self.client.get(self._resources_entrypoint(collection_id), query=q)
         return self._to_paginated(data, validate=validate, schema=ClassifiedResource)
 
-    def _ninja_around(self, collection_pk, resource_pk, size, query, kwargs, validate):
-        q = self._ninja_resources_query(collection_pk, query, kwargs)
+    def _ninja_around(self, collection_id, resource_id, size, query, kwargs, validate):
+        q = self._ninja_resources_query(collection_id, query, kwargs)
         data = self.client.get_all(self._NINJA_CLASSIFICATIONS, query={**q, "page_size": 500})
         rows = data["results"]
         keys = [row["resource"]["id"] for row in rows]
-        if resource_pk not in keys:
-            raise err.NotFoundError(f"resource {resource_pk} is not among those of the collection link {collection_pk}")
-        at = keys.index(resource_pk)
+        if resource_id not in keys:
+            raise err.NotFoundError(f"resource {resource_id} is not among those of the collection link {collection_id}")
+        at = keys.index(resource_id)
         total = len(rows)
         if set(q) - {"project_collection", "sort_by", "reverse"}:  # there are filters: the total is without them
             whole = self.client.get(
                 self._NINJA_CLASSIFICATIONS,
-                query={"project_collection": collection_pk, "page": 1, "page_size": 1, "clear_cache": True},
+                query={"project_collection": collection_id, "page": 1, "page_size": 1, "clear_cache": True},
             )
             total = whole["pagination"]["count"]
         window = {"pagination": {"total": total, "filtered": len(rows)},
                   "results": rows[max(0, at - size):at + size + 1]}
-        return self._ninja_resources(collection_pk, window, validate)
+        return self._ninja_resources(collection_id, window, validate)

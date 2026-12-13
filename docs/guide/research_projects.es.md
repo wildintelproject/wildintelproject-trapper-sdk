@@ -9,7 +9,7 @@ de clasificación pertenece exactamente a uno.
 **Endpoints:**
 
 - `GET /research/api/projects` (listado + detalle)
-- `GET /research/api/project/{project_pk}/collections` (colecciones vinculadas a un proyecto)
+- `GET /research/api/project/{project_id}/collections` (colecciones vinculadas a un proyecto)
 
 ## Filtros
 
@@ -43,22 +43,22 @@ Consulta [Uso](../usage.md) si algo de esto te resulta desconocido: es la misma 
 ## Colecciones vinculadas a un proyecto
 
 Cada patrón de acceso tiene una variante `_project_collections`, limitada a
-`/research/api/project/{project_pk}/collections`:
+`/research/api/project/{project_id}/collections`:
 
 ```python
 # Una página
-cols = client.research_projects.get_project_collections(project_pk=7)
+cols = client.research_projects.get_project_collections(project_id=7)
 print(cols.pagination, len(cols.results))
 
 # Iteración perezosa
-for col in client.research_projects.where_project_collections(project_pk=7):
+for col in client.research_projects.where_project_collections(project_id=7):
     print(col)
 
 # Todas las páginas unidas
-result = client.research_projects.get_all_project_collections(project_pk=7)
+result = client.research_projects.get_all_project_collections(project_id=7)
 
 # Una única colección vinculada
-col = client.research_projects.find_project_collection(project_pk=7, pk=12)
+col = client.research_projects.find_project_collection(project_id=7, pk=12)
 ```
 
 !!! note "Cuándo sale vacía la lista"
@@ -78,7 +78,7 @@ otro; el SDK emite un `UnknownFilterWarning`. `date_created` es un `datetime`.
     **Cómo obtener la pk correcta:**
 
     - Si solo conoces el **proyecto** y la **pk de la colección de almacenamiento**, resuélvela con
-      `find_collection_in_project(project_pk, collection_pk)`, más abajo: devuelve la pk del vínculo
+      `find_collection_in_project(project_id, collection_id)`, más abajo: devuelve la pk del vínculo
       correspondiente, o `None` si esa colección no está vinculada al proyecto.
     - Si ya estás iterando `get_project_collections()`/`where_project_collections()`, el `.pk` de cada
       elemento **es** la pk del vínculo que necesitas, sin consulta adicional.
@@ -86,12 +86,12 @@ otro; el SDK emite un `UnknownFilterWarning`. `date_created` es un `datetime`.
 Comprobar si una colección de almacenamiento concreta está vinculada a un proyecto, sin conocer la pk del vínculo:
 
 ```python
-link_pk = client.research_projects.find_collection_in_project(
-    project_pk=7,
-    collection_pk=42,
+link_id = client.research_projects.find_collection_in_project(
+    project_id=7,
+    collection_id=42,
 )
-if link_pk:
-    print(f"Collection 42 is linked via pk={link_pk}")
+if link_id:
+    print(f"Collection 42 is linked via pk={link_id}")
 else:
     print("Collection 42 is not in this project")
 ```
@@ -100,6 +100,6 @@ Son envoltorios finos de un componente anidado, `client.research_projects.collec
 de `ResearchProjectsCollectionsComponent`), que también puedes usar directamente si lo prefieres:
 
 ```python
-for col in client.research_projects.collections.where_project(project_pk=7):
+for col in client.research_projects.collections.where_project(project_id=7):
     print(col)
 ```

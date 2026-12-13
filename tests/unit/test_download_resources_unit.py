@@ -164,16 +164,16 @@ class TestDeploymentAndCollection:
             seen["where"] = (filter_fn, kw)
             return iter([r for r in (res(1), res(2), res(3)) if filter_fn is None or filter_fn(r)])
 
-        def where_by_collection(self, collection_pk, filter_fn=None, **kw):
-            seen["where_by_collection"] = (collection_pk, filter_fn, kw)
+        def where_by_collection(self, collection_id, filter_fn=None, **kw):
+            seen["where_by_collection"] = (collection_id, filter_fn, kw)
             return iter([r for r in (res(4), res(5)) if filter_fn is None or filter_fn(r)])
 
         def get(self, **kw):
             seen["get"] = kw
             return SimpleNamespace(pagination=SimpleNamespace(count=1))
 
-        def get_by_collection(self, collection_pk, **kw):
-            seen["get_by_collection"] = (collection_pk, kw)
+        def get_by_collection(self, collection_id, **kw):
+            seen["get_by_collection"] = (collection_id, kw)
             return SimpleNamespace(pagination=SimpleNamespace(count=1))
 
         def download(self, pk, file, **kw):
@@ -219,7 +219,7 @@ class TestDeploymentAndCollection:
         assert seen["where"][1]["deployments"] == 12 and seen["where"][1]["pk"] == [1, 2]
         coll = CollectionsComponent(client)
         coll.find = lambda pk: Collection(pk=pk, name="c")
-        coll.download_resources(collection_pk=5, directory=tmp_path, pk=[4])
+        coll.download_resources(collection_id=5, directory=tmp_path, pk=[4])
         assert seen["where_by_collection"][0] == 5 and seen["where_by_collection"][2]["pk"] == [4]
 
     def test_a_deployment_cannot_be_combined_with_deployments(self, setup, tmp_path):

@@ -24,7 +24,7 @@ Usage::
         print(dep)
 
     # Resources of a storage collection
-    for res in client.resources.where_by_collection(collection_pk=3):
+    for res in client.resources.where_by_collection(collection_id=3):
         print(res)
 
     # Research projects
@@ -36,19 +36,19 @@ Usage::
         print(proj)
 
     # Classification media export rows for one project
-    media_page = client.classification_media.get_project_media(project_pk=7)
+    media_page = client.classification_media.get_project_media(project_id=7)
     print(media_page.pagination)
 
     # Classification observations export rows for one project
-    obs_page = client.classification_results.get_project_results(project_pk=7)
+    obs_page = client.classification_results.get_project_results(project_id=7)
     print(obs_page.pagination)
 
     # Classification aggregated results
-    agg_page = client.classification_results_agg.get_project_results_agg(project_pk=7)
+    agg_page = client.classification_results_agg.get_project_results_agg(project_id=7)
     print(agg_page.pagination)
 
     # Classification package metadata and URL
-    package = client.classification_package.get_project_package(project_pk=7)
+    package = client.classification_package.get_project_package(project_id=7)
     print(package)
 """
 

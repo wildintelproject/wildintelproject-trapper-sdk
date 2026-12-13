@@ -9,7 +9,7 @@ project belongs to exactly one.
 **Endpoints:**
 
 - `GET /research/api/projects` (list + detail)
-- `GET /research/api/project/{project_pk}/collections` (collections linked to a project)
+- `GET /research/api/project/{project_id}/collections` (collections linked to a project)
 
 ## Filters
 
@@ -43,22 +43,22 @@ See [Usage](../usage.md) if any of this looks unfamiliar — it's the same inter
 ## Collections linked to a project
 
 Every access pattern has a `_project_collections` counterpart, scoped to
-`/research/api/project/{project_pk}/collections`:
+`/research/api/project/{project_id}/collections`:
 
 ```python
 # One page
-cols = client.research_projects.get_project_collections(project_pk=7)
+cols = client.research_projects.get_project_collections(project_id=7)
 print(cols.pagination, len(cols.results))
 
 # Lazy iteration
-for col in client.research_projects.where_project_collections(project_pk=7):
+for col in client.research_projects.where_project_collections(project_id=7):
     print(col)
 
 # Every page merged
-result = client.research_projects.get_all_project_collections(project_pk=7)
+result = client.research_projects.get_all_project_collections(project_id=7)
 
 # Single linked collection
-col = client.research_projects.find_project_collection(project_pk=7, pk=12)
+col = client.research_projects.find_project_collection(project_id=7, pk=12)
 ```
 
 !!! note "When the list is empty"
@@ -77,7 +77,7 @@ SDK emits an `UnknownFilterWarning`. `date_created` is a `datetime`.
     **How to get the right pk:**
 
     - If you only know the **project** and the **storage collection pk**, resolve it with
-      `find_collection_in_project(project_pk, collection_pk)` below — it returns the matching link
+      `find_collection_in_project(project_id, collection_id)` below — it returns the matching link
       pk, or `None` if that collection isn't linked to the project.
     - If you're already iterating `get_project_collections()`/`where_project_collections()`, each
       item's own `.pk` **is** the link pk you need — no extra lookup required.
@@ -85,12 +85,12 @@ SDK emits an `UnknownFilterWarning`. `date_created` is a `datetime`.
 Check whether a specific storage collection is linked to a project, without knowing the link pk:
 
 ```python
-link_pk = client.research_projects.find_collection_in_project(
-    project_pk=7,
-    collection_pk=42,
+link_id = client.research_projects.find_collection_in_project(
+    project_id=7,
+    collection_id=42,
 )
-if link_pk:
-    print(f"Collection 42 is linked via pk={link_pk}")
+if link_id:
+    print(f"Collection 42 is linked via pk={link_id}")
 else:
     print("Collection 42 is not in this project")
 ```
@@ -99,6 +99,6 @@ These are thin wrappers around a nested component, `client.research_projects.col
 instance of `ResearchProjectsCollectionsComponent`), which you can also use directly if you prefer:
 
 ```python
-for col in client.research_projects.collections.where_project(project_pk=7):
+for col in client.research_projects.collections.where_project(project_id=7):
     print(col)
 ```

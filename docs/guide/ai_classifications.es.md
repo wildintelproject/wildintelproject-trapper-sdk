@@ -8,7 +8,7 @@
 **Endpoints:**
 
 - `GET /media_classification/api/ai-classifications` (listado + detalle)
-- `GET /media_classification/api/ai-classifications/results/{project_pk}/` — exportación CSV/modelos de un proyecto
+- `GET /media_classification/api/ai-classifications/results/{project_id}/` — exportación CSV/modelos de un proyecto
 
 ## Filtros
 
@@ -60,16 +60,16 @@ Una especie ausente, que Trapper escribe como el texto `"None"`, es `None`.
 ## Exportación, limitada a un proyecto
 
 A diferencia de los demás componentes, aquí `export()` tiene una **firma distinta**: exige un
-`classification_project_pk` (el endpoint subyacente lo necesita y no existe exportación sin proyecto):
+`classification_project_id` (el endpoint subyacente lo necesita y no existe exportación sin proyecto):
 
 ```python
 client.ai_classifications.export(
-    classification_project_pk=7,
+    classification_project_id=7,
     file="ai_results.csv",
 )
 
 # O recibir instancias de modelo en lugar de un fichero
-records = client.ai_classifications.export(classification_project_pk=7, file=None)
+records = client.ai_classifications.export(classification_project_id=7, file=None)
 ```
 
 Es una tabla con una fila por observación, con las mismas columnas que la

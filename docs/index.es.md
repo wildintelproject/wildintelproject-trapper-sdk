@@ -97,7 +97,7 @@ print(page.pagination.count, "deployments found")
 
 # Exportar los resultados de clasificación a CSV
 client.classification_results.export_project_results(
-    project_pk=7,
+    project_id=7,
     file="results.csv",
 )
 ```

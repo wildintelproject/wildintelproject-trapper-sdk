@@ -5,10 +5,10 @@
 
 `client.classification_media` — media rows (with download URLs) for a classification project.
 
-**Endpoint:** `GET /media_classification/api/media/{project_pk}/`.
+**Endpoint:** `GET /media_classification/api/media/{project_id}/`.
 
 !!! note "Not directly usable via `get()`/`where()`"
-    The endpoint needs a `project_pk` in its URL, so calling the generic `get()`/`get_all()`/`where()`/
+    The endpoint needs a `project_id` in its URL, so calling the generic `get()`/`get_all()`/`where()`/
     `all()`/`find()` inherited from every component wouldn't work here — use the `_project_media`/
     `_collection_media` methods below instead, all of which resolve the URL for you.
 
@@ -141,29 +141,29 @@ cannot see looks empty too; any other `400` (a wrong filter value) is still a `B
 
 ```python
 # One page
-page = client.classification_media.get_project_media(project_pk=7, page_size=200)
+page = client.classification_media.get_project_media(project_id=7, page_size=200)
 
 # Lazy iteration
-for row in client.classification_media.where_project_media(project_pk=7, deployment=12):
+for row in client.classification_media.where_project_media(project_id=7, deployment=12):
     print(row)
 
 # CSV export
-client.classification_media.export_project_media(project_pk=7, file="media.csv")
+client.classification_media.export_project_media(project_id=7, file="media.csv")
 
 # Find one media row by its media/resource ID
-row = client.classification_media.get_project_media_by_id(project_pk=7, media_id=4831)
+row = client.classification_media.get_project_media_by_id(project_id=7, media_id=4831)
 ```
 
 ## Media scoped to a collection within the project
 
 ```python
-page = client.classification_media.get_collection_media(project_pk=7, collection_pk=5)
+page = client.classification_media.get_collection_media(project_id=7, collection_id=5)
 
-for row in client.classification_media.where_collection_media(project_pk=7, collection_pk=5):
+for row in client.classification_media.where_collection_media(project_id=7, collection_id=5):
     print(row)
 
 client.classification_media.export_collection_media(
-    project_pk=7, collection_pk=5, file="collection_media.csv",
+    project_id=7, collection_id=5, file="collection_media.csv",
 )
 ```
 
@@ -176,12 +176,12 @@ isn't part of the DRF API and doesn't honor the `Authorization` header.
 ```python
 # Download every media file from a project
 files = client.classification_media.download_project_media_files(
-    project_pk=7, output_dir="media",
+    project_id=7, output_dir="media",
 )
 
 # Same, but scoped to a collection, in parallel, compressed into one ZIP
 files = client.classification_media.download_collection_media_files(
-    project_pk=7, collection_pk=5, output_dir="collection_media",
+    project_id=7, collection_id=5, output_dir="collection_media",
     parallel=True, compress=True,
 )
 

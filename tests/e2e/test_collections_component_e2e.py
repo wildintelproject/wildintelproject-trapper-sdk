@@ -32,11 +32,11 @@ class TestCollectionsComponentE2E(ComponentE2ETestBase):
 
 # ── helpers ───────────────────────────────────────────────────────────────────
 
-def _collection_pk() -> str:
+def _collection_id() -> str:
     return os.getenv("WILDINTEL_COLLECTION_PK", "").strip()
 
 
-def _resource_pk() -> str:
+def _resource_id() -> str:
     return os.getenv("WILDINTEL_RESOURCE_PK", "").strip()
 
 
@@ -105,7 +105,7 @@ class TestCollectionOndemandE2E:
     @pytest.mark.e2e
     def test_find_ondemand_returns_collection(self, component):
         """find_ondemand() devuelve instancia de Collection."""
-        pk = _collection_pk()
+        pk = _collection_id()
         if not pk:
             pytest.skip("Set WILDINTEL_COLLECTION_PK to run this test")
 
@@ -171,7 +171,7 @@ class TestCollectionMapE2E:
     @pytest.mark.e2e
     def test_find_map_returns_collection(self, component):
         """find_map() devuelve instancia de Collection."""
-        pk = _collection_pk()
+        pk = _collection_id()
         if not pk:
             pytest.skip("Set WILDINTEL_COLLECTION_PK to run this test")
 
@@ -234,7 +234,7 @@ class TestCollectionAppendE2E:
     @pytest.mark.e2e
     def test_find_append_returns_collection(self, component):
         """find_append() devuelve instancia de Collection."""
-        pk = _collection_pk()
+        pk = _collection_id()
         if not pk:
             pytest.skip("Set WILDINTEL_COLLECTION_PK to run this test")
 

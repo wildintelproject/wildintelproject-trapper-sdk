@@ -681,7 +681,7 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
 
         Args:
             collection_id: Collection primary key (the storage collection's
-                own pk — ``collection_pk`` in a classification project's
+                own pk — ``collection_id`` in a classification project's
                 collection list).
             query: Base query parameters for the candidate deployments.
             page_size: Page size used to list the candidates.

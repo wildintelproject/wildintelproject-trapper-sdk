@@ -101,7 +101,7 @@ Con `camtrapdp=False` el SDK lee las dos formas en `row.bboxes`, una lista de `B
 **Endpoints:**
 
 - `GET /media_classification/api/classifications` (listado + detalle)
-- `GET /media_classification/api/classifications/results/{project_pk}/` — exportación CSV/modelos de las observaciones de un proyecto
+- `GET /media_classification/api/classifications/results/{project_id}/` — exportación CSV/modelos de las observaciones de un proyecto
 - `POST /media_classification/api/classifications/import/` — importa observaciones desde un CSV
 
 ## Filtros
@@ -158,7 +158,7 @@ Consulta [Uso](../usage.md) si algo de esto te resulta desconocido: es la misma 
 
 ## Anotar y aprobar (solo Trapper v2)
 
-En la API nueva se puede anotar, aprobar y comentar una clasificación sin CSV. El `classification_pk` de estos métodos es
+En la API nueva se puede anotar, aprobar y comentar una clasificación sin CSV. El `classification_id` de estos métodos es
 la clasificación **final** del recurso. Necesitan un token de acceso; en v1 lanzan `UnsupportedVersionError`.
 
 ```python
@@ -179,7 +179,7 @@ result = client.classification_results.annotate_many(                   # un con
 print([(s.id, s.reason) for s in result.skipped])                       # [(22, "approved")]
 
 client.ai_classifications.annotate(                                     # la anotación de un modelo
-    final, ai_provider_pk=1,
+    final, ai_provider_id=1,
     observations=[Observation(observation_type="animal", species=fox, count=1, confidence=0.8)])
 ```
 
@@ -228,20 +228,20 @@ CamtrapDP o de Trapper (`ClassificationRecordExport`), según lo que devuelva el
 ```python
 # Una página
 page = client.classification_results.get_project_results(
-    project_pk=7, page=1, page_size=50, approved=True,
+    project_id=7, page=1, page_size=50, approved=True,
 )
 for row in page.results:
     print(row.observationID, row.scientificName)
 
 # Iteración perezosa
-for row in client.classification_results.where_project_results(project_pk=7):
+for row in client.classification_results.where_project_results(project_id=7):
     print(row)
 
 # Directamente a CSV
-client.classification_results.export_project_results(project_pk=7, file="observations.csv")
+client.classification_results.export_project_results(project_id=7, file="observations.csv")
 
 # O recibir instancias de modelo en lugar de un fichero
-records = client.classification_results.export_project_results(project_pk=7, file=None)
+records = client.classification_results.export_project_results(project_id=7, file=None)
 ```
 
 Campo adicional en los endpoints de exportación:

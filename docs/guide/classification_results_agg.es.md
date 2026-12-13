@@ -7,7 +7,7 @@
 clasificaciones finales del proyecto (las que dejan pasar los filtros), suma el recuento de cada especie por
 despliegue y lo divide entre los días que funcionó el despliegue.
 
-**Endpoint:** `GET /media_classification/api/classifications/results/agg/{project_pk}/` — un CSV en gzip, o un
+**Endpoint:** `GET /media_classification/api/classifications/results/agg/{project_id}/` — un CSV en gzip, o un
 `FeatureCollection` GeoJSON con `geojson=True`. El proyecto va en la URL, así que no hay `get()`/`where()`: usa los
 métodos de abajo.
 
@@ -27,7 +27,7 @@ Una fila por **despliegue y especie** (`ClassificationAgg`), con valores tipados
 Se excluyen los despliegues sin fecha de inicio o de fin.
 
 ```python
-page = client.classification_results_agg.get_project_results_agg(project_pk=7)
+page = client.classification_results_agg.get_project_results_agg(project_id=7)
 for row in page.results:
     print(row.deploymentID, row.scientificName, row.count, row.trapRate)
 ```
@@ -66,7 +66,7 @@ Un punto por fila, con los campos de la fila (sin `latitude` ni `longitude`) com
 ## Exportar a CSV
 
 ```python
-client.classification_results_agg.export_project_results_agg(project_pk=7, file="tasas.csv")
+client.classification_results_agg.export_project_results_agg(project_id=7, file="tasas.csv")
 # El CSV de Trapper tal cual llega (su cabecera y su orden de columnas)
-client.classification_results_agg.export_project_results_agg(project_pk=7, file="tasas.csv", raw=True)
+client.classification_results_agg.export_project_results_agg(project_id=7, file="tasas.csv", raw=True)
 ```

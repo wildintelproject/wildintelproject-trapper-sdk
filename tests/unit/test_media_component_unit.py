@@ -75,17 +75,17 @@ class TestResolveEndpoint:
         return ClassificationMediaComponent(MagicMock())
 
     def test_resolves_project_pk_in_endpoint(self, component):
-        """_resolve_endpoint() sustituye {project_pk} correctamente."""
+        """_resolve_endpoint() sustituye {project_id} correctamente."""
         result = component._resolve_endpoint(PROJECT_PK)
         assert str(PROJECT_PK) in result
-        assert "{project_pk}" not in result
+        assert "{project_id}" not in result
 
     def test_returns_string(self, component):
         """_resolve_endpoint() devuelve un string."""
         assert isinstance(component._resolve_endpoint(PROJECT_PK), str)
 
 
-# ── _resolve_collection_pk ────────────────────────────────────────────────────
+# ── _resolve_collection_id ────────────────────────────────────────────────────
 
 class TestResolveCollectionPk:
 
@@ -98,7 +98,7 @@ class TestResolveCollectionPk:
         return MagicMock()
 
     def test_returns_link_pk_when_found(self, component):
-        """_resolve_collection_pk() devuelve el pk del link cuando la colección existe."""
+        """_resolve_collection_id() devuelve el pk del link cuando la colección existe."""
         mock_link = MagicMock()
         mock_link.collection_pk = COLLECTION_PK
         mock_link.pk = LINK_PK
@@ -112,12 +112,12 @@ class TestResolveCollectionPk:
             instance = MockComp.return_value
             instance.get_all_project_collections.return_value = mock_result
 
-            result = component._resolve_collection_pk(PROJECT_PK, COLLECTION_PK)
+            result = component._resolve_collection_id(PROJECT_PK, COLLECTION_PK)
 
         assert result == LINK_PK
 
     def test_returns_original_pk_when_not_found(self, component):
-        """_resolve_collection_pk() lanza NotFoundError si la colección no está en el proyecto."""
+        """_resolve_collection_id() lanza NotFoundError si la colección no está en el proyecto."""
         mock_result = MagicMock()
         mock_result.results = []
 
@@ -128,7 +128,7 @@ class TestResolveCollectionPk:
             instance.get_all_project_collections.return_value = mock_result
 
             with pytest.raises(err.NotFoundError):
-                component._resolve_collection_pk(PROJECT_PK, COLLECTION_PK)
+                component._resolve_collection_id(PROJECT_PK, COLLECTION_PK)
 
 
 # ── _extract_media_id ─────────────────────────────────────────────────────────
@@ -379,8 +379,8 @@ class TestCollectionMedia:
     @pytest.fixture
     def component(self, client):
         comp = ClassificationMediaComponent(client)
-        # patch _resolve_collection_pk to avoid external dependency
-        comp._resolve_collection_pk = MagicMock(return_value=LINK_PK)
+        # patch _resolve_collection_id to avoid external dependency
+        comp._resolve_collection_id = MagicMock(return_value=LINK_PK)
         return comp
 
     def _expected_endpoint(self, component):
@@ -406,7 +406,7 @@ class TestCollectionMedia:
         assert client.get.call_args[0][0] == self._expected_endpoint(component)
 
     def test_get_collection_media_sends_collection_filter(self, component, client):
-        """get_collection_media() envía el link_pk como parámetro collection."""
+        """get_collection_media() envía el link_id como parámetro collection."""
         client.get.return_value = paginated_response([])
 
         component.get_collection_media(PROJECT_PK, COLLECTION_PK)
@@ -415,12 +415,12 @@ class TestCollectionMedia:
         assert params["collection"] == LINK_PK
 
     def test_get_collection_media_resolves_collection_pk(self, component):
-        """get_collection_media() llama a _resolve_collection_pk."""
+        """get_collection_media() llama a _resolve_collection_id."""
         component.client.get.return_value = paginated_response([])
 
         component.get_collection_media(PROJECT_PK, COLLECTION_PK)
 
-        component._resolve_collection_pk.assert_called_once_with(PROJECT_PK, COLLECTION_PK)
+        component._resolve_collection_id.assert_called_once_with(PROJECT_PK, COLLECTION_PK)
 
     # ── where_collection_media ────────────────────────────────────────────────
 
@@ -434,7 +434,7 @@ class TestCollectionMedia:
         assert query.endpoint == self._expected_endpoint(component)
 
     def test_where_collection_media_sends_collection_filter(self, component):
-        """where_collection_media() incluye el link_pk como parámetro collection."""
+        """where_collection_media() incluye el link_id como parámetro collection."""
         query = component.where_collection_media(PROJECT_PK, COLLECTION_PK)
         assert query.query["collection"] == LINK_PK
 
@@ -455,7 +455,7 @@ class TestCollectionMedia:
         assert isinstance(result[0], Media)
 
     def test_export_collection_media_sends_collection_filter(self, component, client):
-        """export_collection_media() incluye el link_pk como parámetro collection."""
+        """export_collection_media() incluye el link_id como parámetro collection."""
         client.get_all.return_value = paginated_response([])
 
         component.export_collection_media(PROJECT_PK, COLLECTION_PK, file=None)
@@ -694,7 +694,7 @@ class TestDownloadCollectionMediaFiles:
     def component(self, client):
         comp = ClassificationMediaComponent(client)
         comp._download_media_files = MagicMock(return_value=[])
-        comp._resolve_collection_pk = MagicMock(return_value=LINK_PK)
+        comp._resolve_collection_id = MagicMock(return_value=LINK_PK)
         return comp
 
     def test_download_collection_media_files_calls_download(self, component, client, tmp_path):
@@ -706,7 +706,7 @@ class TestDownloadCollectionMediaFiles:
         component._download_media_files.assert_called_once()
 
     def test_download_collection_media_files_sends_collection_filter(self, component, client, tmp_path):
-        """download_collection_media_files() envía el link_pk como filtro collection."""
+        """download_collection_media_files() envía el link_id como filtro collection."""
         client.get_all.return_value = paginated_response([])
 
         component.download_collection_media_files(PROJECT_PK, COLLECTION_PK, output_dir=tmp_path)

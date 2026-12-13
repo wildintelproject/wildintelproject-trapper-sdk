@@ -75,7 +75,7 @@ See [Usage](../usage.md) if any of this looks unfamiliar — it's the same inter
 
 !!! note "Resources inside a collection"
     `CollectionsComponent` only lists *collections themselves* — for the resources inside one, use
-    [`client.resources.where_by_collection(collection_pk=...)`](resources.md#scoped-to-a-collection-or-a-location).
+    [`client.resources.where_by_collection(collection_id=...)`](resources.md#scoped-to-a-collection-or-a-location).
 
 ## On-demand / map / append sub-endpoints
 

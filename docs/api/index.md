@@ -28,9 +28,9 @@ Referencia completa de la API pública de `trapper_client`.
 | [`UserClassificationsComponent`](components/user_classifications.md) | `/media_classification/api/user-classifications` |
 | [`ClassificationsMapComponent`](components/classifications_map.md) | `/media_classification/api/classifications_map` |
 | [`ClassificatorsComponent`](components/classificators.md) | `/media_classification/api/classificators` |
-| [`ClassificationMediaComponent`](components/classification_media.md) | `/media_classification/api/media/{project_pk}/` |
-| [`ClassificationResultsAggComponent`](components/classification_results_agg.md) | `/media_classification/api/classifications/results/agg/{project_pk}/` |
-| [`ClassificationPackageComponent`](components/classification_package.md) | `/media_classification/api/package/{project_pk}/` |
+| [`ClassificationMediaComponent`](components/classification_media.md) | `/media_classification/api/media/{project_id}/` |
+| [`ClassificationResultsAggComponent`](components/classification_results_agg.md) | `/media_classification/api/classifications/results/agg/{project_id}/` |
+| [`ClassificationPackageComponent`](components/classification_package.md) | `/media_classification/api/package/{project_id}/` |
 | [`SpeciesComponent`](components/species.md) | `/tables/api/species` |
 | [`MapsComponent`](components/maps.md) | `/geomap/api/maps` |
 | [`SequencesComponent`](components/sequences.md) | `/media_classification/api/sequences` |

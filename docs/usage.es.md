@@ -316,14 +316,14 @@ rechaza los filtros adicionales.
 
 Varios componentes añaden sus propios métodos a los seis anteriores, porque su endpoint necesita algo
 que la interfaz genérica no puede expresar: un recurso anidado bajo otro
-(`client.classification_media.get_project_media(project_pk=7)`), una operación de escritura que
+(`client.classification_media.get_project_media(project_id=7)`), una operación de escritura que
 simula la interfaz web clásica (`client.locations.import_locations(...)`) o una respuesta no paginada
 (`client.classification_package.get_project_package(...)`). Se explican uno a uno en **Guías de
 componentes**; empieza por ahí cuando sepas *qué* recurso necesitas. Esta página trata de la mecánica
 que todos comparten.
 
-!!! warning "`collection_pk` no siempre significa lo mismo"
-    Algunos de esos métodos específicos aceptan un `collection_pk` (o un filtro `collection=`) que
+!!! warning "`collection_id` no siempre significa lo mismo"
+    Algunos de esos métodos específicos aceptan un `collection_id` (o un filtro `collection=`) que
     **no** es la pk de la colección de almacenamiento, sino la de una tabla intermedia de enlace
     (`ClassificationProjectCollection` o `ResearchProjectCollection`), porque a eso apunta realmente
     la clave foránea `Classification.collection` del servidor. El nombre del parámetro es el mismo en
@@ -340,7 +340,7 @@ Obtener resultados paginados de un proyecto de clasificación:
 
 ```python
 page = client.classification_results.get_project_results(
-    project_pk=7,
+    project_id=7,
     page=1,
     page_size=50,
     approved=True,
@@ -353,7 +353,7 @@ Exportar todos los resultados de un proyecto directamente a CSV:
 
 ```python
 client.classification_results.export_project_results(
-    project_pk=7,
+    project_id=7,
     file="observations.csv",
 )
 ```
@@ -361,7 +361,7 @@ client.classification_results.export_project_results(
 Iterar de forma perezosa:
 
 ```python
-for row in client.classification_results.where_project_results(project_pk=7):
+for row in client.classification_results.where_project_results(project_id=7):
     print(row)
 ```
 
@@ -383,7 +383,7 @@ client.classification_projects.get_all_collection_resources(enlace)  # el enlace
 client.resources.get_all_by_location(client.locations.find(27))
 ```
 
-Las firmas dicen qué objetos acepta cada uno (`project_pk: int | ClassificationProject`). Un objeto de otro tipo
+Las firmas dicen qué objetos acepta cada uno (`project_id: int | ClassificationProject`). Un objeto de otro tipo
 —un `ClassificationProject` donde va un proyecto de investigación— es un `TypeError` antes de ninguna petición.
 
 ## Endpoint genérico

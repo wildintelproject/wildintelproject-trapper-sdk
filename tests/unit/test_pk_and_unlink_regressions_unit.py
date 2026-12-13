@@ -94,22 +94,22 @@ class TestRemoveCollectionReadsTheAnswer:
         """The bug: a 403 from the web action was thrown away and only showed as "still linked"."""
         component = self._component(403, "<title>Forbidden</title>", [11])
         with pytest.raises(err.ForbiddenError, match="refused to unlink collection 5 from project 2"):
-            component.remove_collection(project_pk=2, collection_pk=5)
+            component.remove_collection(project_id=2, collection_id=5)
 
     def test_a_server_error_is_reported_with_its_status(self):
         component = self._component(500, "<title>Server Error</title>", [11])
         with pytest.raises(err.ServerError, match="HTTP 500"):
-            component.remove_collection(project_pk=2, collection_pk=5)
+            component.remove_collection(project_id=2, collection_id=5)
 
     def test_an_accepted_unlink_returns_true(self):
         component = self._component(200, "ok", [11, None])
-        assert component.remove_collection(project_pk=2, collection_pk=5) is True
+        assert component.remove_collection(project_id=2, collection_id=5) is True
 
     def test_an_accepted_but_ineffective_unlink_says_so(self):
         component = self._component(200, "ok", [11, 11])
         with pytest.raises(err.APIError, match="did not unlink collection 5"):
-            component.remove_collection(project_pk=2, collection_pk=5)
+            component.remove_collection(project_id=2, collection_id=5)
 
     def test_a_collection_that_was_never_linked_is_false(self):
         component = self._component(200, "ok", [None])
-        assert component.remove_collection(project_pk=2, collection_pk=5) is False
+        assert component.remove_collection(project_id=2, collection_id=5) is False

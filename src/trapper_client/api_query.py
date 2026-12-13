@@ -88,7 +88,7 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
     """Lazy iterator with transparent API pagination.
 
     Fetches pages on demand from an endpoint, optionally resolves endpoint
-    placeholders (for example ``{project_pk}``), and yields row items one by one.
+    placeholders (for example ``{project_id}``), and yields row items one by one.
 
     Args:
         client: API client instance exposing ``get``.

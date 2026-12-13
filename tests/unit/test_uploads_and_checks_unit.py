@@ -137,7 +137,7 @@ def test_download_resources_chooses_the_deployment_itself(tmp_path):
 def test_a_route_with_a_placeholder_is_not_requested(call):
     asked = []
     component = _client(lambda r: asked.append(r) or httpx.Response(200, json={})).research_projects.collections
-    with pytest.raises(ValueError, match="project_pk"):
+    with pytest.raises(ValueError, match="project_id"):
         getattr(component, call)(*([1] if call == "find" else []))
     assert asked == []
 
