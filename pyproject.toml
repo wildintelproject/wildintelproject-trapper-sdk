@@ -19,6 +19,9 @@ dependencies = [
     "tenacity>=8.2",
 ]
 
+[project.scripts]
+sdkcli = "trapper_client._devcli:main"
+
 [project.urls]
 Homepage = "https://wildintel.eu/"
 Repository = "https://github.com/wildintelproject/wildintelproject-trapper-sdk"

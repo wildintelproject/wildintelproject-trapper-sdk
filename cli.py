@@ -3,12 +3,12 @@
 wildintel-trapper-sdk — CLI de gestión.
 
 Uso:
-    uv run python cli.py test [unit|integration|e2e|all] [-k keyword] [-v]
-    uv run python cli.py docs serve [--port 8000]
-    uv run python cli.py docs build
-    uv run python cli.py trapper up [v1|v2|all] [--branch RAMA] [--port-offset N]
-    uv run python cli.py trapper status|logs|env|down|destroy [v1|v2|all]
-    uv run python cli.py dump-source [-o source.txt] [--split] [--max-kb 500]
+    uv run sdkcli test [unit|integration|e2e|all] [-k keyword] [-v]
+    uv run sdkcli docs serve [--port 8000]
+    uv run sdkcli docs build
+    uv run sdkcli trapper up [v1|v2|all] [--branch RAMA] [--port-offset N]
+    uv run sdkcli trapper status|logs|env|down|destroy [v1|v2|all]
+    uv run sdkcli dump-source [-o source.txt] [--split] [--max-kb 500]
 """
 import json
 import os
