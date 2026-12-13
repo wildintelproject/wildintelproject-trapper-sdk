@@ -8,6 +8,7 @@ Uso:
     uv run python cli.py docs build
     uv run python cli.py trapper up [v1|v2|all] [--branch RAMA] [--port-offset N]
     uv run python cli.py trapper status|logs|env|down|destroy [v1|v2|all]
+    uv run python cli.py dump-source [-o source.txt] [--split] [--max-kb 500]
 """
 import json
 import os
@@ -19,6 +20,7 @@ import subprocess
 import sys
 import time
 import zlib
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
@@ -558,6 +560,90 @@ def trapper_e2e(
         console.print(f"[red]Con fallos: {', '.join(failed)}[/red]")
         raise typer.Exit(1)
 
+
+
+# ── dump-source (el código en ficheros de texto) ──────────────────────────────
+
+SOURCE_DIR = ROOT_DIR / "src" / "trapper_client"
+RULE = "=" * 80
+
+
+def _source_files(root: Path) -> list[Path]:
+    """Ficheros bajo `root` en orden de ruta, sin compilados (__pycache__, .pyc)."""
+    return [p for p in sorted(root.rglob("*"))
+            if p.is_file() and "__pycache__" not in p.relative_to(root).parts and p.suffix != ".pyc"]
+
+
+def _header(name: str, part: int | None = None) -> str:
+    return f"{RULE}\nFILE: {name if part is None else f'{name} (part {part})'}\n{RULE}\n"
+
+
+def _size(text: str) -> int:
+    return len(text.encode("utf-8"))
+
+
+def _blocks(root: Path) -> Iterator[tuple[str, str]]:
+    """(nombre, texto) de cada fichero de texto, nombrado desde el padre del paquete."""
+    for path in _source_files(root):
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue  # binario
+        yield f"{root.name}/{path.relative_to(root).as_posix()}", text
+
+
+def _pieces(name: str, text: str, max_bytes: int | None) -> list[str]:
+    """Un fichero como un bloque, o, si solo él pasa del límite, varios cortados en fin de línea."""
+    whole = _header(name) + text + ("" if text.endswith("\n") else "\n") + "\n"
+    if max_bytes is None or _size(whole) <= max_bytes:
+        return [whole]
+    pieces: list[str] = []
+    current = ""
+    for line in text.splitlines(keepends=True):
+        head = _header(name, len(pieces) + 1)
+        if current and _size(head + current + line) + 2 > max_bytes:
+            pieces.append(head + current + "\n")
+            current = ""
+        while _size(_header(name, len(pieces) + 1) + line) + 2 > max_bytes:  # una línea más larga que el límite
+            room = max(1, max_bytes - _size(_header(name, len(pieces) + 1)) - 2)
+            cut = max(1, len(line.encode("utf-8")[:room].decode("utf-8", errors="ignore")))
+            pieces.append(_header(name, len(pieces) + 1) + line[:cut] + "\n\n")
+            line = line[cut:]
+        current += line
+    if current:
+        pieces.append(_header(name, len(pieces) + 1) + current + "\n")
+    return pieces
+
+
+def _build_parts(root: Path, max_bytes: int | None) -> list[str]:
+    """El código como uno o, con límite, tantos textos como haga falta; un fichero entra entero si cabe."""
+    parts: list[str] = []
+    current = ""
+    for name, text in _blocks(root):
+        for piece in _pieces(name, text, max_bytes):
+            if current and max_bytes is not None and _size(current + piece) > max_bytes:
+                parts.append(current)
+                current = ""
+            current += piece
+    if current or not parts:
+        parts.append(current)
+    return parts
+
+
+@app.command("dump-source")
+def dump_source(
+    output: Path = typer.Option(Path("source.txt"), "--output", "-o", help="Fichero de texto a escribir."),
+    split:  bool = typer.Option(False, "--split", help="Partir en varios ficheros de como mucho --max-kb: nombre-001.txt, nombre-002.txt…"),
+    max_kb: int  = typer.Option(500, "--max-kb", min=1, help="Tamaño de cada fichero con --split, en KB."),
+) -> None:
+    """Vuelca el código de src/trapper_client a texto, un fichero tras otro bajo una cabecera FILE: …"""
+    parts = _build_parts(SOURCE_DIR, max_kb * 1024 if split else None)
+    paths = [output] if len(parts) == 1 else [output.with_name(f"{output.stem}-{n:03d}{output.suffix}")
+                                              for n in range(1, len(parts) + 1)]
+    for path, text in zip(paths, parts):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        console.print(f"[green]✔[/green] {path} — {_size(text) / 1024:.1f} KB")
 
 
 # ── entry point ───────────────────────────────────────────────────────────────
