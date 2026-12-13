@@ -2984,8 +2984,8 @@ New for clients: `sort_by`/`reverse` on every list (ties by `id`), `page_size` u
 `rejected` (it was `true`, `false` or `null`), and the `status` filter takes those words in any case. Owners and role
 holders see their projects in every status in the list and in the admin (#4 is solved on this API; the Django admin still
 approves). Storage packages put their collections in their own project, reuse only collections of the same project, take
-dates in one ISO pattern, and check duplicates by hash per deployment. Checked: `?status=approved` gives the test project,
-`?status=pending` and `rejected` none. The SDK reads `status` as the stored text, sends `True` and `False` as approved
+dates in one ISO pattern, and check duplicates by hash per deployment. Checked with a pending and a rejected project of a
+non-staff owner: the owner lists them, a user without a role does not, and `?status=pending` gives each one to its owner. The SDK reads `status` as the stored text, sends `True` and `False` as approved
 and rejected, refuses any other word before the request, and has `ResearchProjectStatus`. The package changes touch the
 upload of a package, not a call of the SDK.
 
@@ -3025,8 +3025,8 @@ lists), `bboxes` is `has_bboxes`, `ftype` is `resource_type`, `ignore_DST` is `i
 say so. The SDK still gives `pk` and sends the old names of the filters, translated.
 
 
-Every issue of this file, as it is on the new API (`/api/v2/`): 17 open, 20 partly, 0 worse, 52 solved, 0 not checked,
-5 dropped, 1 that does not happen here. The open and partly entries were rechecked on 8 Dec 2026 on an image built from `899aaecd` (the registry still
+Every issue of this file, as it is on the new API (`/api/v2/`): 17 open, 20 partly, 0 worse, 53 solved, 0 not checked,
+4 dropped, 1 that does not happen here. The open and partly entries were rechecked on 8 Dec 2026 on an image built from `899aaecd` (the registry still
 had the one of 4 Dec), on a fresh test instance with the first dataset: **#8 is solved, #22 and #27 are partly**; the rest
 did not change. Each was run on its main point (not every example of the entry) but #73, #46 and #80, whose code the
 commit does not touch or which are about a policy. The solved entries were not run again one by one; the dates in
@@ -3042,7 +3042,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 1 | ~~Add an endpoint to create research projects~~ | research | ~~yes~~ **dropped** | ~~yes~~ | **no, by decision** |
 | 2 | ~~Add update and delete endpoints for research projects~~ | research | ~~yes~~ **dropped** | ~~yes~~ | **no, by decision** |
 | 3 | Return every research project field from the API | research | **solved** | partly | no |
-| 4 | ~~Let owners see their own pending research projects~~ | research | ~~yes~~ **dropped** | ~~partly~~ | ~~partly~~ |
+| 4 | Let owners see their own pending research projects | research | **solved** (13 Dec) | no need | no need |
 | 5 | Answer rejected create/update requests with a JSON `400` | cross-cutting | partly | partly | partly |
 | 6 | Manage research project roles through the API | research | yes | yes | no |
 | 6bis | Link and unlink collections of a research project through the API | research | yes | yes | no |
@@ -3235,8 +3235,8 @@ to the pk. The route is `research-projects/` (it was `research/projects/`).
 
 **Labels:** bug, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** ~~**Open**~~ **Dropped**  
-**Decision (2 Dec 2026):** dropped on the new API: research projects are created and approved in the admin (see #1, #2
+**On the new API:** ~~**Open**~~ ~~**Dropped**~~ **Solved** on 13 Dec 2026 (`c8b78863`)  
+**Decision (2 Dec 2026):** dropped on the new API, and then done upstream: research projects are created and approved in the admin (see #1, #2
 and #17), so a pending project is not something the API has to show to its owner. The entry is kept for the record.  
 
 **Problem (new API).** A project that is not approved is still hidden from its owner. Checked with a pending project
@@ -3253,6 +3253,12 @@ GET /api/v2/research-projects/?search=Pending  (as rp_user)
 
 **Proposal.** Include, for the owner and the project's administrators, the projects that are not yet approved, and
 return their `status` so a client can tell them apart.
+
+**Checked on 13 Dec 2026** (image of `c8b78863`, two projects made for the test, a pending one and a rejected one, owner
+`rp_user`, and removed after): `rp_user` lists the approved project, `chk-pending` (`status` `pending`, `status_label`
+`Pending`) and `chk-rejected`; `luis`, who has no role in them, lists only the approved one; `sdktest` (superuser) lists all
+three. `?status=pending` and `?status=rejected` give each project to its owner, and a single project is read by its
+pk. Solved, with `status` to tell them apart.
 
 **In the SDK.** None: `research_projects.create()`, which returned `None` when the new project could not be read back, was removed (decision of 2 Dec 2026: the SDK does not create research projects).
 
@@ -6816,7 +6822,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 1 | Add an endpoint to create research projects | research | yes | **dropped** | yes | **no, by decision** |
 | 2 | Add update and delete endpoints for research projects | research | yes | **dropped** | yes | no, by decision |
 | 3 | Return every research project field from the API | research | yes | **solved** | partly | no |
-| 4 | Let owners see their own pending research projects | research | yes | **dropped** | partly | partly |
+| 4 | Let owners see their own pending research projects | research | yes | **solved** (13 Dec) | no need | no need |
 | 5 | Answer rejected create/update requests with a JSON `400` | cross-cutting | yes | partly | partly | partly |
 | 6 | Manage research project roles and collections through the API | research | yes | yes | yes | no |
 | 7 | Add create endpoints for classification projects and classificators | media_classification | yes | **dropped** | yes | yes |
