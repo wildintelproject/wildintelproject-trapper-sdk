@@ -15,6 +15,7 @@ from trapper_client.enums import (
     ClassificatorTemplate,
     CollectionStatus,
     ResearchProjectRoleType,
+    ResearchProjectStatus,
     SamplingDesign,
     SensorMethod,
 )
@@ -41,6 +42,7 @@ __all__ = [
     "ClassificatorTemplate",
     "CollectionStatus",
     "ResearchProjectRoleType",
+    "ResearchProjectStatus",
     "SamplingDesign",
     "SensorMethod",
     *sorted(set(_components_all) | set(_schemas_all)),

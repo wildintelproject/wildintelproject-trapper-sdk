@@ -6,7 +6,8 @@
 from typing import Any, Dict
 
 from trapper_client.api_query import APIQuery
-from trapper_client.components.base import TrapperComponent, versioned
+from trapper_client.components.base import TrapperComponent, is_ninja, versioned
+from trapper_client.enums import ResearchProjectStatus
 from trapper_client.schemas import (
     PaginatedResult,
     ResearchProject,
@@ -40,7 +41,8 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
     - ``search`` (str): text search in name, acronym, abstract, owner username
     - ``no-pagination`` (any value): disables pagination in backend
 
-    The new API (ninja) adds ``name`` (exact, case-sensitive), ``status`` (bool), takes names in
+    The new API (ninja) adds ``name`` (exact, case-sensitive), ``status`` (``pending``, ``approved`` or
+    ``rejected``, in any case; ``True`` and ``False`` read as approved and rejected), takes names in
     ``keywords`` (exact, repeatable; ``keyword`` is the same filter), and answers ``400`` to a parameter it does not know. On Trapper
     v1 and v2 a parameter that is not in the list is ignored silently (an ``UnknownFilterWarning``
     says so).
@@ -82,6 +84,16 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
         "v1": _RP_FILTERS,
         "ninja": frozenset({"id", "name", "acronym", "status", "keywords", "search", "is_mine"}),
     }
+
+    def _normalize_query(self, query: Dict[str, Any]) -> Dict[str, Any]:
+        """Send ``status`` the way the new API reads it: ``pending``, ``approved`` or ``rejected``.
+
+        Raises:
+            ValueError: ``status`` is not one of those (or ``True``/``False``/``None``).
+        """
+        if is_ninja(self.client) and query.get("status") is not None:
+            query = {**query, "status": ResearchProjectStatus.parse(query["status"], "status").value}
+        return query
 
     def __init__(self, client):
         """Create the component, with the ``collections`` sub-component.

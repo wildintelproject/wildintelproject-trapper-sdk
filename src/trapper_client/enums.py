@@ -29,6 +29,7 @@ __all__ = [
     "ResearchProjectRoleType",
     "ClassificationProjectRoleType",
     "CollectionStatus",
+    "ResearchProjectStatus",
 ]
 
 
@@ -201,4 +202,40 @@ class CollectionStatus(str, Enum):
                 if wanted in (member.value.lower(), member.name.lower().replace("_", ""), member.label.lower().replace(" ", "")):
                     return member
         options = ", ".join(f"{m.value}" for m in cls)
+        raise ValueError(f"{field}: {value!r} is not valid; use one of {options}")
+
+
+class ResearchProjectStatus(str, Enum):
+    """Approval of a research project on the new API (``ResearchProject.status``).
+
+    A project is ``pending`` until a superuser approves or rejects it. Trapper v1 stores ``True``/``False``/``None``
+    instead: ``parse()`` also reads those, as approved, rejected and pending.
+    """
+
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+    @classmethod
+    def parse(cls, value: Any, field: str = "value") -> "ResearchProjectStatus":
+        """Resolve a member from itself, its value (any case) or the old ``True``/``False``/``None``.
+
+        Returns:
+            The member of the enumeration.
+
+        Raises:
+            ValueError: ``value`` is not one of the members.
+        """
+        if isinstance(value, cls):
+            return value
+        if value is None:
+            return cls.PENDING
+        if isinstance(value, bool):
+            return cls.APPROVED if value else cls.REJECTED
+        if isinstance(value, str):
+            wanted = value.strip().lower()
+            for member in cls:
+                if wanted == member.value:
+                    return member
+        options = ", ".join(m.value for m in cls)
         raise ValueError(f"{field}: {value!r} is not valid; use one of {options}")
