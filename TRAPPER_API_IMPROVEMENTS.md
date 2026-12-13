@@ -78,25 +78,25 @@ lists its routes. *SDK*: the component of `client.<name>` that calls it.
 | `/media_classification/api/` | GET | `DRF APIRootView` |  |
 | `/media_classification/api/ai-classifications` | GET | `media_classification.views.api.AIClassificationViewSet` | ai_classifications |
 | `/media_classification/api/ai-classifications/<pk>` | GET | `media_classification.views.api.AIClassificationViewSet` | ai_classifications |
-| `/media_classification/api/ai-classifications/results/<project_pk>/` | GET | `media_classification.views.api.AIClassificationResultsView` | ai_classifications |
+| `/media_classification/api/ai-classifications/results/<project_id>/` | GET | `media_classification.views.api.AIClassificationResultsView` | ai_classifications |
 | `/media_classification/api/classifications` | GET | `media_classification.views.api.ClassificationViewSet` | classifications |
 | `/media_classification/api/classifications/<pk>` | GET | `media_classification.views.api.ClassificationViewSet` | classifications |
 | `/media_classification/api/classifications/import/` | POST | `media_classification.views.api.ClassificationImport` | classifications |
-| `/media_classification/api/classifications/results/<project_pk>/` | GET | `media_classification.views.api.ClassificationResultsView` | classifications |
-| `/media_classification/api/classifications/results/agg/<project_pk>/` | GET | `media_classification.views.api.ClassificationResultsAggView` | classification_results_agg, classifications |
+| `/media_classification/api/classifications/results/<project_id>/` | GET | `media_classification.views.api.ClassificationResultsView` | classifications |
+| `/media_classification/api/classifications/results/agg/<project_id>/` | GET | `media_classification.views.api.ClassificationResultsAggView` | classification_results_agg, classifications |
 | `/media_classification/api/classifications_map` | GET | `media_classification.views.api.ClassificationMapViewSet` | classifications_map |
 | `/media_classification/api/classifications_map/<pk>` | GET | `media_classification.views.api.ClassificationMapViewSet` | classifications_map |
 | `/media_classification/api/classificators` | GET | `media_classification.views.api.ClassificatorViewSet` | classificators |
 | `/media_classification/api/classificators/<pk>` | GET | `media_classification.views.api.ClassificatorViewSet` | classificators |
 | `/media_classification/api/classify/ai/callback/<ai_provider_token>/` | PUT | `media_classification.views.api.classify_ai_callback` |  |
 | `/media_classification/api/classify/ai/classification_extra/<ai_provider_token>/<classification_job_id>/<resource_name>/` | GET | `media_classification.views.api.classify_ai_extra_resource` |  |
-| `/media_classification/api/collection/<collection_pk>/resources` | GET | `media_classification.views.api.ClassificationResourcesViewSet` | classification_projects |
-| `/media_classification/api/collection/<collection_pk>/resources/` | GET | `media_classification.views.api.ClassificationResourcesViewSet` | classification_projects |
-| `/media_classification/api/collection/<collection_pk>/resources/<pk>` | GET | `media_classification.views.api.ClassificationResourcesViewSet` | classification_projects |
-| `/media_classification/api/media/<project_pk>/` | GET | `media_classification.views.api.ClassificationProjectMediaTableView` | classification_media |
-| `/media_classification/api/package/<project_pk>/` | GET | `media_classification.views.api.ResultsDataPackageAPIView` | classification_package |
-| `/media_classification/api/project/<project_pk>/collections` | GET | `media_classification.views.api.ClassificationProjectCollectionViewSet` | classification_projects |
-| `/media_classification/api/project/<project_pk>/collections/<pk>` | GET | `media_classification.views.api.ClassificationProjectCollectionViewSet` | classification_projects |
+| `/media_classification/api/collection/<collection_id>/resources` | GET | `media_classification.views.api.ClassificationResourcesViewSet` | classification_projects |
+| `/media_classification/api/collection/<collection_id>/resources/` | GET | `media_classification.views.api.ClassificationResourcesViewSet` | classification_projects |
+| `/media_classification/api/collection/<collection_id>/resources/<pk>` | GET | `media_classification.views.api.ClassificationResourcesViewSet` | classification_projects |
+| `/media_classification/api/media/<project_id>/` | GET | `media_classification.views.api.ClassificationProjectMediaTableView` | classification_media |
+| `/media_classification/api/package/<project_id>/` | GET | `media_classification.views.api.ResultsDataPackageAPIView` | classification_package |
+| `/media_classification/api/project/<project_id>/collections` | GET | `media_classification.views.api.ClassificationProjectCollectionViewSet` | classification_projects |
+| `/media_classification/api/project/<project_id>/collections/<pk>` | GET | `media_classification.views.api.ClassificationProjectCollectionViewSet` | classification_projects |
 | `/media_classification/api/projects` | GET | `media_classification.views.api.ClassificationProjectViewSet` | classification_projects |
 | `/media_classification/api/projects/<pk>` | GET | `media_classification.views.api.ClassificationProjectViewSet` | classification_projects |
 | `/media_classification/api/sequences` | GET | `media_classification.views.api.SequenceViewSet` | sequences |
@@ -104,8 +104,8 @@ lists its routes. *SDK*: the component of `client.<name>` that calls it.
 | `/media_classification/api/user-classifications` | GET | `media_classification.views.api.UserClassificationViewSet` | user_classifications |
 | `/media_classification/api/user-classifications/<pk>` | GET | `media_classification.views.api.UserClassificationViewSet` | user_classifications |
 | `/research/api/` | GET | `DRF APIRootView` |  |
-| `/research/api/project/<project_pk>/collections` | GET | `research.views.api.ResearchProjectCollectionViewSet` | research_project_collections |
-| `/research/api/project/<project_pk>/collections/<pk>` | GET | `research.views.api.ResearchProjectCollectionViewSet` | research_project_collections |
+| `/research/api/project/<project_id>/collections` | GET | `research.views.api.ResearchProjectCollectionViewSet` | research_project_collections |
+| `/research/api/project/<project_id>/collections/<pk>` | GET | `research.views.api.ResearchProjectCollectionViewSet` | research_project_collections |
 | `/research/api/projects` | GET | `research.views.api.ResearchProjectViewSet` | research_projects |
 | `/research/api/projects/<pk>` | GET | `research.views.api.ResearchProjectViewSet` | research_projects |
 | `/storage/api/` | GET | `DRF APIRootView` |  |
@@ -120,8 +120,8 @@ lists its routes. *SDK*: the component of `client.<name>` that calls it.
 | `/storage/api/collections_ondemand/<pk>` | GET | `storage.views.api.CollectionOnDemandViewSet` | collections |
 | `/storage/api/resources` | GET | `storage.views.api.ResourceViewSet` | resources |
 | `/storage/api/resources/<pk>` | GET | `storage.views.api.ResourceViewSet` | resources |
-| `/storage/api/resources/collection/<collection_pk>` | GET | `storage.views.api.ResourceCollectionViewSet` | resources |
-| `/storage/api/resources/collection/<collection_pk>/<pk>` | GET | `storage.views.api.ResourceCollectionViewSet` | resources |
+| `/storage/api/resources/collection/<collection_id>` | GET | `storage.views.api.ResourceCollectionViewSet` | resources |
+| `/storage/api/resources/collection/<collection_id>/<pk>` | GET | `storage.views.api.ResourceCollectionViewSet` | resources |
 | `/storage/api/resources/location/<location_pk>` | GET | `storage.views.api.ResourceLocationViewSet` | resources |
 | `/storage/api/resources/location/<location_pk>/<pk>` | GET | `storage.views.api.ResourceLocationViewSet` | resources |
 | `/tables/api/` | GET | `DRF APIRootView` |  |
@@ -133,14 +133,14 @@ lists its routes. *SDK*: the component of `client.<name>` that calls it.
 | Path | Methods | View (in `trapper.apps`) | SDK |
 |---|---|---|---|
 | `/api/accounts/activate/<uidb64>/<token>/` | POST | `accounts.views_rest.ActivateAccountView` |  |
-| `/api/accounts/avatar/<user_pk>/` | GET | `accounts.views_rest.UserAvatarView` |  |
+| `/api/accounts/avatar/<user_id>/` | GET | `accounts.views_rest.UserAvatarView` |  |
 | `/api/accounts/change-password/` | PUT | `accounts.views_rest.ChangePasswordView` |  |
 | `/api/accounts/delete-user-account/` | DELETE | `accounts.views_rest.DeleteUserAccount` |  |
 | `/api/accounts/login/` | POST | `accounts.views_rest.CustomLoginView` |  |
 | `/api/accounts/logout/` | POST | `accounts.views_rest.CustomLogoutView` |  |
 | `/api/accounts/password-reset/<uidb64>/<token>/` | POST | `accounts.views_rest.PasswordResetView` |  |
 | `/api/accounts/profile/` | GET, PATCH | `accounts.views_rest.ProfileView` |  |
-| `/api/accounts/profile/<user_pk>/` | GET | `accounts.views_rest.UserProfileView` |  |
+| `/api/accounts/profile/<user_id>/` | GET | `accounts.views_rest.UserProfileView` |  |
 | `/api/accounts/register/` | POST | `accounts.views_rest.RegisterView` |  |
 | `/api/accounts/request-password-reset/` | POST | `accounts.views_rest.RequestPasswordResetView` |  |
 | `/api/accounts/resend-activation/<uidb64>/` | POST | `accounts.views_rest.ResendAccountActivationView` |  |
@@ -173,12 +173,12 @@ lists its routes. *SDK*: the component of `client.<name>` that calls it.
 | `/api/deployments/<cs_project_slug>/<deployment_pk>/update_timestamps/` | PUT | `geomap.views.views_rest.CSDeploymentUpdateTimestampsView` | — *(the SDK calls it on v2 only)* |
 | `/api/deployments/<cs_project_slug>/locations/` | GET | `geomap.views.views_rest.CSLocationsView` | — *(the SDK calls it on v2 only)* |
 | `/api/media-classifications/<cs_project_slug>/classify/` | POST | `media_classification.views_rest.GroupClassifyView` |  |
-| `/api/media-classifications/<cs_project_slug>/classify/<classification_pk>/` | POST | `media_classification.views_rest.SingleClassifyView` |  |
-| `/api/media-classifications/<cs_project_slug>/classify_video/<classification_pk>/` | POST | `media_classification.views_rest.SingleClassifyVideoView` |  |
+| `/api/media-classifications/<cs_project_slug>/classify/<classification_id>/` | POST | `media_classification.views_rest.SingleClassifyView` |  |
+| `/api/media-classifications/<cs_project_slug>/classify_video/<classification_id>/` | POST | `media_classification.views_rest.SingleClassifyVideoView` |  |
 | `/api/media-classifications/<cs_project_slug>/feedback/` | POST | `media_classification.views_rest.FeedbackGroupClassifyView` |  |
-| `/api/media-classifications/<cs_project_slug>/feedback/<classification_pk>/` | POST | `media_classification.views_rest.FeedbackClassifyView` |  |
-| `/api/media-classifications/<cs_project_slug>/mark-as-favorite/<classification_pk>/` | POST | `media_classification.views_rest.MarkClassifyAsFavoriteView` |  |
-| `/api/media-classifications/<cs_project_slug>/request-new-species/<classification_pk>/` | POST | `media_classification.views_rest.RequestNewSpeciesForClassifyView` |  |
+| `/api/media-classifications/<cs_project_slug>/feedback/<classification_id>/` | POST | `media_classification.views_rest.FeedbackClassifyView` |  |
+| `/api/media-classifications/<cs_project_slug>/mark-as-favorite/<classification_id>/` | POST | `media_classification.views_rest.MarkClassifyAsFavoriteView` |  |
+| `/api/media-classifications/<cs_project_slug>/request-new-species/<classification_id>/` | POST | `media_classification.views_rest.RequestNewSpeciesForClassifyView` |  |
 | `/api/media-classifications/<cs_project_slug>/sequences/` | GET | `media_classification.views_rest.SequencesView` |  |
 | `/api/teams/` | GET | `teams.views_rest.TeamsListingView` |  |
 | `/api/teams/<cs_project_slug>/<team_id>/` | DELETE, GET, PATCH | `teams.views_rest.TeamManageView` |  |
@@ -239,7 +239,7 @@ resource, follows the web URL the API gives):
 | `/media_classification/project/collection/delete/<pk>/` | classification_projects |
 | `/media_classification/project/create/` | classification_projects |
 | `/research/project/create/` | research_projects |
-| `/storage/resource/media/<resource_pk>/<resource_field>/<token>/<filename>` | resources |
+| `/storage/resource/media/<resource_id>/<resource_field>/<token>/<filename>` | resources |
 
 ### Issues on v1
 
@@ -1364,7 +1364,7 @@ v1 and v2: the original JPEG). `url` is the preview, which does not exist if it 
 answers `200` with an empty body and an `X-Accel-Redirect` header.
 
 There is a way in without a session, but it is not in the resources API. The view accepts the resource's own token as
-`?rt=<token>`, and **the media table of a classification project** (`GET media_classification/api/media/<project_pk>/`)
+`?rt=<token>`, and **the media table of a classification project** (`GET media_classification/api/media/<project_id>/`)
 gives it in the URL of every file: an anonymous `GET` of that URL answers `200` with the file (checked on v1 and v2). So
 the token exists and works, but:
 
@@ -1511,7 +1511,7 @@ plus the ones entry 35 asks for.
 **Problem (v1).** The files of several resources, those of a deployment, of a collection or of a filtered search, cannot
 be asked for together. Two ways exist and neither is an API for resources:
 
-- **The media table of a classification project** (`media_classification/api/media/<project_pk>/`, with the filters of
+- **The media table of a classification project** (`media_classification/api/media/<project_id>/`, with the filters of
   the classifications list: deployment, collection, dates, species, ...) gives a URL with the resource's token for each
   file, which can be downloaded with no session (see entry 36). It works for **the resources of a classification project
   only**, and a caller must fetch the table and then make one request per file.
@@ -1711,7 +1711,7 @@ when its last request answers, and the schema of the YAML served by the API.
 **Fixed by the SDK:** yes  
 **On v1:** **Open**
 
-**Problem (v1).** `GET media_classification/api/media/<project_pk>/` reads `trapper_url`, `trapper_url_token`,
+**Problem (v1).** `GET media_classification/api/media/<project_id>/` reads `trapper_url`, `trapper_url_token`,
 `private_human` and `private_vehicle` with `query_params.get(name, "True") == "True"`: only the exact text `True` is
 true, and `true`, `1` or any other text is **false, with no error** (checked on v1 and v2, project 2, which has two
 images of humans: by default 26 files are public and 2 private, with `private_human=True` the same, and with
@@ -1741,8 +1741,8 @@ is neither, and drop `trapper_url` or make it work.
 **Fixed by the SDK:** partly (no more can be done on the client)  
 **On v1:** **Open**
 
-**Problem (v1).** `media_classification/api/media/<project_pk>/` and
-`media_classification/api/classifications/results/<project_pk>/` answer `400 ["Empty queryset or you have no permission
+**Problem (v1).** `media_classification/api/media/<project_id>/` and
+`media_classification/api/classifications/results/<project_id>/` answer `400 ["Empty queryset or you have no permission
 to access the requested objects."]` when the filters leave no row (checked on v1 and v2: `?rdate_from=2030-01-01`),
 while the list of classifications with the same filter answers `200` with `count: 0`. It is the same problem as #31, in
 two more endpoints: a filter that matches nothing and a missing permission look alike.
@@ -1771,8 +1771,8 @@ the downloads), which hides a missing permission too: the two cannot be told apa
 
 **Problem (v1).** The media table is built in memory and sent as **one gzip CSV with every row**: `page` and `page_size`
 are ignored, and `page=2` answers the same rows as `page=1` (checked on v1 with the first dataset: 26 rows with
-`page_size=5`). **The other tables do the same**: the results (`classifications/results/<project_pk>/`, see #55), the AI
-results (`ai-classifications/results/<project_pk>/`) and the trap rates (`classifications/results/agg/<pk>/`, whose rows
+`page_size=5`). **The other tables do the same**: the results (`classifications/results/<project_id>/`, see #55), the AI
+results (`ai-classifications/results/<project_id>/`) and the trap rates (`classifications/results/agg/<pk>/`, whose rows
 also come in a different order on each request). The request for a project with many resources takes as long as the
 whole table, with no way to ask for a part of it, and the client cannot tell how big the answer will be beforehand. The
 list of classifications, which has the same filters, is paginated. `wildintel-zooniverse` says in its code that for a
@@ -1857,7 +1857,7 @@ the message of the `400`.
 
 **Problem (v1).** `private_species` is meant to hide the files of some species, like `private_human` and
 `private_vehicle`, and the view reads it with `query_params.getlist("private_species", [])`. But `GET
-media_classification/api/media/<project_pk>/` answers **`500`** for any value (checked on v1 and v2, project 2:
+media_classification/api/media/<project_id>/` answers **`500`** for any value (checked on v1 and v2, project 2:
 `?private_species=1`, `=1&private_species=2`, `=999999` and an empty `?private_species=`), while the same request
 without it answers the table. The cause was not found: the values arrive as text and are compared with the `speciesID`
 column of the table (`is_in(private_species)`), which could be the mismatch *(a guess, not checked)*. A caller has no
@@ -1944,7 +1944,7 @@ has, and the pk of the project.
 **Fixed by the SDK:** yes  
 **On v1:** **Open**
 
-**Problem (v1).** `GET classifications/results/<project_pk>/` answers two formats (checked on v1 and v2: the same
+**Problem (v1).** `GET classifications/results/<project_id>/` answers two formats (checked on v1 and v2: the same
 columns on both). With `camtrapdp=True`, **the default**, there are 28 columns and no `_id`; with `camtrapdp=False`
 there are 32: `_id`, `countNew`, `englishName` and `bboxes` are added. The import requires `_id`, so the table you get
 by default cannot be imported again, and nothing in the API says that the other format is the one for that. The table
@@ -1984,7 +1984,7 @@ the guide says to use `camtrapdp=False` for the cycle of exporting, editing and 
 
 **Problem (v1).** The boxes of an observation are stored differently: Trapper v1 keeps a **list of boxes** (`[[x, y, w,
 h], [x, y, w, h]]`), v2 **one box**, `[x, y, w, h]`, "for the first occurrence of given object" (the comment of its
-model). `GET classifications/results/<project_pk>/` reads each its own way, and a row with the other shape makes the
+model). `GET classifications/results/<project_id>/` reads each its own way, and a row with the other shape makes the
 default format (`camtrapdp=True`) answer **`500` for the whole project**: v2 with `[[x, y, w, h]]` (a polars
 `ComputeError: error deserializing JSON ... as numeric` in `_process_bboxes`) and v1 with `[x, y, w, h]` (checked on
 both, writing rows from a shell, which skips the forms; whether the web form, the import or the AI worker check the
@@ -2758,8 +2758,8 @@ start or follow an AI run.
 **Problem (v1).** The routes of v1 follow no common rule: plural and singular for the same thing
 (`research/api/projects` but `research/api/project/<pk>/collections`), underscores and nothing
 (`storage/api/collections_map`, `collections_append`, `classifications_map`, but `ai-classifications`), the tables of a
-project under the classifications (`media_classification/api/classifications/results/<project_pk>/`) or not
-(`media_classification/api/media/<project_pk>/`, `.../package/<project_pk>/`), and verbs in the paths of the citizen
+project under the classifications (`media_classification/api/classifications/results/<project_id>/`) or not
+(`media_classification/api/media/<project_id>/`, `.../package/<project_id>/`), and verbs in the paths of the citizen
 science API (`/api/media-classifications/<slug>/classify/<pk>/delete/`). The trailing slash is #21.
 
 **Example (v1).**
@@ -2776,7 +2776,7 @@ GET /media_classification/api/classifications/results/1/   vs   GET /media_class
 **Proposal.** Agree on a few rules and apply them to the whole of `/api/v2/` before it is released (after that, renaming
 breaks clients, #80): (1) plural nouns, `kebab-case`, the same name for the same thing (`research-projects/` and
 `classification-projects/`); (2) sub-resources under their parent and keyed by their own pk
-(`classification-projects/<pk>/collections/<collection_pk>/`, #51); (3) the tables of a project under the project
+(`classification-projects/<pk>/collections/<collection_id>/`, #51); (3) the tables of a project under the project
 (`classification-projects/<pk>/results/`, `.../media/`, `.../package/`); (4) actions as HTTP methods on the resource
 (`DELETE .../classifications/<pk>/` instead of `.../classify/<pk>/delete/`, `POST teams/` instead of `teams/create/`),
 and a verb only for a real action that is not a create, update or delete (`.../approve/`).
@@ -3719,7 +3719,7 @@ cannot use it to fetch the related object or to filter by it without one more re
 | classification project | `research_project` | name (`"SDK test project"`) |
 | location, deployment | `research_project` | acronym (`"SDKT"`) |
 | deployment | `location` + `location_id` | pk (`1`) and the readable id (`"don-01"`) |
-| collections of a project | `pk` + `collection_pk` | the link's pk and the collection's pk |
+| collections of a project | `pk` + `collection_id` | the link's pk and the collection's pk |
 | every row (projects, locations, deployments, resources, collections, classificators, classifications) | `owner` | display name (`"sdktest"`) |
 
 `owner` is the user who created the object (a foreign key to the user), but the API writes it as the user's **display
@@ -3779,7 +3779,7 @@ GET /api/v2/deployments/1/
 **Proposal.** Nothing more on this issue. The rule of the table above (the pk in the relation's own name, a readable value next to it, `<relation>_<field>`) is the one the API follows.
 
 **In the SDK.** On v1 and v2 the research project's primary key is still looked up by its name, which is unique
-(`_research_project_pk()`). On the new API the relation comes as the pk, so that lookup is not needed, but the SDK schemas
+(`_research_project_id()`). On the new API the relation comes as the pk, so that lookup is not needed, but the SDK schemas
 declared `owner` as text, so the lists failed to validate on ninja. On 2 Dec 2026 the research projects, classificators,
 classification projects (with their members and collections), locations, deployments, collections and resources were
 adapted (`owner: int | str`, `owner_name`, the readable values next to the pks). The SDK schemas of the classifications and
@@ -5322,7 +5322,7 @@ over. One thing to know there: a media with no classification has a row of its o
 **On the new API:** **Solved** (checked on 2 Dec 2026)
 
 **Problem (new API, 27 Nov build).** The lists filtered by collection, but the project's collection sub-route keyed its rows by the **link** pk
-(`classification-projects/<pk>/collections/<project_collection_pk>/`) next to `collection_pk`; on the test data both were equal, so the
+(`classification-projects/<pk>/collections/<project_collection_pk>/`) next to `collection_id`; on the test data both were equal, so the
 filters could not be told apart.
 
 **Now (1 and 2 Dec 2026).** Both pks are named and filterable, each by its own parameter. Checked with the two pks **different** (a temporary
@@ -5340,7 +5340,7 @@ second classification project, `tmp51`, linked to collection 2: the link has pk 
 | `classification-projects/2/collections/2/` (the collection's pk) | `404 problem+json`, "No ClassificationProjectCollection matches..." |
 
 So `collection` is the storage collection's pk everywhere, as in the rest of the API, and `project_collection` is the link's; the sub-route's `pk` is
-the link's and the row names the collection in `collection` (the `collection_pk` of the old API).
+the link's and the row names the collection in `collection` (the `collection_id` of the old API).
 
 **Checked again on 3 Dec 2026** (image of `107a948d`): `classifications/?collection=1` gives 18 rows, `?collection=999` gives 0, and `?project_collection=1` (the link) also 18; both filters work with and without `project`.
 
@@ -5819,7 +5819,7 @@ in the JSON (the observations of a blank or a human classification have `species
 is not of type 'array'`: only the last value is read, as a string), and `private_species=3` answers a polars error text
 (`'is_in' cannot check for List(String) values in Int32 data`).
 
-**Checked again on 2 Dec 2026** on `GET /api/v2/classification-projects/1/packages/` (the route moved from `classifications/package/<pk>/`), which declares **only** `project_pk` in the schema: every option of the
+**Checked again on 2 Dec 2026** on `GET /api/v2/classification-projects/1/packages/` (the route moved from `classifications/package/<pk>/`), which declares **only** `project_id` in the schema: every option of the
 package is undeclared (`keywords`, `licenses`, `private_species`, `format`...). A package with no option is built (`200`, `clear_cache=true` rebuilds it) and every option I tried answers the same bare `400`
 "The data package could not be built with these options." with an empty `errors`: `keywords=a&keywords=b`, `keywords=a,b`, `licenses=CC0-1.0`, `licenses=zzz`, `private_species=632`, `private_species=632,3136`, `private_species=abc`,
 `private_species=999999`. Only `format=camtrapdp` answers (`200`, "Package available in the cache"). So the list parameters still do not work, and a bad value, an undeclared one and a valid one cannot be told apart (#5).
@@ -6528,8 +6528,8 @@ routes with their inconsistencies, and it is the moment to fix them before clien
   (#51), and the resources of a project's collection under yet another name,
   `classification-collections/<pk>/resources/`;
 - the tables of a project hang from `classifications/` with the project's pk in the path:
-  `classifications/results/<project_pk>/`, `classifications/media/<project_pk>/`,
-  `classifications/package/<project_pk>/`;
+  `classifications/results/<project_id>/`, `classifications/media/<project_id>/`,
+  `classifications/package/<project_id>/`;
 - verbs in the paths instead of HTTP methods: `cs-classifications/<slug>/classify/<pk>/delete/` (a `DELETE`),
   `teams/create/` (a `POST`), `teams/<id>/members/invite/`, `.../members/leave/`, `cs/<slug>/create-upload/`;
 - `snake_case` next to `kebab-case`: `update_timestamps`, `share_deployments`, `available_for_sharing`,
@@ -6568,7 +6568,7 @@ PUT  /api/v2/cs-deployments/<slug>/<pk>/update_timestamps/     vs   POST /api/v2
 **Proposal.** Agree on a few rules and apply them to the whole of `/api/v2/` before it is released (after that, renaming
 breaks clients, #80): (1) plural nouns, `kebab-case`, the same name for the same thing (`research-projects/` and
 `classification-projects/`); (2) sub-resources under their parent and keyed by their own pk
-(`classification-projects/<pk>/collections/<collection_pk>/`, #51); (3) the tables of a project under the project
+(`classification-projects/<pk>/collections/<collection_id>/`, #51); (3) the tables of a project under the project
 (`classification-projects/<pk>/results/`, `.../media/`, `.../package/`); (4) actions as HTTP methods on the resource
 (`DELETE .../classifications/<pk>/` instead of `.../classify/<pk>/delete/`, `POST teams/` instead of `teams/create/`),
 and a verb only for a real action that is not a create, update or delete (`.../approve/`).

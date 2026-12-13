@@ -7,7 +7,7 @@
 `datapackage.json` and the `deployments`, `media` and `observations` tables (plus `events` with
 `include_events=True`).
 
-**Endpoint:** `GET /media_classification/api/package/{project_pk}/`. Trapper builds the package in the request
+**Endpoint:** `GET /media_classification/api/package/{project_id}/`. Trapper builds the package in the request
 (seconds for a small project), or takes it from its cache (one per set of parameters; `clear_cache=True` rebuilds
 it), and answers `{"data": {"message", "errors", "package"}}`. `package` is the download URL: it carries its own
 token (`?rt=...`), works without the API token and stays valid until the package is rebuilt.
@@ -19,7 +19,7 @@ token (`?rt=...`), works without the API token and stays valid until the package
 path = client.classification_package.download_project_package(7, "doñana.zip", clear_cache=True)
 
 # Or in two
-response = client.classification_package.get_project_package(project_pk=7, approved_only=False)
+response = client.classification_package.get_project_package(project_id=7, approved_only=False)
 print(response.data.message)
 path = client.classification_package.download_package(response, "packages/")   # packages/<id>.zip
 ```
@@ -65,7 +65,7 @@ Trapper ignores any other parameter without an error; the SDK emits an `UnknownF
 
 ```python
 response = client.classification_package.get_project_package(
-    project_pk=7,
+    project_id=7,
     clear_cache=True,
     approved_only=False,
     filter_deployments="don",          # deploymentIDs that contain "don"

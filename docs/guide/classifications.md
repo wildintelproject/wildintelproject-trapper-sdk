@@ -100,7 +100,7 @@ With `camtrapdp=False` the SDK reads both shapes into `row.bboxes`, a list of `B
 **Endpoints:**
 
 - `GET /media_classification/api/classifications` (list + detail)
-- `GET /media_classification/api/classifications/results/{project_pk}/` — CSV/model export of observations for one project
+- `GET /media_classification/api/classifications/results/{project_id}/` — CSV/model export of observations for one project
 - `POST /media_classification/api/classifications/import/` — import observations from a CSV
 
 ## Filters
@@ -157,7 +157,7 @@ See [Usage](../usage.md) if any of this looks unfamiliar — it's the same inter
 
 ## Annotating and approving (Trapper v2 only)
 
-On the new API a classification can be annotated, approved and commented on without a CSV. The `classification_pk` of
+On the new API a classification can be annotated, approved and commented on without a CSV. The `classification_id` of
 these methods is the resource's **final** classification. They need an access token; on v1 they raise
 `UnsupportedVersionError`.
 
@@ -179,7 +179,7 @@ result = client.classification_results.annotate_many(                   # a set 
 print([(s.id, s.reason) for s in result.skipped])                       # [(22, "approved")]
 
 client.ai_classifications.annotate(                                     # a model's annotation
-    final, ai_provider_pk=1,
+    final, ai_provider_id=1,
     observations=[Observation(observation_type="animal", species=fox, count=1, confidence=0.8)])
 ```
 
@@ -228,20 +228,20 @@ observation rows (`ClassificationRecordExport`), depending on what the server re
 ```python
 # One page
 page = client.classification_results.get_project_results(
-    project_pk=7, page=1, page_size=50, approved=True,
+    project_id=7, page=1, page_size=50, approved=True,
 )
 for row in page.results:
     print(row.observationID, row.scientificName)
 
 # Lazy iteration
-for row in client.classification_results.where_project_results(project_pk=7):
+for row in client.classification_results.where_project_results(project_id=7):
     print(row)
 
 # Straight to CSV
-client.classification_results.export_project_results(project_pk=7, file="observations.csv")
+client.classification_results.export_project_results(project_id=7, file="observations.csv")
 
 # Or get model instances instead of a file
-records = client.classification_results.export_project_results(project_pk=7, file=None)
+records = client.classification_results.export_project_results(project_id=7, file=None)
 ```
 
 Additional field on the export endpoints:

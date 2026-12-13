@@ -13,13 +13,13 @@ from trapper_client.components._classification_filters import ClassificationFilt
 from trapper_client.components.base import TrapperComponent, csv_row, is_ninja
 from trapper_client.schemas import ClassificationAgg, PaginatedResult
 from trapper_client._pk import takes_pk
-from trapper_client.schemas import ClassificationProject  # noqa: F401  (pk parameters)
+from trapper_client.schemas import ClassificationProject
 
 
 class ClassificationResultsAggComponent(ClassificationFiltersMixin, TrapperComponent[ClassificationAgg]):
     """The **trap rates** of a classification project (``client.classification_results_agg``).
 
-    - ``GET /media_classification/api/classifications/results/agg/{project_pk}/``: Trapper takes the final
+    - ``GET /media_classification/api/classifications/results/agg/{project_id}/``: Trapper takes the final
       classifications of the project (the ones the filters keep), adds up the count of each species per deployment
       and divides it by the days the deployment worked. One row per deployment and species, with the deployment's
       Camtrap DP fields: a gzip CSV (``get_project_results_agg``, ``export_project_results_agg``) or, with
@@ -42,14 +42,14 @@ class ClassificationResultsAggComponent(ClassificationFiltersMixin, TrapperCompo
     an ``UnknownFilterWarning``. 
     """
 
-    endpoint = "media_classification/api/classifications/results/agg/{project_pk}/"
+    endpoint = "media_classification/api/classifications/results/agg/{project_id}/"
     schema = ClassificationAgg
     known_filters = ClassificationFiltersMixin._filters_for(
         frozenset({"count_var", "all_dep", "filter_dep", "geojson", "search"})
     )
 
-    def _endpoint_for(self, project_pk: int) -> str:
-        return self.endpoint.replace("{project_pk}", str(project_pk))
+    def _endpoint_for(self, project_id: int) -> str:
+        return self.endpoint.replace("{project_id}", str(project_id))
 
     def _query(self, query: Dict[str, Any] | None, kwargs: Dict[str, Any]) -> Dict[str, Any]:
         return dict(self._merge_query(query, kwargs) or {})
@@ -57,18 +57,18 @@ class ClassificationResultsAggComponent(ClassificationFiltersMixin, TrapperCompo
     #: On the new API the trap rates are a CSV file (``trap_rates.csv``), read in one request; it has no GeoJSON.
     _NINJA_ENDPOINT = "api/v2/classifications/export/trap-rates/"
 
-    def _ninja_rows(self, project_pk: int, q: Dict[str, Any]) -> list:
-        q = {"file_type": "csv", **{k: v for k, v in q.items() if k not in ("page", "page_size")}, "project": project_pk}
+    def _ninja_rows(self, project_id: int, q: Dict[str, Any]) -> list:
+        q = {"file_type": "csv", **{k: v for k, v in q.items() if k not in ("page", "page_size")}, "project": project_id}
         return self._csv_rows(self._NINJA_ENDPOINT, q)
 
     @staticmethod
     def _is_geojson(q: Dict[str, Any]) -> bool:
         return str(q.get("geojson", "False")).strip().lower() == "true"
 
-    @takes_pk(project_pk=ClassificationProject)
+    @takes_pk(project_id=ClassificationProject)
     def get_project_results_agg(
         self,
-        project_pk: int | ClassificationProject,
+        project_id: int | ClassificationProject,
         query: Dict[str, Any] | None = None,
         page: int = 1,
         page_size: int = 50,
@@ -80,7 +80,7 @@ class ClassificationResultsAggComponent(ClassificationFiltersMixin, TrapperCompo
         Trapper sends the whole table at once: ``page`` and ``page_size`` are not used by it.
 
         Args:
-            project_pk: Classification project primary key.
+            project_id: Classification project primary key.
             query: Base query parameters (filters, ``count_var``, ``all_dep``, ``filter_dep``).
             page: Kept for compatibility.
             page_size: Kept for compatibility.
@@ -99,14 +99,14 @@ class ClassificationResultsAggComponent(ClassificationFiltersMixin, TrapperCompo
         q.setdefault("page", page)
         q.setdefault("page_size", page_size)
         if is_ninja(self.client):
-            data = {"pagination": {}, "results": self._ninja_rows(project_pk, q)}
+            data = {"pagination": {}, "results": self._ninja_rows(project_id, q)}
             return self._to_paginated(data, validate=validate)
-        data = self._get_or_empty(self._endpoint_for(project_pk), q)
+        data = self._get_or_empty(self._endpoint_for(project_id), q)
         return self._to_paginated(data, validate=validate)
 
-    @takes_pk(project_pk=ClassificationProject)
+    @takes_pk(project_id=ClassificationProject)
     def get_project_geojson(
-        self, project_pk: int | ClassificationProject, query: Dict[str, Any] | None = None, **kwargs: Any,
+        self, project_id: int | ClassificationProject, query: Dict[str, Any] | None = None, **kwargs: Any,
     ) -> Dict[str, Any]:
         """The trap rates of a project as a GeoJSON ``FeatureCollection``: one point per deployment and species.
 
@@ -114,7 +114,7 @@ class ClassificationResultsAggComponent(ClassificationFiltersMixin, TrapperCompo
         ``FeatureCollection`` when nothing matches.
 
         Args:
-            project_pk: Classification project primary key.
+            project_id: Classification project primary key.
             query: Base query parameters (filters, ``count_var``, ``all_dep``, ``filter_dep``).
             **kwargs: Extra query parameters merged into ``query``.
 
@@ -132,7 +132,7 @@ class ClassificationResultsAggComponent(ClassificationFiltersMixin, TrapperCompo
         q = self._query(query, kwargs)
         q["geojson"] = "True"
         try:
-            data = self.client.get(self._endpoint_for(project_pk), query=q)
+            data = self.client.get(self._endpoint_for(project_id), query=q)
         except Exception as exc:
             if self._is_empty_result(exc):
                 return {"type": "FeatureCollection", "features": []}
@@ -143,10 +143,10 @@ class ClassificationResultsAggComponent(ClassificationFiltersMixin, TrapperCompo
             return results[0]
         return data
 
-    @takes_pk(project_pk=ClassificationProject)
+    @takes_pk(project_id=ClassificationProject)
     def export_project_results_agg(
         self,
-        project_pk: int | ClassificationProject,
+        project_id: int | ClassificationProject,
         query: Dict[str, Any] | None = None,
         file: str | Path | None = None,
         validate: bool = True,
@@ -156,7 +156,7 @@ class ClassificationResultsAggComponent(ClassificationFiltersMixin, TrapperCompo
         """Save the trap rates of a project to a CSV.
 
         Args:
-            project_pk: Classification project primary key.
+            project_id: Classification project primary key.
             query: Base query parameters (filters, ``count_var``, ``all_dep``, ``filter_dep``).
             file: Output CSV file path. If ``None``, a temp file is created.
             validate: Parse the rows and write them with the SDK's columns. ``False`` saves Trapper's CSV as it
@@ -177,14 +177,14 @@ class ClassificationResultsAggComponent(ClassificationFiltersMixin, TrapperCompo
             )
         if is_ninja(self.client):
             q = {k: v for k, v in q.items() if k not in ("page", "page_size")}  # the file is whole: 400 otherwise
-            q = {"file_type": "csv", **q, "project": project_pk}
+            q = {"file_type": "csv", **q, "project": project_id}
             if raw or not validate:
                 return self.client.export_all(self._NINJA_ENDPOINT, query=q, file=file)
             parsed = self._to_paginated({"pagination": {}, "results": self._csv_rows(self._NINJA_ENDPOINT, q)}, validate=True)
             output_path = self.client._select_file(file)
             self.client._write_csv([csv_row(item) for item in parsed.results], output_path)
             return output_path
-        endpoint = self._endpoint_for(project_pk)
+        endpoint = self._endpoint_for(project_id)
         if raw or not validate:
             try:
                 return self.client.export_all(endpoint, query=q, file=file)

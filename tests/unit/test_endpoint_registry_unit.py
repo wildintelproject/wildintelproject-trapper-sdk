@@ -14,7 +14,7 @@ bugs shipped unnoticed:
   ``_append_endpoint``, silently hitting the wrong sub-resource.
 - ``ClassificationMediaComponent``, ``ClassificationResultsAggComponent`` and
   ``ClassificationPackageComponent`` were all missing a mandatory trailing
-  slash: their Django routes are ``re_path(r"...(?P<project_pk>\\d+)/")``
+  slash: their Django routes are ``re_path(r"...(?P<project_id>\\d+)/")``
   without a closing ``$``, but Django's leaf ``URLPattern.resolve()`` still
   requires the regex to consume the *entire* remaining path — any leftover
   characters (including a missing trailing slash) means no match. Since
@@ -93,32 +93,32 @@ ENDPOINT_REGISTRY: list[tuple[type, str, str, str]] = [
     (ResearchProjectsComponent, "endpoint", "research/api/projects",
      "research/urls.py: router.register(r'projects', ResearchProjectViewSet)"),
     (ResearchProjectsCollectionsComponent, "endpoint",
-     "research/api/project/{project_pk}/collections",
-     "research/urls.py: router.register(r'project/(?P<project_pk>\\d+)/collections', "
+     "research/api/project/{project_id}/collections",
+     "research/urls.py: router.register(r'project/(?P<project_id>\\d+)/collections', "
      "ResearchProjectCollectionViewSet)"),
 
     # ── media_classification (mounted at media_classification/) ──────────────
     (ClassificationProjectsComponent, "endpoint", "/media_classification/api/projects",
      "media_classification/urls.py: router.register(r'projects', ClassificationProjectViewSet)"),
     (ClassificationProjectsComponent, "endpoint_collections",
-     "/media_classification/api/project/{project_pk}/collections",
-     "media_classification/urls.py: router.register(r'project/(?P<project_pk>\\d+)/collections', "
+     "/media_classification/api/project/{project_id}/collections",
+     "media_classification/urls.py: router.register(r'project/(?P<project_id>\\d+)/collections', "
      "ClassificationProjectCollectionViewSet)"),
     (ClassificationProjectsComponent, "endpoint_resources",
-     "media_classification/api/collection/{collection_pk}/resources/",
-     "media_classification/urls.py: router.register(r'collection/(?P<collection_pk>\\d+)/resources/$', "
+     "media_classification/api/collection/{collection_id}/resources/",
+     "media_classification/urls.py: router.register(r'collection/(?P<collection_id>\\d+)/resources/$', "
      "ClassificationResourcesViewSet) — trailing slash is mandatory"),
     (ClassificationsComponent, "endpoint", "/media_classification/api/classifications",
      "media_classification/urls.py: router.register(r'classifications', ClassificationViewSet)"),
     (ClassificationsComponent, "export_endpoint",
-     "/media_classification/api/classifications/results/{project_pk}/",
-     "media_classification/urls.py: re_path(r'^api/classifications/results/(?P<project_pk>\\d+)/', "
+     "/media_classification/api/classifications/results/{project_id}/",
+     "media_classification/urls.py: re_path(r'^api/classifications/results/(?P<project_id>\\d+)/', "
      "ClassificationResultsView)"),
     (AIClassificationsComponent, "endpoint", "/media_classification/api/ai-classifications",
      "media_classification/urls.py: router.register(r'ai-classifications', AIClassificationViewSet)"),
     (AIClassificationsComponent, "export_endpoint",
-     "/media_classification/api/ai-classifications/results/{project_pk}/",
-     "media_classification/urls.py: re_path(r'^api/ai-classifications/results/(?P<project_pk>\\d+)/', "
+     "/media_classification/api/ai-classifications/results/{project_id}/",
+     "media_classification/urls.py: re_path(r'^api/ai-classifications/results/(?P<project_id>\\d+)/', "
      "AIClassificationResultsView)"),
     (UserClassificationsComponent, "endpoint", "/media_classification/api/user-classifications",
      "media_classification/urls.py: router.register(r'user-classifications', UserClassificationViewSet)"),
@@ -126,15 +126,15 @@ ENDPOINT_REGISTRY: list[tuple[type, str, str, str]] = [
      "media_classification/urls.py: router.register(r'classifications_map', ClassificationMapViewSet)"),
     (ClassificatorsComponent, "endpoint", "/media_classification/api/classificators",
      "media_classification/urls.py: router.register(r'classificators', ClassificatorViewSet)"),
-    (ClassificationMediaComponent, "endpoint", "media_classification/api/media/{project_pk}/",
-     "media_classification/urls.py: re_path(r'^api/media/(?P<project_pk>\\d+)/', "
+    (ClassificationMediaComponent, "endpoint", "media_classification/api/media/{project_id}/",
+     "media_classification/urls.py: re_path(r'^api/media/(?P<project_id>\\d+)/', "
      "ClassificationProjectMediaTableView) — trailing slash is mandatory"),
     (ClassificationResultsAggComponent, "endpoint",
-     "media_classification/api/classifications/results/agg/{project_pk}/",
-     "media_classification/urls.py: re_path(r'^api/classifications/results/agg/(?P<project_pk>\\d+)/', "
+     "media_classification/api/classifications/results/agg/{project_id}/",
+     "media_classification/urls.py: re_path(r'^api/classifications/results/agg/(?P<project_id>\\d+)/', "
      "ClassificationResultsAggView) — trailing slash is mandatory"),
-    (ClassificationPackageComponent, "endpoint", "media_classification/api/package/{project_pk}/",
-     "media_classification/urls.py: re_path(r'^api/package/(?P<project_pk>\\d+)/', "
+    (ClassificationPackageComponent, "endpoint", "media_classification/api/package/{project_id}/",
+     "media_classification/urls.py: re_path(r'^api/package/(?P<project_id>\\d+)/', "
      "ResultsDataPackageAPIView) — trailing slash is mandatory"),
 
     # ── extra_tables (mounted at tables/) ─────────────────────────────────────

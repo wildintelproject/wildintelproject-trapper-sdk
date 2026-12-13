@@ -100,9 +100,9 @@ class WebFormsMixin:
             f"{prefix}-0-user": user,
             f"{prefix}-0-name": role,
         }
-        for row, (member_pk, member_role) in enumerate(members, start=1):
+        for row, (member_id, member_role) in enumerate(members, start=1):
             fields[f"{prefix}-{row}-id"] = ""
-            fields[f"{prefix}-{row}-user"] = member_pk
+            fields[f"{prefix}-{row}-user"] = member_id
             fields[f"{prefix}-{row}-name"] = member_role
         return fields
 

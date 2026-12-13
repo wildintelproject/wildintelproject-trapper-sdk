@@ -16,7 +16,7 @@ from trapper_client.components.base import TrapperComponent, versioned
 from trapper_client.retry_utils import retrying_for_download
 from trapper_client.schemas import ResultsDataPackageResponse
 from trapper_client._pk import takes_pk
-from trapper_client.schemas import ClassificationProject  # noqa: F401  (pk parameters)
+from trapper_client.schemas import ClassificationProject
 
 
 #: The parameters Trapper reads (``ResultsDataPackageGeneratorParams``), by version.
@@ -38,7 +38,7 @@ _UNREADABLE = {
 class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse]):
     """The **Camtrap DP data package** of a classification project (``client.classification_package``).
 
-    - ``GET /media_classification/api/package/{project_pk}/``: Trapper builds the package (a zip with
+    - ``GET /media_classification/api/package/{project_id}/``: Trapper builds the package (a zip with
       ``datapackage.json`` and the ``deployments``, ``media`` and ``observations`` tables, plus ``events`` with
       ``include_events``), or takes it from its cache, and answers ``{"data": {"message", "errors", "package"}}``.
       ``package`` is the download URL: it carries its own token (``?rt=...``), works without the API token, and
@@ -86,8 +86,8 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
         )
     """
 
-    endpoint = versioned("media_classification/api/package/{project_pk}/",
-                         ninja="api/v2/classification-projects/{project_pk}/packages/")
+    endpoint = versioned("media_classification/api/package/{project_id}/",
+                         ninja="api/v2/classification-projects/{project_id}/packages/")
     schema = ResultsDataPackageResponse
     known_filters = {"v1": _PACKAGE_PARAMS}
 
@@ -100,10 +100,10 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
                 "the research project's keywords and 'private' licenses."
             )
 
-    @takes_pk(project_pk=ClassificationProject)
+    @takes_pk(project_id=ClassificationProject)
     def get_project_package(
         self,
-        project_pk: int | ClassificationProject,
+        project_id: int | ClassificationProject,
         query: Dict[str, Any] | None = None,
         validate: bool = True,
         raise_on_error: bool = True,
@@ -112,7 +112,7 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
         """Generate or fetch package metadata and download URL for one project.
 
         Args:
-            project_pk: Classification project primary key.
+            project_id: Classification project primary key.
             query: Base query parameters.
             validate: Whether to validate the payload with Pydantic. ``False`` builds the same model without validating
                 it, so its nested values stay as the server sends them (plain dictionaries).
@@ -138,7 +138,7 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
         Example::
 
             response = client.classification_package.get_project_package(
-                project_pk=7,
+                project_id=7,
                 clear_cache=True,
                 approved_only=False,
                 title="Doñana camera traps 2026",
@@ -146,7 +146,7 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
         """
         q = self._merge_query(query, kwargs)
         self._check_params(q)
-        endpoint = self.endpoint.replace("{project_pk}", str(project_pk))
+        endpoint = self.endpoint.replace("{project_id}", str(project_id))
 
         # Use raw request here because APIClientBase.get wraps plain JSON into
         # pagination/results envelope, but this endpoint already has a fixed
@@ -308,15 +308,15 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
                 raise
         return target
 
-    @takes_pk(project_pk=ClassificationProject)
+    @takes_pk(project_id=ClassificationProject)
     def download_project_package(
-        self, project_pk: int | ClassificationProject, file: str | Path, query: Dict[str, Any] | None = None,
+        self, project_id: int | ClassificationProject, file: str | Path, query: Dict[str, Any] | None = None,
         retry_attempts: int = 3, retry_min_wait: float = 1.0, retry_max_wait: float = 10.0, **kwargs: Any,
     ) -> Path:
         """Build (or take from the cache) the package of a project and save it to a zip.
 
         Args:
-            project_pk: Classification project primary key.
+            project_id: Classification project primary key.
             file: Where to save the zip (a directory saves it as ``<package id>.zip``).
             query: Parameters of :meth:`get_project_package`.
             retry_attempts: Attempts of the download, as in :meth:`download_package`.
@@ -327,6 +327,6 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
         Returns:
             The ``Path`` of the zip.
         """
-        response = self.get_project_package(project_pk, query=query, **kwargs)
+        response = self.get_project_package(project_id, query=query, **kwargs)
         return self.download_package(response, file, retry_attempts, retry_min_wait, retry_max_wait)
 

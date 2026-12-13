@@ -32,7 +32,7 @@ class TestResourcesComponentE2E(ComponentE2ETestBase):
 
 # ── helpers ───────────────────────────────────────────────────────────────────
 
-def _collection_pk() -> str:
+def _collection_id() -> str:
     return os.getenv("WILDINTEL_COLLECTION_PK", "").strip()
 
 
@@ -40,7 +40,7 @@ def _location_pk() -> str:
     return os.getenv("WILDINTEL_LOCATION_PK", "").strip()
 
 
-def _resource_pk() -> str:
+def _resource_id() -> str:
     return os.getenv("WILDINTEL_RESOURCE_PK", "").strip()
 
 
@@ -57,7 +57,7 @@ class TestResourcesByCollectionE2E:
     @pytest.mark.e2e
     def test_where_by_collection_returns_api_query(self, component):
         """where_by_collection() devuelve un APIQuery."""
-        pk = _collection_pk()
+        pk = _collection_id()
         if not pk:
             pytest.skip("Set WILDINTEL_COLLECTION_PK to run this test")
 
@@ -67,7 +67,7 @@ class TestResourcesByCollectionE2E:
     @pytest.mark.e2e
     def test_where_by_collection_iterates_resource_instances(self, component):
         """Iterar where_by_collection() devuelve instancias de Resource."""
-        pk = _collection_pk()
+        pk = _collection_id()
         if not pk:
             pytest.skip("Set WILDINTEL_COLLECTION_PK to run this test")
 
@@ -85,7 +85,7 @@ class TestResourcesByCollectionE2E:
     @pytest.mark.e2e
     def test_where_by_collection_context_manager_exhausts_on_exit(self, component):
         """where_by_collection() como context manager queda exhausto al salir."""
-        pk = _collection_pk()
+        pk = _collection_id()
         if not pk:
             pytest.skip("Set WILDINTEL_COLLECTION_PK to run this test")
 
@@ -97,7 +97,7 @@ class TestResourcesByCollectionE2E:
     @pytest.mark.e2e
     def test_where_by_collection_passes_filter_fn(self, component):
         """where_by_collection() con filter_fn filtra los resultados."""
-        pk = _collection_pk()
+        pk = _collection_id()
         if not pk:
             pytest.skip("Set WILDINTEL_COLLECTION_PK to run this test")
 
@@ -120,7 +120,7 @@ class TestResourcesByCollectionE2E:
     @pytest.mark.e2e
     def test_get_by_collection_returns_paginated_result(self, component):
         """get_by_collection() devuelve PaginatedResult."""
-        pk = _collection_pk()
+        pk = _collection_id()
         if not pk:
             pytest.skip("Set WILDINTEL_COLLECTION_PK to run this test")
 
@@ -132,7 +132,7 @@ class TestResourcesByCollectionE2E:
     @pytest.mark.e2e
     def test_get_by_collection_returns_resource_instances(self, component):
         """get_by_collection() devuelve instancias de Resource."""
-        pk = _collection_pk()
+        pk = _collection_id()
         if not pk:
             pytest.skip("Set WILDINTEL_COLLECTION_PK to run this test")
 
@@ -146,7 +146,7 @@ class TestResourcesByCollectionE2E:
     @pytest.mark.e2e
     def test_get_by_collection_page_size_respected(self, component):
         """get_by_collection() respeta el page_size solicitado."""
-        pk = _collection_pk()
+        pk = _collection_id()
         if not pk:
             pytest.skip("Set WILDINTEL_COLLECTION_PK to run this test")
 
@@ -158,7 +158,7 @@ class TestResourcesByCollectionE2E:
     @pytest.mark.e2e
     def test_get_all_by_collection_count_matches_pagination(self, component):
         """get_all_by_collection() devuelve tantos items como indica pagination.count."""
-        pk = _collection_pk()
+        pk = _collection_id()
         if not pk:
             pytest.skip("Set WILDINTEL_COLLECTION_PK to run this test")
 
@@ -168,7 +168,7 @@ class TestResourcesByCollectionE2E:
     @pytest.mark.e2e
     def test_get_all_by_collection_no_duplicate_pks(self, component):
         """get_all_by_collection() no devuelve items duplicados entre páginas."""
-        pk = _collection_pk()
+        pk = _collection_id()
         if not pk:
             pytest.skip("Set WILDINTEL_COLLECTION_PK to run this test")
 
@@ -184,33 +184,33 @@ class TestResourcesByCollectionE2E:
     @pytest.mark.e2e
     def test_find_by_collection_returns_resource(self, component):
         """find_by_collection() devuelve la instancia de Resource correcta."""
-        collection_pk = _collection_pk()
-        resource_pk = _resource_pk()
-        if not collection_pk or not resource_pk:
+        collection_id = _collection_id()
+        resource_id = _resource_id()
+        if not collection_id or not resource_id:
             pytest.skip("Set WILDINTEL_COLLECTION_PK and WILDINTEL_RESOURCE_PK to run this test")
 
-        result = component.find_by_collection(int(collection_pk), int(resource_pk))
+        result = component.find_by_collection(int(collection_id), int(resource_id))
 
         assert isinstance(result, Resource)
-        assert result.pk == int(resource_pk)
+        assert result.pk == int(resource_id)
 
     @pytest.mark.e2e
     def test_find_by_collection_validate_false_returns_model(self, component):
         """find_by_collection() con validate=False devuelve modelo sin validar."""
-        collection_pk = _collection_pk()
-        resource_pk = _resource_pk()
-        if not collection_pk or not resource_pk:
+        collection_id = _collection_id()
+        resource_id = _resource_id()
+        if not collection_id or not resource_id:
             pytest.skip("Set WILDINTEL_COLLECTION_PK and WILDINTEL_RESOURCE_PK to run this test")
 
         result = component.find_by_collection(
-            int(collection_pk), int(resource_pk), validate=False
+            int(collection_id), int(resource_id), validate=False
         )
         assert isinstance(result, Resource)
 
     @pytest.mark.e2e
     def test_find_by_collection_nonexistent_raises(self, component):
-        """find_by_collection() lanza excepción para resource_pk inexistente."""
-        pk = _collection_pk()
+        """find_by_collection() lanza excepción para resource_id inexistente."""
+        pk = _collection_id()
         if not pk:
             pytest.skip("Set WILDINTEL_COLLECTION_PK to run this test")
 
@@ -338,31 +338,31 @@ class TestResourcesByLocationE2E:
     def test_find_by_location_returns_resource(self, component):
         """find_by_location() devuelve la instancia de Resource correcta."""
         location_pk = _location_pk()
-        resource_pk = _resource_pk()
-        if not location_pk or not resource_pk:
+        resource_id = _resource_id()
+        if not location_pk or not resource_id:
             pytest.skip("Set WILDINTEL_LOCATION_PK and WILDINTEL_RESOURCE_PK to run this test")
 
-        result = component.find_by_location(int(location_pk), int(resource_pk))
+        result = component.find_by_location(int(location_pk), int(resource_id))
 
         assert isinstance(result, Resource)
-        assert result.pk == int(resource_pk)
+        assert result.pk == int(resource_id)
 
     @pytest.mark.e2e
     def test_find_by_location_validate_false_returns_model(self, component):
         """find_by_location() con validate=False devuelve modelo sin validar."""
         location_pk = _location_pk()
-        resource_pk = _resource_pk()
-        if not location_pk or not resource_pk:
+        resource_id = _resource_id()
+        if not location_pk or not resource_id:
             pytest.skip("Set WILDINTEL_LOCATION_PK and WILDINTEL_RESOURCE_PK to run this test")
 
         result = component.find_by_location(
-            int(location_pk), int(resource_pk), validate=False
+            int(location_pk), int(resource_id), validate=False
         )
         assert isinstance(result, Resource)
 
     @pytest.mark.e2e
     def test_find_by_location_nonexistent_raises(self, component):
-        """find_by_location() lanza excepción para resource_pk inexistente."""
+        """find_by_location() lanza excepción para resource_id inexistente."""
         pk = _location_pk()
         if not pk:
             pytest.skip("Set WILDINTEL_LOCATION_PK to run this test")
@@ -475,12 +475,12 @@ class TestResourceFiltersE2E:
             assert as_list < len(everything)             # it filters: "1,2" used to be ignored and gave everything
 
     @staticmethod
-    def _deployment_of(component, resource_pk):
+    def _deployment_of(component, resource_id):
         """The deployment of a resource, found through the deployments filter (the list does not say)."""
         from trapper_client.components.deployments import DeploymentsComponent
 
         for dep in DeploymentsComponent(component.client).where(page_size=100):
-            if component.get(page_size=1, pk=resource_pk, deployments=dep.pk).pagination.count:
+            if component.get(page_size=1, pk=resource_id, deployments=dep.pk).pagination.count:
                 return dep.pk
         return None
 

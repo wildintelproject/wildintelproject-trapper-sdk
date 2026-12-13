@@ -8,7 +8,7 @@
 **Endpoints:**
 
 - `GET /media_classification/api/ai-classifications` (list + detail)
-- `GET /media_classification/api/ai-classifications/results/{project_pk}/` — CSV/model export for one project
+- `GET /media_classification/api/ai-classifications/results/{project_id}/` — CSV/model export for one project
 
 ## Filters
 
@@ -60,16 +60,16 @@ A missing species, which Trapper writes as the text `"None"`, is `None`.
 ## Export, scoped to a project
 
 Unlike every other component, `export()` here has a **different signature**: it requires a
-`classification_project_pk` (the underlying endpoint needs one, and there's no unscoped export):
+`classification_project_id` (the underlying endpoint needs one, and there's no unscoped export):
 
 ```python
 client.ai_classifications.export(
-    classification_project_pk=7,
+    classification_project_id=7,
     file="ai_results.csv",
 )
 
 # Or get model instances instead of a file
-records = client.ai_classifications.export(classification_project_pk=7, file=None)
+records = client.ai_classifications.export(classification_project_id=7, file=None)
 ```
 
 It is a table with one row per observation, with the same columns as the

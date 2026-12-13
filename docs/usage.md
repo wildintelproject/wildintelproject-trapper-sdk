@@ -310,14 +310,14 @@ one profile at a time. Since v1 ignores every filter of the users, `users.find_m
 
 Several components add their own methods on top of the six above, because their underlying
 endpoint needs something the generic interface can't express — a resource nested under a parent
-(`client.classification_media.get_project_media(project_pk=7)`), a write operation simulating the
+(`client.classification_media.get_project_media(project_id=7)`), a write operation simulating the
 classic web UI (`client.locations.import_locations(...)`), or a non-paginated response shape
 (`client.classification_package.get_project_package(...)`). Those are covered one component at a
 time under **Component Guides** in the navigation — start there once you know *which* resource you
 need; this page is about the mechanics every component shares.
 
-!!! warning "`collection_pk` doesn't always mean the same thing"
-    Some of those component-specific methods accept a `collection_pk` (or a `collection=` filter)
+!!! warning "`collection_id` doesn't always mean the same thing"
+    Some of those component-specific methods accept a `collection_id` (or a `collection=` filter)
     that is **not** the storage collection's own pk, but the pk of an intermediate link table —
     `ClassificationProjectCollection` or `ResearchProjectCollection` — because that's what the
     server's `Classification.collection` foreign key actually points to. The parameter name is the
@@ -334,7 +334,7 @@ Fetch paginated results for a classification project:
 
 ```python
 page = client.classification_results.get_project_results(
-    project_pk=7,
+    project_id=7,
     page=1,
     page_size=50,
     approved=True,
@@ -347,7 +347,7 @@ Export all results for a project directly to CSV:
 
 ```python
 client.classification_results.export_project_results(
-    project_pk=7,
+    project_id=7,
     file="observations.csv",
 )
 ```
@@ -355,7 +355,7 @@ client.classification_results.export_project_results(
 Iterate lazily:
 
 ```python
-for row in client.classification_results.where_project_results(project_pk=7):
+for row in client.classification_results.where_project_results(project_id=7):
     print(row)
 ```
 
@@ -377,7 +377,7 @@ client.classification_projects.get_all_collection_resources(link)  # the link, a
 client.resources.get_all_by_location(client.locations.find(27))
 ```
 
-The signatures say which objects each one takes (`project_pk: int | ClassificationProject`). An object of another
+The signatures say which objects each one takes (`project_id: int | ClassificationProject`). An object of another
 type — a `ClassificationProject` where a research project goes — is a `TypeError` before any request.
 
 ## Generic endpoint

@@ -201,7 +201,7 @@ def test_resolves_endpoint_placeholders():
     """Los placeholders {key} del endpoint se sustituyen con valores del query."""
     client = make_client([single_page([{"pk": 1, "name": "A"}])])
 
-    list(APIQuery(client, "/api/projects/{project_pk}/items/", query={"project_pk": 42}))
+    list(APIQuery(client, "/api/projects/{project_id}/items/", query={"project_id": 42}))
 
     called_endpoint = client.get.call_args_list[0][0][0]
     assert called_endpoint == "/api/projects/42/items/"
@@ -211,10 +211,10 @@ def test_placeholder_value_removed_from_query_params():
     """El valor usado para resolver un placeholder no se envía como query param."""
     client = make_client([single_page([{"pk": 1, "name": "A"}])])
 
-    list(APIQuery(client, "/api/projects/{project_pk}/items/", query={"project_pk": 42}))
+    list(APIQuery(client, "/api/projects/{project_id}/items/", query={"project_id": 42}))
 
     call_params = client.get.call_args_list[0][0][1]
-    assert "project_pk" not in call_params
+    assert "project_id" not in call_params
 
 
 # ── __iter__ ──────────────────────────────────────────────────────────────────

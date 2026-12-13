@@ -28,7 +28,7 @@ def _client(flavor):
 @pytest.mark.parametrize("flavor", ["legacy", "ninja"])
 def test_filter_fn_stays_on_the_client(component, method, args, flavor):
     built = component(_client(flavor))
-    built._resolve_collection_pk = MagicMock(return_value=2)
+    built._resolve_collection_id = MagicMock(return_value=2)
     condition = lambda row: False  # noqa: E731
     query = getattr(built, method)(*args, filter_fn=condition, validate=False)
     assert query.filter_fn is condition

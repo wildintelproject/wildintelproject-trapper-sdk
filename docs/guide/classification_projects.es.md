@@ -9,8 +9,8 @@ de una o más colecciones se clasifican con un clasificador.
 **Endpoints:**
 
 - `GET /media_classification/api/projects` (listado + detalle)
-- `GET /media_classification/api/project/{project_pk}/collections` (colecciones vinculadas a un proyecto)
-- `GET /media_classification/api/collection/{collection_pk}/resources/` (recursos clasificados dentro de un vínculo proyecto-colección)
+- `GET /media_classification/api/project/{project_id}/collections` (colecciones vinculadas a un proyecto)
+- `GET /media_classification/api/collection/{collection_id}/resources/` (recursos clasificados dentro de un vínculo proyecto-colección)
 
 ## Filtros
 
@@ -35,22 +35,22 @@ Consulta [Uso](../usage.md) para `get()`, `get_all()` y `find()`: es la misma in
 ## Colecciones vinculadas a un proyecto
 
 La misma familia de métodos que en [Proyectos de investigación](research_projects.md#colecciones-vinculadas-a-un-proyecto),
-limitada a `/media_classification/api/project/{project_pk}/collections`:
+limitada a `/media_classification/api/project/{project_id}/collections`:
 
 ```python
-page = client.classification_projects.get_project_collections(project_pk=60)
-for col in client.classification_projects.where_project_collections(project_pk=60):
+page = client.classification_projects.get_project_collections(project_id=60)
+for col in client.classification_projects.where_project_collections(project_id=60):
     print(col)
-result = client.classification_projects.get_all_project_collections(project_pk=60)
+result = client.classification_projects.get_all_project_collections(project_id=60)
 
-col = client.classification_projects.find_project_collection(project_pk=60, pk=35)
+col = client.classification_projects.find_project_collection(project_id=60, pk=35)
 
-link_pk = client.classification_projects.find_collection_in_project(
-    project_pk=60, collection_pk=47,
+link_id = client.classification_projects.find_collection_in_project(
+    project_id=60, collection_id=47,
 )
 ```
 
-!!! warning "Aquí `pk`/`collection_pk` es la pk del *vínculo*, no la de la colección de almacenamiento"
+!!! warning "Aquí `pk`/`collection_id` es la pk del *vínculo*, no la de la colección de almacenamiento"
     La clave foránea `Classification.collection` del servidor apunta a `ClassificationProjectCollection`
     (la fila que vincula un proyecto con una colección), no a la `Collection` de almacenamiento. Esa
     fila de vínculo tiene su propia pk, y es la que esperan todos los métodos siguientes: pasar en su
@@ -59,7 +59,7 @@ link_pk = client.classification_projects.find_collection_in_project(
     **Cómo obtener la pk correcta:**
 
     - Si solo conoces el **proyecto** y la **pk de la colección de almacenamiento**, resuélvela con
-      `find_collection_in_project(project_pk, collection_pk)` (arriba): recorre los vínculos del
+      `find_collection_in_project(project_id, collection_id)` (arriba): recorre los vínculos del
       proyecto y devuelve la pk del vínculo correspondiente, o `None` si esa colección no está
       vinculada al proyecto.
     - Si ya estás iterando `get_project_collections()`/`where_project_collections()`, el `.pk` de cada
@@ -70,7 +70,7 @@ link_pk = client.classification_projects.find_collection_in_project(
     [`user_classifications`](user_classifications.md), [`classifications_map`](classifications_map.md)
     y [`sequences`](sequences.md). La única excepción es
     [`classification_media`](classification_media.md#medios-limitados-a-una-coleccion-dentro-del-proyecto),
-    cuyo `collection_pk` *sí* es la pk real de la colección de almacenamiento: resuelve internamente
+    cuyo `collection_id` *sí* es la pk real de la colección de almacenamiento: resuelve internamente
     la pk del vínculo por ti.
 
 ## Recursos clasificados dentro de un vínculo proyecto-colección
@@ -79,10 +79,10 @@ Son los datos que hay detrás del explorador de recursos de la interfaz de clasi
 clasificados (con información de secuencia y de aprobación) dentro de un vínculo proyecto-colección.
 
 ```python
-page = client.classification_projects.get_collection_resources(collection_pk=35)
-for res in client.classification_projects.where_collection_resources(collection_pk=35):
+page = client.classification_projects.get_collection_resources(collection_id=35)
+for res in client.classification_projects.where_collection_resources(collection_id=35):
     print(res)
-result = client.classification_projects.get_all_collection_resources(collection_pk=35)
+result = client.classification_projects.get_all_collection_resources(collection_id=35)
 ```
 
 ### Navegación anterior/siguiente alrededor de un recurso
@@ -93,7 +93,7 @@ cada lado de un recurso dado, ordenados por `date_recorded`:
 
 ```python
 page = client.classification_projects.get_collection_resources_around(
-    collection_pk=35, resource_pk=4831, size=5,
+    collection_id=35, resource_id=4831, size=5,
 )
 print(page.pagination.total, page.pagination.filtered)  # aquí no existen .count/.pages
 for res in page.results:

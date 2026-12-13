@@ -190,7 +190,7 @@ def test_a_collection_that_is_not_in_the_project_is_not_a_link_pk():
 
 def test_an_unknown_filter_is_warned_about_once():
     client = _client(_recording([]))
-    client.classification_media._resolve_collection_pk = lambda project_pk, collection_pk: collection_pk
+    client.classification_media._resolve_collection_id = lambda project_id, collection_id: collection_id
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         client.classification_media.get_collection_media(1, 2, nonsense=1, validate=False)

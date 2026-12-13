@@ -95,10 +95,10 @@ class TestResolveExportEndpoint:
         return ClassificationsComponent(MagicMock())
 
     def test_resolves_project_pk_in_endpoint(self, component):
-        """_resolve_export_endpoint() sustituye {project_pk} correctamente."""
+        """_resolve_export_endpoint() sustituye {project_id} correctamente."""
         result = component._resolve_export_endpoint(PROJECT_PK)
         assert str(PROJECT_PK) in result
-        assert "{project_pk}" not in result
+        assert "{project_id}" not in result
 
     def test_returns_string(self, component):
         """_resolve_export_endpoint() devuelve un string."""
@@ -135,7 +135,7 @@ class TestGetProjectResults:
         assert isinstance(result.results[0], (ClassificationResultRecordCamtrapDP, ClassificationResultRecordTrapper))
 
     def test_uses_correct_endpoint(self, component, client):
-        """get_project_results() usa el export_endpoint con project_pk resuelto."""
+        """get_project_results() usa el export_endpoint con project_id resuelto."""
         client.get.return_value = paginated_response([])
 
         component.get_project_results(PROJECT_PK)
@@ -200,7 +200,7 @@ class TestWhereProjectResults:
         assert isinstance(component.where_project_results(PROJECT_PK), APIQuery)
 
     def test_uses_correct_endpoint(self, component):
-        """where_project_results() usa el export_endpoint con project_pk resuelto."""
+        """where_project_results() usa el export_endpoint con project_id resuelto."""
         query = component.where_project_results(PROJECT_PK)
         assert query.endpoint == self._expected_endpoint(component)
 
@@ -226,9 +226,9 @@ class TestWhereProjectResults:
         assert query.validate is False
 
     def test_does_not_add_project_pk_to_query_params(self, component):
-        """where_project_results() no añade project_pk como query param."""
+        """where_project_results() no añade project_id como query param."""
         query = component.where_project_results(PROJECT_PK)
-        assert "project_pk" not in query.query
+        assert "project_id" not in query.query
 
 
 # ── export_project_results ────────────────────────────────────────────────────
@@ -256,7 +256,7 @@ class TestExportProjectResults:
         assert isinstance(result[0], (ClassificationResultRecordCamtrapDP, ClassificationResultRecordTrapper))
 
     def test_uses_correct_endpoint(self, component, client):
-        """export_project_results() usa el export_endpoint con project_pk resuelto."""
+        """export_project_results() usa el export_endpoint con project_id resuelto."""
         client.get_all.return_value = paginated_response([])
 
         component.export_project_results(PROJECT_PK, file=None)

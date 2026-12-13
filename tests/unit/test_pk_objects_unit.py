@@ -30,35 +30,35 @@ class TestAsPk:
 
     @pytest.mark.parametrize("value, pk", [(7, 7), ("7", 7), (" 7 ", 7), (None, None)])
     def test_numbers(self, value, pk):
-        assert as_pk(value, ClassificationProject, "project_pk") == pk
+        assert as_pk(value, ClassificationProject, "project_id") == pk
 
     def test_the_object(self):
-        assert as_pk(_cp(9), ClassificationProject, "project_pk") == 9
+        assert as_pk(_cp(9), ClassificationProject, "project_id") == 9
 
     def test_one_of_several_types(self):
         assert as_pk(Resource.model_construct(pk=4), (Resource, Location), "resource_pk") == 4
 
     @pytest.mark.parametrize("value", [True, 7.0, "abc", [7], {"pk": 7}])
     def test_anything_else_is_a_type_error(self, value):
-        with pytest.raises(TypeError, match="project_pk takes a primary key"):
-            as_pk(value, ClassificationProject, "project_pk")
+        with pytest.raises(TypeError, match="project_id takes a primary key"):
+            as_pk(value, ClassificationProject, "project_id")
 
     def test_an_object_of_another_type_is_a_type_error(self):
         with pytest.raises(TypeError, match="or a ClassificationProject, not Deployment"):
-            as_pk(Deployment.model_construct(pk=3), ClassificationProject, "project_pk")
+            as_pk(Deployment.model_construct(pk=3), ClassificationProject, "project_id")
 
     def test_text_is_kept_when_allowed(self):
         assert as_pk("slug", ClassificationProject, "pk", allow_text=True) == "slug"
 
     def test_an_object_with_no_pk(self):
         with pytest.raises(TypeError, match="has no pk"):
-            as_pk(ClassificationProject.model_construct(), ClassificationProject, "project_pk")
+            as_pk(ClassificationProject.model_construct(), ClassificationProject, "project_id")
 
 
 def test_takes_pk_checks_the_names():
     with pytest.raises(TypeError, match="has no parameter nope"):
         @takes_pk(nope=ClassificationProject)
-        def method(self, project_pk):  # pragma: no cover
+        def method(self, project_id):  # pragma: no cover
             pass
 
 
@@ -79,9 +79,9 @@ class TestComponents:
 
     def test_media_takes_a_project_and_a_collection(self, client):
         media = C.ClassificationMediaComponent(client)
-        media._resolve_collection_pk = MagicMock(return_value=11)
+        media._resolve_collection_id = MagicMock(return_value=11)
         media.get_collection_media(_cp(2), Collection.model_construct(pk=5))
-        media._resolve_collection_pk.assert_called_once_with(2, 5)
+        media._resolve_collection_id.assert_called_once_with(2, 5)
 
     def test_research_project_collections_take_a_research_project(self, client):
         C.ResearchProjectsComponent(client).get_project_collections(ResearchProject.model_construct(pk=10))

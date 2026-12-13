@@ -33,7 +33,7 @@ def _result_pk() -> str:
     return os.getenv("WILDINTEL_CLASSIFICATION_RESULT_PK", "").strip()
 
 
-def _project_pk() -> str:
+def _project_id() -> str:
     return os.getenv("WILDINTEL_CLASSIFICATION_PROJECT_PK", "").strip()
 
 
@@ -76,7 +76,7 @@ class TestProjectResultsE2E:
     @pytest.mark.e2e
     def test_get_project_results_returns_paginated_result(self, component):
         """get_project_results() devuelve PaginatedResult."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
@@ -88,7 +88,7 @@ class TestProjectResultsE2E:
     @pytest.mark.e2e
     def test_get_project_results_returns_correct_schema(self, component):
         """get_project_results() devuelve instancias de ClassificationResultRecord."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
@@ -102,7 +102,7 @@ class TestProjectResultsE2E:
     @pytest.mark.e2e
     def test_get_project_results_page_size_respected(self, component):
         """get_project_results() respeta el page_size solicitado."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
@@ -113,7 +113,7 @@ class TestProjectResultsE2E:
     @pytest.mark.e2e
     def test_get_project_results_validate_false_returns_models(self, component):
         """get_project_results() con validate=False devuelve modelos sin validar."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
@@ -127,7 +127,7 @@ class TestProjectResultsE2E:
     @pytest.mark.e2e
     def test_get_project_results_passes_filter(self, component):
         """get_project_results() pasa filtros al servidor."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
@@ -141,7 +141,7 @@ class TestProjectResultsE2E:
     @pytest.mark.e2e
     def test_where_project_results_returns_api_query(self, component):
         """where_project_results() devuelve un APIQuery."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
@@ -150,7 +150,7 @@ class TestProjectResultsE2E:
     @pytest.mark.e2e
     def test_where_project_results_iterates_correct_schema(self, component):
         """Iterar where_project_results() devuelve instancias de ClassificationResultRecord."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
@@ -168,7 +168,7 @@ class TestProjectResultsE2E:
     @pytest.mark.e2e
     def test_where_project_results_context_manager_exhausts_on_exit(self, component):
         """where_project_results() como context manager queda exhausto al salir."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
@@ -179,21 +179,21 @@ class TestProjectResultsE2E:
 
     @pytest.mark.e2e
     def test_where_project_results_no_project_pk_in_query_params(self, component):
-        """where_project_results() no envía project_pk como query param."""
-        pk = _project_pk()
+        """where_project_results() no envía project_id como query param."""
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
         query = component.where_project_results(int(pk))
 
-        assert "project_pk" not in query.query
+        assert "project_id" not in query.query
 
     # ── export_project_results ────────────────────────────────────────────────
 
     @pytest.mark.e2e
     def test_export_project_results_returns_list_when_file_none(self, component):
         """export_project_results() sin file devuelve lista de modelos."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
@@ -206,7 +206,7 @@ class TestProjectResultsE2E:
     @pytest.mark.e2e
     def test_export_project_results_writes_csv(self, component, tmp_path):
         """export_project_results() escribe CSV y devuelve Path."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
@@ -220,7 +220,7 @@ class TestProjectResultsE2E:
     @pytest.mark.e2e
     def test_export_project_results_csv_has_content(self, component, tmp_path):
         """El CSV exportado tiene cabecera y al menos una fila de datos."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
@@ -236,7 +236,7 @@ class TestProjectResultsE2E:
     @pytest.mark.e2e
     def test_export_project_results_validate_false(self, component, tmp_path):
         """export_project_results() con validate=False devuelve Path."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
@@ -248,7 +248,7 @@ class TestProjectResultsE2E:
     @pytest.mark.e2e
     def test_export_project_results_camtrap_format(self, component, tmp_path):
         """export_project_results() con camtrapdp=True exporta en formato CamTrap."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
@@ -261,7 +261,7 @@ class TestProjectResultsE2E:
     @pytest.mark.e2e
     def test_export_project_results_with_filter(self, component):
         """export_project_results() con filtro devuelve subconjunto."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 

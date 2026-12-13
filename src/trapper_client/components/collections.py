@@ -72,7 +72,7 @@ class CollectionsComponent(TrapperComponent[Collection]):
         col = client.collections.find(42)
 
         # Lazy iteration over resources within a collection (see ResourcesComponent)
-        for res in client.resources.where_by_collection(collection_pk=3):
+        for res in client.resources.where_by_collection(collection_id=3):
             print(res)
 
         # Export resources of a collection to CSV
@@ -540,10 +540,10 @@ class CollectionsComponent(TrapperComponent[Collection]):
             overwrite_endpoint=self._append_endpoint,
         )
 
-    @takes_pk(collection_pk=Collection)
+    @takes_pk(collection_id=Collection)
     def download_resources(
         self,
-        collection_pk: int | Collection,
+        collection_id: int | Collection,
         directory: str | Path,
         kind: Literal["original", "preview", "thumbnail"] = "original",
         filter_fn: Callable[[Any], bool] | None = None,
@@ -558,7 +558,7 @@ class CollectionsComponent(TrapperComponent[Collection]):
     ) -> DownloadReport:
         """Download the files of the resources of a collection into ``<directory>/<collection name>/``.
 
-        The resources are listed with ``resources.where_by_collection(collection_pk, **filters)`` and each one is saved with
+        The resources are listed with ``resources.where_by_collection(collection_id, **filters)`` and each one is saved with
         :meth:`ResourcesComponent.download` (see :meth:`ResourcesComponent.download_many` for the file names, the
         report and the errors). The folder is flat: the resource list does not say which deployment a resource belongs
         to, so for one folder per deployment use ``client.deployments.download_resources()``. A file that is already in
@@ -566,7 +566,7 @@ class CollectionsComponent(TrapperComponent[Collection]):
         those of :meth:`ResourcesComponent.download` (a token is enough on v2; v1 needs ``user_name``/``user_password``).
 
         Args:
-            collection_pk: Collection primary key. (It is not called ``pk`` because ``pk`` is also a filter of the resource
+            collection_id: Collection primary key. (It is not called ``pk`` because ``pk`` is also a filter of the resource
                 list, which this method passes on.)
             directory: Where the folder of the collection goes.
             kind: ``"original"``, ``"preview"`` or ``"thumbnail"``.
@@ -589,14 +589,14 @@ class CollectionsComponent(TrapperComponent[Collection]):
             report = client.collections.download_resources(5, "downloads/", deployments=[12, 13], resource_type="I")
             print(report.failed)              # {resource pk: message} of what could not be downloaded
         """
-        collection = self.find(collection_pk)
-        folder = Path(directory) / safe_filename(collection.name, fallback=f"collection-{collection_pk}")
+        collection = self.find(collection_id)
+        folder = Path(directory) / safe_filename(collection.name, fallback=f"collection-{collection_id}")
         resources = ResourcesComponent(self.client)
         for paging in ("page", "page_size"):  # the method reads the pages itself
             filters.pop(paging, None)
-        total = None if filter_fn else resources.get_by_collection(collection_pk, page_size=1, **filters).pagination.count
+        total = None if filter_fn else resources.get_by_collection(collection_id, page_size=1, **filters).pagination.count
         return resources.download_many(
-            resources.where_by_collection(collection_pk, filter_fn=filter_fn, page_size=100, **filters), folder, kind=kind,
+            resources.where_by_collection(collection_id, filter_fn=filter_fn, page_size=100, **filters), folder, kind=kind,
             skip_existing=skip_existing, on_error=on_error, progress_callback=progress_callback, total=total,
             retry_attempts=retry_attempts, retry_min_wait=retry_min_wait, retry_max_wait=retry_max_wait,
             max_workers=max_workers,

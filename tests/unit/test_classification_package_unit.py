@@ -39,7 +39,7 @@ class TestGetProjectPackage:
     def test_uses_correct_endpoint_and_query(self, component, client):
         _mock_response(client, {"data": {"message": "ok", "errors": None, "package": None}})
 
-        component.get_project_package(project_pk=PROJECT_PK, clear_cache=True)
+        component.get_project_package(project_id=PROJECT_PK, clear_cache=True)
 
         call = client.make_request.call_args
         assert call.kwargs["endpoint"] == f"media_classification/api/package/{PROJECT_PK}/"
@@ -54,17 +54,17 @@ class TestGetProjectPackage:
         raise_on_error=False, regardless of what the caller passes."""
         _mock_response(client, {"data": {}})
 
-        component.get_project_package(project_pk=PROJECT_PK, raise_on_error=True)
+        component.get_project_package(project_id=PROJECT_PK, raise_on_error=True)
         assert client.make_request.call_args.kwargs["raise_on_error"] is False
 
-        component.get_project_package(project_pk=PROJECT_PK, raise_on_error=False)
+        component.get_project_package(project_id=PROJECT_PK, raise_on_error=False)
         assert client.make_request.call_args.kwargs["raise_on_error"] is False
 
     def test_returns_validated_response_on_success(self, component, client):
         payload = {"data": {"message": "ok", "errors": None, "package": "https://example.com/pkg.zip"}}
         _mock_response(client, payload)
 
-        result = component.get_project_package(project_pk=PROJECT_PK)
+        result = component.get_project_package(project_id=PROJECT_PK)
 
         assert isinstance(result, ResultsDataPackageResponse)
         assert result.data.package == "https://example.com/pkg.zip"
@@ -77,7 +77,7 @@ class TestGetProjectPackage:
         payload = {"data": {"message": "ok", "errors": None, "package": "https://example.com/pkg.zip"}}
         _mock_response(client, payload)
 
-        result = component.get_project_package(project_pk=PROJECT_PK, validate=False)
+        result = component.get_project_package(project_id=PROJECT_PK, validate=False)
 
         assert isinstance(result, ResultsDataPackageResponse)
         assert result.data == {"message": "ok", "errors": None, "package": "https://example.com/pkg.zip"}
@@ -96,7 +96,7 @@ class TestGetProjectPackage:
         )
 
         with pytest.raises(err.BadRequestError) as exc_info:
-            component.get_project_package(project_pk=PROJECT_PK)
+            component.get_project_package(project_id=PROJECT_PK)
 
         message = str(exc_info.value)
         assert "Bad request" in message
@@ -112,13 +112,13 @@ class TestGetProjectPackage:
         )
 
         with pytest.raises(err.NotFoundError, match="Project not found"):
-            component.get_project_package(project_pk=PROJECT_PK)
+            component.get_project_package(project_id=PROJECT_PK)
 
     def test_returns_payload_without_raising_when_raise_on_error_false(self, component, client):
         payload = {"data": {"message": "Bad request", "errors": {"project": ["invalid"]}, "package": None}}
         _mock_response(client, payload, status_code=400)
 
-        result = component.get_project_package(project_pk=PROJECT_PK, raise_on_error=False)
+        result = component.get_project_package(project_id=PROJECT_PK, raise_on_error=False)
 
         assert result == payload
 
@@ -132,7 +132,7 @@ class TestGetProjectPackage:
         client.make_request.return_value = response
 
         with pytest.raises(err.ServerError) as exc_info:
-            component.get_project_package(project_pk=PROJECT_PK)
+            component.get_project_package(project_id=PROJECT_PK)
 
         message = str(exc_info.value)
         assert "non-JSON response" in message
@@ -145,7 +145,7 @@ class TestGetProjectPackage:
         response.text = "<html>server error</html>"
         client.make_request.return_value = response
 
-        result = component.get_project_package(project_pk=PROJECT_PK, raise_on_error=False)
+        result = component.get_project_package(project_id=PROJECT_PK, raise_on_error=False)
 
         assert "server error" in result["data"]["message"]
         assert result["data"]["errors"] is None
@@ -159,7 +159,7 @@ class TestGetProjectPackage:
         client.make_request.return_value = response
 
         with pytest.raises(err.APIError, match="isn't JSON"):
-            component.get_project_package(project_pk=PROJECT_PK)
+            component.get_project_package(project_id=PROJECT_PK)
 
 
 # ── parameters Trapper cannot read, hints, known parameters (issue #111) ─────

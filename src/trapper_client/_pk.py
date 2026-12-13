@@ -46,7 +46,7 @@ def as_pk(value: Any, expected: Expected, name: str = "pk", allow_text: bool = F
 def takes_pk(**expected: Expected) -> Callable:
     """Let the named primary-key parameters of a method also take the object they stand for.
 
-    ``@takes_pk(project_pk=ClassificationProject)``: ``method(project)`` is ``method(project.pk)``.
+    ``@takes_pk(project_id=ClassificationProject)``: ``method(project)`` is ``method(project.pk)``.
 
     Args:
         **expected: For each parameter, the model (or models) whose ``pk`` it also takes.

@@ -39,7 +39,7 @@ def test_an_empty_table_is_an_empty_result(cls, read):
     comp, _ = make(cls, EMPTY)
     comp.get_all  # noqa: B018
     if cls is ClassificationMediaComponent:
-        comp._resolve_collection_pk = lambda project_pk, collection_pk: collection_pk
+        comp._resolve_collection_id = lambda project_id, collection_id: collection_id
     result = read(comp)
     rows = getattr(result, "results", result)
     assert list(rows) == []
@@ -55,7 +55,7 @@ def test_the_pagination_of_an_empty_page_says_zero():
 def test_any_other_error_is_still_an_error(cls, read):
     comp, _ = make(cls, OTHER)
     if cls is ClassificationMediaComponent:
-        comp._resolve_collection_pk = lambda project_pk, collection_pk: collection_pk
+        comp._resolve_collection_id = lambda project_id, collection_id: collection_id
     with pytest.raises(err.BadRequestError, match="Select a valid choice"):
         read(comp)
 
@@ -80,5 +80,5 @@ def test_downloading_an_empty_table_downloads_nothing(method, tmp_path):
 
 def test_downloading_an_empty_collection_downloads_nothing(tmp_path):
     comp, _ = make(ClassificationMediaComponent, EMPTY)
-    comp._resolve_collection_pk = lambda project_pk, collection_pk: collection_pk
+    comp._resolve_collection_id = lambda project_id, collection_id: collection_id
     assert comp.download_collection_media_files(7, 3, output_dir=tmp_path) == []

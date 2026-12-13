@@ -28,7 +28,7 @@ from trapper_client.schemas import (
     PaginatedResult,
 )
 from trapper_client._pk import takes_pk
-from trapper_client.schemas import ClassificationProject  # noqa: F401  (pk parameters)
+from trapper_client.schemas import ClassificationProject
 from trapper_client.schemas.base import Pagination
 
 logger = logging.getLogger(__name__)
@@ -44,7 +44,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
 
     - ``GET /media_classification/api/classifications`` (and ``/{pk}``): the **list**, one row per resource.
       Its ``dynamic_attrs`` only have the observation type, the species (as text) and the count.
-    - ``GET /media_classification/api/classifications/results/{project_pk}/``: the **results table**, a gzip CSV with
+    - ``GET /media_classification/api/classifications/results/{project_id}/``: the **results table**, a gzip CSV with
       one row per observation (``get_project_results``, ``where_project_results``, ``export_project_results``).
       Use it to know what each image shows. ``camtrapdp=False`` is the format with ``_id``, the one that can be imported.
     - ``POST /media_classification/api/classifications/import/``: **import** observations from a CSV, by ``_id``
@@ -91,7 +91,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
     project_hint = "or use where_project_results() (the project is in its URL)"
 
     endpoint = versioned("/media_classification/api/classifications", ninja="api/v2/classifications/")
-    export_endpoint = "/media_classification/api/classifications/results/{project_pk}/"
+    export_endpoint = "/media_classification/api/classifications/results/{project_id}/"
     schema = Classification
     supports_find_many = True
     export_schema = ClassificationRecordExport
@@ -99,26 +99,26 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
     #: Trapper does not order the classification list (issue #108): see ``TrapperComponent.unstable_order``.
     unstable_order = True
 
-    def _resolve_export_endpoint(self, project_pk: int) -> str:
+    def _resolve_export_endpoint(self, project_id: int) -> str:
         """Build the export endpoint for a given project pk."""
-        return self.export_endpoint.format(project_pk=project_pk)
+        return self.export_endpoint.format(project_id=project_id)
 
     #: On the new API the observations of a project are a CSV file, read in one request.
     _NINJA_RESULTS = "api/v2/classifications/export/observations/"
 
-    def _ninja_results(self, project_pk: int, q: Dict[str, Any], validate: bool) -> list:
+    def _ninja_results(self, project_id: int, q: Dict[str, Any], validate: bool) -> list:
         """The observation rows of a project on the new API, as ``ClassificationRecordExport`` models."""
         q = {k: v for k, v in q.items() if k not in ("page", "page_size")}
         if "camtrapdp" in q:  # the flag of v1 and v2 is the ``format`` of the new API
             q["format"] = "camtrapdp" if str(q.pop("camtrapdp")).lower() == "true" else "trapper"
-        q = {"file_type": "csv", **q, "project": project_pk}
+        q = {"file_type": "csv", **q, "project": project_id}
         rows = self._csv_rows(self._NINJA_RESULTS, q)
         return [self._to_model(row, validate=validate, schema=self.export_schema) for row in rows]
 
-    @takes_pk(project_pk=ClassificationProject)
+    @takes_pk(project_id=ClassificationProject)
     def get_project_results(
             self,
-            project_pk: int | ClassificationProject,
+            project_id: int | ClassificationProject,
             query: Dict[str, Any] | None = None,
             page: int = 1,
             page_size: int = 50,
@@ -128,7 +128,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
         """Fetch one page of observation rows for a classification project.
 
         Args:
-            project_pk: Classification project primary key.
+            project_id: Classification project primary key.
             query: Base query parameters.
             page: Page number to fetch.
             page_size: Number of items per page.
@@ -140,7 +140,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
         """
         if is_ninja(self.client):
             check_page(page, page_size)
-            items = self._ninja_results(project_pk, self._merge_query(query, kwargs), validate)
+            items = self._ninja_results(project_id, self._merge_query(query, kwargs), validate)
             pages = max(1, -(-len(items) // page_size))
             return PaginatedResult.model_construct(
                 pagination=Pagination(page=page, pages=pages, page_size=page_size, count=len(items)),
@@ -151,15 +151,15 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
             page=page,
             page_size=page_size,
             validate=validate,
-            overwrite_endpoint=self._resolve_export_endpoint(project_pk),
+            overwrite_endpoint=self._resolve_export_endpoint(project_id),
             overwrite_schema=self.export_schema,
             **kwargs,
         )
 
-    @takes_pk(project_pk=ClassificationProject)
+    @takes_pk(project_id=ClassificationProject)
     def where_project_results(
             self,
-            project_pk: int | ClassificationProject,
+            project_id: int | ClassificationProject,
             query: Dict[str, Any] | None = None,
             page_size: int = 50,
             validate: bool = True,
@@ -169,7 +169,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
         """Return a lazy iterator over observation rows for a project.
 
         Args:
-            project_pk: Classification project primary key.
+            project_id: Classification project primary key.
             query: Base query parameters.
             page_size: Number of items requested per API page.
             validate: Whether to validate each row with Pydantic.
@@ -181,21 +181,21 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
         """
         if is_ninja(self.client):
             q = self._merge_query(query, kwargs)
-            return LazyRows(lambda: self._ninja_results(project_pk, q, validate), filter_fn)
+            return LazyRows(lambda: self._ninja_results(project_id, q, validate), filter_fn)
         return self.where(
             query=query,
             page_size=page_size,
             validate=validate,
             filter_fn=filter_fn,
-            overwrite_endpoint=self._resolve_export_endpoint(project_pk),
+            overwrite_endpoint=self._resolve_export_endpoint(project_id),
             overwrite_schema=self.export_schema,
             **kwargs,
         )
 
-    @takes_pk(project_pk=ClassificationProject)
+    @takes_pk(project_id=ClassificationProject)
     def export_project_results(
             self,
-            project_pk: int | ClassificationProject,
+            project_id: int | ClassificationProject,
             query: Dict[str, Any] | None = None,
             file: str | Path | None = None,
             validate: bool = True,
@@ -204,7 +204,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
         """Export observation rows for one project to CSV or model list.
 
         Args:
-            project_pk: Classification project primary key.
+            project_id: Classification project primary key.
             query: Base query parameters.
             file: Output CSV file path. If ``None``, returns a list of models.
             validate: Whether to validate rows with Pydantic.
@@ -225,9 +225,9 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
                 if "camtrapdp" in q:
                     q["format"] = "camtrapdp" if str(q.pop("camtrapdp")).lower() == "true" else "trapper"
                 q = {k: v for k, v in q.items() if k not in ("page", "page_size")}  # the file is whole: 400 otherwise
-                q = {"file_type": "csv", **q, "project": project_pk}
+                q = {"file_type": "csv", **q, "project": project_id}
                 return self.client.export_all(self._NINJA_RESULTS, query=q, file=file)
-            items = self._ninja_results(project_pk, self._merge_query(query, kwargs), validate)
+            items = self._ninja_results(project_id, self._merge_query(query, kwargs), validate)
             if file is None:
                 return items
             output_path = self.client._select_file(file)
@@ -237,7 +237,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
             query=query,
             file=file,
             validate=validate,
-            overwrite_endpoint=self._resolve_export_endpoint(project_pk),
+            overwrite_endpoint=self._resolve_export_endpoint(project_id),
             **kwargs,
         )
 

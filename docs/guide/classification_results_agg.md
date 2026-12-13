@@ -7,7 +7,7 @@
 classifications of the project (the ones the filters keep), adds up the count of each species per deployment and
 divides it by the days the deployment worked.
 
-**Endpoint:** `GET /media_classification/api/classifications/results/agg/{project_pk}/` — a gzip CSV, or a GeoJSON
+**Endpoint:** `GET /media_classification/api/classifications/results/agg/{project_id}/` — a gzip CSV, or a GeoJSON
 `FeatureCollection` with `geojson=True`. The project is in the URL, so there is no `get()`/`where()`: use the
 methods below.
 
@@ -27,7 +27,7 @@ One row per **deployment and species** (`ClassificationAgg`), with typed values 
 Deployments without start or end date are left out.
 
 ```python
-page = client.classification_results_agg.get_project_results_agg(project_pk=7)
+page = client.classification_results_agg.get_project_results_agg(project_id=7)
 for row in page.results:
     print(row.deploymentID, row.scientificName, row.count, row.trapRate)
 ```
@@ -66,7 +66,7 @@ One point per row, with the row's fields (without `latitude` and `longitude`) as
 ## Exporting to CSV
 
 ```python
-client.classification_results_agg.export_project_results_agg(project_pk=7, file="trap_rates.csv")
+client.classification_results_agg.export_project_results_agg(project_id=7, file="trap_rates.csv")
 # Trapper's CSV as it comes (its header and column order)
-client.classification_results_agg.export_project_results_agg(project_pk=7, file="trap_rates.csv", raw=True)
+client.classification_results_agg.export_project_results_agg(project_id=7, file="trap_rates.csv", raw=True)
 ```

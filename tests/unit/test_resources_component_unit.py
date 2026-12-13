@@ -167,7 +167,7 @@ class TestResourcesByCollection:
         assert isinstance(result, Resource)
 
     def test_find_by_collection_uses_correct_endpoint(self, component, client):
-        """find_by_collection() construye el endpoint con collection_pk y resource_pk."""
+        """find_by_collection() construye el endpoint con collection_id y resource_id."""
         client.get_one.return_value = VALID_RESOURCE
 
         component.find_by_collection(COLLECTION_PK, RESOURCE_PK)
@@ -315,7 +315,7 @@ class TestResourcesByLocation:
         assert isinstance(result, Resource)
 
     def test_find_by_location_uses_correct_endpoint(self, component, client):
-        """find_by_location() construye el endpoint con location_pk y resource_pk."""
+        """find_by_location() construye el endpoint con location_pk y resource_id."""
         client.get_one.return_value = VALID_RESOURCE
 
         component.find_by_location(LOCATION_PK, RESOURCE_PK)

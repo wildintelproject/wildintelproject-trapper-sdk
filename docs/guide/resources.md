@@ -8,7 +8,7 @@
 **Endpoints:**
 
 - `GET /storage/api/resources` (list + detail)
-- `GET /storage/api/resources/collection/{collection_pk}` (scoped to a collection)
+- `GET /storage/api/resources/collection/{collection_id}` (scoped to a collection)
 - `GET /storage/api/resources/location/{location_pk}` (scoped to a location)
 
 ## Filters
@@ -120,7 +120,7 @@ print(report)        # 40 downloaded, 0 already there, 0 failed, in downloads/do
   (`resource_type="I"`, `rdate_from`/`rdate_to`, `rtime_from`/`rtime_to`, `tags`, `species`, `search`, `pk=[...]`, and
   `deployments=[...]` for a collection), and `filter_fn` does it on the client for what the server cannot filter:
   `client.deployments.download_resources(12, "out/", rdate_from="2024-03-01", filter_fn=lambda r: r.date_recorded.hour < 6)`.
-  The first argument is called `deployment_pk` / `collection_pk` because `pk` is one of those filters.
+  The first argument is called `deployment_pk` / `collection_id` because `pk` is one of those filters.
 - **A run can be repeated.** A file that is already in the folder is skipped (`skip_existing=True`), and a file is
   only given its name when it is complete (it is a `.part` until then), so after an interruption or a failure you
   run the same call again and it carries on.
@@ -142,17 +142,17 @@ print(report)        # 40 downloaded, 0 already there, 0 failed, in downloads/do
 ## Scoped to a collection or a location
 
 Every access pattern has a `_by_collection`/`_by_location` counterpart, hitting
-`/storage/api/resources/collection/{collection_pk}` or `/storage/api/resources/location/{location_pk}`
+`/storage/api/resources/collection/{collection_id}` or `/storage/api/resources/location/{location_pk}`
 instead of the unscoped endpoint:
 
 ```python
 # All resources by collection (lazy)
-for res in client.resources.where_by_collection(collection_pk=5):
+for res in client.resources.where_by_collection(collection_id=5):
     print(res)
 
-page = client.resources.get_by_collection(collection_pk=5, page=2, page_size=25)
-result = client.resources.get_all_by_collection(collection_pk=5)
-res = client.resources.find_by_collection(collection_pk=5, resource_pk=123)
+page = client.resources.get_by_collection(collection_id=5, page=2, page_size=25)
+result = client.resources.get_all_by_collection(collection_id=5)
+res = client.resources.find_by_collection(collection_id=5, resource_id=123)
 
 # All resources by location (lazy)
 for res in client.resources.where_by_location(location_pk=42):
@@ -160,7 +160,7 @@ for res in client.resources.where_by_location(location_pk=42):
 
 page = client.resources.get_by_location(location_pk=42, page_size=10)
 result = client.resources.get_all_by_location(location_pk=42)
-res = client.resources.find_by_location(location_pk=42, resource_pk=99)
+res = client.resources.find_by_location(location_pk=42, resource_id=99)
 ```
 
 This is also how you list resources within a [collection](collections.md) — `CollectionsComponent`

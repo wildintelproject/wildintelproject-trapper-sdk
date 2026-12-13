@@ -5,10 +5,10 @@
 
 `client.classification_media` — filas de medios (con URL de descarga) de un proyecto de clasificación.
 
-**Endpoint:** `GET /media_classification/api/media/{project_pk}/`.
+**Endpoint:** `GET /media_classification/api/media/{project_id}/`.
 
 !!! note "No se puede usar directamente con `get()`/`where()`"
-    El endpoint necesita un `project_pk` en su URL, así que llamar a `get()`/`get_all()`/`where()`/
+    El endpoint necesita un `project_id` en su URL, así que llamar a `get()`/`get_all()`/`where()`/
     `all()`/`find()` genéricos, heredados de todos los componentes, no funcionaría aquí: usa los métodos
     `_project_media`/`_collection_media` de más abajo, que resuelven la URL por ti.
 
@@ -142,29 +142,29 @@ un proyecto que la cuenta no puede ver parece vacío; cualquier otro `400` (un v
 
 ```python
 # Una página
-page = client.classification_media.get_project_media(project_pk=7, page_size=200)
+page = client.classification_media.get_project_media(project_id=7, page_size=200)
 
 # Iteración perezosa
-for row in client.classification_media.where_project_media(project_pk=7, deployment=12):
+for row in client.classification_media.where_project_media(project_id=7, deployment=12):
     print(row)
 
 # Exportación a CSV
-client.classification_media.export_project_media(project_pk=7, file="media.csv")
+client.classification_media.export_project_media(project_id=7, file="media.csv")
 
 # Encontrar una fila de medios por su ID de medio/recurso
-row = client.classification_media.get_project_media_by_id(project_pk=7, media_id=4831)
+row = client.classification_media.get_project_media_by_id(project_id=7, media_id=4831)
 ```
 
 ## Medios limitados a una colección dentro del proyecto
 
 ```python
-page = client.classification_media.get_collection_media(project_pk=7, collection_pk=5)
+page = client.classification_media.get_collection_media(project_id=7, collection_id=5)
 
-for row in client.classification_media.where_collection_media(project_pk=7, collection_pk=5):
+for row in client.classification_media.where_collection_media(project_id=7, collection_id=5):
     print(row)
 
 client.classification_media.export_collection_media(
-    project_pk=7, collection_pk=5, file="collection_media.csv",
+    project_id=7, collection_id=5, file="collection_media.csv",
 )
 ```
 
@@ -177,12 +177,12 @@ forma parte de la API DRF y no respeta la cabecera `Authorization`.
 ```python
 # Descargar todos los ficheros multimedia de un proyecto
 files = client.classification_media.download_project_media_files(
-    project_pk=7, output_dir="media",
+    project_id=7, output_dir="media",
 )
 
 # Lo mismo, pero limitado a una colección, en paralelo y comprimido en un único ZIP
 files = client.classification_media.download_collection_media_files(
-    project_pk=7, collection_pk=5, output_dir="collection_media",
+    project_id=7, collection_id=5, output_dir="collection_media",
     parallel=True, compress=True,
 )
 

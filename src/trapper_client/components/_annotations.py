@@ -118,15 +118,15 @@ def _warn_skipped(action: str, skipped: list) -> None:
 class AnnotationsMixin:
     """The annotation methods of ``client.classification_results``.
 
-    All of them are **Trapper v2 only** and need an access token. A ``classification_pk`` is the pk of a resource's
+    All of them are **Trapper v2 only** and need an access token. A ``classification_id`` is the pk of a resource's
     **final** classification (``Classification``). The permissions are Trapper's; on a citizen-science project the
     account must also have accepted the GDPR terms and the terms of service.
     """
 
-    @takes_pk(classification_pk=Classification)
+    @takes_pk(classification_id=Classification)
     def annotate(
         self,
-        classification_pk: int | Classification,
+        classification_id: int | Classification,
         observations: Observations | None = None,
         *,
         is_setup: bool | None = None,
@@ -139,7 +139,7 @@ class AnnotationsMixin:
         The observations replace those of your earlier annotation; without them only the static values change.
 
         Args:
-            classification_pk: The resource's final classification.
+            classification_id: The resource's final classification.
             observations: The observed objects, :class:`~trapper_client.schemas.Observation` or dicts of its fields.
             is_setup: The record is part of the camera setup.
             is_gold_standard: The classification is reviewed as fully correct (experts only).
@@ -156,15 +156,15 @@ class AnnotationsMixin:
         """
         require_new_api(self.client, "annotate")
         body = annotation_body(observations, is_setup, is_gold_standard, static_attributes, approve_ai)
-        response = self.client.post(_CLASSIFICATION.format(pk=classification_pk) + "annotation/", body=body)
+        response = self.client.post(_CLASSIFICATION.format(pk=classification_id) + "annotation/", body=body)
         answer = response.json()
         warn_values(answer)
         return self._to_model(with_pk(answer), True, UserClassification)
 
-    @takes_pk(project_pk=ClassificationProject)
+    @takes_pk(project_id=ClassificationProject)
     def annotate_many(
         self,
-        project_pk: int | ClassificationProject,
+        project_id: int | ClassificationProject,
         classification_pks: Iterable[int | Classification],
         observation: Observation | Mapping[str, Any] | None = None,
         *,
@@ -191,16 +191,16 @@ class AnnotationsMixin:
         rows = None if observation is None else [observation]
         body = {"classifications": _pks(classification_pks),
                 **annotation_body(rows, is_setup, is_gold_standard, None, approve_ai)}
-        response = self.client.post(_PROJECT.format(pk=project_pk) + "annotations/", body=body)
+        response = self.client.post(_PROJECT.format(pk=project_id) + "annotations/", body=body)
         answer = response.json()
         warn_values(answer)
         result = BulkAnnotationResult.model_validate(answer)
         _warn_skipped("annotating", result.skipped)
         return result
 
-    @takes_pk(project_pk=ClassificationProject)
+    @takes_pk(project_id=ClassificationProject)
     def delete_annotations(
-        self, project_pk: int | ClassificationProject, classification_pks: Iterable[int | Classification]
+        self, project_id: int | ClassificationProject, classification_pks: Iterable[int | Classification]
     ) -> BulkDeleteResult:
         """Delete **your** feedback, or else your annotation, of a set of resources (**Trapper v2 only**).
 
@@ -215,13 +215,13 @@ class AnnotationsMixin:
         """
         require_new_api(self.client, "delete_annotations")
         body = {"classifications": _pks(classification_pks)}
-        response = self.client.delete(_PROJECT.format(pk=project_pk) + "annotations/", body=body)
+        response = self.client.delete(_PROJECT.format(pk=project_id) + "annotations/", body=body)
         result = BulkDeleteResult.model_validate(response.json())
         _warn_skipped("deleting annotations", result.skipped)
         return result
 
-    @takes_pk(classification_pk=Classification, user_pk=User)
-    def delete_user_annotation(self, classification_pk: int | Classification, user_pk: int | User) -> None:
+    @takes_pk(classification_id=Classification, user_id=User)
+    def delete_user_annotation(self, classification_id: int | Classification, user_id: int | User) -> None:
         """Delete the annotation one user made of a resource (**Trapper v2 only**; project owner and admins).
 
         If the approved result rests on it, the resource loses its approval.
@@ -231,10 +231,10 @@ class AnnotationsMixin:
             APIError: Trapper refuses it, or the user has no annotation there.
         """
         require_new_api(self.client, "delete_user_annotation")
-        self.client.delete(_CLASSIFICATION.format(pk=classification_pk) + f"users/{user_pk}/annotation/")
+        self.client.delete(_CLASSIFICATION.format(pk=classification_id) + f"users/{user_id}/annotation/")
 
-    @takes_pk(classification_pk=Classification, user_pk=User)
-    def approve(self, classification_pk: int | Classification, user_pk: int | User) -> None:
+    @takes_pk(classification_id=Classification, user_id=User)
+    def approve(self, classification_id: int | Classification, user_id: int | User) -> None:
         """Make one user's annotation (their feedback, if any) the resource's result (**Trapper v2 only**).
 
         Only the project owner, its admins and superusers may. Trapper has no way to approve several at once.
@@ -244,12 +244,12 @@ class AnnotationsMixin:
             APIError: Trapper refuses it, or the user has neither feedback nor an annotation there.
         """
         require_new_api(self.client, "approve")
-        self.client.post(_CLASSIFICATION.format(pk=classification_pk) + "approve/", body={"user": user_pk})
+        self.client.post(_CLASSIFICATION.format(pk=classification_id) + "approve/", body={"user": user_id})
 
-    @takes_pk(classification_pk=Classification)
+    @takes_pk(classification_id=Classification)
     def give_feedback(
         self,
-        classification_pk: int | Classification,
+        classification_id: int | Classification,
         observations: Observations | None = None,
         *,
         is_setup: bool | None = None,
@@ -271,15 +271,15 @@ class AnnotationsMixin:
         """
         require_new_api(self.client, "give_feedback")
         body = annotation_body(observations, is_setup, is_gold_standard, static_attributes)
-        response = self.client.post(_CLASSIFICATION.format(pk=classification_pk) + "feedback/", body=body)
+        response = self.client.post(_CLASSIFICATION.format(pk=classification_id) + "feedback/", body=body)
         answer = response.json()
         warn_values(answer)
         return self._to_model(with_pk(answer), True, UserClassification)
 
-    @takes_pk(project_pk=ClassificationProject)
+    @takes_pk(project_id=ClassificationProject)
     def give_feedback_many(
         self,
-        project_pk: int | ClassificationProject,
+        project_id: int | ClassificationProject,
         classification_pks: Iterable[int | Classification],
         observation: Observation | Mapping[str, Any] | None = None,
         *,
@@ -299,13 +299,13 @@ class AnnotationsMixin:
         rows = None if observation is None else [observation]
         body = {"classifications": _pks(classification_pks),
                 **annotation_body(rows, is_setup, is_gold_standard, None)}
-        response = self.client.post(_PROJECT.format(pk=project_pk) + "feedback/", body=body)
+        response = self.client.post(_PROJECT.format(pk=project_id) + "feedback/", body=body)
         warn_values(response.json() if response.content else None)
 
-    def predictions(self, classification_pk: int | UserClassification | AIClassification | ClassificationRef) -> ClassificationPredictions:
+    def predictions(self, classification_id: int | UserClassification | AIClassification | ClassificationRef) -> ClassificationPredictions:
         """Who made each observation of a classification, and the models' predictions (**Trapper v2 only**).
 
-        ``classification_pk`` is the pk of an **AI, user or feedback** classification, not of a final one: for a
+        ``classification_id`` is the pk of an **AI, user or feedback** classification, not of a final one: for a
         resource's result use ``ai_classifications`` or ``source_classification`` of the final record. The
         candidates of each prediction come filled.
 
@@ -314,7 +314,7 @@ class AnnotationsMixin:
             err.NotFoundError: There is no such classification, it is a final one, or you may not see it.
         """
         require_new_api(self.client, "predictions")
-        pk = as_pk(classification_pk, (UserClassification, AIClassification, ClassificationRef), "classification_pk")
+        pk = as_pk(classification_id, (UserClassification, AIClassification, ClassificationRef), "classification_pk")
         response = self.client.get_one(_CLASSIFICATION.format(pk=pk) + "predictions/")
         return ClassificationPredictions.model_validate(with_pk(response))
 
@@ -348,15 +348,15 @@ class AnnotationsMixin:
         part.replace(target)
         return target
 
-    @takes_pk(classification_pk=Classification)
-    def mark_favorite(self, classification_pk: int | Classification, is_favorite: bool = True) -> None:
+    @takes_pk(classification_id=Classification)
+    def mark_favorite(self, classification_id: int | Classification, is_favorite: bool = True) -> None:
         """Add a resource to your favourites, or remove it (**Trapper v2 only**).
 
         Not a toggle: ``is_favorite`` says what you want, so repeating the call is harmless, and removing a resource
         that is not a favourite is not an error.
 
         Args:
-            classification_pk: The resource's final classification.
+            classification_id: The resource's final classification.
             is_favorite: ``True`` adds it to your favourites, ``False`` removes it.
 
         Raises:
@@ -367,10 +367,10 @@ class AnnotationsMixin:
         require_new_api(self.client, "mark_favorite")
         if not isinstance(is_favorite, bool):
             raise ValueError(f"is_favorite must be True or False, not {is_favorite!r}")
-        self.client.post(_CLASSIFICATION.format(pk=classification_pk) + "mark-as-favorite/", body={"is_favorite": is_favorite})
+        self.client.post(_CLASSIFICATION.format(pk=classification_id) + "mark-as-favorite/", body={"is_favorite": is_favorite})
 
-    @takes_pk(classification_pk=Classification)
-    def request_new_species(self, classification_pk: int | Classification, species: str, comment: str) -> None:
+    @takes_pk(classification_id=Classification)
+    def request_new_species(self, classification_id: int | Classification, species: str, comment: str) -> None:
         """Ask the admins of the resource's project to add a species its classificator lacks (**Trapper v2 only**).
 
         Every Admin of the project gets an in-app message and an e-mail with the species, your comment and a link
@@ -378,7 +378,7 @@ class AnnotationsMixin:
         over the limit it answers ``429`` before anything else, even for a resource that does not exist.
 
         Args:
-            classification_pk: The resource's final classification.
+            classification_id: The resource's final classification.
             species: The species to add, as free text (at most 50 characters).
             comment: Your comment for the admins (at most 500 characters).
 
@@ -394,11 +394,11 @@ class AnnotationsMixin:
                 raise ValueError(f"{name} must be text, not {value!r}")
             if len(value) > limit:
                 raise ValueError(f"{name} is {len(value)} characters long: Trapper accepts at most {limit}")
-        self.client.post(_CLASSIFICATION.format(pk=classification_pk) + "request-new-species/",
+        self.client.post(_CLASSIFICATION.format(pk=classification_id) + "request-new-species/",
                          body={"species": species, "comment": comment})
 
-    @takes_pk(classification_pk=Classification)
-    def set_group_annotations(self, classification_pk: int | Classification, observations: Observations) -> int:
+    @takes_pk(classification_id=Classification)
+    def set_group_annotations(self, classification_id: int | Classification, observations: Observations) -> int:
         """Replace your group-level annotations of a resource: counts not tied to one object (**Trapper v2 only**).
 
         An empty list clears them. Trapper refuses them (``400``) unless the classificator enables group-level annotations, an empty list too.
@@ -413,7 +413,7 @@ class AnnotationsMixin:
         """
         require_new_api(self.client, "set_group_annotations")
         body = {"dynamic": observation_rows(observations)}
-        response = self.client.put(_CLASSIFICATION.format(pk=classification_pk) + "group-annotations/", body=body)
+        response = self.client.put(_CLASSIFICATION.format(pk=classification_id) + "group-annotations/", body=body)
         answer = response.json()
         warn_values(answer)
         return answer["created"]

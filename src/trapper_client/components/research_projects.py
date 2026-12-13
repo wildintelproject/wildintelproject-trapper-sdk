@@ -17,7 +17,7 @@ from trapper_client.components.research_project_collections  import (
     ResearchProjectsCollectionsComponent,
 )
 from trapper_client._pk import takes_pk
-from trapper_client.schemas import Collection  # noqa: F401  (pk parameters)
+from trapper_client.schemas import Collection
 
 
 _RP_FILTERS = frozenset({"owner", "keywords", "acronym", "search", "pk", "no-pagination"})
@@ -31,8 +31,8 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
     - ``GET /research/api/projects/{pk}``: single research project
 
     Related endpoints in the same API module:
-    - ``GET /research/api/project/{project_pk}/collections``: collections linked to a project
-    - ``GET /research/api/project/{project_pk}/collections/{pk}``: single project-collection link
+    - ``GET /research/api/project/{project_id}/collections``: collections linked to a project
+    - ``GET /research/api/project/{project_id}/collections/{pk}``: single project-collection link
 
     Filters for ``/research/api/projects``:
     - ``owner`` (bool): only projects owned/managed by current user
@@ -62,15 +62,15 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
             print(proj)
 
         # Project collections (one page)
-        cols = client.research_projects.get_project_collections(project_pk=7)
+        cols = client.research_projects.get_project_collections(project_id=7)
         print(cols.pagination, len(cols.results))
 
         # Project collections (lazy iterator)
-        for col in client.research_projects.where_project_collections(project_pk=7):
+        for col in client.research_projects.where_project_collections(project_id=7):
             print(col)
 
         # Single linked collection
-        col = client.research_projects.find_project_collection(project_pk=7, pk=12)
+        col = client.research_projects.find_project_collection(project_id=7, pk=12)
         print(col)
 
         # Export to CSV
@@ -104,10 +104,10 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
         super().__init__(client)
         self.collections = ResearchProjectsCollectionsComponent(client)
 
-    @takes_pk(project_pk=ResearchProject)
+    @takes_pk(project_id=ResearchProject)
     def get_project_collections(
         self,
-        project_pk: int | ResearchProject,
+        project_id: int | ResearchProject,
         query: Dict[str, Any] | None = None,
         page: int = 1,
         page_size: int = 50,
@@ -117,7 +117,7 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
         """Fetch one page of collections linked to a research project.
 
         Args:
-            project_pk: Research project primary key.
+            project_id: Research project primary key.
             query: Base query parameters.
             page: Page number to fetch.
             page_size: Number of items per page.
@@ -127,13 +127,13 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
         Returns:
             Paginated result containing ``ResearchProjectCollection`` items.
         """
-        return self.collections.get_project(project_pk=project_pk, query=query, page=page, page_size=page_size,
+        return self.collections.get_project(project_id=project_id, query=query, page=page, page_size=page_size,
                                             validate=validate, **kwargs)
 
-    @takes_pk(project_pk=ResearchProject)
+    @takes_pk(project_id=ResearchProject)
     def where_project_collections(
         self,
-        project_pk: int | ResearchProject,
+        project_id: int | ResearchProject,
         query: Dict[str, Any] | None = None,
         page_size: int = 50,
         **kwargs: Any,
@@ -141,7 +141,7 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
         """Return a lazy iterator over collections linked to a project.
 
         Args:
-            project_pk: Research project primary key.
+            project_id: Research project primary key.
             query: Base query parameters.
             page_size: Number of items requested per API page.
             **kwargs: Extra query parameters merged into ``query``.
@@ -149,12 +149,12 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
         Returns:
             Lazy ``APIQuery`` iterator yielding project collections.
         """
-        return self.collections.where_project(project_pk=project_pk, query=query, page_size=page_size,**kwargs)
+        return self.collections.where_project(project_id=project_id, query=query, page_size=page_size,**kwargs)
 
-    @takes_pk(project_pk=ResearchProject, pk=ResearchProjectCollection)
+    @takes_pk(project_id=ResearchProject, pk=ResearchProjectCollection)
     def find_project_collection(
         self,
-        project_pk: int | ResearchProject,
+        project_id: int | ResearchProject,
         pk: int | ResearchProjectCollection,
         query: Dict[str, Any] | None = None,
         validate: bool = True,
@@ -163,7 +163,7 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
         """Retrieve one project-collection link by primary key.
 
         Args:
-            project_pk: Research project primary key.
+            project_id: Research project primary key.
             pk: Project-collection link primary key. NOT collection pk
             query: Base query parameters.
             validate: Whether to validate each row with Pydantic.
@@ -173,12 +173,12 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
             ``ResearchProjectCollection`` when ``validate=True``.
             Otherwise, raw dict-like payload.
         """
-        return self.collections.find_project(project_pk=project_pk, pk=pk, query=query, validate=validate,**kwargs)
+        return self.collections.find_project(project_id=project_id, pk=pk, query=query, validate=validate,**kwargs)
 
-    @takes_pk(project_pk=ResearchProject)
+    @takes_pk(project_id=ResearchProject)
     def get_all_project_collections(
         self,
-        project_pk: int | ResearchProject,
+        project_id: int | ResearchProject,
         query: Dict[str, Any] | None = None,
         page_size: int = 50,
         validate: bool = True,
@@ -187,7 +187,7 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
         """Fetch all pages of collections linked to a research project.
 
         Args:
-            project_pk: Research project primary key.
+            project_id: Research project primary key.
             query: Base query parameters.
             page_size: Number of items requested per API page.
             validate: Whether to validate each row with Pydantic.
@@ -196,14 +196,14 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
         Returns:
             Paginated result containing merged ``ResearchProjectCollection`` items.
         """
-        return self.collections.get_all_project(project_pk=project_pk, query=query, page_size=page_size,
+        return self.collections.get_all_project(project_id=project_id, query=query, page_size=page_size,
                                                 validate=validate,**kwargs)
 
-    @takes_pk(project_pk=ResearchProject, collection_pk=Collection)
+    @takes_pk(project_id=ResearchProject, collection_id=Collection)
     def find_collection_in_project(
             self,
-            project_pk: int | ResearchProject,
-            collection_pk: int | Collection,
+            project_id: int | ResearchProject,
+            collection_id: int | Collection,
             **kwargs: Any,
     ) -> int | None:
         """Check whether a collection is linked to a research project.
@@ -213,8 +213,8 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
         the project.
 
         Args:
-            project_pk: Research project primary key.
-            collection_pk: Collection primary key to search for.
+            project_id: Research project primary key.
+            collection_id: Collection primary key to search for.
             **kwargs: Extra query parameters passed to the underlying request.
 
         Returns:
@@ -222,17 +222,17 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
 
         Example::
 
-            link_pk = client.research_projects.find_collection_in_project(
-                project_pk=7,
-                collection_pk=42,
+            link_id = client.research_projects.find_collection_in_project(
+                project_id=7,
+                collection_id=42,
             )
-            if link_pk:
-                print(f"Collection 42 is linked via pk={link_pk}")
+            if link_id:
+                print(f"Collection 42 is linked via pk={link_id}")
             else:
                 print("Collection 42 is not in this project")
         """
         return self.collections.find_collection_in_project(
-            project_pk=project_pk,
-            collection_pk=collection_pk,
+            project_id=project_id,
+            collection_id=collection_id,
             **kwargs,
         )

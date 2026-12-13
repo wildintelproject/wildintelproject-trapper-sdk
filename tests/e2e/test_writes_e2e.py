@@ -397,7 +397,7 @@ class TestClassificationProjectCreateE2E:
 
         collections = [
             link.collection_pk
-            for link in session_writer.research_projects.where_project_collections(project_pk=research_project)
+            for link in session_writer.research_projects.where_project_collections(project_id=research_project)
         ]
         if not collections:
             pytest.skip("the research project has no collections to link")

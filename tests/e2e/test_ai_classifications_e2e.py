@@ -34,7 +34,7 @@ def _ai_pk() -> str:
     return os.getenv("WILDINTEL_AI_CLASSIFICATION_PK", "").strip()
 
 
-def _project_pk() -> str:
+def _project_id() -> str:
     return os.getenv("WILDINTEL_CLASSIFICATION_PROJECT_PK", "").strip()
 
 
@@ -92,7 +92,7 @@ class TestAIClassificationsExportE2E:
     @pytest.mark.e2e
     def test_export_returns_list_when_file_none(self, component):
         """export() sin file devuelve lista de modelos de export."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
@@ -103,7 +103,7 @@ class TestAIClassificationsExportE2E:
     @pytest.mark.e2e
     def test_export_returns_correct_schema_instances(self, component):
         """export() devuelve instancias de Trapper o CamTrap schema según los datos."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
@@ -118,7 +118,7 @@ class TestAIClassificationsExportE2E:
     @pytest.mark.e2e
     def test_export_camtrap_format_returns_camtrap_instances(self, component):
         """export() con camtrapdp=True devuelve instancias CamTrap."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
@@ -132,7 +132,7 @@ class TestAIClassificationsExportE2E:
     @pytest.mark.e2e
     def test_export_trapper_format_returns_trapper_instances(self, component):
         """export() con camtrapdp=False devuelve instancias Trapper."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
@@ -146,7 +146,7 @@ class TestAIClassificationsExportE2E:
     @pytest.mark.e2e
     def test_export_writes_csv_when_file_provided(self, component, tmp_path):
         """export() escribe CSV y devuelve Path."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
@@ -160,7 +160,7 @@ class TestAIClassificationsExportE2E:
     @pytest.mark.e2e
     def test_export_csv_has_content(self, component, tmp_path):
         """El CSV exportado tiene cabecera y al menos una fila de datos."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
@@ -176,7 +176,7 @@ class TestAIClassificationsExportE2E:
     @pytest.mark.e2e
     def test_export_validate_false_returns_path(self, component, tmp_path):
         """export() con validate=False devuelve Path cuando se proporciona file."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 
@@ -188,7 +188,7 @@ class TestAIClassificationsExportE2E:
     @pytest.mark.e2e
     def test_export_with_filter_returns_subset(self, component):
         """export() con filtro devuelve subconjunto de resultados."""
-        pk = _project_pk()
+        pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
 

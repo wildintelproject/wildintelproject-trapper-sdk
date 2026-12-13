@@ -131,7 +131,7 @@ class TestClassificationProjectCollections:
         """get_project_collections() devuelve PaginatedResult con items tipados."""
         client.get.return_value = paginated_response([VALID_COLLECTION])
 
-        result = component.get_project_collections(project_pk=PROJECT_PK)
+        result = component.get_project_collections(project_id=PROJECT_PK)
 
         assert isinstance(result, PaginatedResult)
         assert isinstance(result.results[0], ClassificationProjectCollection)
@@ -140,7 +140,7 @@ class TestClassificationProjectCollections:
         """get_project_collections() usa el endpoint de colecciones del proyecto."""
         client.get.return_value = paginated_response([])
 
-        component.get_project_collections(project_pk=PROJECT_PK)
+        component.get_project_collections(project_id=PROJECT_PK)
 
         assert client.get.call_args[0][0] == self._expected_endpoint(component)
 
@@ -148,7 +148,7 @@ class TestClassificationProjectCollections:
         """get_project_collections() envía page y page_size al cliente."""
         client.get.return_value = paginated_response([])
 
-        component.get_project_collections(project_pk=PROJECT_PK, page=2, page_size=25)
+        component.get_project_collections(project_id=PROJECT_PK, page=2, page_size=25)
 
         params = client.get.call_args[1]["query"]
         assert params["page"] == 2
@@ -158,7 +158,7 @@ class TestClassificationProjectCollections:
         """get_project_collections() pasa kwargs como parámetros de consulta."""
         client.get.return_value = paginated_response([])
 
-        component.get_project_collections(project_pk=PROJECT_PK, search="test")
+        component.get_project_collections(project_id=PROJECT_PK, search="test")
 
         params = client.get.call_args[1]["query"]
         assert params["search"] == "test"
@@ -167,7 +167,7 @@ class TestClassificationProjectCollections:
         """get_project_collections() con validate=False construye sin validación."""
         client.get.return_value = paginated_response([VALID_COLLECTION])
 
-        result = component.get_project_collections(project_pk=PROJECT_PK, validate=False)
+        result = component.get_project_collections(project_id=PROJECT_PK, validate=False)
 
         assert isinstance(result.results[0], ClassificationProjectCollection)
 
@@ -177,7 +177,7 @@ class TestClassificationProjectCollections:
         """get_all_project_collections() devuelve PaginatedResult con todos los items."""
         client.get_all.return_value = paginated_response([VALID_COLLECTION])
 
-        result = component.get_all_project_collections(project_pk=PROJECT_PK)
+        result = component.get_all_project_collections(project_id=PROJECT_PK)
 
         assert isinstance(result, PaginatedResult)
         assert isinstance(result.results[0], ClassificationProjectCollection)
@@ -186,7 +186,7 @@ class TestClassificationProjectCollections:
         """get_all_project_collections() usa el endpoint de colecciones del proyecto."""
         client.get_all.return_value = paginated_response([])
 
-        component.get_all_project_collections(project_pk=PROJECT_PK)
+        component.get_all_project_collections(project_id=PROJECT_PK)
 
         assert client.get_all.call_args[0][0] == self._expected_endpoint(component)
 
@@ -194,7 +194,7 @@ class TestClassificationProjectCollections:
         """get_all_project_collections() envía page_size al cliente."""
         client.get_all.return_value = paginated_response([])
 
-        component.get_all_project_collections(project_pk=PROJECT_PK, page_size=100)
+        component.get_all_project_collections(project_id=PROJECT_PK, page_size=100)
 
         params = client.get_all.call_args[1]["query"]
         assert params["page_size"] == 100
@@ -203,7 +203,7 @@ class TestClassificationProjectCollections:
         """get_all_project_collections() con validate=False construye sin validación."""
         client.get_all.return_value = paginated_response([VALID_COLLECTION])
 
-        result = component.get_all_project_collections(project_pk=PROJECT_PK, validate=False)
+        result = component.get_all_project_collections(project_id=PROJECT_PK, validate=False)
 
         assert isinstance(result.results[0], ClassificationProjectCollection)
 
@@ -211,31 +211,31 @@ class TestClassificationProjectCollections:
 
     def test_where_project_collections_returns_api_query(self, component):
         """where_project_collections() devuelve un APIQuery."""
-        assert isinstance(component.where_project_collections(project_pk=PROJECT_PK), APIQuery)
+        assert isinstance(component.where_project_collections(project_id=PROJECT_PK), APIQuery)
 
     def test_where_project_collections_uses_correct_endpoint(self, component):
         """where_project_collections() configura el endpoint correcto."""
-        query = component.where_project_collections(project_pk=PROJECT_PK)
+        query = component.where_project_collections(project_id=PROJECT_PK)
         assert query.endpoint == self._expected_endpoint(component)
 
     def test_where_project_collections_uses_correct_schema(self, component):
         """where_project_collections() usa ClassificationProjectCollection como schema."""
-        query = component.where_project_collections(project_pk=PROJECT_PK)
+        query = component.where_project_collections(project_id=PROJECT_PK)
         assert query.schema is ClassificationProjectCollection
 
     def test_where_project_collections_passes_page_size(self, component):
         """where_project_collections() pasa page_size al APIQuery."""
-        query = component.where_project_collections(project_pk=PROJECT_PK, page_size=25)
+        query = component.where_project_collections(project_id=PROJECT_PK, page_size=25)
         assert query._page_size == 25
 
     def test_where_project_collections_passes_extra_kwargs(self, component):
         """where_project_collections() pasa kwargs como parámetros de consulta."""
-        query = component.where_project_collections(project_pk=PROJECT_PK, search="test")
+        query = component.where_project_collections(project_id=PROJECT_PK, search="test")
         assert query.query["search"] == "test"
 
     def test_where_project_collections_validate_false(self, component):
         """where_project_collections() pasa validate=False al APIQuery."""
-        query = component.where_project_collections(project_pk=PROJECT_PK, validate=False)
+        query = component.where_project_collections(project_id=PROJECT_PK, validate=False)
         assert query.validate is False
 
     # ── find_project_collection ───────────────────────────────────────────────
@@ -244,15 +244,15 @@ class TestClassificationProjectCollections:
         """find_project_collection() devuelve instancia de ClassificationProjectCollection."""
         client.get_one.return_value = VALID_COLLECTION
 
-        result = component.find_project_collection(project_pk=PROJECT_PK, pk=LINK_PK)
+        result = component.find_project_collection(project_id=PROJECT_PK, pk=LINK_PK)
 
         assert isinstance(result, ClassificationProjectCollection)
 
     def test_find_project_collection_uses_correct_endpoint(self, component, client):
-        """find_project_collection() construye el endpoint con project_pk y pk."""
+        """find_project_collection() construye el endpoint con project_id y pk."""
         client.get_one.return_value = VALID_COLLECTION
 
-        component.find_project_collection(project_pk=PROJECT_PK, pk=LINK_PK)
+        component.find_project_collection(project_id=PROJECT_PK, pk=LINK_PK)
 
         called = client.get_one.call_args[0][0]
         assert f"/media_classification/api/project/{PROJECT_PK}/collections" in called
@@ -263,7 +263,7 @@ class TestClassificationProjectCollections:
         client.get_one.return_value = VALID_COLLECTION
 
         result = component.find_project_collection(
-            project_pk=PROJECT_PK, pk=LINK_PK, validate=False
+            project_id=PROJECT_PK, pk=LINK_PK, validate=False
         )
 
         assert isinstance(result, ClassificationProjectCollection)
@@ -275,7 +275,7 @@ class TestClassificationProjectCollections:
         client.get.return_value = paginated_response([VALID_COLLECTION])
 
         result = component.find_collection_in_project(
-            project_pk=PROJECT_PK, collection_pk=COLLECTION_PK
+            project_id=PROJECT_PK, collection_id=COLLECTION_PK
         )
 
         assert result == LINK_PK
@@ -285,7 +285,7 @@ class TestClassificationProjectCollections:
         client.get.return_value = paginated_response([VALID_COLLECTION])
 
         result = component.find_collection_in_project(
-            project_pk=PROJECT_PK, collection_pk=999
+            project_id=PROJECT_PK, collection_id=999
         )
 
         assert result is None
@@ -295,7 +295,7 @@ class TestClassificationProjectCollections:
         client.get.return_value = paginated_response([])
 
         result = component.find_collection_in_project(
-            project_pk=PROJECT_PK, collection_pk=COLLECTION_PK
+            project_id=PROJECT_PK, collection_id=COLLECTION_PK
         )
 
         assert result is None
@@ -310,7 +310,7 @@ class TestClassificationProjectCollections:
         component.where_project_collections = MagicMock(return_value=iter(mock_links))
 
         result = component.find_collection_in_project(
-            project_pk=PROJECT_PK, collection_pk=42
+            project_id=PROJECT_PK, collection_id=42
         )
 
         assert result == 10
@@ -344,7 +344,7 @@ class TestClassificationProjectCollectionResources:
         """get_collection_resources() devuelve PaginatedResult con items tipados."""
         client.get.return_value = paginated_response([VALID_RESOURCE])
 
-        result = component.get_collection_resources(collection_pk=LINK_PK)
+        result = component.get_collection_resources(collection_id=LINK_PK)
 
         assert isinstance(result, PaginatedResult)
         assert isinstance(result.results[0], ClassifiedResource)
@@ -353,7 +353,7 @@ class TestClassificationProjectCollectionResources:
         """get_collection_resources() usa el endpoint de resources de la collection."""
         client.get.return_value = paginated_response([])
 
-        component.get_collection_resources(collection_pk=LINK_PK)
+        component.get_collection_resources(collection_id=LINK_PK)
 
         assert client.get.call_args[0][0] == self._expected_endpoint(component)
 
@@ -361,7 +361,7 @@ class TestClassificationProjectCollectionResources:
         """get_collection_resources() pasa kwargs como parámetros de consulta."""
         client.get.return_value = paginated_response([])
 
-        component.get_collection_resources(collection_pk=LINK_PK, species=42)
+        component.get_collection_resources(collection_id=LINK_PK, species=42)
 
         params = client.get.call_args[1]["query"]
         assert params["species"] == 42
@@ -370,16 +370,16 @@ class TestClassificationProjectCollectionResources:
 
     def test_where_collection_resources_returns_api_query(self, component):
         """where_collection_resources() devuelve un APIQuery."""
-        assert isinstance(component.where_collection_resources(collection_pk=LINK_PK), APIQuery)
+        assert isinstance(component.where_collection_resources(collection_id=LINK_PK), APIQuery)
 
     def test_where_collection_resources_uses_correct_endpoint(self, component):
         """where_collection_resources() configura el endpoint correcto."""
-        query = component.where_collection_resources(collection_pk=LINK_PK)
+        query = component.where_collection_resources(collection_id=LINK_PK)
         assert query.endpoint == self._expected_endpoint(component)
 
     def test_where_collection_resources_uses_correct_schema(self, component):
         """where_collection_resources() usa ClassifiedResource como schema."""
-        query = component.where_collection_resources(collection_pk=LINK_PK)
+        query = component.where_collection_resources(collection_id=LINK_PK)
         assert query.schema is ClassifiedResource
 
     # ── get_all_collection_resources ──────────────────────────────────────────
@@ -388,7 +388,7 @@ class TestClassificationProjectCollectionResources:
         """get_all_collection_resources() devuelve PaginatedResult con todos los items."""
         client.get_all.return_value = paginated_response([VALID_RESOURCE])
 
-        result = component.get_all_collection_resources(collection_pk=LINK_PK)
+        result = component.get_all_collection_resources(collection_id=LINK_PK)
 
         assert isinstance(result, PaginatedResult)
         assert isinstance(result.results[0], ClassifiedResource)
@@ -397,7 +397,7 @@ class TestClassificationProjectCollectionResources:
         """get_all_collection_resources() usa el endpoint de resources de la collection."""
         client.get_all.return_value = paginated_response([])
 
-        component.get_all_collection_resources(collection_pk=LINK_PK)
+        component.get_all_collection_resources(collection_id=LINK_PK)
 
         assert client.get_all.call_args[0][0] == self._expected_endpoint(component)
 
@@ -407,7 +407,7 @@ class TestClassificationProjectCollectionResources:
         """get_collection_resources_around() envía current y size como query params."""
         client.get.return_value = paginated_response([VALID_RESOURCE])
 
-        component.get_collection_resources_around(collection_pk=LINK_PK, resource_pk=4831, size=3)
+        component.get_collection_resources_around(collection_id=LINK_PK, resource_id=4831, size=3)
 
         assert client.get.call_args[0][0] == self._expected_endpoint(component)
         params = client.get.call_args[1]["query"]
@@ -418,7 +418,7 @@ class TestClassificationProjectCollectionResources:
         """get_collection_resources_around() usa size=5 por defecto."""
         client.get.return_value = paginated_response([])
 
-        component.get_collection_resources_around(collection_pk=LINK_PK, resource_pk=4831)
+        component.get_collection_resources_around(collection_id=LINK_PK, resource_id=4831)
 
         params = client.get.call_args[1]["query"]
         assert params["size"] == 5
@@ -427,7 +427,7 @@ class TestClassificationProjectCollectionResources:
         """get_collection_resources_around() devuelve items tipados como ClassifiedResource."""
         client.get.return_value = paginated_response([VALID_RESOURCE])
 
-        result = component.get_collection_resources_around(collection_pk=LINK_PK, resource_pk=4831)
+        result = component.get_collection_resources_around(collection_id=LINK_PK, resource_id=4831)
 
         assert isinstance(result, PaginatedResult)
         assert isinstance(result.results[0], ClassifiedResource)
@@ -439,7 +439,7 @@ class TestClassificationProjectCollectionResources:
             "results": [VALID_RESOURCE],
         }
 
-        result = component.get_collection_resources_around(collection_pk=LINK_PK, resource_pk=4831)
+        result = component.get_collection_resources_around(collection_id=LINK_PK, resource_id=4831)
 
         assert result.pagination.total == 824
         assert result.pagination.filtered == 120
@@ -448,7 +448,7 @@ class TestClassificationProjectCollectionResources:
         """get_collection_resources_around() pasa kwargs como parámetros de consulta adicionales."""
         client.get.return_value = paginated_response([])
 
-        component.get_collection_resources_around(collection_pk=LINK_PK, resource_pk=4831, species=42)
+        component.get_collection_resources_around(collection_id=LINK_PK, resource_id=4831, species=42)
 
         params = client.get.call_args[1]["query"]
         assert params["species"] == 42
@@ -467,9 +467,9 @@ def _project(pk, name="Doñana", research_project="Host"):
     return ClassificationProject(**{**VALID_PROJECT, "pk": pk, "name": name, "research_project": research_project})
 
 
-def _link(pk, collection_pk):
+def _link(pk, collection_id):
     return ClassificationProjectCollection(
-        pk=pk, collection_pk=collection_pk, name=f"c{collection_pk}", status="OnDemand", is_active=True,
+        pk=pk, collection_pk=collection_id, name=f"c{collection_id}", status="OnDemand", is_active=True,
     )
 
 

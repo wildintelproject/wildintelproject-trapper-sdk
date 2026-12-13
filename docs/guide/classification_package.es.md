@@ -6,7 +6,7 @@
 `client.classification_package` — el **paquete de datos Camtrap DP** de un proyecto de clasificación: un zip con
 `datapackage.json` y las tablas `deployments`, `media` y `observations` (más `events` con `include_events=True`).
 
-**Endpoint:** `GET /media_classification/api/package/{project_pk}/`. Trapper construye el paquete en la petición
+**Endpoint:** `GET /media_classification/api/package/{project_id}/`. Trapper construye el paquete en la petición
 (segundos en un proyecto pequeño), o lo toma de su caché (uno por cada conjunto de parámetros; `clear_cache=True` lo
 reconstruye), y responde `{"data": {"message", "errors", "package"}}`. `package` es la URL de descarga: lleva su
 propio token (`?rt=...`), funciona sin el token de la API y sigue valiendo hasta que se reconstruye el paquete.
@@ -18,7 +18,7 @@ propio token (`?rt=...`), funciona sin el token de la API y sigue valiendo hasta
 ruta = client.classification_package.download_project_package(7, "doñana.zip", clear_cache=True)
 
 # O en dos
-response = client.classification_package.get_project_package(project_pk=7, approved_only=False)
+response = client.classification_package.get_project_package(project_id=7, approved_only=False)
 print(response.data.message)
 ruta = client.classification_package.download_package(response, "paquetes/")   # paquetes/<id>.zip
 ```
@@ -66,7 +66,7 @@ Trapper ignora sin error cualquier otro parámetro; el SDK emite un `UnknownFilt
 
 ```python
 response = client.classification_package.get_project_package(
-    project_pk=7,
+    project_id=7,
     clear_cache=True,
     approved_only=False,
     filter_deployments="don",          # deploymentID que contienen "don"

@@ -86,9 +86,9 @@ def variables(instance: str, dataset: str) -> dict[str, object]:
         "WILDINTEL_COLLECTION_PK": collection.pk,
         "WILDINTEL_CLASSIFICATION_COLLECTION_PK": collection.pk,
         "WILDINTEL_CLASSIFICATION_LINK_PK": first_pk(lambda: client.classification_projects.get_project_collections(
-            project_pk=project.pk, page_size=1)),
+            project_id=project.pk, page_size=1)),
         "WILDINTEL_RPROJECT_COLLECTION": first_pk(lambda: client.research_projects.get_project_collections(
-            project_pk=rproject, page_size=1)),
+            project_id=rproject, page_size=1)),
         "WILDINTEL_LOCATION_PK": location,
         "WILDINTEL_DEPLOYMENT_PK": first_pk(lambda: client.deployments.get(page_size=1)),
         "WILDINTEL_RESOURCE_PK": resource,

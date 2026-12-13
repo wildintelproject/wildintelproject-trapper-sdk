@@ -46,7 +46,7 @@ def main() -> None:
     )
 
     print(f"Generating (or reusing cached) Camtrap DP package for project {project_pk}...")
-    response = client.classification_package.get_project_package(project_pk=project_pk)
+    response = client.classification_package.get_project_package(project_id=project_pk)
 
     if response.data is None or not response.data.package:
         message = response.data.message if response.data else "No response data."
