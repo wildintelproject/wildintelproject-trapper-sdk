@@ -7,9 +7,6 @@ from __future__ import annotations
 
 import mimetypes
 import os
-import re
-from collections import deque
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, Iterator, Literal
 
@@ -18,61 +15,13 @@ import httpx
 from trapper_client import _web_session
 from trapper_client import err
 from trapper_client.components._concurrency import run_concurrently
+from trapper_client.components._downloads import DownloadReport, safe_filename
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.retry_utils import retrying_for_download
 from trapper_client.schemas import PaginatedResult, Resource
 from trapper_client.api_query import APIQuery, LazyRows
 from trapper_client._pk import takes_pk
 from trapper_client.schemas import ClassifiedResource, Collection, Location
-
-
-@dataclass
-class DownloadReport:
-    """What a :meth:`~ResourcesComponent.download_many` run did, file by file.
-
-    Attributes:
-        downloaded: Paths written in this run.
-        skipped: Paths that were already there (``skip_existing``).
-        failed: ``{resource pk: message}`` for the files that could not be downloaded.
-        directory: Where the files went.
-    """
-
-    directory: Path
-    downloaded: list[Path] = field(default_factory=list)
-    skipped: list[Path] = field(default_factory=list)
-    failed: dict[int, str] = field(default_factory=dict)
-
-    @property
-    def total(self) -> int:
-        """How many resources were looked at."""
-        return len(self.downloaded) + len(self.skipped) + len(self.failed)
-
-    @property
-    def ok(self) -> bool:
-        """``True`` when no file failed."""
-        return not self.failed
-
-    def __str__(self) -> str:
-        """Summarize the download in a sentence.
-
-        Returns:
-            How many files were downloaded, were already there and failed, and where.
-        """
-        return (f"{len(self.downloaded)} downloaded, {len(self.skipped)} already there, "
-                f"{len(self.failed)} failed, in {self.directory}")
-
-
-_UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
-
-
-def safe_filename(name: str, fallback: str = "resource") -> str:
-    """A name that is safe as a file name: no path separators or characters Windows refuses, no dot-only names.
-
-    Returns:
-        ``name`` cleaned, or ``fallback`` if nothing is left of it.
-    """
-    cleaned = _UNSAFE.sub("_", str(name or "")).strip(" .")
-    return cleaned or fallback
 
 
 class ResourcesComponent(TrapperComponent[Resource]):
