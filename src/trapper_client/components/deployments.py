@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import math
 import time
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -17,6 +16,7 @@ from tenacity import Retrying
 
 from trapper_client import err
 from trapper_client.components._annotations import require_new_api
+from trapper_client.components._concurrency import run_concurrently
 from trapper_client.components._geomap_writes import GeomapWritesMixin, slugify
 from trapper_client.components._web_forms import WebFormsMixin
 from trapper_client.components.base import csv_row, TrapperComponent, is_ninja, versioned
@@ -52,12 +52,12 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
 
     There is no collection filter: Trapper's deployment API has none (any
     unknown parameter, such as ``colls``, is silently ignored and every
-    deployment comes back). Use :meth:`by_collection` instead.
+    deployment comes back). Use :meth:`where_by_collection` instead.
 
     **Examples:**
 
         # Deployments with images in collection 5, among research project 3's
-        for dep in client.deployments.by_collection(5, research_project=3):
+        for dep in client.deployments.where_by_collection(5, research_project=3):
             print(dep)
 
         # Filter by location and date range
@@ -378,7 +378,6 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
 
     import_endpoint = "geomap/deployment/import/"
     #: Trapper v2 moved the import forms into the Django admin.
-    import_endpoint_v2 = "admin/geomap/deployment/import-deployments/"
 
     def import_deployments(
         self,
@@ -657,7 +656,7 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
             q["refresh"] = 1
         return self._unwrap_feature_collection(self.client.get(self.geojson_endpoint, query=self._ninja_names(q)))
 
-    def by_collection_with_counts(
+    def where_by_collection_with_counts(
         self,
         collection_id: int,
         query: Dict[str, Any] | None = None,
@@ -705,11 +704,16 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
             )
             return int((data.get("pagination") or {}).get("count") or 0)
 
-        with ThreadPoolExecutor(max_workers=max(1, max_workers)) as pool:
-            counts = list(pool.map(resources_in_collection, candidates))
-        return [(deployment, count) for deployment, count in zip(candidates, counts) if count]
+        counts: dict[int, int] = {}
+        for (position, _), count, error in run_concurrently(
+            enumerate(candidates), lambda job: resources_in_collection(job[1]), max_workers,
+        ):
+            if error is not None:
+                raise error
+            counts[position] = count
+        return [(deployment, counts[position]) for position, deployment in enumerate(candidates) if counts[position]]
 
-    def by_collection(
+    def where_by_collection(
         self,
         collection_id: int,
         query: Dict[str, Any] | None = None,
@@ -719,7 +723,7 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
     ) -> list[Deployment]:
         """Deployments with at least one resource in a collection.
 
-        See :meth:`by_collection_with_counts`, which this wraps (and whose
+        See :meth:`where_by_collection_with_counts`, which this wraps (and whose
         advice about narrowing the candidates applies here too).
 
         Returns:
@@ -727,7 +731,7 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
         """
         return [
             deployment
-            for deployment, _ in self.by_collection_with_counts(
+            for deployment, _ in self.where_by_collection_with_counts(
                 collection_id, query=query, page_size=page_size, max_workers=max_workers, **kwargs,
             )
         ]
@@ -743,7 +747,7 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
         """Export the deployments with at least one resource in a collection.
 
         Exports the candidate deployments (``query``/``kwargs``, same as
-        :meth:`by_collection`) and keeps only those :meth:`by_collection`
+        :meth:`where_by_collection`) and keeps only those :meth:`where_by_collection`
         finds in the collection.
 
         Args:
@@ -762,7 +766,7 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
         else:
             in_collection = {
                 deployment.pk
-                for deployment in self.by_collection(collection_id, query=query, max_workers=max_workers, **kwargs)
+                for deployment in self.where_by_collection(collection_id, query=query, max_workers=max_workers, **kwargs)
             }
             rows = [row for row in self.export(query=query, file=None, **kwargs) if row.pk in in_collection]
         if file is None:

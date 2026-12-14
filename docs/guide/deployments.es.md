@@ -85,7 +85,7 @@ más abajo.
 
 ## Atajo: por colección
 
-`by_collection()` devuelve los despliegues con al menos un recurso en una colección. La API de
+`where_by_collection()` devuelve los despliegues con al menos un recurso en una colección. La API de
 despliegues no puede filtrar por colección, pero la de recursos sí puede filtrar por colección **y**
 despliegue a la vez: cada despliegue candidato (lo que devuelva `where()` para los filtros que pases) se
 comprueba con una única petición de recursos, con `max_workers` (8 por defecto) en paralelo. Acota los
@@ -94,11 +94,11 @@ del servidor.
 
 ```python
 # Despliegues del proyecto de investigación 3 con imágenes en la colección 5
-for dep in client.deployments.by_collection(5, research_project=3):
+for dep in client.deployments.where_by_collection(5, research_project=3):
     print(dep)
 
 # ...con cuántas imágenes tiene cada uno allí
-for dep, count in client.deployments.by_collection_with_counts(5, research_project=3):
+for dep, count in client.deployments.where_by_collection_with_counts(5, research_project=3):
     print(dep.deployment_id, count)
 
 # Exportarlos a CSV

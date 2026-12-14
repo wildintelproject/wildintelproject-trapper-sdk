@@ -40,15 +40,7 @@ class WebFormsMixin:
     client: "TrapperClient"
 
     def _import_post(self, data: Dict[str, Any], files: Dict[str, Any]) -> Any:
-        """POST a CSV/GPX import form: v1's web view, or v2's Django-admin action.
-
-        The two versions use different URLs (``import_endpoint`` / ``import_endpoint_v2``) and v2's
-        admin needs the CSRF token read from the form page.
-        """
-        if self.client.server_version == "v2":
-            return self.client.session_post_multipart(
-                self.import_endpoint_v2, data=data, files=files, csrf_from_page=True
-            )
+        """POST a CSV/GPX import form: v1's web view (the new API imports through its own route, not this form)."""
         return self.client.session_post_multipart(self.import_endpoint, data=data, files=files)
 
     def _owner_role_fields(

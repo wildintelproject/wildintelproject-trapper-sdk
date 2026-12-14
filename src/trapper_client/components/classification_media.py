@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
 import mimetypes
 import logging
@@ -20,6 +19,7 @@ from urllib.parse import urljoin
 
 from trapper_client import err
 from trapper_client.api_query import APIQuery, LazyRows
+from trapper_client.components._concurrency import run_concurrently
 from trapper_client.components._classification_filters import check_page as _check_page, ClassificationFiltersMixin, true_false
 from trapper_client.components.base import TrapperComponent, csv_row, is_ninja
 from trapper_client.components.classification_projects import ClassificationProjectsComponent
@@ -416,17 +416,15 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
 
         if parallel and len(pending) > 1:
             workers = max(1, min(max_workers, len(pending)))
-            with ThreadPoolExecutor(max_workers=workers) as executor:
-                futures = {executor.submit(_download_one, mid, url): mid for mid, url in pending}
-                for future in as_completed(futures):
-                    try:
-                        downloaded.append(future.result())
-                    except Exception as exc:
-                        if on_error == "raise":
-                            for other in futures:
-                                other.cancel()
-                            raise
-                        failed[futures[future]] = str(exc)
+            for (media_id, _), path, error in run_concurrently(
+                pending, lambda job: _download_one(*job), workers, thread_name_prefix="trapper-media",
+            ):
+                if error is None:
+                    downloaded.append(path)
+                elif on_error == "raise":
+                    raise error
+                else:
+                    failed[media_id] = str(error)
         else:
             for media_id, file_url in pending:
                 try:

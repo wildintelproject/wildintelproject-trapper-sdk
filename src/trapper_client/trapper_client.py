@@ -20,7 +20,7 @@ Usage::
     geojson = client.locations_geojson.get(collection_id=2)
 
     # Deployments filtered by collection
-    for dep in client.deployments.by_collection(5, research_project=3):
+    for dep in client.deployments.where_by_collection(5, research_project=3):
         print(dep)
 
     # Resources of a storage collection
@@ -60,6 +60,7 @@ from pydantic import BaseModel
 
 from trapper_client.api_client_base import APIClientBase
 from trapper_client.api_query import APIQuery
+from trapper_client.components.base import is_ninja
 from trapper_client.components import (
     ClassificationProjectsComponent,
     ClassificationResultsComponent,
@@ -203,7 +204,7 @@ class TrapperClient(APIClientBase):
         Raises:
             ImportError: The ``upload`` extra of the package is not installed.
         """
-        if self.server_version == "v2":
+        if is_ninja(self):
             from trapper_client.components.tus_uploader import TusUploader
             return TusUploader(client=self, **kwargs)
         try:

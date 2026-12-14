@@ -19,6 +19,7 @@ from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponen
 from trapper_client import err
 from trapper_client.api_client_base import APIClientBase
 from trapper_client.components._run_sync import run_sync
+from trapper_client.components.base import is_ninja
 
 logger = logging.getLogger(__name__)
 
@@ -337,7 +338,7 @@ class HTTPUploader:
 
     async def _upload(self, file_path: Path, remote_path: str) -> None:
         """:meth:`upload_file`, with the errors of ``httpx`` as they come."""
-        if self.client.server_version == "v2":
+        if is_ninja(self.client):
             raise err.UnsupportedVersionError(
                 "HTTPUploader is the uploader of Trapper v1; on v2 use client.get_uploader(), which gives a TusUploader"
             )

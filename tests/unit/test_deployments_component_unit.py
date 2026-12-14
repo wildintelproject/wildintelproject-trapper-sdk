@@ -31,9 +31,9 @@ class TestDeploymentsComponent(ComponentUnitTestBase):
 COLLECTION_ID = 5
 
 
-# ── by_collection / by_collection_with_counts / export_by_collection ──────────
+# ── where_by_collection / where_by_collection_with_counts / export_by_collection ──────────
 #
-# Regresión: by_collection enviaba el parámetro ``colls`` a /geomap/api/deployments,
+# Regresión: where_by_collection enviaba el parámetro ``colls`` a /geomap/api/deployments,
 # un filtro que la API de Trapper no tiene (DeploymentFilter no declara ninguno por
 # colección) — Django lo ignoraba sin error y devolvía TODOS los deployments del
 # servidor, pidieras la colección que pidieras. Ahora cada deployment candidato se
@@ -71,7 +71,7 @@ class TestByCollection:
     def test_keeps_only_deployments_with_resources_in_the_collection(self, component, client):
         client.get.side_effect = _counts_by_deployment({1: 120, 3: 5})
 
-        result = component.by_collection(COLLECTION_ID, research_project=30)
+        result = component.where_by_collection(COLLECTION_ID, research_project=30)
 
         assert [d.pk for d in result] == [1, 3]
         assert all(isinstance(d, Deployment) for d in result)
@@ -79,7 +79,7 @@ class TestByCollection:
     def test_never_sends_the_unsupported_colls_param(self, component, client):
         client.get.side_effect = _counts_by_deployment({1: 1})
 
-        component.by_collection(COLLECTION_ID, research_project=30)
+        component.where_by_collection(COLLECTION_ID, research_project=30)
 
         candidates_query = component.where.call_args
         assert "colls" not in (candidates_query.kwargs.get("query") or {})
@@ -88,20 +88,20 @@ class TestByCollection:
     def test_candidates_come_from_where_with_the_given_filters(self, component, client):
         client.get.side_effect = _counts_by_deployment({})
 
-        component.by_collection(COLLECTION_ID, query={"tags": 4}, page_size=25, research_project=30)
+        component.where_by_collection(COLLECTION_ID, query={"tags": 4}, page_size=25, research_project=30)
 
         component.where.assert_called_once_with(query={"tags": 4}, page_size=25, research_project=30)
 
     def test_with_counts_returns_each_deployments_resource_count(self, component, client):
         client.get.side_effect = _counts_by_deployment({1: 120, 3: 5})
 
-        result = component.by_collection_with_counts(COLLECTION_ID, research_project=30, max_workers=1)
+        result = component.where_by_collection_with_counts(COLLECTION_ID, research_project=30, max_workers=1)
 
         assert [(d.pk, n) for d, n in result] == [(1, 120), (3, 5)]
 
     def test_no_match_is_an_empty_list(self, component, client):
         client.get.side_effect = _counts_by_deployment({})
-        assert component.by_collection(COLLECTION_ID) == []
+        assert component.where_by_collection(COLLECTION_ID) == []
 
 
 class TestExportByCollection:
