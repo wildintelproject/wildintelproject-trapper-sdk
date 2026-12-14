@@ -215,3 +215,9 @@ print(files.ok)            # False si algo falló
   defecto los ficheros de personas (una fila sin token) se quedaban fuera y nada lo decía.
 - `skip_existing=True` deja un fichero que ya está en la carpeta, así que una ejecución interrumpida se repite con la
   misma llamada; esos están en `.skipped`. Los ficheros se llaman `media_<id>`, sin extensión.
+
+!!! note "No es el informe de `resources`"
+    `DownloadedFiles` es una `list` de rutas (`len(files)` cuenta los ficheros nuevos y `for path in files` los recorre), y
+    tiene `.failed`, `.skipped`, `.archive` y `.ok`. Las descargas de `resources`, `deployments` y `collections` devuelven
+    un `DownloadReport`, que no es una lista (`.downloaded`, `.skipped`, `.failed`, `.directory`, `.total` y `.ok`; ver
+    [Resources](resources.md)). Los dos mantienen su forma para el código que ya los usa.
