@@ -320,7 +320,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 65 | Read `camtrapdp` (and every boolean) as a boolean, and say "no species" with `null` | cross-cutting | yes | yes | yes |
 | 66 | Read the list parameters of the data package (`keywords`, `licenses`, `private_species`) | media_classification | yes | partly | partly |
 | 67 | Make `release` and `get_released` of the data package work, and never cache two packages for one key | media_classification | ? | partly | partly |
-| 68 | Do not fail the data package of a project with no admin | media_classification | yes | partly | partly |
+| 68 | Do not fail the data package of a project with no admin | media_classification | yes | solved | partly |
 | 69 | Limit the sequences to what the user can see, and fix their `search` | media_classification | yes | partly | partly |
 | 70 | Do not show every account and its email to every user, and let the user list be filtered | accounts | yes | partly | partly |
 | 71 | Order every list by a unique key, so that its pages do not repeat or skip rows | cross-cutting | yes | partly | partly |
@@ -2985,7 +2985,7 @@ New for clients: `sort_by`/`reverse` on every list (ties by `id`), `page_size` u
 collection processing always queue a task and answer `{"task_id", "message"}` (the import with `202`, the processing with `200`), with
 the task in `Location`; the `{"data": ...}` envelope is gone. The data package is asked for with `POST` and a JSON body, built by a task
 (`202`) or answered at once (`200`), and `GET` only lists the packages. `GET /api/v2/ai-providers/` lists the AI providers. The
-Camtrap DP schemas are kept in the database. **#9, #46 and #66 are solved, #57 is solved by the source, #86 is partly still.**
+Camtrap DP schemas are kept in the database. **#9, #46, #66 and #68 are solved, #57 is solved by the source, #86 is partly still.**
 The other entries were not run again on this image.
 
 **Change of 13 Dec 2026 (`5c5396bd` to `c8b78863`).** The research project `status` is a word, `pending`, `approved` or
@@ -3115,7 +3115,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 65 | Read `camtrapdp` (and every boolean) as a boolean, and say "no species" with `null` | cross-cutting | solved | yes | yes |
 | 66 | Read the list parameters of the data package (`keywords`, `licenses`, `private_species`) | media_classification | yes | partly | partly |
 | 67 | Make `release` and `get_released` of the data package work, and never cache two packages for one key | media_classification | solved | partly | partly |
-| 68 | Do not fail the data package of a project with no admin | media_classification | yes | partly | partly |
+| 68 | Do not fail the data package of a project with no admin | media_classification | yes | solved | partly |
 | 69 | Limit the sequences to what the user can see, and fix their `search` | media_classification | solved | partly | partly |
 | 70 | Do not show every account and its email to every user, and let the user list be filtered | accounts | solved | partly | partly |
 | 71 | Order every list by a unique key, so that its pages do not repeat or skip rows | cross-cutting | solved | partly | partly |
@@ -5931,7 +5931,7 @@ Before this image: `classification_package.get_project_package()` reads the answ
 
 **Labels:** bug, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open** (checked on 2 and 3 Dec 2026)
+**On the new API:** **Solved** (checked on 14 Dec 2026)
 
 **Problem (new API).** The package lists as contributors the admins of the classification project; a project with no admin has none, and the package cannot be built. Not checked on the 1 Dec image: the project of the test data has an admin.
 
@@ -5951,6 +5951,8 @@ On the image of 3 Dec 2026 the answer is the same (`400 bad_request`, empty `err
 **Checked again on 3 Dec 2026** (image of `107a948d`): with the admin role of classification project 1 deleted (restored afterwards, with the same pk), `GET classification-projects/1/packages/?clear_cache=true` answers `400 bad_request`, "The data package could not be built with these options.", `errors: []`. Unchanged.
 
 **Proposal.** Fall back to the project's owner (or the research project's) when there is no admin, or answer a `400` that names the cause (the project has no admin), in the format of #5.
+
+**Now (image of `0fa1787`, 14 Dec 2026).** When the project has no admin, its owner stands in as the package's contributor. Checked: with the admin role of classification project 1 deleted (restored afterwards, with the same pk), `POST classification-projects/1/packages/` with `{"clear_cache": true}` answers `202`, and the task ends as `SUCCESS` with the package and its `download_url`. Before, the same request was a `400`.
 
 **In the SDK.** The error adds "give the project an admin role"; the download says when there is no proxy. On the new API `classification_package.get_project_package()` and `download_project_package()` use `classification-projects/<pk>/packages/` since 2 Dec 2026 (checked: the package is built and its ZIP downloaded; `keywords=[...]` is refused
 before the request, as the server cannot read lists, #66).
@@ -6950,7 +6952,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 65 | Read `camtrapdp` (and every boolean) as a boolean, and say "no species" with `null` | cross-cutting | yes | solved | yes | yes |
 | 66 | Read the list parameters of the data package (`keywords`, `licenses`, `private_species`) | media_classification | yes | solved | partly | partly |
 | 67 | Make `release` and `get_released` of the data package work, and never cache two packages for one key | media_classification | ? | solved | partly | partly |
-| 68 | Do not fail the data package of a project with no admin | media_classification | yes | yes | partly | partly |
+| 68 | Do not fail the data package of a project with no admin | media_classification | yes | solved | partly | partly |
 | 69 | Limit the sequences to what the user can see, and fix their `search` | media_classification | yes | solved | partly | partly |
 | 70 | Do not show every account and its email to every user, and let the user list be filtered | accounts | yes | solved | partly | partly |
 | 71 | Order every list by a unique key, so that its pages do not repeat or skip rows | cross-cutting | yes | solved | partly | partly |
