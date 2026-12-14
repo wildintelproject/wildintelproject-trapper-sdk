@@ -5,6 +5,8 @@ A real client on a mocked transport; no server needed.
 from __future__ import annotations
 
 import json
+import warnings
+from contextlib import contextmanager
 
 import httpx
 import pytest
@@ -47,6 +49,14 @@ def _client(routes, version="v2"):
     client = TrapperClient(base_url="https://trapper.test", access_token="SECRET", trapper_version=version)
     client._client = httpx.Client(transport=httpx.MockTransport(handler))
     return client, sent
+
+
+@contextmanager
+def warnings_off():
+    """Fail on any warning inside the block."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        yield
 
 
 # ── the Task schema and task_id_of ─────────────────────────────────────────────
@@ -280,3 +290,75 @@ def test_a_package_of_the_listing_is_downloaded_by_its_address(tmp_path):
     path = client.classification_package.download_package(DataPackage.model_validate(PACKAGE), tmp_path / "p.zip")
 
     assert path.read_bytes() == b"PK-zip"
+
+
+# ── the review of the package component ────────────────────────────────────────
+def test_an_unvalidated_answer_keeps_its_fields_as_a_plain_dict_like_v1():
+    client, _ = _client({("POST", PKG): (200, PACKAGE)})
+
+    response = client.classification_package.get_project_package(1, validate=False)
+
+    assert response.data["package"] == URL and response.data["message"] == "The package was already built."
+    assert response.data["package_id"] == 3
+
+
+def test_a_failed_task_returned_without_validation_keeps_its_error():
+    routes = {("POST", PKG): (202, {"task_id": TID, "message": "m"}),
+              ("GET", f"/api/v2/tasks/{TID}/"): task("FAILURE", error="ValueError: x")}
+
+    response = _client(routes)[0].classification_package.get_project_package(
+        1, interval=0, raise_on_error=False, validate=False)
+
+    assert response.data["errors"] == "ValueError: x" and response.data["package"] is None
+
+
+def test_an_html_answer_with_a_success_status_is_an_api_error():
+    client = TrapperClient(base_url="https://trapper.test", access_token="T", trapper_version="v2")
+    client._client = httpx.Client(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, text="<html>proxy</html>", headers={"content-type": "text/html"})))
+
+    with pytest.raises(err.APIError, match="isn't JSON"):
+        client.classification_package.get_project_package(1)
+
+
+def test_a_project_id_that_is_not_a_number_is_refused_before_the_request():
+    client, sent = _client({})
+
+    with pytest.raises(TypeError):
+        client.classification_package.get_project_package("1/../2")
+    with pytest.raises(ValueError):
+        client.classification_package.get_package(1, "3/../x")
+    assert sent == []
+
+
+def test_a_download_address_without_a_name_still_gets_a_file_name(tmp_path):
+    client, _ = _client({})
+    client._client = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, content=b"PK")))
+
+    path = client.classification_package.download_package("https://files.test/?rt=1", tmp_path)
+
+    assert path.name == "package.zip" and path.read_bytes() == b"PK"
+
+
+def test_the_token_of_the_client_is_not_sent_to_another_host(tmp_path):
+    seen = []
+
+    def handler(request):
+        seen.append(dict(request.headers))
+        return httpx.Response(200, content=b"PK")
+
+    client, _ = _client({})
+    client._client = httpx.Client(transport=httpx.MockTransport(handler))
+
+    client.classification_package.download_package("https://bucket.example/p.zip?X-Amz-Signature=abc", tmp_path / "p.zip")
+
+    assert "authorization" not in seen[0]
+
+
+def test_the_new_api_checks_the_names_of_the_options():
+    client, _ = _client({("POST", PKG): (200, PACKAGE)})
+
+    with pytest.warns(err.UnknownFilterWarning, match="nope"):
+        client.classification_package.get_project_package(1, nope=1)
+    with warnings_off():
+        client.classification_package.get_project_package(1, split_custom_attrs=True, format="trapper", private_species=[1])
