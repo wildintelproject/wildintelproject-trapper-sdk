@@ -260,7 +260,7 @@ class TestLocationAndDeploymentImportE2E:
             encoding="utf-8",
         )
         assert _retry_once_on_500(lambda: session_writer.locations.import_locations(
-            file=locations_csv, research_project=research_project, timezone=TIMEZONE,
+            file=locations_csv, research_project=research_project, timezone=TIMEZONE, check_table=True,
         )) is True
         session_writer.locations.wait_for_import([loc_id], timeout=90)
 
@@ -271,7 +271,7 @@ class TestLocationAndDeploymentImportE2E:
             encoding="utf-8",
         )
         assert _retry_once_on_500(lambda: session_writer.deployments.import_deployments(
-            file=deployments_csv, research_project=research_project, timezone=TIMEZONE,
+            file=deployments_csv, research_project=research_project, timezone=TIMEZONE, check_table=True,
         )) is True
         session_writer.deployments.wait_for_import([dep_id], timeout=90)
 

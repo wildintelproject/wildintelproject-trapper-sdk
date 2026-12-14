@@ -17,7 +17,8 @@ from tenacity import Retrying
 from trapper_client import err
 from trapper_client.components._annotations import require_new_api
 from trapper_client.components._concurrency import run_concurrently
-from trapper_client.components._geomap_writes import GeomapWritesMixin, slugify
+from trapper_client.components._geomap_writes import GeomapWritesMixin
+from trapper_client.validation import slugify, validate_deployments_csv
 from trapper_client.components._web_forms import WebFormsMixin
 from trapper_client.components.base import csv_row, TrapperComponent, is_ninja, versioned
 from trapper_client.components.locations import LocationsComponent
@@ -398,6 +399,7 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
         retry_max_wait: float = 10.0,
         raise_on_error: bool = True,
         progress_callback: Callable[[str, Dict[str, Any]], None] | None = None,
+        check_table: bool = False,
     ) -> bool:
         """Import deployments from a CSV file.
 
@@ -503,6 +505,11 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
                 success (i.e. the response isn't the expected redirect). With
                 ``split=True``, raises as soon as one chunk fails rather than
                 uploading the rest.
+            check_table: Check the CSV here first, with
+                :func:`~trapper_client.validation.validate_deployments_csv`, and raise ``ValueError`` before sending
+                anything if it has an error (a date that cannot be read, an end before the start, a repeated
+                ``deploymentID``...). Overlapping deployments at one location are only a warning and do not stop it.
+                It cannot know the project's locations; to check those too, call that function with ``locations=``.
 
         Returns:
             ``True`` on success (the server responds with a redirect, as the
@@ -513,7 +520,7 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
 
         Raises:
             err.APIError: If the import fails and ``raise_on_error=True``.
-            ValueError: If session credentials are not configured (see
+            ValueError: With ``check_table=True``, the CSV has an error. If session credentials are not configured (see
                 :meth:`~trapper_client.api_client_base.APIClientBase.session_login`).
 
         Example::
@@ -534,6 +541,9 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
                 delay=2,
             )
         """
+        if check_table:
+            validate_deployments_csv(file, create_locations=create_locations, update=update).raise_if_invalid()
+
         data: Dict[str, Any] = {
             "timezone": timezone,
             "research_project": research_project,

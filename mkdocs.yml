@@ -99,6 +99,7 @@ nav:
       - Locations GeoJSON: guide/locations_geojson.md
       - Data frames: guide/dataframes.md
       - Progress: guide/progress.md
+      - Checking a CSV: guide/validation.md
       - Deployments: guide/deployments.md
       - Resources: guide/resources.md
       - Collections: guide/collections.md

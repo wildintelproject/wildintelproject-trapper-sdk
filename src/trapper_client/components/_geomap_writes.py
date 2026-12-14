@@ -5,8 +5,6 @@
 
 from __future__ import annotations
 
-import re
-import unicodedata
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -14,6 +12,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, Mapping, Tuple
 
 from tenacity import Retrying
 
+from trapper_client.validation import slugify  # noqa: F401  (the one copy; the components import it from here)
 from trapper_client import err
 from trapper_client._pk import as_pk
 from trapper_client.api_client_base import with_pk
@@ -29,17 +28,6 @@ _WRITE_NAMES = {
     "correct_setup": "is_setup_correct",
     "correct_tstamp": "is_timestamp_correct",
 }
-
-
-def slugify(value: str) -> str:
-    """The identifier as Trapper stores or compares it (Django's ``slugify``).
-
-    Returns:
-        ASCII, lower case, with spaces and hyphens as one hyphen.
-    """
-    text = unicodedata.normalize("NFKD", str(value)).encode("ascii", "ignore").decode("ascii")
-    text = re.sub(r"[^\w\s-]", "", text.lower())
-    return re.sub(r"[-\s]+", "-", text).strip("-_")
 
 
 def write_body(fields: Mapping[str, Any]) -> Dict[str, Any]:
