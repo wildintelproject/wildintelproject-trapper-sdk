@@ -44,6 +44,7 @@ from .classifications import (
     Media,
     ResultsDataPackageData,
     ResultsDataPackageResponse,
+    DataPackage,
     TrapperClassificationProjectRole,
 )
 from .ai_classifications import (
@@ -68,6 +69,8 @@ from .species import Species
 from .maps import Map
 from .sequences import CSSequence, Sequence
 from .users import User
+from .ai_providers import AIProvider
+from .tasks import Task, TaskStatus
 from .provenance import (
     AIRun,
     AIRunStage,
@@ -87,6 +90,9 @@ from .annotations import (
 from trapper_client._deprecated import deprecated_getattr
 
 __all__ = [
+    "AIProvider",
+    "Task",
+    "TaskStatus",
     # provenance
     "AIRun",
     "AIRunStage",
@@ -145,6 +151,7 @@ __all__ = [
     "Media",
     "ResultsDataPackageData",
     "ResultsDataPackageResponse",
+    "DataPackage",
     "TrapperClassificationProjectRole",
     # ai classifications
     "AIClassification",

@@ -74,7 +74,9 @@ from trapper_client.components import (
     SpeciesComponent,
     MapsComponent,
     SequencesComponent,
+    AIProvidersComponent,
     AIRunsComponent,
+    TasksComponent,
     UsersComponent,
     CollectionsComponent,
     DeploymentsComponent,
@@ -116,6 +118,8 @@ class TrapperClient(APIClientBase):
     * :attr:`species` — :class:`~trapper_client.components.SpeciesComponent`
     * :attr:`maps` — :class:`~trapper_client.components.MapsComponent`
     * :attr:`ai_runs` — :class:`~trapper_client.components.AIRunsComponent` (new API only)
+    * :attr:`ai_providers` — :class:`~trapper_client.components.AIProvidersComponent` (new API only)
+    * :attr:`tasks` — :class:`~trapper_client.components.TasksComponent` (new API only)
     * :attr:`sequences` — :class:`~trapper_client.components.SequencesComponent`
     * :attr:`users` — :class:`~trapper_client.components.UsersComponent`
 
@@ -183,6 +187,8 @@ class TrapperClient(APIClientBase):
         self.maps: MapsComponent = MapsComponent(self)
         self.sequences: SequencesComponent = SequencesComponent(self)
         self.ai_runs: AIRunsComponent = AIRunsComponent(self)
+        self.ai_providers: AIProvidersComponent = AIProvidersComponent(self)
+        self.tasks: TasksComponent = TasksComponent(self)
         self.users: UsersComponent = UsersComponent(self)
 
     # ── Uploader ──────────────────────────────────────────────────────────────

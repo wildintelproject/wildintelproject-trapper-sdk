@@ -277,6 +277,10 @@ print(result.data.message, result.data.task_id)
 If the server runs the import as a Celery task, `result.data.task_id` is set and the message tells
 you it's running asynchronously; otherwise the message reflects the synchronous result.
 
+The **new API always queues it** (`202`, since Trapper `27c0250`): `result.data.message` and `result.data.task_id` read
+the same as on v1, and `client.tasks.wait(result)` waits until the import has run, raising `err.TaskFailedError`
+(with the task and its `error`) if it failed. See [Background tasks](tasks.md).
+
 By default, `check_table=True` checks the table locally before sending it (columns `_id` and
 `classificationMethod` present, `sex` only `female`/`male`) and raises a `ValueError` naming the problem,
 instead of letting Trapper answer with a bare HTTP 500. Pass `check_table=False` to skip the check.

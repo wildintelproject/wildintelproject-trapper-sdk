@@ -12,9 +12,11 @@ from typing import Any, Dict
 from urllib.parse import urljoin
 
 from trapper_client import err
-from trapper_client.components.base import TrapperComponent, versioned
+from trapper_client.api_query import APIQuery
+from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.retry_utils import retrying_for_download
-from trapper_client.schemas import ResultsDataPackageResponse
+from trapper_client.schemas import DataPackage, ResultsDataPackageResponse
+from trapper_client.schemas.classifications import ResultsDataPackageData
 from trapper_client._pk import takes_pk
 from trapper_client.schemas import ClassificationProject
 
@@ -26,6 +28,9 @@ _PACKAGE_PARAMS = frozenset({
     "private_human", "private_vehicle", "private_species", "name", "version", "title", "description", "keywords",
     "licenses",
 })
+
+#: The names the new API's body uses where the old query used another.
+_NINJA_RENAMED = {"export_format": "format", "export_filetype": "file_type"}
 
 #: Parameters Trapper types as a list but reads as one text: they always fail (see ``_UNREADABLE``).
 _UNREADABLE = {
@@ -47,6 +52,17 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
 
     The package is built in the request (seconds for a small project). Trapper caches one per set of
     parameters: ``clear_cache=True`` rebuilds it.
+
+    **New API** (Trapper ``0fa1787`` and later): ``POST /api/v2/classification-projects/{project_id}/packages/`` with
+    the options as a JSON body. It answers ``200`` with the package when the account built one with the same options,
+    or ``202`` with a task that builds it in the background. :meth:`get_project_package` waits for the task
+    (``wait=False`` returns its ``task_id`` at once; ``client.tasks.wait()`` waits for it) and gives the same
+    :class:`~trapper_client.schemas.ResultsDataPackageResponse`, with ``data.package`` the download address, so
+    :meth:`download_package` and :meth:`download_project_package` work on both versions. The options are the ones above
+    under the names ``export_format`` and ``export_filetype`` (the SDK sends them as ``format`` and ``file_type``);
+    ``keywords``, ``licenses`` and ``private_species`` are real lists there. ``get_released`` is gone: read the
+    released packages with :meth:`list_packages` (``is_released=True``). The packages the account may download are
+    listed by :meth:`list_packages` and read one by one by :meth:`get_package`.
 
     **Parameters** (Trapper ignores any other without an error; the SDK emits an ``UnknownFilterWarning``):
 
@@ -107,6 +123,9 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
         query: Dict[str, Any] | None = None,
         validate: bool = True,
         raise_on_error: bool = True,
+        wait: bool = True,
+        timeout: float = 600.0,
+        interval: float = 1.0,
         **kwargs: Any,
     ) -> ResultsDataPackageResponse | Dict[str, Any]:
         """Generate or fetch package metadata and download URL for one project.
@@ -118,6 +137,10 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
                 it, so its nested values stay as the server sends them (plain dictionaries).
             raise_on_error: Whether to raise mapped API exceptions (e.g. a
                 generation failure returned as a 400, or an invalid project).
+            wait: New API: wait for the task that builds the package. With ``False`` the answer has ``data.task_id``
+                and no ``data.package`` until ``client.tasks.wait()`` is done.
+            timeout: New API: seconds to wait for the task.
+            interval: New API: seconds between polls of the task.
             **kwargs: Extra query parameters merged into ``query``.
 
         Returns:
@@ -145,8 +168,10 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
             )
         """
         q = self._merge_query(query, kwargs)
-        self._check_params(q)
         endpoint = self.endpoint.replace("{project_id}", str(project_id))
+        if is_ninja(self.client):
+            return self._build_package(endpoint, q, validate, raise_on_error, wait, timeout, interval)
+        self._check_params(q)
 
         # Use raw request here because APIClientBase.get wraps plain JSON into
         # pagination/results envelope, but this endpoint already has a fixed
@@ -188,6 +213,106 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
         if isinstance(data, dict):
             return ResultsDataPackageResponse.model_construct(**data)
         return data
+
+    @staticmethod
+    def _package_response(
+        validate: bool, message: str | None, package: str | None = None, task_id: str | None = None,
+        errors: Any = None, package_id: int | None = None,
+    ) -> ResultsDataPackageResponse:
+        """The answer in the form of v1, filled from what the new API gave."""
+        fields = dict(message=message, errors=errors, package=package, task_id=task_id)
+        if package_id is not None:
+            fields["package_id"] = package_id  # the primary key of the package, for list_packages() and get_package()
+        build = ResultsDataPackageData.model_validate if validate else ResultsDataPackageData.model_construct
+        data = build(fields)
+        outer = ResultsDataPackageResponse.model_construct(data=data)
+        return outer
+
+    def _build_package(
+        self, endpoint: str, q: Dict[str, Any], validate: bool, raise_on_error: bool, wait: bool, timeout: float,
+        interval: float,
+    ) -> ResultsDataPackageResponse | Dict[str, Any]:
+        """The new API: ``POST`` the options, then wait for the task unless the package was already built."""
+        if "get_released" in q:
+            raise ValueError("get_released is gone on the new API: read the released packages with "
+                             "list_packages(project_id, is_released=True)")
+        body = {_NINJA_RENAMED.get(name, name): value for name, value in q.items()}
+        response = self.client.make_request(endpoint=endpoint, method="POST", body=body, raise_on_error=False)
+        if not (200 <= response.status_code < 300):
+            if raise_on_error:
+                error_cls = err.HTTP_ERRORS_MAP.get(response.status_code, err.APIError)
+                raise error_cls(
+                    f"Classification package request failed (status {response.status_code}): "
+                    f"{self._error_detail(response)}", **err.problem_fields(response))
+            try:
+                return response.json()
+            except ValueError:
+                return {"data": {"message": response.text[:2000], "errors": None, "package": None}}
+        data = response.json()
+        if response.status_code == 200:  # the package the account built with these options
+            package = DataPackage.model_validate(data)
+            return self._package_response(validate, "The package was already built.", package.download_url,
+                                          package_id=package.pk)
+        task_id = data["task_id"]
+        if not wait:
+            return self._package_response(validate, data.get("message"), task_id=task_id)
+        try:
+            task = self.client.tasks.wait(task_id, timeout=timeout, interval=interval)
+        except err.TaskFailedError as exc:
+            if raise_on_error:
+                raise
+            return self._package_response(validate, str(exc), task_id=task_id, errors=exc.task.error)
+        result = task.result or {}
+        return self._package_response(validate, result.get("message"), result.get("download_url"), task_id,
+                                      package_id=result.get("package"))
+
+    @takes_pk(project_id=ClassificationProject)
+    def list_packages(
+        self, project_id: int | ClassificationProject, is_released: bool | None = None, is_mine: bool | None = None,
+        page_size: int = 50,
+    ) -> APIQuery[DataPackage]:
+        """The results data packages of a project that the account may download (**new API only**).
+
+        The ones the account built, here or in the web application, and every released one; a superuser reads all of
+        them. Newest first. Nothing is built.
+
+        Args:
+            project_id: Classification project primary key.
+            is_released: ``True``: only the released ones; ``False``: only the others.
+            is_mine: ``True``: only the account's own; ``False``: only those other users built.
+            page_size: Rows per request.
+
+        Returns:
+            A lazy query of :class:`~trapper_client.schemas.DataPackage`.
+
+        Raises:
+            UnsupportedVersionError: On Trapper v1.
+
+        Example::
+
+            for package in client.classification_package.list_packages(7, is_released=True):
+                print(package.pk, package.created_at, package.download_url)
+        """
+        self._require_ninja("list_packages")
+        query = {k: v for k, v in (("is_released", is_released), ("is_mine", is_mine)) if v is not None}
+        endpoint = self.endpoint.replace("{project_id}", str(project_id))
+        return APIQuery(self.client, endpoint, query, DataPackage, page_size=page_size)
+
+    @takes_pk(project_id=ClassificationProject)
+    def get_package(self, project_id: int | ClassificationProject, package_id: int) -> DataPackage:
+        """One results data package of a project (**new API only**).
+
+        Raises:
+            UnsupportedVersionError: On Trapper v1.
+            err.NotFoundError: There is no such package, or the account may not download it.
+        """
+        self._require_ninja("get_package")
+        endpoint = self.endpoint.replace("{project_id}", str(project_id))
+        return DataPackage.model_validate(self.client.get_one(f"{endpoint.rstrip('/')}/{package_id}"))
+
+    def _require_ninja(self, method: str) -> None:
+        if not is_ninja(self.client):
+            raise err.UnsupportedVersionError(f"{method}() needs the new API of Trapper (v2): v1 has no such route")
 
     def _error_detail(self, response) -> str:
         """Best-effort extraction of an error detail from a failed request.
@@ -245,7 +370,8 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
         place; network failures and ``502``/``503``/``504`` answers are retried.
 
         Args:
-            package: The response of :meth:`get_project_package`, or its ``data.package`` URL.
+            package: The response of :meth:`get_project_package`, a :class:`~trapper_client.schemas.DataPackage`
+                (:meth:`list_packages`), or the download URL.
             file: Where to save the zip. An existing directory saves it as ``<package id>.zip``.
             retry_attempts: Attempts in total, the first one included.
             retry_min_wait: Minimum backoff in seconds.
@@ -259,7 +385,9 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
             err.NotFoundError: The URL is no longer valid (the package was rebuilt).
         """
         url = package
-        if isinstance(package, ResultsDataPackageResponse):
+        if isinstance(package, DataPackage):
+            url = package.download_url
+        elif isinstance(package, ResultsDataPackageResponse):
             data = package.data  # a plain dict when the response was not validated
             url = data.get("package") if isinstance(data, dict) else getattr(data, "package", None)
         elif isinstance(package, dict):

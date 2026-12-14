@@ -72,6 +72,25 @@ class UnsupportedVersionError(APIError):
     pass
 
 
+class TaskFailedError(APIError):
+    """A background task of Trapper ended without success (``FAILURE``, ``REVOKED`` or ``EXPIRED``).
+
+    Attributes:
+        task: The :class:`~trapper_client.schemas.Task`, with its ``status`` and its ``error``.
+    """
+
+    def __init__(self, message: object = "", *, task: object = None, **fields: object) -> None:
+        """Create the error.
+
+        Args:
+            message: The text of the error.
+            task: The task that failed.
+            **fields: As :class:`APIError`.
+        """
+        super().__init__(message, **fields)
+        self.task = task
+
+
 class UnknownFilterWarning(UserWarning):
     """A filter was sent that the server does not apply: Trapper ignores it silently and returns everything.
 

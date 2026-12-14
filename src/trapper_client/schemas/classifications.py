@@ -393,12 +393,50 @@ class ResultsDataPackageData(TrapperSchema):
     message: str | None = None
     errors: Any | None = None
     package: str | None = None
+    task_id: str | None = None  # new API: the task that builds it, when it was not waited for
 
 
 class ResultsDataPackageResponse(TrapperSchema):
-    """Schema for ``/media_classification/api/package/{project_pk}`` responses."""
+    """Schema for ``/media_classification/api/package/{project_pk}`` responses.
+
+    On the new API the SDK fills it from the package or the task it gets, so ``data.package`` is the download address
+    on both versions.
+    """
 
     data: ResultsDataPackageData | None = None
+
+
+class DataPackage(TrapperSchema):
+    """A results data package that was built (new API only): a zip of a classification project's results.
+
+    Attributes:
+        pk: Primary key of the package.
+        is_released: A release: complete data and metadata, listed for everyone who may view the project's
+            classifications.
+        created_at: When it was built.
+        format: ``camtrapdp`` or ``trapper``; ``None`` for a package built before its options were recorded.
+        file_type: Format of its tables (``csv.gz`` or ``parquet``).
+        download_url: Site-relative address of the zip. It carries a token and works without credentials: treat it as
+            a secret.
+        owner: Primary key of who built it.
+        owner_name: Display name of that user.
+    """
+
+    ninja_names = renamed_keys({"id": "pk"})
+
+    pk: int
+    is_released: bool = False
+    created_at: Optional[datetime] = None
+    format: Optional[str] = None
+    file_type: Optional[str] = None
+    download_url: str
+    owner: Optional[int] = None
+    owner_name: Optional[str] = None
+
+    @field_validator("created_at", mode="before")
+    @classmethod
+    def _created_as_datetime(cls, v):
+        return read_datetime(v)
 
 
 class TrapperClassificationProjectRole(NullListsAreEmpty):

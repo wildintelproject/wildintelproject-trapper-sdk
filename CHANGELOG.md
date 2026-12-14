@@ -15,6 +15,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Trapper `0fa1787` (new API): tasks, AI providers, the import and the package
+- **`client.tasks`** (`GET /api/v2/tasks/`): lists and reads the background tasks, and `client.tasks.wait(task)` polls one until it ends. It takes the id, a `Task`, or the answer of an import, a package or a collection's process, and raises `err.TaskFailedError` (new) if it ended as `FAILURE`, `REVOKED` or `EXPIRED`.
+- **`client.ai_providers`** (`GET /api/v2/ai-providers/`): the AI models whose results the account may record, the `ai_provider` of `ai_classifications.annotate()`.
+- **`import_classifications()`** reads the new answer (`{"task_id", "message"}`, `202`, no `data` envelope) into the same shape as v1: `result.data.message` and `result.data.task_id` keep working. `trigger_collection()` documents the same change.
+- **`classification_package.get_project_package()`** asks the new API with `POST` and a JSON body (the route changed), waits for the task that builds the package (`wait`, `timeout` and `interval`; `wait=False` gives the `task_id`) and answers in the same form as v1, so `download_package()` and `download_project_package()` work on both. `keywords`, `licenses` and `private_species` are real lists there. `get_released` is gone on the new API: new `list_packages()` (`is_released`, `is_mine`) and `get_package()`, with the new `DataPackage` schema.
+- `TRAPPER_API_IMPROVEMENTS.md`: #9, #46 and #66 are solved on the new API, #57 by the source, #86 is partly still.
+
 ### Evaluating a model
 - `trapper_client.evaluation`: `evaluate_ai(client, project, ai_provider=...)` scores an AI model against the approved results (confusion matrix, precision, recall and f1 by species, confidence sweep). New API only. The criteria are in `guide/evaluation.md`.
 
