@@ -9,14 +9,13 @@ import os
 from pathlib import Path
 from typing import Any, Dict
 
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 from trapper_client import err
 from trapper_client.api_query import APIQuery
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.retry_utils import retrying_for_download
 from trapper_client.schemas import DataPackage, ResultsDataPackageResponse
-from trapper_client.schemas.classifications import ResultsDataPackageData
 from trapper_client._pk import takes_pk
 from trapper_client.schemas import ClassificationProject
 
@@ -31,6 +30,10 @@ _PACKAGE_PARAMS = frozenset({
 
 #: The names the new API's body uses where the old query used another.
 _NINJA_RENAMED = {"export_format": "format", "export_filetype": "file_type"}
+
+#: What the body of the new API takes: the old names are kept (the SDK renames two), and ``get_released`` stays so
+#: that it fails with its own message.
+_NINJA_PARAMS = _PACKAGE_PARAMS | {"format", "file_type", "split_custom_attrs"}
 
 #: Parameters Trapper types as a list but reads as one text: they always fail (see ``_UNREADABLE``).
 _UNREADABLE = {
@@ -105,7 +108,7 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
     endpoint = versioned("media_classification/api/package/{project_id}/",
                          ninja="api/v2/classification-projects/{project_id}/packages/")
     schema = ResultsDataPackageResponse
-    known_filters = {"v1": _PACKAGE_PARAMS}
+    known_filters = {"v1": _PACKAGE_PARAMS, "v2": _PACKAGE_PARAMS, "ninja": _NINJA_PARAMS}
 
     def _check_params(self, q: Dict[str, Any]) -> None:
         unreadable = [name for name in _UNREADABLE if name in q]
@@ -168,7 +171,7 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
             )
         """
         q = self._merge_query(query, kwargs)
-        endpoint = self.endpoint.replace("{project_id}", str(project_id))
+        endpoint = self.endpoint.replace("{project_id}", str(int(project_id)))
         if is_ninja(self.client):
             return self._build_package(endpoint, q, validate, raise_on_error, wait, timeout, interval)
         self._check_params(q)
@@ -223,10 +226,9 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
         fields = dict(message=message, errors=errors, package=package, task_id=task_id)
         if package_id is not None:
             fields["package_id"] = package_id  # the primary key of the package, for list_packages() and get_package()
-        build = ResultsDataPackageData.model_validate if validate else ResultsDataPackageData.model_construct
-        data = build(fields)
-        outer = ResultsDataPackageResponse.model_construct(data=data)
-        return outer
+        if validate:
+            return ResultsDataPackageResponse.model_validate({"data": fields})
+        return ResultsDataPackageResponse.model_construct(data=fields)  # a plain dict, as on v1
 
     def _build_package(
         self, endpoint: str, q: Dict[str, Any], validate: bool, raise_on_error: bool, wait: bool, timeout: float,
@@ -248,7 +250,13 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
                 return response.json()
             except ValueError:
                 return {"data": {"message": response.text[:2000], "errors": None, "package": None}}
-        data = response.json()
+        try:
+            data = response.json()
+        except ValueError as e:
+            raise err.APIError(
+                f"Classification package request returned status {response.status_code} but the response body "
+                f"isn't JSON; check the server logs. Response snippet: {response.text[:1000]}"
+            ) from e
         if response.status_code == 200:  # the package the account built with these options
             package = DataPackage.model_validate(data)
             return self._package_response(validate, "The package was already built.", package.download_url,
@@ -261,7 +269,7 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
         except err.TaskFailedError as exc:
             if raise_on_error:
                 raise
-            return self._package_response(validate, str(exc), task_id=task_id, errors=exc.task.error)
+            return self._package_response(validate, str(exc), task_id=task_id, errors=getattr(exc.task, "error", None))
         result = task.result or {}
         return self._package_response(validate, result.get("message"), result.get("download_url"), task_id,
                                       package_id=result.get("package"))
@@ -295,7 +303,7 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
         """
         self._require_ninja("list_packages")
         query = {k: v for k, v in (("is_released", is_released), ("is_mine", is_mine)) if v is not None}
-        endpoint = self.endpoint.replace("{project_id}", str(project_id))
+        endpoint = self.endpoint.replace("{project_id}", str(int(project_id)))
         return APIQuery(self.client, endpoint, query, DataPackage, page_size=page_size)
 
     @takes_pk(project_id=ClassificationProject)
@@ -307,8 +315,8 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
             err.NotFoundError: There is no such package, or the account may not download it.
         """
         self._require_ninja("get_package")
-        endpoint = self.endpoint.replace("{project_id}", str(project_id))
-        return DataPackage.model_validate(self.client.get_one(f"{endpoint.rstrip('/')}/{package_id}"))
+        endpoint = self.endpoint.replace("{project_id}", str(int(project_id)))
+        return DataPackage.model_validate(self.client.get_one(f"{endpoint.rstrip('/')}/{int(package_id)}"))
 
     def _require_ninja(self, method: str) -> None:
         if not is_ninja(self.client):
@@ -358,7 +366,7 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
 
     def download_package(
         self,
-        package: str | ResultsDataPackageResponse | Dict[str, Any],
+        package: str | DataPackage | ResultsDataPackageResponse | Dict[str, Any],
         file: str | Path,
         retry_attempts: int = 3,
         retry_min_wait: float = 1.0,
@@ -398,7 +406,7 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
             Path(file).mkdir(parents=True, exist_ok=True)  # "downloads/" is a directory, there or not
         target = Path(file)
         if target.is_dir():
-            name = url.split("?")[0].rstrip("/").split("/")[-1]
+            name = Path(urlparse(url).path.rstrip("/")).name or "package"
             target = target / (name if name.lower().endswith(".zip") else f"{name}.zip")
         retrying = retrying_for_download(retry_attempts, retry_min_wait, retry_max_wait)
         return retrying(self._download_once, url, target)
