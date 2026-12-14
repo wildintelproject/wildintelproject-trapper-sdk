@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, Mapping, Tuple
 
 from tenacity import Retrying
 
-from trapper_client.validation import slugify  # noqa: F401  (the one copy; the components import it from here)
+from trapper_client.validation import slugify as slugify  # re-exported: the one copy lives in validation
 from trapper_client import err
 from trapper_client._pk import as_pk
 from trapper_client.api_client_base import with_pk

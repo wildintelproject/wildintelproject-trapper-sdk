@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING, Callable, Iterator, Generic, Sequence, TypeVar
 
 from pydantic import BaseModel, TypeAdapter
 
+from trapper_client import err
+
 if TYPE_CHECKING:
     from trapper_client.api_client_base import APIClientBase
 
@@ -24,16 +26,12 @@ MAX_PAGE_SIZE = 500
 
 
 def _is_not_found(exc: Exception) -> bool:
-    from trapper_client import err
-
     return isinstance(exc, err.NotFoundError)
 
 
 def warn_unstable_order(endpoint: str, pagination: dict[str, Any]) -> None:
     """Say that the rows of a list without a stable order did not fit in one page, so some may be missing."""
     import warnings
-
-    from trapper_client import err
 
     warnings.warn(
         f"{endpoint}: {pagination.get('count', '?')} rows take {pagination.get('pages', '?')} pages of "
@@ -506,7 +504,6 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
 
     def _server_total(self) -> int | None:
         """The ``count`` of the first page, or ``None`` when it cannot be trusted and the rows must be read."""
-        from trapper_client import err
 
         # No order: it does not change the total, and with ``sort_by`` the new API does not rebuild its cached one.
         query = {k: v for k, v in self.query.items() if k not in ("sort_by", "reverse")}
@@ -619,7 +616,6 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
 
             client.deployments.where(research_project=1).first()
         """
-        from trapper_client import err
 
         item = next(self._restarted(1), None)
         if item is None and raise_if_missing:
@@ -654,7 +650,6 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
 
             client.locations.where(search="don-01").sole()
         """
-        from trapper_client import err
 
         items = list(islice(self._restarted(2), 2))
         if len(items) == 1:
