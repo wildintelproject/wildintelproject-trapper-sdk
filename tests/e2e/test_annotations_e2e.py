@@ -150,6 +150,26 @@ def test_a_species_off_the_classificator_is_saved_with_a_warning(client, project
 
 
 @pytest.mark.e2e
+def test_check_species_refuses_a_species_off_the_classificator_before_saving(client, project, target):
+    final, _ = target
+    results = client.classification_results
+    classificator = client.classificators.find(client.classification_projects.find(project).classificator)
+    listed = [s.pk for s in classificator.species]
+    if not listed:
+        pytest.skip("The classificator lists no species: it offers every one")
+    other = next(s.pk for s in client.species.where() if s.pk not in listed)
+
+    with pytest.raises(ValueError, match=rf"\[{other}\] are not on the classificator"):
+        results.annotate(final, [{"observation_type": "animal", "species": other}], check_species=True)
+    with pytest.raises(ValueError, match="not on the classificator"):
+        results.annotate_many(project, [final], {"observation_type": "animal", "species": other}, check_species=True)
+
+    saved = results.annotate(final, [{"observation_type": "animal", "species": listed[0]}], check_species=True)
+    assert saved.pk
+    results.delete_annotations(project, [final])
+
+
+@pytest.mark.e2e
 def test_provenance_runs_predictions_and_frames(client, project, tmp_path):
     ai = next((c for c in client.ai_classifications.where(project=project, with_candidates=True)
                if c.ai_run and c.dynamic_attrs), None)

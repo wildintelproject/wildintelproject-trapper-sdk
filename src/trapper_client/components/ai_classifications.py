@@ -10,7 +10,9 @@ from typing import Any, Dict, Mapping
 
 from trapper_client import err
 from trapper_client.api_client_base import with_pk
-from trapper_client.components._annotations import Observations, observation_rows, require_new_api, warn_values
+from trapper_client.components._annotations import (
+    Observations, check_species_of, observation_rows, project_of, require_new_api, warn_values,
+)
 from trapper_client.components._classification_filters import RequireProjectMixin, camtrapdp_param
 from trapper_client.components.base import TrapperComponent, csv_row, is_ninja, versioned
 from trapper_client.components.user_classifications import _LIST_COMMON
@@ -161,6 +163,7 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
         is_setup: bool | None = None,
         static_attributes: Mapping[str, Any] | None = None,
         overwrite: bool = False,
+        check_species: bool = False,
     ) -> AIClassification:
         """Record the annotation a model made of one resource (**Trapper v2 only**).
 
@@ -174,19 +177,23 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
             is_setup: The record is part of the camera setup.
             static_attributes: The classificator's custom static attributes.
             overwrite: Write although the resource has a result of this model already.
+            check_species: Refuse, before saving, a species that the project's classificator does not list (see
+                :func:`~trapper_client.components._annotations.check_species_of`).
 
         Returns:
             The AI classification as Trapper saved it.
 
         Raises:
             UnsupportedVersionError: On Trapper v1.
-            ValueError: An observation is not valid.
+            ValueError: An observation is not valid, or (with ``check_species``) a species the classificator does not list.
             ConflictError: There is a result of this model already and ``overwrite`` is false.
             APIError: Trapper refuses it.
         """
         require_new_api(self.client, "annotate")
         body: Dict[str, Any] = {"ai_provider": ai_provider_id,
                                 "dynamic": observation_rows(observations, from_model=True)}
+        if check_species:
+            check_species_of(self.client, project_of(self.client, classification_id), body["dynamic"])
         static = dict(static_attributes or {})
         if is_setup is not None:
             static["is_setup"] = is_setup

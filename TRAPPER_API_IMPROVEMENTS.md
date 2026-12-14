@@ -6664,7 +6664,9 @@ PUT  classifications/60/group-annotations/ {"dynamic": [{"observation_type": "an
 ```
 
 **In the SDK.** The annotation methods pass on the `warnings` as `err.AnnotationValueWarning` (`BulkAnnotationResult.warnings` too);
-the `400` raises `BadRequestError`.
+the `400` raises `BadRequestError`. `check_species=True` (all the annotation methods) refuses a species the classificator
+does not list before anything is written; it cannot tell the ancestors that Trapper also takes (the taxon picker is
+not in the API outside citizen-science projects).
 
 #### 91. Reject unknown keys in the body of an annotation
 
