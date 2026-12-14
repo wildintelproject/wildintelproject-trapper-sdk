@@ -100,6 +100,7 @@ nav:
       - Data frames: guide/dataframes.md
       - Progress: guide/progress.md
       - Checking a CSV: guide/validation.md
+      - Evaluating an AI model: guide/evaluation.md
       - Deployments: guide/deployments.md
       - Resources: guide/resources.md
       - Collections: guide/collections.md

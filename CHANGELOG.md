@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Evaluating a model
+- `trapper_client.evaluation`: `evaluate_ai(client, project, ai_provider=...)` scores an AI model against the approved results (confusion matrix, precision, recall and f1 by species, confidence sweep). New API only. The criteria are in `guide/evaluation.md`.
+
 ### Queries
 - `query.union(other, ...)`: the rows of several queries over one endpoint, each once (an "or"). `where()` and `order_by()` are not available on the result.
 
