@@ -32,6 +32,13 @@ upload = [
     "aiofiles>=23.0",
     "blake3>=0.4",
 ]
+data = [
+    "pandas>=2.0",
+    "geopandas>=1.0",
+]
+polars = [
+    "polars>=1.0",
+]
 dev = ["pytest"]
 docs = [
     "mkdocs>=1.6",
@@ -44,6 +51,9 @@ docs = [
 dev = [
     "aiofiles>=23.0",  # the upload extra: the v1 upload tests need it
     "blake3>=0.4",
+    "pandas>=2.0",
+    "geopandas>=1.0",
+    "polars>=1.0",
     "pytest",
     "mkdocs>=1.6",
     "mkdocs-material>=9.5",
