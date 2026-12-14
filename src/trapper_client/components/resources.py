@@ -16,6 +16,7 @@ from trapper_client import _web_session
 from trapper_client import err
 from trapper_client.components._concurrency import run_concurrently
 from trapper_client.components._downloads import DownloadReport, safe_filename
+from trapper_client.progress import Progress
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.retry_utils import retrying_for_download
 from trapper_client.schemas import PaginatedResult, Resource
@@ -699,61 +700,70 @@ class ResourcesComponent(TrapperComponent[Resource]):
         else:
             self.client.session_login()
 
-        folder = Path(directory)
-        folder.mkdir(parents=True, exist_ok=True)
-        report = DownloadReport(directory=folder)
-        used: set[str] = set()
+        progress = Progress(progress_callback, "download", total, "files")
+        progress.start()
+        finished = False
+        try:
+            folder = Path(directory)
+            folder.mkdir(parents=True, exist_ok=True)
+            report = DownloadReport(directory=folder)
+            used: set[str] = set()
 
-        def notify(event: str, resource: Resource, index: int, **extra: Any) -> None:
-            if progress_callback:
-                progress_callback(event, {"resource": resource, "index": index, "total": total, **extra})
+            def notify(event: str, resource: Resource, index: int, **extra: Any) -> None:
+                if progress_callback:
+                    progress_callback(event, {"resource": resource, "index": index, "total": total, **extra})
+                    progress.advance(status=event, resource=resource, index=index, **extra)
 
-        def fetch(resource: Resource, target: Path) -> Path:
-            return self.download(resource.pk, target, kind=kind, retry_attempts=retry_attempts,
-                                 retry_min_wait=retry_min_wait, retry_max_wait=retry_max_wait)
+            def fetch(resource: Resource, target: Path) -> Path:
+                return self.download(resource.pk, target, kind=kind, retry_attempts=retry_attempts,
+                                     retry_min_wait=retry_min_wait, retry_max_wait=retry_max_wait)
 
-        def done(resource: Resource, index: int, target: Path, error: BaseException | None) -> None:
-            if error is None:
-                report.downloaded.append(target)
-                notify("downloaded", resource, index, path=target)
-            else:
-                report.failed[resource.pk] = str(error)
-                notify("failed", resource, index, path=target, error=error)
+            def done(resource: Resource, index: int, target: Path, error: BaseException | None) -> None:
+                if error is None:
+                    report.downloaded.append(target)
+                    notify("downloaded", resource, index, path=target)
+                else:
+                    report.failed[resource.pk] = str(error)
+                    notify("failed", resource, index, path=target, error=error)
 
-        if max_workers == 1:
-            for index, resource in enumerate(resources, start=1):
-                target = folder / self._file_name(resource, kind, used)
-                if skip_existing and target.exists():
-                    report.skipped.append(target)
-                    notify("skipped", resource, index, path=target)
-                    continue
-                try:
-                    fetch(resource, target)
-                except Exception as exc:
-                    if on_error == "raise":
-                        raise
-                    done(resource, index, target, exc)
-                    continue
-                done(resource, index, target, None)
+            if max_workers == 1:
+                for index, resource in enumerate(resources, start=1):
+                    target = folder / self._file_name(resource, kind, used)
+                    if skip_existing and target.exists():
+                        report.skipped.append(target)
+                        notify("skipped", resource, index, path=target)
+                        continue
+                    try:
+                        fetch(resource, target)
+                    except Exception as exc:
+                        if on_error == "raise":
+                            raise
+                        done(resource, index, target, exc)
+                        continue
+                    done(resource, index, target, None)
+                finished = report.ok
+                return report
+
+            def pending() -> Iterator[tuple[Resource, int, Path]]:
+                """The resources to fetch; one already there is reported as skipped as it is passed over."""
+                for index, resource in enumerate(resources, start=1):
+                    target = folder / self._file_name(resource, kind, used)
+                    if skip_existing and target.exists():
+                        report.skipped.append(target)
+                        notify("skipped", resource, index, path=target)
+                        continue
+                    yield resource, index, target
+
+            for (resource, index, target), _, error in run_concurrently(
+                pending(), lambda job: fetch(job[0], job[2]), max_workers, thread_name_prefix="trapper-download",
+            ):
+                if error is not None and on_error == "raise":
+                    raise error
+                done(resource, index, target, error)
+            finished = report.ok
             return report
-
-        def pending() -> Iterator[tuple[Resource, int, Path]]:
-            """The resources to fetch; one already there is reported as skipped as it is passed over."""
-            for index, resource in enumerate(resources, start=1):
-                target = folder / self._file_name(resource, kind, used)
-                if skip_existing and target.exists():
-                    report.skipped.append(target)
-                    notify("skipped", resource, index, path=target)
-                    continue
-                yield resource, index, target
-
-        for (resource, index, target), _, error in run_concurrently(
-            pending(), lambda job: fetch(job[0], job[2]), max_workers, thread_name_prefix="trapper-download",
-        ):
-            if error is not None and on_error == "raise":
-                raise error
-            done(resource, index, target, error)
-        return report
+        finally:
+            progress.finish(ok=finished)
 
     @staticmethod
     def _file_name(resource: Resource, kind: str, used: set[str]) -> str:

@@ -34,6 +34,7 @@ from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_ex
 from trapper_client import err
 from trapper_client.api_client_base import APIClientBase
 from trapper_client.components._run_sync import run_sync
+from trapper_client.progress import Progress
 
 logger = logging.getLogger(__name__)
 
@@ -221,7 +222,8 @@ class TusUploader:
                 raise _NotThisUpload(f"The server says it holds {offset} bytes of a file of {size}")
         return offset
 
-    async def _send(self, http: httpx.AsyncClient, file_path: Path, url: str, size: int, offset: int) -> None:
+    async def _send(self, http: httpx.AsyncClient, file_path: Path, url: str, size: int, offset: int,
+                    progress: Optional[Progress] = None) -> None:
         """``PATCH`` the file from ``offset`` to the end, ``chunk_size`` bytes at a time."""
         conflicts = 0
         with open(file_path, "rb") as f:
@@ -253,6 +255,8 @@ class TusUploader:
                     raise TusUploaderError(
                         f"The server answered offset {accepted} to the {len(chunk)} bytes sent from {offset}"
                     )
+                if progress:
+                    progress.advance(accepted - offset)
                 offset = accepted
                 self._emit("progress", bytes=offset, total=size)
 
@@ -287,7 +291,14 @@ class TusUploader:
             else:
                 self._emit("upload_resumed", url=url, offset=offset)
 
-            await self._send(http, file_path, url, size, offset)
+            progress = Progress(self.progress_callback, "upload", size, "bytes", done=offset)
+            progress.start()
+            ok = False
+            try:
+                await self._send(http, file_path, url, size, offset, progress)
+                ok = True
+            finally:
+                progress.finish(ok=ok, path=remote_path)
 
         self._clear_state(file_path)
         self._emit("upload_complete", path=remote_path)

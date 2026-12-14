@@ -23,6 +23,7 @@ from trapper_client.components.base import csv_row, TrapperComponent, is_ninja, 
 from trapper_client.components.locations import LocationsComponent
 from trapper_client.components._downloads import DownloadReport, safe_filename
 from trapper_client.components.resources import ResourcesComponent
+from trapper_client.progress import Progress
 from trapper_client.csv_chunking import DEFAULT_MAX_CHUNK_BYTES, split_csv_by_size
 from trapper_client.retry_utils import retrying_for_chunk_upload
 from trapper_client.schemas import Deployment, DeploymentExport, Location, ResearchProject
@@ -396,6 +397,7 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
         retry_min_wait: float = 1.0,
         retry_max_wait: float = 10.0,
         raise_on_error: bool = True,
+        progress_callback: Callable[[str, Dict[str, Any]], None] | None = None,
     ) -> bool:
         """Import deployments from a CSV file.
 
@@ -495,6 +497,8 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
                 between retry attempts.
             retry_max_wait: Maximum exponential backoff delay in seconds
                 between retry attempts.
+            progress_callback: ``callback(event, data)`` with the standard events of
+                :mod:`trapper_client.progress` (task ``"import"``, counted in ``"chunks"``: one when ``split=False``).
             raise_on_error: Whether to raise when the server doesn't confirm
                 success (i.e. the response isn't the expected redirect). With
                 ``split=True``, raises as soon as one chunk fails rather than
@@ -542,12 +546,22 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
 
         retrying = retrying_for_chunk_upload(retry_attempts, retry_min_wait, retry_max_wait)
 
+        progress = Progress(progress_callback, "import", 1, "chunks")
         if not split:
-            return self._import_deployments_once(
-                data, csv_file=Path(file), raise_on_error=raise_on_error, retrying=retrying,
-            )
+            progress.start()
+            ok = False
+            try:
+                ok = self._import_deployments_once(
+                    data, csv_file=Path(file), raise_on_error=raise_on_error, retrying=retrying,
+                )
+                progress.advance(1, ok=ok)
+                return ok
+            finally:
+                progress.finish(ok=ok)
 
         chunk_paths = split_csv_by_size(file, max_bytes=chunk_size)
+        progress.start(total=len(chunk_paths))
+        completed = False
         try:
             all_ok = True
             for i, chunk_path in enumerate(chunk_paths):
@@ -555,10 +569,13 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
                     data, csv_file=chunk_path, raise_on_error=raise_on_error, retrying=retrying,
                 )
                 all_ok = all_ok and ok
+                progress.advance(1, chunk=i, ok=ok)
                 if i < len(chunk_paths) - 1:
                     time.sleep(delay)
+            completed = True
             return all_ok
         finally:
+            progress.finish(ok=completed and all_ok)
             for chunk_path in chunk_paths:
                 chunk_path.unlink(missing_ok=True)
 

@@ -585,4 +585,6 @@ class TestDownloadResourcesE2E:
         report = client.collections.download_resources(
             collection.pk, tmp_path, progress_callback=lambda event, data: events.append(event))
         self._skip_without_proxy(report)
-        assert report.ok and len(report.downloaded) == count and events == ["downloaded"] * count
+        own = [e for e in events if e not in ("start", "advance", "finish")]
+        assert report.ok and len(report.downloaded) == count and own == ["downloaded"] * count
+        assert events[0] == "start" and events[-1] == "finish" and events.count("advance") == count

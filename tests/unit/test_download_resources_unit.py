@@ -116,8 +116,39 @@ class TestDownloadMany:
         resources.fail = {3: err.NotFoundError("gone")}
         events = []
         resources.download_many([res(1), res(2), res(3)], tmp_path, total=3,
-                                progress_callback=lambda e, d: events.append((e, d["index"], d["total"], d["resource"].pk)))
+                                progress_callback=lambda e, d: events.append((e, d["index"], d["total"], d["resource"].pk))
+                                if "resource" in d and e != "advance" else None)
         assert events == [("downloaded", 1, 3, 1), ("skipped", 2, 3, 2), ("failed", 3, 3, 3)]
+
+    @pytest.mark.parametrize("workers", [1, 3])
+    def test_the_standard_events_count_every_file(self, resources, tmp_path, workers):
+        (tmp_path / "img2.jpg").write_text("x")
+        resources.fail = {3: err.NotFoundError("gone")}
+        seen = []
+        resources.download_many([res(1), res(2), res(3)], tmp_path, total=3, max_workers=workers,
+                                progress_callback=lambda e, d: seen.append((e, dict(d))))
+        standard = [(e, d) for e, d in seen if e in ("start", "advance", "finish")]
+
+        assert [e for e, _ in standard] == ["start", "advance", "advance", "advance", "finish"]
+        assert standard[0][1] == {"task": "download", "total": 3, "unit": "files", "done": 0}
+        assert [d["done"] for e, d in standard if e == "advance"] == [1, 2, 3]
+        assert sorted(d["status"] for e, d in standard if e == "advance") == ["downloaded", "failed", "skipped"]
+        assert standard[-1][1]["ok"] is False and standard[-1][1]["done"] == 3
+
+    def test_the_finish_says_ok_when_nothing_failed(self, resources, tmp_path):
+        seen = []
+        resources.download_many([res(1)], tmp_path, progress_callback=lambda e, d: seen.append((e, dict(d))))
+
+        assert seen[-1][0] == "finish" and seen[-1][1]["ok"] is True
+
+    def test_the_finish_comes_when_the_download_stops_on_an_error(self, resources, tmp_path):
+        resources.fail = {1: err.NotFoundError("gone")}
+        seen = []
+        with pytest.raises(err.NotFoundError):
+            resources.download_many([res(1)], tmp_path, on_error="raise",
+                                    progress_callback=lambda e, d: seen.append((e, dict(d))))
+
+        assert seen[-1][0] == "finish" and seen[-1][1]["ok"] is False
 
     def test_the_callback_gets_the_error(self, resources, tmp_path):
         resources.fail = {1: err.NotFoundError("gone")}

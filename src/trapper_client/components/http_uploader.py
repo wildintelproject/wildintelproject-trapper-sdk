@@ -20,6 +20,7 @@ from trapper_client import err
 from trapper_client.api_client_base import APIClientBase
 from trapper_client.components._run_sync import run_sync
 from trapper_client.components.base import is_ninja
+from trapper_client.progress import Progress
 
 logger = logging.getLogger(__name__)
 
@@ -243,6 +244,7 @@ class HTTPUploader:
         size: int,
         chunk_hash: str,
         reported: List[int] | None = None,
+        progress: Progress | None = None,
     ) -> Dict[str, Any]:
         said = [0] if reported is None else reported  # bytes already counted, over every attempt
 
@@ -260,6 +262,8 @@ class HTTPUploader:
                     sent += len(buf)
                     if self.progress_callback and sent > said[0]:  # another attempt sends the same bytes
                         self.progress_callback("chunk_progress", {"chunk": index, "bytes": sent - said[0]})
+                        if progress:
+                            progress.advance(sent - said[0], chunk=index)
                         said[0] = sent
 
         response = await http.put(
@@ -281,6 +285,7 @@ class HTTPUploader:
         remote_path: str,
         size: int,
         completed: set[int],
+        progress: Progress | None = None,
     ) -> None:
         total_chunks = state.meta["total_chunks"]
         pending = [i for i in range(total_chunks) if i not in completed]
@@ -291,7 +296,7 @@ class HTTPUploader:
                 offset = i * CHUNK_SIZE
                 chunk_size = min(CHUNK_SIZE, size - offset)
                 chunk_hash = state.meta["chunk_hashes"][i]
-                await self._upload_chunk(http, str(file_path), remote_path, i, offset, chunk_size, chunk_hash, [0])
+                await self._upload_chunk(http, str(file_path), remote_path, i, offset, chunk_size, chunk_hash, [0], progress)
                 await self._write_metadata(state, lambda m: m["completed"].update({str(i): chunk_hash}))
 
         await asyncio.gather(*(_worker(i) for i in pending))
@@ -363,8 +368,16 @@ class HTTPUploader:
             if not completed:
                 await self._init_upload(http, remote_path, size, file_hash)
 
-            await self._upload_chunks(state, http, file_path, remote_path, size, completed)
-            await self._finalize_upload(state, http, remote_path, size, file_hash)
+            already = sum(min(CHUNK_SIZE, size - i * CHUNK_SIZE) for i in completed)  # sent by a run before
+            progress = Progress(self.progress_callback, "upload", size, "bytes", done=already)
+            progress.start()
+            ok = False
+            try:
+                await self._upload_chunks(state, http, file_path, remote_path, size, completed, progress)
+                await self._finalize_upload(state, http, remote_path, size, file_hash)
+                ok = True
+            finally:
+                progress.finish(ok=ok, path=remote_path)
 
     def upload(self, file_path: Path, remote_path: str) -> None:
         """Synchronous wrapper around :meth:`upload_file`.

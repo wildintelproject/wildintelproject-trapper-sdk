@@ -96,3 +96,34 @@ def test_upload_works_where_an_event_loop_is_already_running(tmp_path):
 
     asyncio.run(in_a_notebook())
     assert server.completed == {"x/a.zip": b"0123456789"}
+
+
+def test_the_standard_events_count_the_bytes_of_the_file(tmp_path):
+    server, events = FakeUploader(), []
+    uploader = _uploader(server)
+    uploader.progress_callback = lambda event, data: events.append((event, dict(data)))
+
+    uploader.upload(_file(tmp_path, "a.zip", b"0123456789"), "x/a.zip")
+    standard = [(e, d) for e, d in events if e in ("start", "advance", "finish")]
+
+    assert standard[0] == ("start", {"task": "upload", "total": 10, "unit": "bytes", "done": 0})
+    assert sum(d["n"] for e, d in standard if e == "advance") == 10
+    assert standard[-1][0] == "finish" and standard[-1][1]["ok"] is True and standard[-1][1]["done"] == 10
+    assert [e for e, _ in standard].count("start") == [e for e, _ in standard].count("finish") == 1
+
+
+def test_a_failed_upload_still_finishes_with_ok_false(tmp_path):
+    class Refuses(FakeUploader):
+        async def __call__(self, request):
+            if "/chunk/" in request.url.path:
+                return httpx.Response(400, json={"detail": "no"})
+            return await super().__call__(request)
+
+    events = []
+    uploader = _uploader(Refuses())
+    uploader.progress_callback = lambda event, data: events.append((event, dict(data)))
+
+    with pytest.raises(Exception):
+        uploader.upload(_file(tmp_path, "a.zip", b"0123456789"), "x/a.zip")
+
+    assert events[-1][0] == "finish" and events[-1][1]["ok"] is False

@@ -8,7 +8,7 @@ from __future__ import annotations
 import time
 from contextlib import ExitStack
 from pathlib import Path
-from typing import Any, Dict, Iterable, Iterator
+from typing import Any, Callable, Dict, Iterable, Iterator
 
 from tenacity import Retrying
 
@@ -19,6 +19,7 @@ from trapper_client.components._geomap_writes import GeomapWritesMixin, slugify
 from trapper_client.components._web_forms import WebFormsMixin
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.geo import distance_m, in_bbox
+from trapper_client.progress import Progress
 from trapper_client.csv_chunking import DEFAULT_MAX_CHUNK_BYTES, split_csv_by_size
 from trapper_client.retry_utils import retrying_for_chunk_upload
 from trapper_client.schemas import Location, LocationExport, ResearchProject
@@ -349,6 +350,7 @@ class LocationsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Loca
         retry_min_wait: float = 1.0,
         retry_max_wait: float = 10.0,
         raise_on_error: bool = True,
+        progress_callback: Callable[[str, Dict[str, Any]], None] | None = None,
     ) -> bool:
         """Import locations from a CSV file or from a GPX file (one of the two: Trapper refuses both).
 
@@ -438,6 +440,8 @@ class LocationsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Loca
                 between retry attempts.
             retry_max_wait: Maximum exponential backoff delay in seconds
                 between retry attempts.
+            progress_callback: ``callback(event, data)`` with the standard events of
+                :mod:`trapper_client.progress` (task ``"import"``, counted in ``"chunks"``: one when ``split=False``).
             raise_on_error: Whether to raise when the server doesn't confirm
                 success (i.e. the response isn't the expected redirect). With
                 ``split=True``, raises as soon as one chunk fails rather than
@@ -486,13 +490,23 @@ class LocationsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Loca
 
         retrying = retrying_for_chunk_upload(retry_attempts, retry_min_wait, retry_max_wait)
 
+        progress = Progress(progress_callback, "import", 1, "chunks")
         if not split:
-            return self._import_locations_once(
-                data, csv_file=None if file is None else Path(file), gpx_file=gpx_file,
-                raise_on_error=raise_on_error, retrying=retrying,
-            )
+            progress.start()
+            ok = False
+            try:
+                ok = self._import_locations_once(
+                    data, csv_file=None if file is None else Path(file), gpx_file=gpx_file,
+                    raise_on_error=raise_on_error, retrying=retrying,
+                )
+                progress.advance(1, ok=ok)
+                return ok
+            finally:
+                progress.finish(ok=ok)
 
         chunk_paths = split_csv_by_size(file, max_bytes=chunk_size)
+        progress.start(total=len(chunk_paths))
+        completed = False
         try:
             all_ok = True
             for i, chunk_path in enumerate(chunk_paths):
@@ -501,10 +515,13 @@ class LocationsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Loca
                     raise_on_error=raise_on_error, retrying=retrying,
                 )
                 all_ok = all_ok and ok
+                progress.advance(1, chunk=i, ok=ok)
                 if i < len(chunk_paths) - 1:
                     time.sleep(delay)
+            completed = True
             return all_ok
         finally:
+            progress.finish(ok=completed and all_ok)
             for chunk_path in chunk_paths:
                 chunk_path.unlink(missing_ok=True)
 

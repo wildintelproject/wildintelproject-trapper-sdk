@@ -69,9 +69,9 @@ def test_same_names_do_not_collide_and_existing_files_are_skipped(comp, tmp_path
 def test_the_callback_is_called_from_the_calling_thread(comp, tmp_path):
     seen = []
     comp.download_many([res(i) for i in range(1, 6)], tmp_path, max_workers=3, total=5,
-                       progress_callback=lambda e, d: seen.append((e, d["index"], threading.current_thread())))
-    assert {t for _, _, t in seen} == {threading.current_thread()}
-    assert sorted(i for _, i, _ in seen) == [1, 2, 3, 4, 5]
+                       progress_callback=lambda e, d: seen.append((e, d.get("index"), threading.current_thread())))
+    assert {t for _, _, t in seen} == {threading.current_thread()}  # the standard events too
+    assert sorted(i for e, i, _ in seen if e in ("downloaded", "skipped", "failed")) == [1, 2, 3, 4, 5]
 
 
 def test_failures_are_reported_and_the_rest_goes_on(comp, tmp_path):

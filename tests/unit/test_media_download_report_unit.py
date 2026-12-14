@@ -94,3 +94,27 @@ def test_reading_the_rows_of_a_download_gives_no_pydantic_warnings():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         assert comp._media_rows([row]) == [(10, "http://t/10?rt=a")]
+
+
+@pytest.mark.parametrize("parallel", [False, True])
+def test_the_standard_events_count_the_files(tmp_path, parallel):
+    seen = []
+    comp_with()._download_media_files(ROWS, tmp_path, parallel=parallel,
+                                      progress_callback=lambda e, d: seen.append((e, dict(d))))
+
+    assert [e for e, _ in seen] == ["start", "advance", "advance", "advance", "finish"]
+    assert seen[0][1] == {"task": "download", "total": 3, "unit": "files", "done": 0}
+    assert sorted(d["status"] for e, d in seen if e == "advance") == ["downloaded", "downloaded", "failed"]
+    assert seen[-1][1]["ok"] is False and seen[-1][1]["done"] == 3
+
+
+def test_a_clean_run_finishes_ok_and_a_raise_finishes_not_ok(tmp_path):
+    seen = []
+    comp_with(failing=())._download_media_files(ROWS, tmp_path, progress_callback=lambda e, d: seen.append((e, dict(d))))
+    assert seen[-1][0] == "finish" and seen[-1][1]["ok"] is True
+
+    seen.clear()
+    with pytest.raises(err.NotFoundError):
+        comp_with()._download_media_files(ROWS, tmp_path / "b", on_error="raise",
+                                          progress_callback=lambda e, d: seen.append((e, dict(d))))
+    assert seen[-1][0] == "finish" and seen[-1][1]["ok"] is False

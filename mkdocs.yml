@@ -98,6 +98,7 @@ nav:
       - Trapper versions (v1 / v2): guide/versions.md
       - Locations GeoJSON: guide/locations_geojson.md
       - Data frames: guide/dataframes.md
+      - Progress: guide/progress.md
       - Deployments: guide/deployments.md
       - Resources: guide/resources.md
       - Collections: guide/collections.md
