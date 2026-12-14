@@ -223,6 +223,9 @@ class TestCollectionFromPackageE2E:
                     raise
                 time.sleep(2)
         assert response.status_code == 200           # the task was started (task_id is None only without celery)
+        if client.api_flavor == "ninja":
+            task = client.tasks.wait(response, timeout=120)
+            assert task.name == "collection_processing" and task.succeeded
 
         deadline = time.monotonic() + 120
         found = []
@@ -364,6 +367,9 @@ class TestClassificationImportE2E:
         ))
 
         assert result.data.message
+        if writer.api_flavor == "ninja":
+            task = writer.tasks.wait(result, timeout=60)
+            assert task.name == "classification_import"
 
     @pytest.mark.e2e
     def test_invalid_table_is_refused_locally(self, writer, project, tmp_path):

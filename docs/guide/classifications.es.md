@@ -278,6 +278,10 @@ Si el servidor ejecuta la importación como una tarea de Celery, `result.data.ta
 mensaje indica que se está ejecutando de forma asíncrona; si no, el mensaje refleja el resultado
 síncrono.
 
+La **API nueva siempre la encola** (`202`, desde Trapper `27c0250`): `result.data.message` y `result.data.task_id` se
+leen igual que en v1, y `client.tasks.wait(result)` espera a que la importación se haya ejecutado, y lanza
+`err.TaskFailedError` (con la tarea y su `error`) si falló. Ver [Tareas en segundo plano](tasks.es.md).
+
 Por defecto, `check_table=True` comprueba la tabla en local antes de enviarla (columnas `_id` y
 `classificationMethod` presentes, `sex` solo `female`/`male`) y lanza un `ValueError` que nombra el
 problema, en lugar de dejar que Trapper responda con un HTTP 500 sin explicación. Usa

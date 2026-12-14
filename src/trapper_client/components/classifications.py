@@ -274,7 +274,8 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
         must follow the internal Trapper format and contain an ``_id`` column.
         Depending on server configuration the import runs synchronously or is
         scheduled as a Celery task, in which case the response carries a
-        ``task_id`` instead of a final result message.
+        ``task_id`` instead of a final result message. The new API always queues it (``202``): ``data.task_id`` is
+        the task, and ``client.tasks.wait(result)`` waits for it and raises ``TaskFailedError`` if the import failed.
 
         Args:
             project_id: Classification project primary key.
@@ -356,6 +357,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
                 project_id=7, file="/tmp/observations.csv",
             )
             print(result.data.message, result.data.task_id)
+            client.tasks.wait(result)          # the new API only: until the import has run
 
             # A very large CSV, uploaded in <=512 KiB chunks, 2s apart:
             results = client.classification_results.import_classifications(
@@ -581,6 +583,11 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
                 f"the server logs. Response snippet: {response.text[:1000]}"
             ) from e
 
+        if isinstance(payload, dict) and "data" not in payload and ("task_id" in payload or "message" in payload):
+            # Trapper 0fa1787 and later: the new API answers {"task_id", "message"} (202), with no "data" envelope.
+            # It is read into the same shape as v1, so that ``result.data.message`` and ``result.data.task_id`` work.
+            payload = {"data": payload}
+
         if validate:
             return ClassificationImportResponse.model_validate(payload)
         return payload
@@ -618,7 +625,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
         if err.is_problem(payload):
             return err.problem_text(payload)
 
-        block = payload.get("data", {}) if isinstance(payload, dict) else {}
+        block = (payload.get("data") or payload) if isinstance(payload, dict) else {}
         message = block.get("message") or "Classification import failed"
         errors = block.get("errors")
         if isinstance(errors, dict) and "project" in errors and "valid choice" in str(errors["project"]):

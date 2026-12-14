@@ -38,7 +38,9 @@ import pytest
 
 import trapper_client.components as components_pkg
 from trapper_client.components.ai_classifications import AIClassificationsComponent
+from trapper_client.components.ai_providers import AIProvidersComponent
 from trapper_client.components.ai_runs import AIRunsComponent
+from trapper_client.components.tasks import TasksComponent
 from trapper_client.components.classification_media import ClassificationMediaComponent
 from trapper_client.components.classification_package import ClassificationPackageComponent
 from trapper_client.components.classification_projects import ClassificationProjectsComponent
@@ -65,6 +67,10 @@ from trapper_client.components.user_classifications import UserClassificationsCo
 ENDPOINT_REGISTRY: list[tuple[type, str, str, str]] = [
     (AIRunsComponent, "endpoint", "api/v2/ai-runs/",
      "media_classification/api.py: AIRunsController (new API only)"),
+    (AIProvidersComponent, "endpoint", "api/v2/ai-providers/",
+     "media_classification/api_providers.py: AIProvidersController (new API only)"),
+    (TasksComponent, "endpoint", "api/v2/tasks/",
+     "accounts/api_tasks.py: TasksController (new API only)"),
     # ── geomap (mounted at geomap/, trapper/urls.py: re_path(r"^geomap/", ...)) ──
     (LocationsComponent, "endpoint", "/geomap/api/locations",
      "geomap/urls.py: router.register(r'locations', LocationViewSet)"),

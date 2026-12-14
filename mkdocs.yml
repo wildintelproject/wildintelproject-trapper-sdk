@@ -101,6 +101,7 @@ nav:
       - Progress: guide/progress.md
       - Checking a CSV: guide/validation.md
       - Evaluating an AI model: guide/evaluation.md
+      - Background tasks: guide/tasks.md
       - Deployments: guide/deployments.md
       - Resources: guide/resources.md
       - Collections: guide/collections.md
@@ -148,6 +149,8 @@ nav:
           - Maps: api/components/maps.md
           - Sequences: api/components/sequences.md
           - AI Runs: api/components/ai_runs.md
+          - AI Providers: api/components/ai_providers.md
+          - Tasks: api/components/tasks.md
           - Users: api/components/users.md
       - Schemas:
           - Common: api/schemas/common.md

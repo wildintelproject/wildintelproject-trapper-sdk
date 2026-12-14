@@ -2980,6 +2980,14 @@ New for clients: `sort_by`/`reverse` on every list (ties by `id`), `page_size` u
 
 ### Issues on the new API
 
+**Change of 14 Dec 2026 (`c8b78863` to `0fa1787`).** Built locally from `0fa1787` and run on the test instance. There is a
+**tasks resource**: `GET /api/v2/tasks/` and `tasks/<id>/` read the tasks the caller started. The classification import and the
+collection processing always queue a task and answer `{"task_id", "message"}` (the import with `202`, the processing with `200`), with
+the task in `Location`; the `{"data": ...}` envelope is gone. The data package is asked for with `POST` and a JSON body, built by a task
+(`202`) or answered at once (`200`), and `GET` only lists the packages. `GET /api/v2/ai-providers/` lists the AI providers. The
+Camtrap DP schemas are kept in the database. **#9, #46 and #66 are solved, #57 is solved by the source, #86 is partly still.**
+The other entries were not run again on this image.
+
 **Change of 13 Dec 2026 (`5c5396bd` to `c8b78863`).** The research project `status` is a word, `pending`, `approved` or
 `rejected` (it was `true`, `false` or `null`), and the `status` filter takes those words in any case. Owners and role
 holders see their projects in every status in the list and in the admin (#4 is solved on this API; the Django admin still
@@ -3497,7 +3505,7 @@ token (they used to simulate the admin forms). On an older image they answer `40
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open**
+**On the new API:** **Solved** (checked on 14 Dec 2026)
 
 **Problem (new API).** The classification import answers `201` with a `task_id`, and the task's outcome (for example "1
 media already had a result from the same person and were left unchanged") is written to the database only: there is no
@@ -3520,8 +3528,24 @@ GET /api/v2/tasks/
 **Proposal.** `GET /api/v2/tasks/<id>/` with `state`, `progress`, the result message and the per-row errors, for every
 operation that answers with a `task_id`.
 
-**In the SDK.** `wait_for_import()` polls the list API until the imported rows appear, and gives up after a timeout. It
-cannot tell a failed import from a slow one.
+**Now (image of `0fa1787`, 14 Dec 2026).** `GET /api/v2/tasks/` lists the caller's tasks, newest first, and `tasks/<id>/` reads one. The
+imports, the collection processing and the data packages answer with the `task_id`, and the task ends with its outcome:
+
+```text
+POST /api/v2/classification-projects/1/packages/   {}
+→ 202 {"task_id": "343c806d-...", "message": "The data package is being built."}   Location: /api/v2/tasks/343c806d-.../
+
+GET /api/v2/tasks/343c806d-.../
+→ 200 {"task_id": "343c806d-...", "name": "data_package", "status": "SUCCESS", "created_at": "...", "started_at": "...",
+       "finished_at": "...", "result": {"message": "The requested data package: results-1-v10.zip has been successfully generated!",
+       "package": 1, "download_url": "/accounts/data-package/1/?rt=..."}, "error": null}
+```
+
+`status` is `PENDING`, `STARTED`, `RETRY`, `SUCCESS`, `FAILURE`, `REVOKED` or `EXPIRED` (the outcome is kept a limited time); a failed task has
+`error` as `<type>: <message>`. The list filters by `status`. Not checked: how much per-row detail the `error` of a failed import carries.
+
+**In the SDK.** `client.tasks` lists and reads the tasks and `client.tasks.wait()` polls one until it ends, raising `err.TaskFailedError` when it
+failed (`wait_for_import()` stays for locations and deployments, which are not tasks of this resource).
 
 #### 10. Answer an invalid classification import with a `400` and the report
 
@@ -5140,7 +5164,7 @@ names what the list ignores on v1 and v2 (`locations_map` is ignored on v2).
 
 **Labels:** enhancement, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Partly** (checked on 2 Dec 2026)
+**On the new API:** **Solved** (checked on 14 Dec 2026)
 
 **Problem (new API, 27 Nov build).** `POST /api/v2/collections/process/` started the task but there was no way to follow it (#9), and the
 errors came in the `{"data": ...}` envelope.
@@ -5178,7 +5202,14 @@ and `GET /api/v2/collections/?name=tmp46` found the collection, with its resourc
 **Proposal.** `GET .../tasks/<id>/` with the state and the per-file errors, the request declared in the schema (with the flags as booleans),
 and the schema of the YAML served by the API.
 
-**In the SDK.** The guide describes the YAML and the requirements; `get_uploader()` and `collections.trigger_collection()` do the two
+**Now (image of `0fa1787`, 14 Dec 2026).** Both open points are closed. The task can be followed (`GET /api/v2/tasks/<id>/`, #9: `name` is
+`collection_processing`), and the success answer is `{"task_id", "message"}` with `Location: /api/v2/tasks/<id>/`, no longer in the
+`{"data": ...}` envelope. The status stays `200`.
+
+**In the SDK.** `trigger_collection()` returns the raw response (its docstring says where `task_id` is on each version) and `client.tasks.wait(response)`
+follows the task.
+
+Before this image: The guide describes the YAML and the requirements; `get_uploader()` and `collections.trigger_collection()` do the two
 steps. Since 2 Dec 2026 both work on the new API: `trigger_collection()` posts to `api/v2/collections/process/` and `upload_auth()`
 reads `api/v2/collections/upload-auth/` (before, the first answered `404` and the SDK could not start the task). Checked against ninja
 with the package above: the upload with `TusUploader`, the process and the collection with its resource. An e2e test tries
@@ -5540,7 +5571,7 @@ column, so a row it cannot read is an error and not a row of the wrong class. On
 
 **Labels:** bug, api  
 **Fixed by the SDK:** no (only Trapper can fix it)  
-**On the new API:** **Open** (checked on 2 Dec 2026)
+**On the new API:** **Solved** (from the source, `0fa1787`; not tried offline)
 
 **Problem (new API).** Unchanged in spirit: building the data package downloads the Camtrap DP profile from GitHub (the
 server log shows `https://raw.githubusercontent.com/tdwg/camtrap-dp/1.0.2/camtrap-dp-profile.json` on each build). A
@@ -5588,8 +5619,11 @@ explanation. The settings that hold the URLs (`CAMTRAP_PACKAGE_SCHEMAS`, `..._DE
 
 **Proposal.** Ship the schemas with Trapper (they are small JSON files, pinned to a version), or at least cache them, and read them from disk; answer a failure through the task state (#9) or as a `503` in the format of #5, not a bare `500`.
 
-**In the SDK.** None: the import returns the message and the `task_id`, and the failure can only be seen in the task
-result, or because the classifications did not change.
+**Now (image of `0fa1787`, 14 Dec 2026).** The Camtrap DP schemas are kept in the database (`sync_schema_copies` downloads them at start; the admin lists,
+downloads and uploads them), and the imports, the exports and the data package read the copy once there is one. This is read from the source and
+the commit message; a build without internet access was not tried here.
+
+**In the SDK.** Nothing to do.
 
 #### 58. Answer `classified` and `classified_ai` in the results and media tables
 
@@ -5813,7 +5847,7 @@ in the JSON (the observations of a blank or a human classification have `species
 
 **Labels:** bug, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Open** (checked on 2 and 3 Dec 2026)
+**On the new API:** **Solved** (checked on 14 Dec 2026)
 
 **Problem (new API).** Unchanged: a list of keywords fails (`keywords=a&keywords=b` → the package is rejected with `'b'
 is not of type 'array'`: only the last value is read, as a string), and `private_species=3` answers a polars error text
@@ -5846,13 +5880,25 @@ GET /api/v2/classifications/package/1/?private_species=3
 **Proposal.** Read them with `query_params.getlist` (repeated parameters, or comma-separated), and `licenses` as names
 of licenses.
 
-**In the SDK.** A `ValueError` that says so, before the request.
+**Now (image of `0fa1787`, 14 Dec 2026).** The package is asked for with `POST` and a JSON body, so the lists are lists: `keywords`, `licenses` and
+`private_species` (the primary keys of species, `GET /api/v2/species/`) are read as such.
+
+```text
+POST /api/v2/classification-projects/1/packages/   {"keywords": ["camera", "dona"], "private_species": [17506, 2777], "clear_cache": true}
+→ 202, and the task ends as SUCCESS with the package
+```
+
+The query parameters of the old `GET` (`export_format=...`) answer `400 "Unknown parameter"`: the body names are `format` and `file_type`. `licenses` (the
+primary keys of licences) was not tried.
+
+**In the SDK.** `get_project_package()` sends the options as the body on the new API (`export_format` and `export_filetype` go as `format` and `file_type`),
+without the `ValueError` for the lists, which stays on v1 and v2.
 
 #### 67. Make `release` and `get_released` of the data package work, and never cache two packages for one key
 
 **Labels:** bug, api  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Solved** (checked on 3 Dec 2026)
+**On the new API:** **Solved** (checked on 3 Dec 2026, again on 14 Dec 2026)
 
 **Problem (new API, 27 Nov build, reproduced on 29 Nov and 2 Dec).** Two requests with `get_released=true` built packages 2 and 3 next to the cached package 1, with the same cache key, and from then on **every** request for the package answered `400`
 (`get() returned more than one UserDataPackage -- it returned 3!`), `clear_cache=true` included. Only deleting rows in the admin repaired it.
@@ -5873,7 +5919,13 @@ At the end the table of packages (`accounts.UserDataPackage`) held 2 rows, one p
 
 **Proposal.** Nothing more on this issue; a unique constraint on the key would stop a duplicate from being written.
 
-**In the SDK.** `classification_package.get_project_package()` reads the answer on the new API (checked on 3 Dec 2026: the package is built, then served from the cache, and its ZIP downloaded). On v1 and v2 a duplicate still makes every request fail: delete the rows in the admin.
+**Now (image of `0fa1787`, 14 Dec 2026).** `get_released` is gone. `release: true` in the body builds a package anew and marks it released, and `GET
+.../packages/?is_released=true` lists the released ones (`is_mine` the account's own). Checked: a release built with `{"release": true, "name": "rel"}` was the only
+one listed with `is_released=true`. `clear_cache` replaces the package the account built with the same options.
+
+**In the SDK.** `list_packages(project, is_released=True)` reads them; `get_released=True` raises a `ValueError` on the new API.
+
+Before this image: `classification_package.get_project_package()` reads the answer on the new API (checked on 3 Dec 2026: the package is built, then served from the cache, and its ZIP downloaded). On v1 and v2 a duplicate still makes every request fail: delete the rows in the admin.
 
 #### 68. Do not fail the data package of a project with no admin
 
@@ -6471,7 +6523,7 @@ classes, for example), make that an explicit option of the import.
 
 **Labels:** enhancement, api, ai  
 **Fixed by the SDK:** partly (no more can be done on the client)  
-**On the new API:** **Partly** (checked on 9 Dec 2026)
+**On the new API:** **Partly** (checked on 14 Dec 2026)
 
 **Problem (new API).** The 27 Nov image replaced the callbacks with **AI pipeline runs**: a pipeline (an ordered list of
 stages, each a model with its settings) is selected by a classification project, a run is submitted to the "AI Manager"
@@ -6510,8 +6562,18 @@ GET /api/v2/ai-providers/, ai/pipelines/  → 404
 
 **Remaining.** No route for providers or pipelines, and none to start or cancel a run.
 
-**In the SDK.** `client.ai_runs` lists and reads the runs and their snapshot, and `classification_results.predictions()` reads the
-predictions of a classification. It cannot start a run or list the providers.
+**Now (image of `0fa1787`, 14 Dec 2026).** The AI providers can be listed: `GET /api/v2/ai-providers/` and `ai-providers/<id>/` give the providers the caller
+may credit a result to (`id`, `name`, `version`, `description`, `provider_type`, `kind` `trapper` or `external`, `is_active`, `license`, `source`), filtered by
+`is_active` and `provider_type`. A provider the caller may not use is a `404`.
+
+```text
+GET /api/v2/ai-providers/  → 200 count 1, {"id": 1, "name": "DeepFaune Classifier v1.2", "provider_type": "detection", "kind": "external", "is_active": true, ...}
+```
+
+**Remaining.** No route for pipelines, and none to start or cancel a run.
+
+**In the SDK.** `client.ai_runs` lists and reads the runs and their snapshot, `client.ai_providers` lists the providers (the `ai_provider` that
+`ai_classifications.annotate()` takes), and `classification_results.predictions()` reads the predictions of a classification. It cannot start a run.
 
 #### 87. Name the routes of the API consistently
 
@@ -6829,7 +6891,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 6 | Manage research project roles and collections through the API | research | yes | yes | yes | no |
 | 7 | Add create endpoints for classification projects and classificators | media_classification | yes | **dropped** | yes | yes |
 | 8 | Import locations and deployments through the API | geomap | yes | **solved** | yes | yes |
-| 9 | Expose the outcome of asynchronous imports | cross-cutting | yes | yes | partly | partly |
+| 9 | Expose the outcome of asynchronous imports | cross-cutting | yes | solved | partly | partly |
 | 10 | Answer an invalid classification import with a `400` and the report | media_classification | yes | solved | partly | partly |
 | 11 | Reject a blank `timezone` and `research_project` on import | geomap | yes | solved | yes | yes |
 | 12 | Accept token authentication for every write operation | cross-cutting | yes | partly | yes | yes |
@@ -6866,7 +6928,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 43 | Return every field of a collection, and how many resources it has | storage | yes | solved | partly | partly |
 | 44 | Give the collection endpoints one shape | storage | yes | solved | yes | yes |
 | 45 | Reject a collection `status` that does not exist | storage | yes | solved | yes | yes |
-| 46 | Create a collection from a package through the API, and follow the task | storage | yes | partly | partly | partly |
+| 46 | Create a collection from a package through the API, and follow the task | storage | yes | solved | partly | partly |
 | 47 | Read the boolean parameters of the media table as booleans | media_classification | yes | solved | yes | yes |
 | 48 | Answer an empty media or results table with an empty list, not a `400` | media_classification | yes | solved | partly | partly |
 | 49 | Let the media table be read in pages | media_classification | yes | partly | partly | partly |
@@ -6877,7 +6939,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 54 | Return in the classification list the fields the results table has | media_classification | yes | solved | yes | yes |
 | 55 | Document the format of the results table that can be imported, and what `observationID` is | media_classification | yes | solved | yes | yes |
 | 56 | Use one shape for `bboxes` in both versions, and do not fail the whole results table for one row | media_classification | yes | solved | yes | yes |
-| 57 | Do not fetch the Camtrap DP schema from the internet in every classification import | media_classification | ? | yes | no | no |
+| 57 | Do not fetch the Camtrap DP schema from the internet in every classification import | media_classification | ? | solved | no | no |
 | 58 | Answer `classified` and `classified_ai` in the results and media tables | media_classification | no | solved | yes | no |
 | 59 | Call the filter for an approved classification the same in v1 and v2 | media_classification | yes | solved | yes | yes |
 | 60 | Make `approved` work in the AI results table of v2 | media_classification | no | solved | yes | partly |
@@ -6886,7 +6948,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 63 | Filter the user and AI lists by deployment or collection without the project | media_classification | yes | solved | partly | partly |
 | 64 | Apply the same filters to the user and AI lists in v1 and v2 | media_classification | yes | solved | partly | partly |
 | 65 | Read `camtrapdp` (and every boolean) as a boolean, and say "no species" with `null` | cross-cutting | yes | solved | yes | yes |
-| 66 | Read the list parameters of the data package (`keywords`, `licenses`, `private_species`) | media_classification | yes | yes | partly | partly |
+| 66 | Read the list parameters of the data package (`keywords`, `licenses`, `private_species`) | media_classification | yes | solved | partly | partly |
 | 67 | Make `release` and `get_released` of the data package work, and never cache two packages for one key | media_classification | ? | solved | partly | partly |
 | 68 | Do not fail the data package of a project with no admin | media_classification | yes | yes | partly | partly |
 | 69 | Limit the sequences to what the user can see, and fix their `search` | media_classification | yes | solved | partly | partly |
@@ -6967,7 +7029,7 @@ For each entry, what the SDK does about it today (the columns *SDK can* and *SDK
 | 5 | the HTML error is scraped into the exception |
 | 7 | `classification_projects.create()`, `add_collections()`, `remove_collection()` (forms); `classificators.create()` was removed (2 Dec 2026) |
 | 8 | `import_locations()`, `import_deployments()` (the API on v2, forms on v1) |
-| 9 | `wait_for_import()` polls; a failed import looks like a slow one |
+| 9 | `client.tasks.wait()` follows a task and raises if it failed (new API); `wait_for_import()` polls for locations and deployments |
 | 10 | `check_table=True` catches the usual causes before sending; on the new API the error carries `code` and one item per bad cell (`e.errors_for("sex")`), on v1/v2 the `500` lists what to check |
 | 11 | both arguments are mandatory |
 | 12 | a web session where a token is refused |
@@ -7001,7 +7063,7 @@ For each entry, what the SDK does about it today (the columns *SDK can* and *SDK
 | 43 | the number of resources, from the paged list |
 | 44 | every shape read as a page |
 | 45 | `CollectionStatus` |
-| 46 | upload and trigger; the task cannot be followed |
+| 46 | upload and trigger; `client.tasks.wait()` follows the task (new API) |
 | 47 | booleans sent as Trapper reads them |
 | 48 | an empty table is an empty list; on v1 and v2 a missing permission looks the same, on the new API it is a `403` |
 | 49 | narrower requests by deployment or collection |
@@ -7020,7 +7082,7 @@ For each entry, what the SDK does about it today (the columns *SDK can* and *SDK
 | 63 | a `ValueError` before the request |
 | 64 | `UnknownFilterWarning` |
 | 65 | `camtrapdp` sent as Trapper reads it; `"None"` read as `None` |
-| 66 | a `ValueError` before the request |
+| 66 | a `ValueError` before the request on v1 and v2; real lists in the body on the new API |
 | 67 | the error explains it |
 | 68 | the error explains it |
 | 69 | `search` warned; `deployment` sent the way it works |
@@ -7039,7 +7101,7 @@ For each entry, what the SDK does about it today (the columns *SDK can* and *SDK
 | 83 | never asks for more than 500 |
 | 84 | none |
 | 85 | none |
-| 86 | `ai_runs` and `predictions()`; nothing to start a run with |
+| 86 | `ai_runs`, `ai_providers` and `predictions()`; nothing to start a run with |
 | 87 | each component knows the routes of each version |
 | 88 | none (citizen science is not covered) |
 | 89 | error classes and row models written by hand |

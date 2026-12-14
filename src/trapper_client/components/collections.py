@@ -611,9 +611,12 @@ class CollectionsComponent(TrapperComponent[Collection]):
         """Start the processing of a collection that was uploaded to the account's FTP folder.
 
         ``POST /storage/api/collection/process/`` (``POST /api/v2/collections/process/`` on the new API). Trapper checks the YAML definition and starts a task that
-        reads the ZIP and creates the collection and its resources; the answer is ``{"data": {"message": ...,
-        "errors": ..., "task_id": ...}}``. The task runs in the background (``task_id`` identifies it; only a server
-        with Celery off runs it in the request), so a ``200`` means it was started, not that the collection exists.
+        reads the ZIP and creates the collection and its resources. The answer is ``{"data": {"message": ...,
+        "errors": ..., "task_id": ...}}`` on Trapper v1 and v2, and ``{"task_id": ..., "message": ...}`` (no ``data``)
+        on the new API since Trapper ``27c0250``. The task runs in the background (``task_id`` identifies it; only a
+        server with Celery off runs it in the request), so a ``200`` means it was started, not that the collection
+        exists: on the new API ``client.tasks.wait(response)`` waits for it and raises ``TaskFailedError`` if it
+        failed.
 
         Warning:
             Put **one collection per package**: Trapper links every collection of a package to the classification
@@ -628,7 +631,8 @@ class CollectionsComponent(TrapperComponent[Collection]):
                 ``httpx.Response`` is returned whatever its status.
 
         Returns:
-            The raw ``httpx.Response``; ``response.json()["data"]["task_id"]`` is the task.
+            The raw ``httpx.Response``; ``response.json()["data"]["task_id"]`` is the task (``["task_id"]`` on the new
+            API; :func:`~trapper_client.components.tasks.task_id_of` reads both).
 
         Raises:
             err.BadRequestError: ``yaml_file`` or ``zip_file`` is missing (``"Both 'yaml_file' and 'zip_file' must
