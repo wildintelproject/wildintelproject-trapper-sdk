@@ -21,7 +21,8 @@ from trapper_client.components._geomap_writes import GeomapWritesMixin, slugify
 from trapper_client.components._web_forms import WebFormsMixin
 from trapper_client.components.base import csv_row, TrapperComponent, is_ninja, versioned
 from trapper_client.components.locations import LocationsComponent
-from trapper_client.components.resources import DownloadReport, ResourcesComponent, safe_filename
+from trapper_client.components._downloads import DownloadReport, safe_filename
+from trapper_client.components.resources import ResourcesComponent
 from trapper_client.csv_chunking import DEFAULT_MAX_CHUNK_BYTES, split_csv_by_size
 from trapper_client.retry_utils import retrying_for_chunk_upload
 from trapper_client.schemas import Deployment, DeploymentExport, Location, ResearchProject
@@ -818,7 +819,7 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
                 ``search``, ... (see ``client.resources``).
 
         Returns:
-            A :class:`~trapper_client.components.resources.DownloadReport`.
+            A :class:`~trapper_client.components._downloads.DownloadReport`.
 
         Example::
 

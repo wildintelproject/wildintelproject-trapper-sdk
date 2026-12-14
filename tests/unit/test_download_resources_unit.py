@@ -10,7 +10,8 @@ from tests.base_component_tests import paginated_response
 from trapper_client import Collection, Deployment, Resource, err
 from trapper_client.components.collections import CollectionsComponent
 from trapper_client.components.deployments import DeploymentsComponent
-from trapper_client.components.resources import DownloadReport, ResourcesComponent, safe_filename
+from trapper_client.components._downloads import DownloadReport, safe_filename
+from trapper_client.components.resources import ResourcesComponent
 
 
 def res(pk, name=None, mime="image/jpeg"):

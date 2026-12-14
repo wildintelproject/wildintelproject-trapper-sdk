@@ -13,7 +13,8 @@ import httpx
 from trapper_client.api_query import APIQuery
 from trapper_client import err
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
-from trapper_client.components.resources import DownloadReport, ResourcesComponent, safe_filename
+from trapper_client.components._downloads import DownloadReport, safe_filename
+from trapper_client.components.resources import ResourcesComponent
 from trapper_client.enums import CollectionStatus
 from trapper_client.schemas import Collection, PaginatedResult
 from trapper_client._pk import takes_pk
@@ -582,7 +583,7 @@ class CollectionsComponent(TrapperComponent[Collection]):
                 ``tags``, ``deployments``, ``search``, ... (see ``client.resources``).
 
         Returns:
-            A :class:`~trapper_client.components.resources.DownloadReport`.
+            A :class:`~trapper_client.components._downloads.DownloadReport`.
 
         Example::
 
