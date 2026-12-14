@@ -130,6 +130,7 @@ def test_wrong_max_workers_is_refused_before_any_request(comp, tmp_path, workers
 @pytest.mark.parametrize("component", [DeploymentsComponent, CollectionsComponent])
 def test_the_folder_downloads_pass_max_workers_on(component, monkeypatch, tmp_path):
     client = MagicMock()
+    client.resources = ResourcesComponent(client)
     comp = component(client)
     comp.find = MagicMock(return_value=MagicMock(name="x", deployment_id="d"))
     seen = {}

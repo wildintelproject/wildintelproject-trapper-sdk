@@ -14,7 +14,6 @@ from trapper_client.api_query import APIQuery
 from trapper_client import err
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.components._downloads import DownloadReport, safe_filename
-from trapper_client.components.resources import ResourcesComponent
 from trapper_client.enums import CollectionStatus
 from trapper_client.schemas import Collection, PaginatedResult
 from trapper_client._pk import takes_pk
@@ -592,7 +591,7 @@ class CollectionsComponent(TrapperComponent[Collection]):
         """
         collection = self.find(collection_id)
         folder = Path(directory) / safe_filename(collection.name, fallback=f"collection-{collection_id}")
-        resources = ResourcesComponent(self.client)
+        resources = self.client.resources
         for paging in ("page", "page_size"):  # the method reads the pages itself
             filters.pop(paging, None)
         total = None if filter_fn else resources.get_by_collection(collection_id, page_size=1, **filters).pagination.count

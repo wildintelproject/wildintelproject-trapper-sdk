@@ -190,6 +190,7 @@ class TestDeploymentAndCollection:
     @pytest.fixture
     def setup(self, monkeypatch, tmp_path):
         client = MagicMock()
+        client.resources = ResourcesComponent(client)  # the folder downloads go through the client's own component
         seen = {}
 
         def where(self, query=None, filter_fn=None, **kw):

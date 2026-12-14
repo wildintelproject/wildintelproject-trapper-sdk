@@ -3,6 +3,8 @@
 # Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """HTTP client base of the SDK: requests, errors, pages, file downloads and the web session of Trapper."""
 
+from __future__ import annotations
+
 import threading
 import csv
 import io
