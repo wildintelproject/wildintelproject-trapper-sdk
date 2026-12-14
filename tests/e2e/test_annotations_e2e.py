@@ -194,3 +194,17 @@ def test_provenance_runs_predictions_and_frames(client, project, tmp_path):
     if ai.frames_url:
         assert results.download_frames(ai, tmp_path / "frames").stat().st_size > 0
     assert client.resources.download(ai.resource.pk, tmp_path / "original").stat().st_size > 0
+
+
+@pytest.mark.e2e
+def test_a_model_is_evaluated_against_the_approved_results(client, project):
+    from trapper_client.evaluation import evaluate_ai
+
+    ai = client.ai_classifications.where(project=project).first(raise_if_missing=False)
+    if ai is None:
+        pytest.skip("The project has no AI classification")
+    report = evaluate_ai(client, project, ai_provider=ai.ai_provider)
+
+    assert report.resources == client.classification_results.where(project=project, approved=True).count()
+    assert len(report.not_predicted) <= report.resources
+    assert "resources scored" in str(report)
