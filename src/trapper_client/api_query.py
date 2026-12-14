@@ -358,6 +358,37 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
             raise TypeError("when(): the step returned None; it must return a query")
         return result
 
+    def union(self, *others: "APIQuery[TModel]") -> "UnionQuery[TModel]":
+        """The rows of this query **or** those of the others, each row once.
+
+        Trapper has no "or" between different filters, so each query is read on its own, one after the other, and a
+        row that came before (by its ``pk``) is dropped. Nothing is requested until the result is iterated. The queries
+        must be over the same endpoint (the same component).
+
+        The rows of the first query come before those of the second: they are not sorted together. Every row of every
+        query is read, also for ``count()``; ``order_by()`` and ``where()`` are not available on the result (narrow
+        each query before joining them). ``first()``, ``exists()``, ``sole()``, ``take()``, ``chunk()``, ``pluck()`` and
+        iteration work, and a row of both queries counts once.
+
+        Args:
+            *others: One or more queries to join to this one.
+
+        Returns:
+            The joined query.
+
+        Raises:
+            TypeError: One of them is not a query.
+            ValueError: One is over another endpoint, or there is none to join.
+
+        Example::
+
+            near = client.locations.where(search="don")
+            also = client.locations.where(search="sierra")
+            for location in near.union(also):
+                ...
+        """
+        return UnionQuery(self, *others)
+
     def pluck(self, field: str) -> list[Any]:
         """The values of one field of every item, in the order of the query. It leaves the query as it was.
 
@@ -753,3 +784,96 @@ class LazyRows(APIQuery[TModel]):
         """Mark the query as exhausted and drop the rows."""
         super().close()
         self._rows = iter(())
+
+
+def _key_of(row: Any) -> Any:
+    """The primary key of a row, to tell that two queries gave the same one."""
+    key = row.get("pk", row.get("id")) if isinstance(row, dict) else getattr(row, "pk", None)
+    if key is None:
+        raise TypeError("union() needs rows with a pk to drop the repeated ones")
+    return key
+
+
+class UnionQuery(APIQuery[TModel]):
+    """The rows of several queries over one endpoint, each row once (see :meth:`APIQuery.union`)."""
+
+    def __init__(self, *parts: APIQuery[TModel]):
+        """Join the queries.
+
+        Args:
+            *parts: At least two queries (a :class:`UnionQuery` among them is opened up) over the same endpoint.
+
+        Raises:
+            ValueError: Fewer than two, or over different endpoints.
+            TypeError: One is not an :class:`APIQuery`.
+        """
+        flat: list[APIQuery[TModel]] = []
+        for part in parts:
+            if not isinstance(part, APIQuery):
+                raise TypeError(f"union() joins queries, not {type(part).__name__}")
+            flat.extend(part.parts if isinstance(part, UnionQuery) else [part])
+        if len(flat) < 2:
+            raise ValueError("union() needs another query to join")
+        if len({q.endpoint for q in flat}) > 1:
+            raise ValueError("union() joins queries over the same endpoint: " + ", ".join(sorted({q.endpoint for q in flat})))
+        first = flat[0]
+        super().__init__(client=first.client, endpoint=first.endpoint, schema=first.schema, page_size=first._page_size)
+        self.parts = flat
+        self._rows: Iterator | None = None
+        self._known: set[Any] = set()
+
+    def _read(self) -> Iterator:
+        for part in self.parts:
+            yield from part._restarted(part._page_size)
+
+    def __next__(self) -> TModel | dict:
+        """The next row not given before, reading the queries one after the other.
+
+        Returns:
+            The next row.
+
+        Raises:
+            StopIteration: When there are no more rows.
+            TypeError: A row has no ``pk``.
+        """
+        if self._exhausted:
+            raise StopIteration
+        if self._rows is None:
+            self._rows = self._read()
+        for row in self._rows:
+            key = _key_of(row)
+            if key not in self._known:
+                self._known.add(key)
+                return row
+        self._exhausted = True
+        raise StopIteration
+
+    def where(self, query: dict[str, Any] | None = None, filter_fn: Callable[[Any], bool] | None = None, **kwargs: Any) -> "UnionQuery[TModel]":
+        """Not available: it would be unclear which of the joined queries it narrows.
+
+        Raises:
+            TypeError: Always; narrow each query before joining them.
+        """
+        raise TypeError("where() is not available on a union: narrow each query before joining them")
+
+    def order_by(self, field: str, desc: bool = False) -> "UnionQuery[TModel]":
+        """Not available: each query is read on its own, so the rows cannot be ordered by the server.
+
+        Raises:
+            TypeError: Always; sort the rows with ``sorted()``.
+        """
+        raise TypeError("a union reads each query on its own, so the server cannot order it: use sorted()")
+
+    def _server_total(self) -> int | None:
+        """A union states no total: its rows are counted."""
+        return None
+
+    def _restarted(self, rows: int) -> "UnionQuery[TModel]":
+        """The same union from the beginning."""
+        return UnionQuery(*self.parts)
+
+    def close(self) -> None:
+        """Mark the query as exhausted and drop what it kept."""
+        super().close()
+        self._rows = iter(())
+        self._known = set()

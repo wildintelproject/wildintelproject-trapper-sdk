@@ -233,7 +233,25 @@ deployments.where(filter_fn=lambda d: d.camera_model == "X").first(raise_if_miss
 
 Cada llamada da una consulta nueva y deja la anterior como estaba. Dar otra vez un filtro con otro valor es un
 `ValueError`, no una sustitución. En las consultas sobre un fichero entero (observaciones y medios en v2) solo se
-puede añadir `filter_fn`. Todavía no hay un "o".
+puede añadir `filter_fn`.
+
+### `union()`: un "o"
+
+Trapper no tiene un "o" entre filtros distintos. `union()` une consultas sobre el mismo endpoint: cada una se lee por su
+cuenta, una tras otra, y se descarta la fila que ya llegó (por su `pk`).
+
+```python
+near = client.locations.where(search="don")
+also = client.locations.where(search="sierra")
+for location in near.union(also):             # también union(a, b, c)
+    ...
+near.union(also).count()                       # una fila de las dos cuenta una vez
+```
+
+No se pide nada hasta recorrerla, y la primera consulta se lee antes que la segunda. Se leen todas las filas, también
+para `count()`. Funcionan `first()`, `exists()`, `sole()`, `take()`, `chunk()`, `pluck()` y `to_dataframe()`; `where()` y
+`order_by()` no (acota cada consulta antes de unirlas, y usa `sorted()`). Para varios valores de **un** filtro que admite
+una lista no hace falta: `client.deployments.where(location=[1, 2])`.
 
 ### `count()`, `take()` y `chunk()`
 

@@ -229,7 +229,25 @@ deployments.where(filter_fn=lambda d: d.camera_model == "X").first(raise_if_miss
 
 Each call gives a new query and leaves the previous one as it was. Giving a filter again with another value is a
 `ValueError`, not a replacement. On the queries over a whole file (v2 observations and media) only `filter_fn` can be
-added. There is no "or" yet.
+added.
+
+### `union()`: an "or"
+
+Trapper has no "or" between different filters. `union()` joins queries over the same endpoint: each is read on its
+own, one after the other, and a row that came before (by its `pk`) is dropped.
+
+```python
+near = client.locations.where(search="don")
+also = client.locations.where(search="sierra")
+for location in near.union(also):             # also union(a, b, c)
+    ...
+near.union(also).count()                       # a row of both counts once
+```
+
+Nothing is requested until it is iterated, and the first query is read before the second. Every row is read, also for
+`count()`. `first()`, `exists()`, `sole()`, `take()`, `chunk()`, `pluck()` and `to_dataframe()` work; `where()` and
+`order_by()` do not (narrow each query before joining, and use `sorted()`). To match several values of **one** filter
+that takes a list, there is no need for it: `client.deployments.where(location=[1, 2])`.
 
 ### `count()`, `take()` and `chunk()`
 
