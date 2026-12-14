@@ -15,7 +15,8 @@ from tenacity import Retrying
 from trapper_client import err
 from trapper_client._pk import as_pk, takes_pk
 from trapper_client.components._annotations import require_new_api
-from trapper_client.components._geomap_writes import GeomapWritesMixin, slugify
+from trapper_client.components._geomap_writes import GeomapWritesMixin
+from trapper_client.validation import slugify, validate_locations_csv
 from trapper_client.components._web_forms import WebFormsMixin
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.geo import distance_m, in_bbox
@@ -351,6 +352,7 @@ class LocationsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Loca
         retry_max_wait: float = 10.0,
         raise_on_error: bool = True,
         progress_callback: Callable[[str, Dict[str, Any]], None] | None = None,
+        check_table: bool = False,
     ) -> bool:
         """Import locations from a CSV file or from a GPX file (one of the two: Trapper refuses both).
 
@@ -446,6 +448,10 @@ class LocationsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Loca
                 success (i.e. the response isn't the expected redirect). With
                 ``split=True``, raises as soon as one chunk fails rather than
                 uploading the rest.
+            check_table: Check the CSV here first, with
+                :func:`~trapper_client.validation.validate_locations_csv`, and raise ``ValueError`` before sending
+                anything if it has an error (coordinates out of range, a repeated ``locationID``...). Warnings do
+                not stop it. To see the findings without importing, call that function.
 
         Returns:
             ``True`` on success (the server responds with a redirect, as the
@@ -456,7 +462,7 @@ class LocationsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Loca
 
         Raises:
             err.APIError: If the import fails and ``raise_on_error=True``.
-            ValueError: If session credentials are not configured (see
+            ValueError: With ``check_table=True``, the CSV has an error. If session credentials are not configured (see
                 :meth:`~trapper_client.api_client_base.APIClientBase.session_login`),
                 or if ``split=True`` is combined with ``gpx_file``.
 
@@ -481,6 +487,8 @@ class LocationsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Loca
             raise ValueError("give one of file (a CSV) or gpx_file: Trapper takes exactly one (file=None with a gpx_file)")
         if split and gpx_file is not None:
             raise ValueError("split=True is not supported together with gpx_file")
+        if check_table and file is not None:
+            validate_locations_csv(file).raise_if_invalid()
 
         data: Dict[str, Any] = {
             "research_project": research_project,
