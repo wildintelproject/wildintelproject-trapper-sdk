@@ -3,6 +3,8 @@
 # Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Resumable chunked file uploader of Trapper v1 (the custom ``uploader/`` protocol)."""
 
+from __future__ import annotations
+
 import asyncio
 import json
 import os

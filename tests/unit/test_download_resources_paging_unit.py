@@ -16,6 +16,7 @@ def test_paging_among_the_filters_is_ignored(tmp_path, component, module, listin
     client = MagicMock()
     client.api_flavor = "legacy"
     client.server_version = "v1"
+    client.resources = ResourcesComponent(client)
     built = component(client)
     built.find = MagicMock(return_value=MagicMock(pk=1, name="n", deployment_id="d"))
     with patch.object(ResourcesComponent, listing) as counted, patch.object(ResourcesComponent, query) as listed, \

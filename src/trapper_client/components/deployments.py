@@ -862,7 +862,7 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
             raise ValueError("download_resources() chooses the deployment itself: do not pass `deployment`/`deployments`")
         deployment = self.find(deployment_pk)
         folder = Path(directory) / safe_filename(deployment.deployment_id, fallback=f"deployment-{deployment_pk}")
-        resources = ResourcesComponent(self.client)
+        resources = self.client.resources
         for paging in ("page", "page_size"):  # the method reads the pages itself
             filters.pop(paging, None)
         total = None if filter_fn else resources.get(page_size=1, deployments=deployment_pk, **filters).pagination.count

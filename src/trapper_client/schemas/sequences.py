@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Schema for the Sequences Trapper endpoint."""
+
+from __future__ import annotations
+
 from datetime import datetime
 from typing import List, Optional
 

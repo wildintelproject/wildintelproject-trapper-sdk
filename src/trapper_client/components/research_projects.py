@@ -3,6 +3,8 @@
 # Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Component for the /research/api/projects resource."""
 
+from __future__ import annotations
+
 from typing import Any, Dict
 
 from trapper_client.api_query import APIQuery

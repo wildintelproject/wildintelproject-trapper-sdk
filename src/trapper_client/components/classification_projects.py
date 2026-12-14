@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Component for the /api/cs/projects/ (classification projects) resource."""
+
+from __future__ import annotations
+
 from typing import Any, Callable, Dict, Iterable
 
 from trapper_client import _web_session
