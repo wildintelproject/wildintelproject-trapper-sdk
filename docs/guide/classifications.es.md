@@ -198,7 +198,12 @@ Ten en cuenta:
 
 - **Una especie fuera del clasificador se guarda.** Trapper acepta cualquier especie que tenga; si el clasificador no
   la ofrece, llega un `err.AnnotationValueWarning`. Los atributos que el clasificador no registra, y las anotaciones de
-  grupo que no activa, son un `err.BadRequestError`.
+  grupo que no activa, son un `err.BadRequestError`. Para rechazarla antes de guardar, pasa `check_species=True` a
+  `annotate()`, `annotate_many()`, `give_feedback()`, `give_feedback_many()`, `set_group_annotations()` o
+  `ai_classifications.annotate()`: un `ValueError` nombra las especies que el clasificador del proyecto no lista. Lee el
+  proyecto y su clasificador una vez y los guarda 5 minutos; un clasificador vacío ofrece todas las especies. Trapper
+  acepta también los **ancestros** de una especie listada (un género de una de ellas), que el SDK no puede saber, así que
+  esta comprobación los rechaza: déjala apagada si anotas a un rango superior.
 - **Un conjunto puede quedar a medias.** Trapper responde con éxito; los recursos que deja están en `skipped` y se emite
   un `SkippedAnnotationsWarning`.
 - **`Observation` rechaza las claves desconocidas.** Los atributos propios del clasificador van en `attributes`, y

@@ -198,7 +198,12 @@ Take into account:
 
 - **A species off the classificator is saved.** Trapper accepts any species it has; one that the classificator does not
   offer comes back as an `err.AnnotationValueWarning`. Attributes the classificator does not record, and group
-  annotations it does not enable, are an `err.BadRequestError`.
+  annotations it does not enable, are an `err.BadRequestError`. To refuse it before saving, pass `check_species=True` to
+  `annotate()`, `annotate_many()`, `give_feedback()`, `give_feedback_many()`, `set_group_annotations()` or
+  `ai_classifications.annotate()`: a `ValueError` names the species that the project's classificator does not list. It
+  reads the project and its classificator once and keeps them for 5 minutes; an empty classificator offers every species.
+  Trapper also takes the **ancestors** of a listed species (a genus of one of them), which the SDK cannot tell, so this
+  check refuses those: leave it off if you annotate at a higher rank.
 - **A set can be done in part.** Trapper answers with success; the resources left alone are in `skipped` and a
   `SkippedAnnotationsWarning` is emitted.
 - **`Observation` refuses unknown keys.** The classificator's custom attributes go in `attributes`, and

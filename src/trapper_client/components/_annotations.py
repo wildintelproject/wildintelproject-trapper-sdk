@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import logging
+import time
 import warnings
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping
@@ -25,6 +27,10 @@ from trapper_client.schemas import (
     User,
     UserClassification,
 )
+
+logger = logging.getLogger(__name__)
+
+SPECIES_TTL = 300.0  # seconds a project's species are kept before they are read again
 
 Observations = Iterable[Observation | Mapping[str, Any]]
 
@@ -92,6 +98,58 @@ def annotation_body(
     return body
 
 
+def _caches(client: Any) -> Dict[str, Dict[Any, Any]]:
+    """What the species check remembers, on the client (it goes with it): the project of each classification and the species of each project."""
+    return client.__dict__.setdefault("_species_check", {"project": {}, "species": {}})
+
+
+def project_of(client: Any, classification_id: int) -> int:
+    """The classification project of a final classification (it never changes, so it is remembered)."""
+    known = _caches(client)["project"]
+    if classification_id not in known:
+        known[classification_id] = client.get_one(_CLASSIFICATION.format(pk=classification_id))["project"]
+    return known[classification_id]
+
+
+def check_species_of(client: Any, project_id: int, rows: List[Dict[str, Any]]) -> None:
+    """Refuse species that the project's classificator does not list, before anything is written.
+
+    Trapper saves such a species and only says so after (``warnings``). It also accepts the ancestors of the species
+    it lists (a genus of a listed species), which the SDK cannot know, so those are refused here too. An empty
+    classificator offers every species. The species of a project are read once and kept for
+    :data:`SPECIES_TTL` seconds; if they cannot be read the check is skipped, with a log, and Trapper decides.
+
+    Args:
+        client: The client.
+        project_id: The classification project the rows are for.
+        rows: The ``dynamic`` rows, as :func:`observation_rows` writes them.
+
+    Raises:
+        ValueError: A row has a species the classificator does not list.
+    """
+    sent = {row["species"] for row in rows if row.get("species") is not None}
+    if not sent:
+        return
+    cache = _caches(client)["species"]
+    stored = cache.get(project_id)
+    if stored is None or time.monotonic() - stored[0] > SPECIES_TTL:
+        try:
+            project = client.classification_projects.find(project_id)
+            allowed = {s.pk for s in client.classificators.find(int(project.classificator)).species}
+        except Exception as exc:  # leave the check to the server
+            logger.warning("species not checked: the classificator of project %s could not be read (%s)", project_id, exc)
+            return
+        stored = cache[project_id] = (time.monotonic(), allowed)
+    allowed = stored[1]
+    bad = sorted(sent - allowed) if allowed else []
+    if bad:
+        raise ValueError(
+            f"species {bad} are not on the classificator of project {project_id}, which lists {sorted(allowed)}. "
+            "Trapper would save them all the same. Pass check_species=False to skip this check (Trapper also takes the "
+            "ancestors of a listed species, which it cannot tell)."
+        )
+
+
 def _pks(values: Iterable[int | Classification]) -> List[int]:
     pks = [as_pk(value, Classification, "classification_pks") for value in values]
     if not pks or None in pks:
@@ -133,6 +191,7 @@ class AnnotationsMixin:
         is_gold_standard: bool | None = None,
         static_attributes: Mapping[str, Any] | None = None,
         approve_ai: bool = False,
+        check_species: bool = False,
     ) -> UserClassification:
         """Create or replace **your** annotation of one resource (**Trapper v2 only**).
 
@@ -145,17 +204,22 @@ class AnnotationsMixin:
             is_gold_standard: The classification is reviewed as fully correct (experts only).
             static_attributes: The classificator's custom static attributes.
             approve_ai: Confirm the AI result instead of sending observations.
+            check_species: Refuse, before saving, a species that the project's classificator does not list (see
+                :func:`~trapper_client.components._annotations.check_species_of`). Costs requests the first time.
 
         Returns:
             Your annotation as Trapper saved it.
 
         Raises:
             UnsupportedVersionError: On Trapper v1.
-            ValueError: Nothing to save, an observation is not valid, or ``approve_ai`` with observations.
+            ValueError: Nothing to save, an observation is not valid, ``approve_ai`` with observations, or (with
+                ``check_species``) a species the classificator does not list.
             APIError: Trapper refuses it (the resource is approved, you may not annotate it...).
         """
         require_new_api(self.client, "annotate")
         body = annotation_body(observations, is_setup, is_gold_standard, static_attributes, approve_ai)
+        if check_species and "dynamic" in body:
+            check_species_of(self.client, project_of(self.client, classification_id), body["dynamic"])
         response = self.client.post(_CLASSIFICATION.format(pk=classification_id) + "annotation/", body=body)
         answer = response.json()
         warn_values(answer)
@@ -171,10 +235,12 @@ class AnnotationsMixin:
         is_setup: bool | None = None,
         is_gold_standard: bool | None = None,
         approve_ai: bool = False,
+        check_species: bool = False,
     ) -> BulkAnnotationResult:
         """Apply one annotation to a set of resources of a project (**Trapper v2 only**).
 
-        The values of ``observation`` are written onto every object each resource already has.
+        The values of ``observation`` are written onto every object each resource already has. With
+        ``check_species=True`` a species that the classificator does not list is refused before anything is sent.
 
         **Trapper answers with success even when it leaves resources alone**: they are in ``skipped``, and a
         :class:`~trapper_client.err.SkippedAnnotationsWarning` is emitted.
@@ -191,6 +257,8 @@ class AnnotationsMixin:
         rows = None if observation is None else [observation]
         body = {"classifications": _pks(classification_pks),
                 **annotation_body(rows, is_setup, is_gold_standard, None, approve_ai)}
+        if check_species and "dynamic" in body:
+            check_species_of(self.client, project_id, body["dynamic"])
         response = self.client.post(_PROJECT.format(pk=project_id) + "annotations/", body=body)
         answer = response.json()
         warn_values(answer)
@@ -255,11 +323,12 @@ class AnnotationsMixin:
         is_setup: bool | None = None,
         is_gold_standard: bool | None = None,
         static_attributes: Mapping[str, Any] | None = None,
+        check_species: bool = False,
     ) -> UserClassification:
         """Give your feedback on a resource whose classification is **approved** (**Trapper v2 only**).
 
         It is kept apart from your annotation and replaces your earlier feedback; the arguments are those of
-        :meth:`annotate`.
+        :meth:`annotate` (``check_species`` too).
 
         Returns:
             Your feedback as Trapper saved it.
@@ -271,6 +340,8 @@ class AnnotationsMixin:
         """
         require_new_api(self.client, "give_feedback")
         body = annotation_body(observations, is_setup, is_gold_standard, static_attributes)
+        if check_species and "dynamic" in body:
+            check_species_of(self.client, project_of(self.client, classification_id), body["dynamic"])
         response = self.client.post(_CLASSIFICATION.format(pk=classification_id) + "feedback/", body=body)
         answer = response.json()
         warn_values(answer)
@@ -285,10 +356,12 @@ class AnnotationsMixin:
         *,
         is_setup: bool | None = None,
         is_gold_standard: bool | None = None,
+        check_species: bool = False,
     ) -> None:
         """Give the same feedback on a set of **approved** resources (**Trapper v2 only**).
 
-        Trapper refuses the whole set if one of them is not approved.
+        Trapper refuses the whole set if one of them is not approved. With ``check_species=True`` a species that the
+        classificator does not list is refused before anything is sent.
 
         Raises:
             UnsupportedVersionError: On Trapper v1.
@@ -299,6 +372,8 @@ class AnnotationsMixin:
         rows = None if observation is None else [observation]
         body = {"classifications": _pks(classification_pks),
                 **annotation_body(rows, is_setup, is_gold_standard, None)}
+        if check_species and "dynamic" in body:
+            check_species_of(self.client, project_id, body["dynamic"])
         response = self.client.post(_PROJECT.format(pk=project_id) + "feedback/", body=body)
         warn_values(response.json() if response.content else None)
 
@@ -398,10 +473,13 @@ class AnnotationsMixin:
                          body={"species": species, "comment": comment})
 
     @takes_pk(classification_id=Classification)
-    def set_group_annotations(self, classification_id: int | Classification, observations: Observations) -> int:
+    def set_group_annotations(
+        self, classification_id: int | Classification, observations: Observations, check_species: bool = False
+    ) -> int:
         """Replace your group-level annotations of a resource: counts not tied to one object (**Trapper v2 only**).
 
         An empty list clears them. Trapper refuses them (``400``) unless the classificator enables group-level annotations, an empty list too.
+        With ``check_species=True`` a species that the classificator does not list is refused before anything is sent.
 
         Returns:
             The number of rows written.
@@ -413,6 +491,8 @@ class AnnotationsMixin:
         """
         require_new_api(self.client, "set_group_annotations")
         body = {"dynamic": observation_rows(observations)}
+        if check_species:
+            check_species_of(self.client, project_of(self.client, classification_id), body["dynamic"])
         response = self.client.put(_CLASSIFICATION.format(pk=classification_id) + "group-annotations/", body=body)
         answer = response.json()
         warn_values(answer)

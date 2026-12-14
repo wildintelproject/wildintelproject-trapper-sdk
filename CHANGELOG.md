@@ -15,6 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Species check before annotating
+- `check_species=True` on `annotate()`, `annotate_many()`, `give_feedback()`, `give_feedback_many()`, `set_group_annotations()` and `ai_classifications.annotate()`: a species that the project's classificator does not list raises `ValueError` before anything is written. Off by default; it keeps the project's species for 5 minutes.
+- Local check of a CSV of locations or deployments (`trapper_client.validation`, `check_table=` on the imports) and one progress interface (`trapper_client.progress`).
+
 ### Tags and keywords by name (new API, Trapper `5c5396bd`)
 - The `tags` of a deployment travel as `tags` when it is created or changed (Trapper dropped `tag_names`).
 - On the new API the `tags` filter of resources and deployments and the `keywords` filter of research projects take **names**, not primary keys: a number raises `err.UnknownFilterWarning`, and a tag name with a comma is no longer split. `keyword` and `keyword_names` are sent as `keywords`.

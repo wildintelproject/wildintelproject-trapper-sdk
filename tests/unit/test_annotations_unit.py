@@ -204,3 +204,127 @@ def test_favourites_and_species_requests_need_the_new_api(call):
     with pytest.raises(err.UnsupportedVersionError):
         call(client)
     assert sent == []
+
+
+# ── check_species: refuse a species the classificator does not list, before saving ─────────────────────────────
+
+def _checking_client(listed=(8650, 1130), project=4, classification=None):
+    """A client whose project and classificator are known without a request; ``reads`` counts those lookups."""
+    from types import SimpleNamespace
+    client, sent = _client(classification or USER_CLASSIFICATION, 201)
+    reads = []
+    real = client.get_one
+
+    def get_one(path, *a, **kw):
+        if path.startswith("api/v2/classifications/") and path.endswith("/") and path.count("/") == 4:
+            reads.append(path)
+            return {"id": 23, "project": project}
+        return real(path, *a, **kw)
+
+    client.get_one = get_one
+    client.__dict__["classification_projects"] = SimpleNamespace(
+        find=lambda pk: reads.append(f"project {pk}") or SimpleNamespace(classificator=9))
+    client.__dict__["classificators"] = SimpleNamespace(
+        find=lambda pk: reads.append(f"classificator {pk}") or SimpleNamespace(species=[Species(pk=p) for p in listed]))
+    return client, sent, reads
+
+
+UNLISTED = {"observation_type": "animal", "species": 999}
+
+
+def test_a_listed_species_is_sent_and_an_unlisted_one_is_refused_before_saving():
+    client, sent, _ = _checking_client()
+
+    client.classification_results.annotate(23, [FOX | {"species": 8650}], check_species=True)
+    assert len(sent) == 1
+
+    with pytest.raises(ValueError, match=r"\[999\] are not on the classificator of project 4"):
+        client.classification_results.annotate(23, [UNLISTED], check_species=True)
+    assert len(sent) == 1  # nothing more was written
+
+
+def test_it_is_off_by_default():
+    client, sent, reads = _checking_client()
+
+    client.classification_results.annotate(23, [UNLISTED])
+
+    assert len(sent) == 1 and reads == []
+
+
+def test_an_empty_classificator_offers_every_species():
+    client, sent, _ = _checking_client(listed=())
+
+    client.classification_results.annotate(23, [UNLISTED], check_species=True)
+
+    assert len(sent) == 1
+
+
+def test_the_project_and_its_species_are_read_once():
+    client, _, reads = _checking_client()
+
+    for _ in range(3):
+        client.classification_results.annotate(23, [FOX | {"species": 8650}], check_species=True)
+
+    assert reads == ["api/v2/classifications/23/", "project 4", "classificator 9"]
+
+
+def test_the_species_are_read_again_after_a_while(monkeypatch):
+    from trapper_client.components import _annotations
+    client, _, reads = _checking_client()
+    client.classification_results.annotate(23, [FOX | {"species": 8650}], check_species=True)
+    monkeypatch.setattr(_annotations, "SPECIES_TTL", -1.0)
+
+    client.classification_results.annotate(23, [FOX | {"species": 8650}], check_species=True)
+
+    assert reads.count("classificator 9") == 2
+
+
+def test_an_unreadable_classificator_leaves_the_check_to_trapper(caplog):
+    client, sent, _ = _checking_client()
+
+    def broken(pk):
+        raise RuntimeError("no access")
+    client.__dict__["classificators"].find = broken
+
+    client.classification_results.annotate(23, [UNLISTED], check_species=True)
+
+    assert len(sent) == 1 and "could not be read" in caplog.text
+
+
+def test_the_bulk_methods_check_with_the_project_they_are_given():
+    client, sent, reads = _checking_client()
+
+    with pytest.raises(ValueError, match="project 4"):
+        client.classification_results.annotate_many(4, [1, 2], UNLISTED, check_species=True)
+    with pytest.raises(ValueError, match="project 4"):
+        client.classification_results.give_feedback_many(4, [1, 2], UNLISTED, check_species=True)
+
+    assert sent == [] and not any(r.startswith("api/v2/classifications") for r in reads)
+
+
+def test_feedback_and_group_annotations_check_too():
+    client, sent, _ = _checking_client()
+
+    with pytest.raises(ValueError, match="not on the classificator"):
+        client.classification_results.give_feedback(23, [UNLISTED], check_species=True)
+    with pytest.raises(ValueError, match="not on the classificator"):
+        client.classification_results.set_group_annotations(23, [UNLISTED], check_species=True)
+
+    assert sent == []
+
+
+def test_an_annotation_without_observations_has_nothing_to_check():
+    client, sent, reads = _checking_client()
+
+    client.classification_results.annotate(23, is_setup=True, check_species=True)
+
+    assert len(sent) == 1 and reads == []
+
+
+def test_an_ai_annotation_checks_too():
+    client, sent, _ = _checking_client()
+
+    with pytest.raises(ValueError, match="not on the classificator"):
+        client.ai_classifications.annotate(23, 1, [UNLISTED | {"confidence": 0.9}], check_species=True)
+
+    assert sent == []
