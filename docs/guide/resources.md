@@ -130,7 +130,9 @@ print(report)        # 40 downloaded, 0 already there, 0 failed, in downloads/do
   The names and the skipping are decided before any download starts, `progress_callback` is still called from your
   thread, and a lazy `filter_fn`/iterator is only read a little ahead. With more than one worker the lists of the
   report are in the order the downloads finished. Start with a few workers: they all hit the same Trapper server.
-- **The report** (`DownloadReport`): `downloaded`, `skipped` (lists of paths), `failed`, `ok` and `total`.
+- **The report** (`DownloadReport`): `downloaded`, `skipped` (lists of paths), `failed`, `ok` and `total`. It is not a list: to
+  go over the files written, use `report.downloaded`. The downloads of `classification_media` return another type (a
+  `DownloadedFiles`, which *is* a list of paths, see [Classification media](classification_media.md)).
 - **Names.** `<name><extension>`, the extension from the resource's `mime`; `-<pk>` is added when two resources share a
   name; a file name is cleaned of characters a file system refuses. `kind="thumbnail"` or `"preview"` saves
   `<name>-thumbnail.jpg`, next to the originals. The folder of a collection is flat: the resource list does not say
