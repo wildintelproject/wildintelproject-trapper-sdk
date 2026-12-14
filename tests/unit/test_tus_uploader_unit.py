@@ -88,8 +88,21 @@ def test_upload_sends_whole_file_in_chunks(sample):
     assert up["data"] == b"0123456789"
     assert up["meta"] == {"filename": "package.zip", "path": "season1/package.zip"}
     assert [m for m, _ in server.requests].count("PATCH") == 3
-    assert [e for e, _ in events] == ["upload_created", "progress", "progress", "progress", "upload_complete"]
-    assert events[-2][1] == {"bytes": 10, "total": 10}
+    own = [(e, d) for e, d in events if e not in ("start", "advance", "finish")]
+    assert [e for e, _ in own] == ["upload_created", "progress", "progress", "progress", "upload_complete"]
+    assert own[-2][1] == {"bytes": 10, "total": 10}
+
+
+def test_the_standard_events_count_the_bytes(sample):
+    server, events = FakeTusd(), []
+    make_uploader(server, events=events).upload(sample, "season1/package.zip")
+    standard = [(e, d) for e, d in events if e in ("start", "advance", "finish")]
+
+    assert [e for e, _ in standard] == ["start", "advance", "advance", "advance", "finish"]
+    assert standard[0][1] == {"task": "upload", "total": 10, "unit": "bytes", "done": 0}
+    assert [d["done"] for e, d in standard if e == "advance"] == [4, 8, 10]
+    assert sum(d["n"] for e, d in standard if e == "advance") == 10
+    assert standard[-1][1]["ok"] is True and standard[-1][1]["path"] == "season1/package.zip"
 
 
 def test_location_host_is_replaced_by_base_url(sample):

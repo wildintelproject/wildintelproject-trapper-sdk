@@ -20,6 +20,7 @@ from urllib.parse import urljoin
 from trapper_client import err
 from trapper_client.api_query import APIQuery, LazyRows
 from trapper_client.components._concurrency import run_concurrently
+from trapper_client.progress import Progress
 from trapper_client.components._classification_filters import check_page as _check_page, ClassificationFiltersMixin, true_false
 from trapper_client.components.base import TrapperComponent, csv_row, is_ninja
 from trapper_client.components.classification_projects import ClassificationProjectsComponent
@@ -366,6 +367,7 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
         retry_max_wait: float = 8.0,
         on_error: str = "continue",
         skip_existing: bool = False,
+        progress_callback: Callable[[str, Dict[str, Any]], None] | None = None,
     ) -> "DownloadedFiles":
         """Download a list of media files, with optional parallelism and compression.
 
@@ -384,6 +386,8 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
             on_error: ``"continue"`` (default) records a failure in ``.failed`` and goes on; ``"raise"`` stops at the
                 first one.
             skip_existing: Leave alone a file that is already there, so that an interrupted run can be repeated.
+            progress_callback: ``callback(event, data)`` with the standard events of :mod:`trapper_client.progress`
+                (task ``"download"``, in ``"files"``; the total is the files still to download).
 
         Returns:
             A :class:`DownloadedFiles` (a list of the downloaded paths, with ``.failed``, ``.skipped`` and
@@ -414,25 +418,37 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
             else:
                 pending.append((media_id, file_url))
 
-        if parallel and len(pending) > 1:
-            workers = max(1, min(max_workers, len(pending)))
-            for (media_id, _), path, error in run_concurrently(
-                pending, lambda job: _download_one(*job), workers, thread_name_prefix="trapper-media",
-            ):
-                if error is None:
-                    downloaded.append(path)
-                elif on_error == "raise":
-                    raise error
-                else:
-                    failed[media_id] = str(error)
-        else:
-            for media_id, file_url in pending:
-                try:
-                    downloaded.append(_download_one(media_id, file_url))
-                except Exception as exc:
-                    if on_error == "raise":
-                        raise
-                    failed[media_id] = str(exc)
+        progress = Progress(progress_callback, "download", len(pending), "files")
+        progress.start()
+        completed = False
+        try:
+            if parallel and len(pending) > 1:
+                workers = max(1, min(max_workers, len(pending)))
+                for (media_id, _), path, error in run_concurrently(
+                    pending, lambda job: _download_one(*job), workers, thread_name_prefix="trapper-media",
+                ):
+                    if error is None:
+                        downloaded.append(path)
+                        progress.advance(status="downloaded", media_id=media_id, path=path)
+                    elif on_error == "raise":
+                        raise error
+                    else:
+                        failed[media_id] = str(error)
+                        progress.advance(status="failed", media_id=media_id, error=error)
+            else:
+                for media_id, file_url in pending:
+                    try:
+                        downloaded.append(_download_one(media_id, file_url))
+                    except Exception as exc:
+                        if on_error == "raise":
+                            raise
+                        failed[media_id] = str(exc)
+                        progress.advance(status="failed", media_id=media_id, error=exc)
+                    else:
+                        progress.advance(status="downloaded", media_id=media_id, path=downloaded[-1])
+            completed = True
+        finally:
+            progress.finish(ok=completed and not failed)
 
         if failed:
             logger.warning(
@@ -599,6 +615,7 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
         retry_max_wait: float = 8.0,
         on_error: str = "continue",
         skip_existing: bool = False,
+        progress_callback: Callable[[str, Dict[str, Any]], None] | None = None,
         **kwargs: Any,
     ) -> "DownloadedFiles":
         """Download all media files for one classification project.
@@ -618,6 +635,8 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
                 first one.
             skip_existing: Leave alone a file that is already there (a download is written to a ``.part`` file and only
                 gets its name when it is complete, so an interrupted run can be repeated).
+            progress_callback: ``callback(event, data)`` with the standard events of :mod:`trapper_client.progress`
+                (task ``"download"``, in ``"files"``).
             **kwargs: Extra query parameters merged into ``query``.
 
         Returns:
@@ -647,6 +666,7 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
             retry_max_wait=retry_max_wait,
             on_error=on_error,
             skip_existing=skip_existing,
+            progress_callback=progress_callback,
         )
 
     # ── collection media ──────────────────────────────────────────────────────
@@ -782,6 +802,7 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
         retry_max_wait: float = 8.0,
         on_error: str = "continue",
         skip_existing: bool = False,
+        progress_callback: Callable[[str, Dict[str, Any]], None] | None = None,
         **kwargs: Any,
     ) -> "DownloadedFiles":
         """Download all media files for one collection within a project.
@@ -802,6 +823,8 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
                 first one.
             skip_existing: Leave alone a file that is already there (a download is written to a ``.part`` file and only
                 gets its name when it is complete, so an interrupted run can be repeated).
+            progress_callback: ``callback(event, data)`` with the standard events of :mod:`trapper_client.progress`
+                (task ``"download"``, in ``"files"``).
             **kwargs: Extra query parameters merged into ``query``.
 
         Returns:
@@ -836,6 +859,7 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
             retry_max_wait=retry_max_wait,
             on_error=on_error,
             skip_existing=skip_existing,
+            progress_callback=progress_callback,
         )
 
     # ── file download ─────────────────────────────────────────────────────────

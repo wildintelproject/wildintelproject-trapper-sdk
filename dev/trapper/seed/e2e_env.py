@@ -53,7 +53,7 @@ def variables(instance: str, dataset: str) -> dict[str, object]:
                            user_password=password, timeout=120)
     project_name, collection_name, slug = DATASETS[dataset]
 
-    project = next(p for p in client.classification_projects.where() if p.name == project_name)
+    project = next(p for p in client.classification_projects.where(search=project_name) if p.name == project_name)
     collection = next(c for c in client.collections.where(search=collection_name) if c.name == collection_name)
     rproject = seed["research_project"]
     media = None

@@ -39,6 +39,10 @@ data = [
 polars = [
     "polars>=1.0",
 ]
+progress = [
+    "tqdm>=4.60",
+    "rich>=13.0",
+]
 dev = ["pytest"]
 docs = [
     "mkdocs>=1.6",
@@ -54,6 +58,7 @@ dev = [
     "pandas>=2.0",
     "geopandas>=1.0",
     "polars>=1.0",
+    "tqdm>=4.60",
     "pytest",
     "mkdocs>=1.6",
     "mkdocs-material>=9.5",

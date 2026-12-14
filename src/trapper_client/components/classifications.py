@@ -19,6 +19,7 @@ from trapper_client.api_query import APIQuery, LazyRows
 from trapper_client.components._annotations import AnnotationsMixin
 from trapper_client.components._classification_filters import ClassificationFiltersMixin, RequireProjectMixin, check_page
 from trapper_client.components.base import TrapperComponent, csv_row, is_ninja, versioned
+from trapper_client.progress import Progress
 from trapper_client.csv_chunking import DEFAULT_MAX_CHUNK_BYTES, split_csv_by_size
 from trapper_client.retry_utils import retrying_for_chunk_upload
 from trapper_client.schemas import (
@@ -262,6 +263,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
             retry_max_wait: float = 10.0,
             raise_on_error: bool = True,
             overwrite: bool = False,
+            progress_callback: Callable[[str, Dict[str, Any]], None] | None = None,
     ) -> Union[
         ClassificationImportResponse, Dict[str, Any],
         List[Union[ClassificationImportResponse, Dict[str, Any]]],
@@ -327,6 +329,9 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
                 project/AI provider, or invalid CSV rows returned as a 400).
                 With ``split=True``, raises as soon as one chunk fails rather
                 than uploading the rest.
+            progress_callback: ``callback(event, data)`` with the standard events of
+                :mod:`trapper_client.progress` (task ``"import"``, counted in ``"chunks"``: one when
+                ``split=False``).
 
         Returns:
             ``ClassificationImportResponse`` when ``validate=True``, otherwise
@@ -401,20 +406,34 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
 
         retrying = retrying_for_chunk_upload(retry_attempts, retry_min_wait, retry_max_wait)
 
+        progress = Progress(progress_callback, "import", 1, "chunks")
         if not split:
-            return self._import_classifications_once(data, Path(file), validate, raise_on_error, retrying)
+            progress.start()
+            ok = False
+            try:
+                result = self._import_classifications_once(data, Path(file), validate, raise_on_error, retrying)
+                ok = True
+                progress.advance(1)
+                return result
+            finally:
+                progress.finish(ok=ok)
 
         chunk_paths = split_csv_by_size(file, max_bytes=chunk_size)
+        progress.start(total=len(chunk_paths))
+        completed = False
         try:
             results = []
             for i, chunk_path in enumerate(chunk_paths):
                 results.append(
                     self._import_classifications_once(data, chunk_path, validate, raise_on_error, retrying)
                 )
+                progress.advance(1, chunk=i)
                 if i < len(chunk_paths) - 1:
                     time.sleep(delay)
+            completed = True
             return results
         finally:
+            progress.finish(ok=completed)
             for chunk_path in chunk_paths:
                 chunk_path.unlink(missing_ok=True)
 

@@ -113,6 +113,8 @@ class TestUploadE2E:
         uploader.upload(payload, f"sdk-e2e/{_new_id()}.bin")
 
         assert events, "the uploader reported no progress at all"
+        standard = [e for e in events if e in ("start", "advance", "finish")]  # v1 also says "login" before
+        assert standard[0] == "start" and standard[-1] == "finish" and "advance" in standard
 
     @pytest.mark.e2e
     def test_upload_auth_matches_the_version(self, writer):
