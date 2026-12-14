@@ -334,7 +334,6 @@ class LocationsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Loca
 
     import_endpoint = "geomap/location/import/"
     #: Trapper v2 moved the import forms into the Django admin.
-    import_endpoint_v2 = "admin/geomap/location/import-locations/"
 
     def import_locations(
         self,

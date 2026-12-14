@@ -56,7 +56,7 @@ def test_where_and_export_warn_too():
 def test_by_collection_is_the_way_and_does_not_warn():
     comp = make("v1")
     comp.client.get.return_value = paginated_response([])
-    assert caught(comp.by_collection, 5, research_project=3) == []
+    assert caught(comp.where_by_collection, 5, research_project=3) == []
 
 
 def test_common_filters_do_not_learn_the_server_version():

@@ -86,7 +86,7 @@ below.
 
 ## Shortcut: by collection
 
-`by_collection()` returns the deployments with at least one resource in a collection. The
+`where_by_collection()` returns the deployments with at least one resource in a collection. The
 deployment API can't filter by collection, but the resource API can filter by collection **and**
 deployment at once: every candidate deployment — whatever `where()` returns for the filters you
 pass — is checked with one single-item resource request, `max_workers` (8 by default) in parallel.
@@ -95,11 +95,11 @@ server is checked.
 
 ```python
 # Deployments of research project 3 with images in collection 5
-for dep in client.deployments.by_collection(5, research_project=3):
+for dep in client.deployments.where_by_collection(5, research_project=3):
     print(dep)
 
 # ...with how many images each one has there
-for dep, count in client.deployments.by_collection_with_counts(5, research_project=3):
+for dep, count in client.deployments.where_by_collection_with_counts(5, research_project=3):
     print(dep.deployment_id, count)
 
 # Export them to CSV

@@ -9,15 +9,15 @@ import mimetypes
 import os
 import re
 from collections import deque
-from concurrent.futures import Future, ThreadPoolExecutor, wait, FIRST_COMPLETED
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, Literal
+from typing import Any, Callable, Dict, Iterable, Iterator, Literal
 
 import httpx
 
 from trapper_client import _web_session
 from trapper_client import err
+from trapper_client.components._concurrency import run_concurrently
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.retry_utils import retrying_for_download
 from trapper_client.schemas import PaginatedResult, Resource
@@ -788,36 +788,22 @@ class ResourcesComponent(TrapperComponent[Resource]):
                 done(resource, index, target, None)
             return report
 
-        running: dict[Future, tuple[Resource, int, Path]] = {}
+        def pending() -> Iterator[tuple[Resource, int, Path]]:
+            """The resources to fetch; one already there is reported as skipped as it is passed over."""
+            for index, resource in enumerate(resources, start=1):
+                target = folder / self._file_name(resource, kind, used)
+                if skip_existing and target.exists():
+                    report.skipped.append(target)
+                    notify("skipped", resource, index, path=target)
+                    continue
+                yield resource, index, target
 
-        def collect(finished: set[Future]) -> None:
-            for future in finished:
-                resource, index, target = running.pop(future)
-                error = future.exception()
-                if error is None:
-                    done(resource, index, target, None)
-                elif on_error == "raise" or not isinstance(error, Exception):
-                    raise error
-                else:
-                    done(resource, index, target, error)
-
-        with ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="trapper-download") as pool:
-            try:
-                for index, resource in enumerate(resources, start=1):
-                    target = folder / self._file_name(resource, kind, used)
-                    if skip_existing and target.exists():
-                        report.skipped.append(target)
-                        notify("skipped", resource, index, path=target)
-                        continue
-                    running[pool.submit(fetch, resource, target)] = (resource, index, target)
-                    while len(running) >= 2 * max_workers:  # a window, not the whole iterator
-                        collect(wait(running, return_when=FIRST_COMPLETED).done)
-                while running:
-                    collect(wait(running, return_when=FIRST_COMPLETED).done)
-            except BaseException:
-                for future in running:
-                    future.cancel()  # what has not started never will; what is running is waited for on exit
-                raise
+        for (resource, index, target), _, error in run_concurrently(
+            pending(), lambda job: fetch(job[0], job[2]), max_workers, thread_name_prefix="trapper-download",
+        ):
+            if error is not None and on_error == "raise":
+                raise error
+            done(resource, index, target, error)
         return report
 
     @staticmethod

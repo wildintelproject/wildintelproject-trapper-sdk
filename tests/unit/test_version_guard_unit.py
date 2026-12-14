@@ -90,32 +90,8 @@ def response(status=302, location="/admin/geomap/location/"):
     return r
 
 
-class TestImportsOnV2:
-    """v2 moved the import forms into the Django admin: same API, other URL, CSRF from the page."""
-
-    @pytest.mark.parametrize(
-        "cls_path, call, endpoint",
-        [
-            ("trapper_client.components.locations.LocationsComponent", "import_locations",
-             "admin/geomap/location/import-locations/"),
-            ("trapper_client.components.deployments.DeploymentsComponent", "import_deployments",
-             "admin/geomap/deployment/import-deployments/"),
-        ],
-    )
-    def test_v2_posts_to_the_admin_form_with_csrf_from_page(self, tmp_path, cls_path, call, endpoint):
-        import importlib
-        mod, name = cls_path.rsplit(".", 1)
-        comp_cls = getattr(importlib.import_module(mod), name)
-        client = client_for("v2")
-        client.session_post_multipart.return_value = response()
-        f = tmp_path / "x.csv"
-        f.write_text("a\n")
-        kwargs = {"file": f, "research_project": 1, "timezone": "UTC"}
-        assert getattr(comp_cls(client), call)(**kwargs) is True
-        args, kw = client.session_post_multipart.call_args
-        assert args[0] == endpoint
-        assert kw["csrf_from_page"] is True
-        assert kw["data"]["research_project"] == 1
+class TestImportForm:
+    """The import form of v1: where it posts and how an answer that is not an import is read (the new API imports through its own route)."""
 
     def test_v1_keeps_the_old_endpoint_and_call_shape(self, tmp_path):
         client = client_for("v1")
@@ -128,7 +104,7 @@ class TestImportsOnV2:
         assert "csrf_from_page" not in kw
 
     def test_redirect_to_login_is_not_success(self, tmp_path):
-        client = client_for("v2")
+        client = client_for("v1")
         client.session_post_multipart.return_value = response(location="/admin/login/?next=/admin/geomap/location/")
         f = tmp_path / "x.csv"
         f.write_text("a\n")
@@ -139,7 +115,7 @@ class TestImportsOnV2:
         ) is False
 
     def test_form_errors_are_reported(self, tmp_path):
-        client = client_for("v2")
+        client = client_for("v1")
         client.session_post_multipart.return_value = response(status=200, location=None)
         client._extract_html_error_text.return_value = "bad column"
         f = tmp_path / "x.csv"
