@@ -3,7 +3,7 @@
 # Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Base schemas shared across all Trapper components."""
 from datetime import datetime
-from typing import Any, Generic, TypeVar, get_origin
+from typing import Any, Generic, Sequence, TypeVar, get_origin
 
 from pydantic import (BaseModel, BeforeValidator, ConfigDict, TypeAdapter, ValidationError, ValidationInfo,
                       field_validator, model_validator)
@@ -95,6 +95,28 @@ class PaginatedResult(BaseModel, Generic[TTrapperSchema]):
 
     pagination: Pagination
     results: list[TTrapperSchema]
+
+    def to_dataframe(self, library: str = "pandas", columns: "Sequence[str] | None" = None) -> Any:
+        """The page as a data frame, one row per result (see :func:`trapper_client.data.to_dataframe`).
+
+        Needs ``pip install "wildintel-trapper-sdk[data]"`` (pandas) or ``[polars]``.
+
+        Returns:
+            A ``pandas.DataFrame`` or a ``polars.DataFrame``.
+        """
+        from trapper_client.data import to_dataframe
+
+        return to_dataframe(self.results, library, columns)
+
+    def to_geodataframe(self, longitude: str = "longitude", latitude: str = "latitude") -> Any:
+        """The page as a GeoPandas ``GeoDataFrame`` of points, for results that have a place.
+
+        Returns:
+            A ``GeoDataFrame`` in WGS 84.
+        """
+        from trapper_client.data import to_geodataframe
+
+        return to_geodataframe(self.results, longitude, latitude)
 
 
 class EmbeddedResource(BaseModel):

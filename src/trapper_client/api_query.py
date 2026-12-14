@@ -9,7 +9,7 @@ import re
 import functools
 import logging
 from itertools import islice
-from typing import TYPE_CHECKING, Callable, Iterator, Generic, TypeVar, Any
+from typing import TYPE_CHECKING, Callable, Iterator, Generic, Sequence, TypeVar, Any
 
 from pydantic import BaseModel, TypeAdapter
 
@@ -378,6 +378,54 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
         """
         rows = self._restarted(MAX_PAGE_SIZE)
         return [item[field] if isinstance(item, dict) else getattr(item, field) for item in rows]
+
+    def to_dataframe(self, library: str = "pandas", columns: Sequence[str] | None = None) -> Any:
+        """Every item as a row of a data frame. It reads all the pages and leaves the query as it was.
+
+        Needs ``pip install "wildintel-trapper-sdk[data]"`` (pandas) or ``[polars]``.
+
+        Args:
+            library: ``"pandas"`` or ``"polars"``.
+            columns: The columns to keep, in this order; all of them by default.
+
+        Returns:
+            A ``pandas.DataFrame`` or a ``polars.DataFrame``.
+
+        Raises:
+            ImportError: The library is not installed.
+            ValueError: ``library`` is not one of the two, or a column is not in the rows.
+
+        Example::
+
+            df = client.locations.where(research_project=1).to_dataframe(columns=["location_id", "name"])
+        """
+        from trapper_client.data import to_dataframe
+
+        return to_dataframe(list(self._restarted(MAX_PAGE_SIZE)), library, columns)
+
+    def to_geodataframe(self, longitude: str = "longitude", latitude: str = "latitude") -> Any:
+        """Every item as a point of a GeoPandas ``GeoDataFrame`` (WGS 84). It reads all the pages.
+
+        For items that have a place: locations, deployments. Needs ``pip install "wildintel-trapper-sdk[data]"``.
+
+        Args:
+            longitude: The column with the longitude.
+            latitude: The column with the latitude.
+
+        Returns:
+            A ``GeoDataFrame``; an item with no valid place is kept with an empty geometry.
+
+        Raises:
+            ImportError: GeoPandas is not installed.
+            ValueError: The items have no longitude and latitude.
+
+        Example::
+
+            places = client.locations.where(research_project=1).to_geodataframe()
+        """
+        from trapper_client.data import to_geodataframe
+
+        return to_geodataframe(list(self._restarted(MAX_PAGE_SIZE)), longitude, latitude)
 
     def _request(self, endpoint: str, page_query: dict[str, Any]) -> dict[str, Any]:
         """One request of the iteration: the first one asks for ``after=0`` where the list can be read that way."""
