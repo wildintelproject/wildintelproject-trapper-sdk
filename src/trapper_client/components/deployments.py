@@ -431,8 +431,8 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
         pk = as_pk(research_project, ResearchProject, "research_project")
         if not isinstance(pk, int):
             raise TypeError("preview_import(): give the research project as its primary key or the object")
-        deployments = {row.pk: row.deployment_id for row in self.where(research_project=pk, page_size=500)
-                       if row.deployment_id}
+        # with update only the pk matters, so a deployment with no deployment_id still counts
+        deployments = {row.pk: row.deployment_id or "" for row in self.where(research_project=pk, page_size=500)}
         locations = {row.location_id: (row.timezone, row.ignore_DST)
                      for row in self.client.locations.where(research_project=pk, page_size=500) if row.location_id}
         return preview_deployments_table(

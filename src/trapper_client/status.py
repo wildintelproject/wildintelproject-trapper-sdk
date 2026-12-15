@@ -168,6 +168,7 @@ def check_server(client: Any, features: Iterable[str] | None = None) -> ServerSt
                             notes)
 
     reachable = True
+    skipped: set[str] = set()  # features for which no request was made
     results: Dict[str, FeatureStatus] = {}
     user = None
     authenticated: bool | None = None
@@ -176,6 +177,7 @@ def check_server(client: Any, features: Iterable[str] | None = None) -> ServerSt
             route = SPECIAL_FEATURES[name].get(version)
             if route is None:
                 results[name] = FeatureStatus(UNKNOWN, None, f"not probed on Trapper {version}")
+                skipped.add(name)
                 continue
             response = _probe(client, route)
             if isinstance(response, Exception):
@@ -192,9 +194,15 @@ def check_server(client: Any, features: Iterable[str] | None = None) -> ServerSt
         component = getattr(client, name, None)
         if component is None:
             results[name] = FeatureStatus(UNKNOWN, None, "the client has no such component")
+            skipped.add(name)
             continue
         if version not in component.supported_versions:
             results[name] = FeatureStatus(UNAVAILABLE, None, f"only in Trapper {' / '.join(component.supported_versions)}")
+            skipped.add(name)
+            continue
+        if flavor is None:  # the API could not be told (an unsupported server): do not guess a route
+            results[name] = FeatureStatus(UNKNOWN, None, "the API of the server is not known")
+            skipped.add(name)
             continue
         results[name] = _feature(client, component.endpoint, {"page_size": 1})
 
@@ -208,7 +216,8 @@ def check_server(client: Any, features: Iterable[str] | None = None) -> ServerSt
             if feature is not None and feature.status is not None:
                 authenticated = True if feature.state == AVAILABLE else False if feature.state == FORBIDDEN else None
                 break
-    if all(f.state == UNKNOWN and f.status is None for f in results.values()) and results:
+    asked = [f for name, f in results.items() if name not in skipped]
+    if asked and all(f.status is None for f in asked):  # something was asked and nothing answered
         reachable = False
         notes.append("no request was answered: the server may be down")
     return ServerStatus(base_url, reachable, version, flavor, release, authenticated, user, results, notes)

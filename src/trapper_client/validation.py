@@ -124,6 +124,12 @@ class ValidationReport:
         self.issues.append(Issue(severity, code, message, row, column))
 
 
+def is_pk_text(value: str) -> bool:
+    """Whether a cell is a primary key the SDK can read as an ``int``: ASCII digits only (``"²"`` and ``"١٠"`` are not)."""
+    text = value.strip()
+    return text.isascii() and text.isdigit()
+
+
 def _read(file: str | Path, report: ValidationReport) -> tuple[list[str], list[dict[str, str]]]:
     """The header and the rows of a CSV (BOM allowed); an unreadable file is an error of the report."""
     try:
@@ -273,7 +279,7 @@ def validate_deployments_csv(
             report._add("error", "empty", "locationID is empty", n, "locationID")
         elif known is not None and not create_locations and slugify(place) not in known:
             report._add("error", "unknown_location", f"locationID '{place}' is not a location of the project", n, "locationID")
-        if update and not row.get("_id", "").isdigit():
+        if update and not is_pk_text(row.get("_id", "")):
             report._add("error", "invalid_value", f"_id '{row.get('_id', '')}' is not a primary key", n, "_id")
         if create_locations:
             for column in ("longitude", "latitude"):

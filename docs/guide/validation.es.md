@@ -62,7 +62,7 @@ Las comprobaciones anteriores miran solo la tabla. `preview_import()` añade lo 
 ```python
 preview = client.locations.preview_import("locations.csv", research_project=7)
 print(preview)
-# 40 locations: Trapper would refuse the table and import nothing (2 rows with errors, 38 others blocked by them)
+# 40 locations: Trapper would refuse the table and import nothing (2 rows with errors, 38 others blocked)
 #   [error] row 5: locationID 'don-01' exists already in the research project: Trapper refuses the whole table ...
 #   [error] row 9: locationID 'Don 01' is the same as the one of row 5
 

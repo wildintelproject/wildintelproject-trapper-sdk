@@ -35,6 +35,7 @@ from typing import Any, Dict, Iterable, List, Mapping
 from trapper_client.validation import (
     ValidationReport,
     _read,
+    is_pk_text,
     slugify,
     validate_deployments_csv,
     validate_locations_csv,
@@ -124,14 +125,21 @@ class ImportPreview:
         }
 
     def __str__(self) -> str:
+        def plural(n: int, word: str) -> str:
+            return f"{n} {word}{'' if n == 1 else 's'}"
+
+        total = plural(len(self.plans), self.kind[:-1])
         if self.ok:
-            parts = [f"{len(self.to_create)} to create"]
+            parts = []
+            if self.to_create or not self.to_update:
+                parts.append(f"{len(self.to_create)} to create")
             if self.to_update:
                 parts.append(f"{len(self.to_update)} to update")
-            head = f"{len(self.plans)} {self.kind}: " + ", ".join(parts)
+            head = f"{total}: " + ", ".join(parts)
         else:
-            head = (f"{len(self.plans)} {self.kind}: Trapper would refuse the table and import nothing "
-                    f"({len(self.refused)} rows with errors, {len(self.blocked)} others blocked by them)")
+            why = (f"{plural(len(self.refused), 'row')} with errors, {len(self.blocked)} others blocked"
+                   if self.refused else "the error is of the table as a whole, not of a row")
+            head = f"{total}: Trapper would refuse the table and import nothing ({why})"
         findings = [f"  [{i.severity}] {i}" for i in self.report.issues[:50]]
         more = [f"  ... and {len(self.report.issues) - 50} more"] if len(self.report.issues) > 50 else []
         return "\n".join([head, *findings, *more])
@@ -216,7 +224,7 @@ def preview_deployments_table(
         place = slugify(row.get("locationID", ""))
         if update:
             raw = row.get("_id", "")
-            if raw.isdigit() and int(raw) not in deployments:
+            if is_pk_text(raw) and int(raw) not in deployments:
                 report._add("error", "unknown_id", f"_id {raw} is not a deployment of the research project: "
                             "Trapper refuses the whole table", n, "_id")
         elif key and key in have_ids:
