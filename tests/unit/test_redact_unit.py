@@ -36,3 +36,11 @@ def test_debug_log_of_a_request_hides_the_token(caplog):
         client.make_request("api/v2/x/?rt=" + SECRET, method="GET", query={"rt": SECRET, "page": 1})
         client.post_multipart("api/v2/x/", data={}, files={"f": ("a.txt", b"x")}, query={"token": SECRET})
     assert caplog.text and SECRET not in caplog.text
+
+
+def test_signed_urls_of_object_stores_are_masked():
+    url = ("https://bucket.s3.amazonaws.com/p.zip?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIA%2F2026"
+           f"&X-Amz-Date=20261215T000000Z&X-Amz-Security-Token={SECRET}&X-Amz-Signature={SECRET}")
+    out = redact_text(url)
+    assert SECRET not in out and "AKIA" not in out and "X-Amz-Algorithm=AWS4-HMAC-SHA256" in out
+    assert redact_query({"X-Amz-Signature": SECRET})["X-Amz-Signature"] == MASK

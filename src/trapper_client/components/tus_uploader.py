@@ -108,8 +108,12 @@ class TusUploader:
         like a URL (``//http://other/...``, ``/http:other``) must not take the upload, and the token, elsewhere.
         """
         base = self.client.base_url.rstrip("/") + "/"
-        parsed = urlparse(urljoin(base + TUS_ENDPOINT, location))
-        return base + parsed.path.lstrip("/")
+        path = urlparse(urljoin(base + TUS_ENDPOINT, location)).path
+        # a server mounted under a prefix (``https://host/trapper``): a path that already has it does not get it twice
+        prefix = urlparse(base).path.rstrip("/")
+        if prefix and (path == prefix or path.startswith(prefix + "/")):
+            path = path[len(prefix):]
+        return base + path.lstrip("/")
 
     @staticmethod
     def _meta_path(file_path: Path) -> Path:

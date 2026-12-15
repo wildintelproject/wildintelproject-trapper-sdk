@@ -19,6 +19,9 @@ MASK = "***"
 SENSITIVE_PARAMS = frozenset({
     "rt", "token", "access_token", "refresh_token", "api_key", "apikey", "key", "secret", "password", "passwd",
     "signature", "sig", "auth", "authorization", "csrfmiddlewaretoken",
+    # signed URLs of the object stores (AWS, Google, Azure)
+    "x-amz-signature", "x-amz-credential", "x-amz-security-token", "awsaccesskeyid",
+    "x-goog-signature", "x-goog-credential",
 })
 
 _PARAM = re.compile(
