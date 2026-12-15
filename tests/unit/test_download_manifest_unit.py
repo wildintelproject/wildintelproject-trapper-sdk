@@ -452,3 +452,21 @@ def test_a_manifest_on_another_drive_than_the_folder_keeps_the_absolute_path_and
     again = resources.download_many([res(1), res(2)], tmp_path / "out", manifest=where)
 
     assert resources.calls == [] and len(again.skipped) == 2
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+def test_a_manifest_inside_the_path_of_a_download_is_refused_and_no_folder_takes_its_place(resources, tmp_path, workers):
+    where = tmp_path / "out" / "photo.jpg" / "run.jsonl"
+
+    with pytest.raises(ValueError, match="use another path"):
+        resources.download_many([res(1, "photo")], tmp_path / "out", manifest=where, max_workers=workers)
+
+    assert resources.calls == [] and not (tmp_path / "out" / "photo.jpg").exists()
+
+
+def test_a_manifest_in_a_folder_beside_the_downloads_is_fine(resources, tmp_path):
+    where = tmp_path / "out" / "photo.jpg.d" / "run.jsonl"          # not inside the file: another name
+
+    report = resources.download_many([res(1, "photo")], tmp_path / "out", manifest=where)
+
+    assert report.ok and where.is_file() and (tmp_path / "out" / "photo.jpg").is_file()

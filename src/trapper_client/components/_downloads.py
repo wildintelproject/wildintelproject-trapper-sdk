@@ -179,9 +179,12 @@ class DownloadManifest:
         return any(other != key for other in self._by_path.get(self.relative(target), ()))
 
     def collides(self, target: Path) -> bool:
-        """Whether the manifest is the file ``target`` is, or the ``.part`` file it is written through."""
-        mine = os.path.abspath(self.path)
-        return mine in (os.path.abspath(target), os.path.abspath(target) + ".part")
+        """Whether the manifest is the file ``target`` is, the ``.part`` file it is written through, or inside it.
+
+        In the last case the manifest would make ``target`` a folder, and the file could not be written there.
+        """
+        mine, there = Path(os.path.abspath(self.path)), Path(os.path.abspath(target))
+        return mine in (there, there.with_name(there.name + ".part")) or there in mine.parents
 
     def start(self, key: str, target: Path) -> None:
         """Note that the file is about to be downloaded: if the run is cut now, it is ``pending``.
