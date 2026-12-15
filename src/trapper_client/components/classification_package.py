@@ -9,13 +9,13 @@ import os
 from pathlib import Path
 from typing import Any, Callable, Dict, Mapping
 
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urlparse
 
 from trapper_client import err
 from trapper_client._redact import redact_text
 from trapper_client.api_query import APIQuery
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
-from trapper_client._stream import check_not_proxied, save_stream
+from trapper_client._stream import check_not_proxied, resolve_url, save_stream
 from trapper_client.retry_utils import retrying_for_download
 from trapper_client.schemas import DataPackage, ResultsDataPackageResponse
 from trapper_client._pk import takes_pk
@@ -419,8 +419,7 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
 
     def _download_once(self, url: str, target: Path,
                        progress_callback: Callable[[str, Mapping[str, Any]], None] | None = None) -> Path:
-        if "://" not in url:  # a relative one is of the server
-            url = urljoin(f"{self.client.base_url.rstrip('/')}/", url)
+        url = resolve_url(self.client.base_url, url)  # a relative one is of the server
         with self.client._client.stream("GET", url) as response:
             status = response.status_code
             if status in (502, 503, 504):

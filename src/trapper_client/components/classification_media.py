@@ -15,7 +15,6 @@ from typing import Any, Callable, Dict, List, Mapping
 
 from pydantic import BaseModel
 
-from urllib.parse import urljoin
 
 from trapper_client import err
 from trapper_client.api_query import APIQuery, LazyRows
@@ -24,7 +23,7 @@ from trapper_client.progress import Progress
 from trapper_client.components._classification_filters import check_page as _check_page, ClassificationFiltersMixin, true_false
 from trapper_client.components.base import TrapperComponent, csv_row, is_ninja
 from trapper_client.components.classification_projects import ClassificationProjectsComponent
-from trapper_client._stream import check_not_proxied, save_stream
+from trapper_client._stream import check_not_proxied, resolve_url, save_stream
 from trapper_client.retry_utils import retrying_for_download
 from trapper_client.schemas import Media, PaginatedResult
 from trapper_client._pk import takes_pk
@@ -925,9 +924,7 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
 
         With ``add_suffix`` the extension of the answer's content type is added to ``target``.
         """
-        url = file_url
-        if "://" not in file_url:  # a relative one is of the server
-            url = urljoin(f"{self.client.base_url.rstrip('/')}/", file_url)
+        url = resolve_url(self.client.base_url, file_url)  # a relative one is of the server
         with self.client._client.stream("GET", url) as response:
             status = response.status_code
             if status != 200:
