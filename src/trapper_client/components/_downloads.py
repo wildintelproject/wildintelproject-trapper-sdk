@@ -179,12 +179,14 @@ class DownloadManifest:
         return any(other != key for other in self._by_path.get(self.relative(target), ()))
 
     def collides(self, target: Path) -> bool:
-        """Whether the manifest is the file ``target`` is, the ``.part`` file it is written through, or inside it.
+        """Whether the manifest is the file ``target`` is, the ``.part`` file it is written through, or inside either.
 
-        In the last case the manifest would make ``target`` a folder, and the file could not be written there.
+        Inside it, the manifest would make ``target`` a folder, and the file could not be written there. The paths are
+        compared once the links are followed: a link to the ``.part`` file would share its file with the download.
         """
-        mine, there = Path(os.path.abspath(self.path)), Path(os.path.abspath(target))
-        return mine in (there, there.with_name(there.name + ".part")) or there in mine.parents
+        mine, there = Path(os.path.realpath(self.path)), Path(os.path.realpath(target))
+        part = there.with_name(there.name + ".part")
+        return mine in (there, part) or there in mine.parents or part in mine.parents
 
     def start(self, key: str, target: Path) -> None:
         """Note that the file is about to be downloaded: if the run is cut now, it is ``pending``.

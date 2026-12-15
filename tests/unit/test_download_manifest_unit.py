@@ -470,3 +470,38 @@ def test_a_manifest_in_a_folder_beside_the_downloads_is_fine(resources, tmp_path
     report = resources.download_many([res(1, "photo")], tmp_path / "out", manifest=where)
 
     assert report.ok and where.is_file() and (tmp_path / "out" / "photo.jpg").is_file()
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+def test_a_manifest_that_is_a_link_to_a_download_or_its_part_file_is_refused(resources, tmp_path, workers):
+    (tmp_path / "out").mkdir()
+    for name in ("photo.jpg", "photo.jpg.part"):                  # the links do not point at anything yet
+        link = tmp_path / f"link-{name}.jsonl"
+        link.symlink_to(tmp_path / "out" / name)
+
+        with pytest.raises(ValueError, match="use another path"):
+            resources.download_many([res(1, "photo")], tmp_path / "out", manifest=link, max_workers=workers)
+
+    assert resources.calls == [] and not (tmp_path / "out" / "photo.jpg").exists()
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+def test_a_manifest_inside_the_part_file_of_a_download_is_refused(resources, tmp_path, workers):
+    where = tmp_path / "out" / "photo.jpg.part" / "run.jsonl"
+
+    with pytest.raises(ValueError, match="use another path"):
+        resources.download_many([res(1, "photo")], tmp_path / "out", manifest=where, max_workers=workers)
+
+    assert resources.calls == [] and not (tmp_path / "out" / "photo.jpg.part").exists()
+
+
+def test_a_folder_with_the_name_of_a_file_is_not_taken_for_the_file_in_any_run(resources, tmp_path):
+    (tmp_path / "photo.jpg").mkdir()
+
+    for _ in range(2):
+        report = resources.download_many([res(1, "photo")], tmp_path, manifest=True)
+        assert report.skipped == [] and not report.ok and 1 in report.failed        # it is tried, and it fails
+
+    assert resources.calls == [1, 1]                                    # and it is never taken for downloaded
+    entry = DownloadManifest(tmp_path / DEFAULT_MANIFEST, SERVER).entries["original:1@photo.jpg"]
+    assert entry["state"] == "failed"
