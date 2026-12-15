@@ -100,6 +100,7 @@ class DownloadManifest:
             raise ValueError(f"manifest must be a file, not the folder {self.path}")
         self.server = server.rstrip("/")
         self.entries: Dict[str, Dict[str, Any]] = {}
+        self._by_path: Dict[str, set[str]] = {}  # path -> the ids of the entries that have it (so a lookup is not a scan)
         self.discarded = False
         self._out: TextIO | None = None
         self._dirty = False
@@ -133,6 +134,8 @@ class DownloadManifest:
             self.discarded = True
             return
         self.entries = entries
+        for key, entry in entries.items():
+            self._index(key, None, entry.get("path"))
 
     def relative(self, target: Path) -> str:
         """The path of ``target`` from the folder of the manifest, with ``/``: the same wherever the two are moved to."""
@@ -166,8 +169,7 @@ class DownloadManifest:
         A file there may hold its bytes (a download that failed does not remove the file it was going to replace, and
         one that was written over goes back to ``pending``), so it is not this resource's to adopt by its name.
         """
-        path = self.relative(target)
-        return any(other != key and entry.get("path") == path for other, entry in self.entries.items())
+        return any(other != key for other in self._by_path.get(self.relative(target), ()))
 
     def collides(self, target: Path) -> bool:
         """Whether the manifest is the file ``target`` is, or the ``.part`` file it is written through."""
@@ -181,8 +183,8 @@ class DownloadManifest:
         so it goes back to ``pending``.
         """
         path = self.relative(target)
-        for other, entry in list(self.entries.items()):
-            if other != key and entry["state"] == "done" and entry.get("path") == path:
+        for other in list(self._by_path.get(path, ())):
+            if other != key and self.entries[other]["state"] == "done":
                 self._set(other, {"state": "pending", "path": path, "size": None, "error": None})
         self._set(key, {"state": "pending", "path": path, "size": None, "error": None})
 
@@ -205,7 +207,21 @@ class DownloadManifest:
     def _header(self) -> Dict[str, Any]:
         return {"manifest": self.VERSION, "server": self.server}
 
+    def _index(self, key: str, old: Any, new: Any) -> None:
+        """Keep ``_by_path`` exact when an entry is added, or the path of one changes."""
+        if old == new:
+            if isinstance(new, str):
+                self._by_path.setdefault(new, set()).add(key)
+            return
+        if isinstance(old, str) and old in self._by_path:
+            self._by_path[old].discard(key)
+            if not self._by_path[old]:
+                del self._by_path[old]
+        if isinstance(new, str):
+            self._by_path.setdefault(new, set()).add(key)
+
     def _set(self, key: str, fields: Dict[str, Any]) -> None:
+        self._index(key, (self.entries.get(key) or {}).get("path"), fields.get("path"))
         self.entries[key] = {"id": key, **fields}
         if self._out is None:
             fresh = self.discarded or not self.path.is_file()

@@ -389,3 +389,45 @@ def test_a_file_whose_download_over_it_failed_is_not_adopted_by_a_third_resource
     resources.calls.clear()
     resources.download_many([res(2, "photo")], tmp_path, manifest=True)     # the one that failed is tried again too
     assert resources.calls == [2] and (tmp_path / "photo.jpg").read_text() == "file 2"
+
+
+def _grouped_by_path(manifest):
+    out = {}
+    for key, entry in manifest.entries.items():
+        out.setdefault(entry["path"], set()).add(key)
+    return out
+
+
+def test_the_index_of_paths_is_exact_after_a_load_a_run_and_a_change_of_path(resources, tmp_path):
+    resources.download_many([res(1, "photo"), res(2, "photo"), res(3, "other")], tmp_path, manifest=True)
+    resources.download_many([res(4, "photo")], tmp_path, manifest=True)           # takes photo.jpg over
+    manifest = DownloadManifest(tmp_path / DEFAULT_MANIFEST, SERVER)               # read from disk
+    assert manifest._by_path == _grouped_by_path(manifest) and manifest._by_path["photo.jpg"] == {
+        "original:1@photo.jpg", "original:4@photo.jpg"}
+
+    manifest._set("original:3@other.jpg", {"state": "failed", "path": "elsewhere.jpg", "size": None, "error": "x"})
+    assert manifest._by_path == _grouped_by_path(manifest) and "other.jpg" not in manifest._by_path
+
+
+def test_the_manifest_does_not_scan_every_entry_to_look_up_a_path(tmp_path):
+    manifest = DownloadManifest(tmp_path / DEFAULT_MANIFEST, SERVER)
+    for i in range(3000):
+        manifest._set(f"original:{i}@img{i}.jpg", {"state": "done", "path": f"img{i}.jpg", "size": 1, "error": None})
+
+    class Counting(dict):
+        reads = 0
+
+        def values(self):
+            Counting.reads += 1
+            return super().values()
+
+        def items(self):
+            Counting.reads += 1
+            return super().items()
+
+    manifest.entries = Counting(manifest.entries)
+    for i in range(0, 3000, 100):
+        manifest.claimed_by_other(f"original:{i}@img{i}.jpg", tmp_path / f"img{i}.jpg")
+        manifest.start(f"original:{i}@img{i}.jpg", tmp_path / f"img{i}.jpg")
+
+    assert Counting.reads == 0

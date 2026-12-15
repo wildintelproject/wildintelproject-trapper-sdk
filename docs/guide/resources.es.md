@@ -131,16 +131,16 @@ print(report)        # 40 downloaded, 0 already there, 0 failed, in downloads/do
   fichero tiene ese tamaño; uno `failed` o `pending`, un fichero que ya no está o que tiene otro tamaño, se descarga
   otra vez. Un fichero que ya estaba antes del manifiesto se acepta por su nombre y se anota. El manifiesto de otro
   servidor se descarta (un aviso lo dice). Se va escribiendo mientras corre la descarga, así que una ejecución
-  interrumpida lo deja al día, y se reescribe al final con una línea por fichero. `report.manifest` es su ruta. La
+  interrumpida lo deja al día, y se reescribe al final con una línea por fichero. `report.manifest` es su ruta (el fichero no existe si la ejecución no tuvo nada que escribir). La
   lista de resources sigue siendo la que tú das: la ejecución repetida la lee de nuevo. Una entrada es por resource, tipo (el
   original y la vista previa son distintos) y ruta desde la carpeta del manifiesto, así que un manifiesto puede servir
   a varias carpetas sin confundir un fichero de una con el de otra, y mover una carpeta con su manifiesto conserva el
   registro. Con `on_error="raise"` el fichero que detuvo la ejecución queda como `failed` (con varios workers, los que
   seguían en marcha en ese momento quedan `pending`). Se rechazan dos cosas: una ruta de manifiesto que es donde se
   descargaría un fichero (`ValueError`, antes de ese fichero) y un fichero que no es un manifiesto (nunca se
-  reemplaza). El texto del error se guarda con el token de un enlace firmado enmascarado. Un fichero que tiene los
-  bytes de otro resource (dos resources con el mismo nombre, en una lista que ya no es la misma) no se toma por el de
-  este: se descarga encima y el otro vuelve a `pending`. Usa un manifiesto para una ejecución a la vez: dos
+  reemplaza). El texto del error se guarda con el token de un enlace firmado enmascarado. Una ruta de la que otro
+  resource tiene una entrada, en cualquier estado (dos resources con el mismo nombre, en una lista que ya no es la
+  misma), no se adopta por su nombre: se descarga encima, y un resource que la había completado vuelve a `pending`. Usa un manifiesto para una ejecución a la vez: dos
   ejecuciones simultáneas que lo comparten pueden pisarse el registro (una detrás de otra no hay problema).
   `client.deployments.download_resources(12, "out/", manifest=True)`, y lo mismo con una colección.
 - **Un fallo no detiene el resto** (`on_error="continue"`): queda en `report.failed` (`{pk del resource: mensaje}`).
