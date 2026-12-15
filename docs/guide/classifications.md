@@ -355,7 +355,9 @@ downloaded again, so an interrupted export is continued by running it again. The
 parameters (another `seed`, another format, other `classes`), an image that changes split is moved (not downloaded again)
 and what no longer belongs to the dataset is removed, so a validation image is never left in `train` as well. A file
 that the SDK did not write is never touched, and the list can only make it remove what is inside the folder and has the
-shape of what it writes (`images/`, `labels/`, `annotations/` and the files at the top). Nothing is written outside the
+shape of what it writes (`images/`, `labels/`, `annotations/` and the files at the top; never a path with `..`). It
+cannot tell an image that the SDK wrote from a file of yours with the same shape in those folders, so do not keep your
+own files in `images/<split>/` of a dataset folder. Nothing is written outside the
 folder: a file, or a folder for the images or the labels, that is a link leading out of it is a `ValueError` before
 anything is downloaded (a link to another place of the folder is written through). A download that fails does not stop the
 rest: the image is left out and is in `done.failed` (`{resource pk: error}`, without any token). `download_images=False`

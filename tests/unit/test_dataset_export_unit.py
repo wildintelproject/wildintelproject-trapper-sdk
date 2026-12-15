@@ -630,3 +630,80 @@ def test_a_run_that_does_not_download_does_not_list_images_that_are_not_there_an
     assert result.images == 2 and not (tmp_path / "images").exists()
     listed = json.loads((tmp_path / ".trapper-dataset.json").read_text())["files"]
     assert not [f for f in listed if f.startswith("images/")] and "classes.txt" in listed
+
+
+# ── each file is looked at before the first download ─────────────────────────────────────────────────────────────
+
+def _link_to_a_file_outside(folder, outside, relative):
+    victim = outside / "important"
+    victim.write_text("IMPORTANT")
+    link = folder / relative
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(victim)
+    return victim
+
+
+@pytest.mark.parametrize("fmt, relative", [("yolo", "labels/train/cam01_0001-1.txt"),
+                                           ("yolo", "images/train/cam01_0001-1.jpg"),
+                                           ("coco", "annotations/instances_train.json"),
+                                           ("coco", "images/train/cam01_0001-1.jpg"),
+                                           ("megadetector", "images/cam01_0001-1.jpg")])
+def test_a_link_out_of_the_folder_in_the_place_of_one_file_is_refused_before_any_download_or_any_write(
+        tmp_path, fmt, relative):
+    folder, outside = _folder_and_outside(tmp_path)
+    victim = _link_to_a_file_outside(folder, outside, relative)
+    client = Client(_two())
+
+    with pytest.raises(ValueError, match="leads outside the dataset folder"):
+        export_dataset(client, folder, 1, format=fmt)
+
+    assert client.downloads == []                                   # not one image was downloaded...
+    assert not (folder / ".trapper-dataset.json").exists()          # ...and the list of files was not written
+    assert victim.read_text() == "IMPORTANT"
+    assert sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file() or p.is_symlink()) == [relative]
+
+
+@pytest.mark.parametrize("fmt", ["yolo", "coco", "megadetector"])
+def test_every_file_that_the_export_writes_was_looked_at_before_the_first_download(tmp_path, monkeypatch, fmt):
+    from trapper_client import dataset_export
+
+    looked_at, before_download = [], []
+    real_within = dataset_export._within
+    monkeypatch.setattr(dataset_export, "_within", lambda folder, path: (looked_at.append(Path(path)), real_within(folder, path))[1])
+    client = Client(_many(10))
+    first = client.resources.download.side_effect
+    client.resources.download.side_effect = lambda *a, **k: (before_download or before_download.extend(looked_at), first(*a, **k))[1]
+
+    kwargs = {} if fmt == "megadetector" else {"val_fraction": 0.3}
+    export_dataset(client, tmp_path, 1, format=fmt, **kwargs)
+
+    written = {p for p in tmp_path.rglob("*") if p.is_file()} - {tmp_path / ".trapper-dataset.json"}
+    assert written and written <= set(before_download), sorted(p.relative_to(tmp_path).as_posix() for p in written - set(before_download))
+
+
+@pytest.mark.parametrize("planted", ["images/../notes.txt", "labels/../notes.txt", "images/train/../../notes.txt",
+                                     "labels/train/../../notes.txt",
+                                     "annotations/../notes.txt", "images/./../notes.txt", "images//../notes.txt",
+                                     "./notes.txt", "images/train/../../thesis/draft.docx"])
+def test_a_planted_path_that_is_only_of_the_shape_once_it_is_simplified_removes_nothing(tmp_path, planted):
+    (tmp_path / "notes.txt").write_text("my notes")
+    (tmp_path / "thesis").mkdir()
+    (tmp_path / "thesis" / "draft.docx").write_text("draft")
+    (tmp_path / "images" / "train").mkdir(parents=True)
+    (tmp_path / "labels" / "train").mkdir(parents=True)
+    (tmp_path / "annotations").mkdir()
+    (tmp_path / ".trapper-dataset.json").write_text(json.dumps({"version": 1, "files": [planted]}))
+
+    export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+
+    assert (tmp_path / "notes.txt").read_text() == "my notes" and (tmp_path / "thesis" / "draft.docx").is_file()
+
+
+def test_the_paths_that_the_export_itself_writes_are_of_its_shape(tmp_path):
+    from trapper_client.dataset_export import _is_ours
+
+    for fmt in ("yolo", "coco", "megadetector"):
+        folder = tmp_path / fmt
+        export_dataset(Client(_many(6)), folder, 1, format=fmt, **({} if fmt == "megadetector" else {"val_fraction": 0.3}))
+        listed = json.loads((folder / ".trapper-dataset.json").read_text())["files"]
+        assert listed and all(_is_ours(path) for path in listed), [p for p in listed if not _is_ours(p)]

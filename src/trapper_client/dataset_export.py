@@ -35,9 +35,12 @@ with other parameters (another ``seed``, another format, another ``classes``) th
 downloaded again, and what no longer belongs to the dataset is removed, so a validation image is never left in
 ``train`` too. A file that the SDK did not write, and so is not in that list, is never touched. The list is a file on
 the disk and is not trusted blindly: it can only remove what is inside the folder and of the shape of what the SDK
-writes (``images/``, ``labels/``, ``annotations/`` and the files at the top), and nothing is written outside the
-folder: a link that leads out of it (a file, or a folder that the images or the labels go in) is a ``ValueError``
-before anything is downloaded or written, while a link to another place of the folder is written through.
+writes (``images/``, ``labels/``, ``annotations/`` and the files at the top; a path with ``.``, ``..`` or an empty
+segment is never of that shape). It cannot tell an image that the SDK wrote from a file of yours that has the same
+shape in those folders, so a list that was put there can remove a photo of yours that is in ``images/<split>/``.
+Nothing is written outside the folder: a link that leads out of it (a file, or a folder that the images or the labels
+go in) is a ``ValueError`` before anything is downloaded or written, while a link to another place of the folder is
+written through.
 """
 from __future__ import annotations
 
@@ -292,8 +295,14 @@ _TOP_FILES = frozenset({"classes.txt", "data.yaml", "megadetector.json"})
 
 
 def _is_ours(relative: str) -> bool:
-    """Whether a path from the dataset folder is of the shape of what the SDK writes (and so it may remove it)."""
+    """Whether a path from the dataset folder is of the shape of what the SDK writes (and so it may remove it).
+
+    The path has to be written the way the SDK writes it: segments with a name, and no ``.``, ``..`` or empty one, which
+    would let ``images/../notes.txt`` pass for a file of ``images/`` while it is another one.
+    """
     parts = relative.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        return False
     if len(parts) == 1:
         return parts[0] in _TOP_FILES
     if parts[0] == "images":
@@ -352,7 +361,7 @@ def _remove(folder: Path, stale: set[str]) -> None:
     """Remove the files of an earlier export that are not in this one, and the folders that are left empty."""
     for relative in sorted(stale):
         path = _inside(folder, relative)
-        if path is None or path.is_dir():
+        if path is None or not _is_ours(relative) or path.is_dir():   # whatever the caller passes, only its own shape
             continue
         try:
             path.unlink(missing_ok=True)
@@ -403,14 +412,23 @@ def _write_text(path: Path, text: str, folder: Path) -> None:
         raise
 
 
+def _label_path(folder: Path, image: _Image) -> Path:
+    """The label file of an image in YOLO (the one the export writes, and the one that is looked at before)."""
+    return folder / "labels" / image.split / f"{Path(image.file_name).stem}.txt"
+
+
+def _annotation_path(folder: Path, split: str) -> Path:
+    """The annotation file of a split in COCO."""
+    return folder / "annotations" / f"instances_{split}.json"
+
+
 def _yolo(folder: Path, images: List[_Image], classes: Dict[str, int]) -> List[Path]:
     for image in images:
-        stem = Path(image.file_name).stem
         lines = []
         for box in image.boxes:
             x, y, w, h = box.bbox
             lines.append(f"{classes[box.name]} {x + w / 2:.6f} {y + h / 2:.6f} {w:.6f} {h:.6f}")
-        _write_text(folder / "labels" / image.split / f"{stem}.txt", "".join(line + "\n" for line in lines), folder)
+        _write_text(_label_path(folder, image), "".join(line + "\n" for line in lines), folder)
     names = sorted(classes, key=classes.get)
     _write_text(folder / "classes.txt", "".join(f"{name}\n" for name in names), folder)
     splits = {image.split for image in images}
@@ -442,7 +460,7 @@ def _coco(folder: Path, images: List[_Image], classes: Dict[str, int], source: s
                 if box.confidence is not None:
                     record["score"] = box.confidence
                 annotations.append(record)
-        path = folder / "annotations" / f"instances_{split}.json"
+        path = _annotation_path(folder, split)
         _write_text(path, json.dumps({"info": {"description": f"Trapper, {source} classifications"},
                                       "images": out_images, "annotations": annotations, "categories": categories},
                                      ensure_ascii=False), folder)
@@ -591,11 +609,17 @@ def export_dataset(
         folder.mkdir(parents=True, exist_ok=True)
         where = (lambda image: folder / "images" / image.file_name) if format == "megadetector" else (
             lambda image: folder / "images" / image.split / image.file_name)
-        # Before anything is downloaded or written: nowhere that this export writes leads out of the folder
+        # Before anything is downloaded or written: nowhere that this export writes leads out of the folder. Each file is
+        # looked at, and not only its folder: a link in the place of one image, one label or one annotation file counts
         for place in (STATE, "images", *_OUTPUTS[format]):
             _within(folder, folder / place)
-        for parent in {where(image).parent for image in selected}:
-            _within(folder, parent)
+        for image in selected:
+            _within(folder, where(image))
+            if format == "yolo":
+                _within(folder, _label_path(folder, image))
+        if format == "coco":
+            for split in {image.split for image in selected} or {"train"}:
+                _within(folder, _annotation_path(folder, split))
 
         previous = _load_state(folder)
         earlier = {Path(r).name: r for r in previous if r.startswith("images/")}
@@ -632,7 +656,7 @@ def export_dataset(
         labels: List[Path] = []
         if format == "yolo":
             files = _yolo(folder, selected, ids)
-            labels = [folder / "labels" / i.split / f"{Path(i.file_name).stem}.txt" for i in selected]
+            labels = [_label_path(folder, i) for i in selected]
         elif format == "coco":
             files = _coco(folder, selected, file_ids, source)
         else:

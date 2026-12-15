@@ -357,7 +357,9 @@ otra vez, así que una exportación interrumpida se continúa ejecutándola de n
 parámetros (otro `seed`, otro formato, otras `classes`), una imagen que cambia de partición se mueve (no se descarga
 otra vez) y lo que ya no pertenece al dataset se borra, así que una imagen de validación no queda también en `train`. Un
 fichero que el SDK no escribió no se toca nunca, y la lista solo puede hacer que borre lo que está dentro de la carpeta y
-tiene la forma de lo que escribe (`images/`, `labels/`, `annotations/` y los ficheros de arriba). No se escribe fuera de
+tiene la forma de lo que escribe (`images/`, `labels/`, `annotations/` y los ficheros de arriba; nunca una ruta con `..`).
+No distingue una imagen que escribió el SDK de un fichero tuyo con la misma forma en esas carpetas, así que no guardes
+ficheros tuyos en `images/<split>/` de una carpeta de dataset. No se escribe fuera de
 la carpeta: un fichero, o una carpeta de las imágenes o de las etiquetas, que sea un enlace que sale de ella es un
 `ValueError` antes de descargar nada (un enlace a otro sitio de la carpeta sí se escribe a través). Una descarga que falla no detiene el
 resto: la imagen se deja fuera y queda en `done.failed` (`{pk del resource: error}`, sin ningún token).
