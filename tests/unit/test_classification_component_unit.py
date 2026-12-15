@@ -759,7 +759,7 @@ class TestImportClassificationsRetry:
 
         result = component.import_classifications(
             project_id=PROJECT_PK, file=csv_file,
-            retry_min_wait=0.01, retry_max_wait=0.02,
+            retry_ambiguous=True, retry_min_wait=0.01, retry_max_wait=0.02,
         )
 
         assert result.data.message == "ok"
@@ -772,7 +772,7 @@ class TestImportClassificationsRetry:
         with pytest.raises(httpx.ReadTimeout):
             component.import_classifications(
                 project_id=PROJECT_PK, file=csv_file,
-                retry_attempts=3, retry_min_wait=0.01, retry_max_wait=0.02,
+                retry_attempts=3, retry_ambiguous=True, retry_min_wait=0.01, retry_max_wait=0.02,
             )
 
         assert client.post_multipart.call_count == 3
@@ -820,7 +820,7 @@ class TestImportClassificationsRetry:
 
         component.import_classifications(
             project_id=PROJECT_PK, file=csv_file,
-            retry_min_wait=0.01, retry_max_wait=0.02,
+            retry_ambiguous=True, retry_min_wait=0.01, retry_max_wait=0.02,
         )
 
         assert positions == [0, 0]

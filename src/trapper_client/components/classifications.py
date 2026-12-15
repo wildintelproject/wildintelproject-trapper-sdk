@@ -261,6 +261,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
             retry_attempts: int = 3,
             retry_min_wait: float = 1.0,
             retry_max_wait: float = 10.0,
+            retry_ambiguous: bool = False,
             raise_on_error: bool = True,
             overwrite: bool = False,
             progress_callback: Callable[[str, Dict[str, Any]], None] | None = None,
@@ -326,6 +327,9 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
                 between retry attempts.
             retry_max_wait: Maximum exponential backoff delay in seconds
                 between retry attempts.
+            retry_ambiguous: Also retry when the outcome is unknown (a read timeout, a connection reset after the
+                request was sent): the server may have imported the chunk already, and the import has no
+                idempotency key, so a retry can import it twice. By default only a failure to connect is retried.
             raise_on_error: Whether to raise mapped API exceptions (e.g. missing
                 project/AI provider, or invalid CSV rows returned as a 400).
                 With ``split=True``, raises as soon as one chunk fails rather
@@ -406,7 +410,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
             if "ai_provider_id" in data:
                 data["ai_provider"] = data.pop("ai_provider_id")
 
-        retrying = retrying_for_chunk_upload(retry_attempts, retry_min_wait, retry_max_wait)
+        retrying = retrying_for_chunk_upload(retry_attempts, retry_min_wait, retry_max_wait, retry_ambiguous)
 
         progress = Progress(progress_callback, "import", 1, "chunks")
         if not split:

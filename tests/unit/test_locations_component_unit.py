@@ -376,7 +376,7 @@ class TestImportLocationsRetry:
 
         result = component.import_locations(
             file=csv_file, research_project=7, timezone="Europe/Madrid",
-            retry_min_wait=0.01, retry_max_wait=0.02,
+            retry_ambiguous=True, retry_min_wait=0.01, retry_max_wait=0.02,
         )
 
         assert result is True
@@ -389,7 +389,7 @@ class TestImportLocationsRetry:
         with pytest.raises(httpx.ReadTimeout):
             component.import_locations(
                 file=csv_file, research_project=7, timezone="Europe/Madrid",
-                retry_attempts=3, retry_min_wait=0.01, retry_max_wait=0.02,
+                retry_attempts=3, retry_ambiguous=True, retry_min_wait=0.01, retry_max_wait=0.02,
             )
 
         assert client.session_post_multipart.call_count == 3
@@ -437,7 +437,7 @@ class TestImportLocationsRetry:
 
         component.import_locations(
             file=csv_file, research_project=7, timezone="Europe/Madrid",
-            retry_min_wait=0.01, retry_max_wait=0.02,
+            retry_ambiguous=True, retry_min_wait=0.01, retry_max_wait=0.02,
         )
 
         assert positions == [0, 0]

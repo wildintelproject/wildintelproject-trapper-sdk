@@ -54,8 +54,9 @@
   para servidores que rechazan o agotan el tiempo con subidas de un único fichero muy grande.
 - **Reintento automático ante fallos de red:** `retry_attempts`/`retry_min_wait`/`retry_max_wait`
   reintentan la subida de un fragmento o fichero (con [tenacity](https://github.com/jd/tenacity) y
-  espera exponencial) cuando la petición falla por tiempo agotado o error de conexión, el fallo
-  esperable cuando un fragmento sigue siendo demasiado grande o lento para el servidor. Las
+  espera exponencial) cuando no se puede abrir la conexión. Un tiempo de lectura agotado o una conexión cortada
+  *no* se reintenta por defecto: el servidor puede haber procesado el fragmento y las importaciones no
+  llevan clave de idempotencia (`retry_ambiguous=True` reintenta también esos casos). Las
   respuestas de error HTTP (fallos de validación) nunca se reintentan, porque un reintento no puede
   arreglarlas.
 - **Subida de paquetes:** `client.get_uploader()` devuelve el cargador adecuado a la versión del

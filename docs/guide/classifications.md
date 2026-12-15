@@ -315,8 +315,8 @@ With `split=True` the return value is a **list** of results (one per chunk), ins
 
 ### Retrying timed-out uploads
 
-If a chunk is still too large/slow for the server, the upload can fail with a network-level timeout
-rather than a normal error response. `retry_attempts`/`retry_min_wait`/`retry_max_wait` retry that
+If the connection to the server cannot be made, the upload fails with a network-level error rather than a
+normal error response. `retry_attempts`/`retry_min_wait`/`retry_max_wait` retry that
 specific failure mode (using [tenacity](https://github.com/jd/tenacity), exponential backoff) —
 never a 4xx/5xx response, since that's a validation failure a retry can't fix:
 
@@ -329,6 +329,13 @@ client.classification_results.import_classifications(
 ```
 
 Set `retry_attempts=1` to disable retrying.
+
+!!! warning "Only a failure to connect is retried by default"
+    After a read timeout or a connection reset the server may have processed the request already, and these
+    imports carry no idempotency key: sending it again could import the same rows twice (or fail on what the first
+    try wrote). So by default only the failures where the request was never sent (the connection cannot be made, or
+    none is free) are retried. `retry_ambiguous=True` also retries the unknown outcomes: use it only for an import
+    that you can repeat safely, and check the result afterwards.
 
 !!! note "This endpoint doesn't need it the way locations/deployments do"
     Unlike locations/deployments, this is a real REST endpoint meant to take a full file in one

@@ -18,17 +18,24 @@ from trapper_client import err
 from tenacity import Retrying, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 
-def retrying_for_chunk_upload(attempts: int, min_wait: float, max_wait: float) -> Retrying:
+#: Errors raised before the request reached the server: sending it again cannot do the work twice.
+_NOT_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
+
+
+def retrying_for_chunk_upload(attempts: int, min_wait: float, max_wait: float, ambiguous: bool = False) -> Retrying:
     """Build a tenacity ``Retrying`` instance for one chunk/file upload attempt.
 
-    Retries only on network-level transport errors (timeouts, connection
-    resets, DNS failures, ...) — never on HTTP status codes, since those come
-    back as plain ``httpx.Response`` objects here, not exceptions.
+    Retries only on network-level errors, never on HTTP status codes, since those come back as plain
+    ``httpx.Response`` objects here, not exceptions. By default only those that happen **before the request is
+    sent** (the connection cannot be made, or none is free): after a read timeout or a reset connection the server
+    may have processed the chunk, and these imports carry no idempotency key, so a second ``POST`` could import it
+    twice (or fail on what the first one wrote).
 
     Args:
         attempts: Maximum number of attempts (the first try plus retries).
         min_wait: Minimum exponential backoff delay in seconds.
         max_wait: Maximum exponential backoff delay in seconds.
+        ambiguous: Also retry when the outcome is unknown (read timeout, connection reset after sending, ...).
 
     Returns:
         A ``Retrying`` instance, callable as ``retrying(fn, *args, **kwargs)``.
@@ -37,7 +44,7 @@ def retrying_for_chunk_upload(attempts: int, min_wait: float, max_wait: float) -
         reraise=True,
         stop=stop_after_attempt(max(1, attempts)),
         wait=wait_exponential(multiplier=1, min=min_wait, max=max_wait),
-        retry=retry_if_exception_type(httpx.TransportError),
+        retry=retry_if_exception_type(httpx.TransportError if ambiguous else _NOT_SENT),
     )
 
 

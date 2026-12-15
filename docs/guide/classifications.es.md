@@ -333,6 +333,14 @@ client.classification_results.import_classifications(
 
 Usa `retry_attempts=1` para desactivar los reintentos.
 
+!!! warning "Por defecto solo se reintenta un fallo al conectar"
+    Tras un agotamiento de tiempo de lectura o una conexión cortada, el servidor puede haber procesado ya la
+    petición, y estas importaciones no llevan clave de idempotencia: reenviarla podría importar las mismas filas
+    dos veces (o fallar por lo que escribió el primer intento). Por eso, por defecto solo se reintentan los fallos
+    en los que la petición no llegó a enviarse (no se puede abrir la conexión, o no hay ninguna libre).
+    `retry_ambiguous=True` reintenta también los resultados desconocidos: úsalo solo en una importación que
+    puedas repetir sin riesgo, y comprueba el resultado después.
+
 !!! note "Este endpoint no lo necesita como las localizaciones y los despliegues"
     A diferencia de las localizaciones y los despliegues, este es un endpoint REST real pensado para
     recibir un fichero completo en una sola petición: recurre a `split` solo si un CSV grande choca

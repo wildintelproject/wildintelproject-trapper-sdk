@@ -330,3 +330,11 @@ un tiempo de espera a nivel de red en un fragmento demasiado grande o lento se r
 automáticamente (tenacity, espera exponencial) mediante `retry_attempts`/`retry_min_wait`/`retry_max_wait`;
 nunca una respuesta de error HTTP, que es un fallo de validación que un reintento no arregla. Usa
 `retry_attempts=1` para desactivar los reintentos.
+
+!!! warning "Por defecto solo se reintenta un fallo al conectar"
+    Tras un agotamiento de tiempo de lectura o una conexión cortada, el servidor puede haber procesado ya la
+    petición, y estas importaciones no llevan clave de idempotencia: reenviarla podría importar las mismas filas
+    dos veces (o fallar por lo que escribió el primer intento). Por eso, por defecto solo se reintentan los fallos
+    en los que la petición no llegó a enviarse (no se puede abrir la conexión, o no hay ninguna libre).
+    `retry_ambiguous=True` reintenta también los resultados desconocidos: úsalo solo en una importación que
+    puedas repetir sin riesgo, y comprueba el resultado después.

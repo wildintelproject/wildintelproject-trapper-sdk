@@ -281,6 +281,14 @@ Solo se reintentan los fallos a nivel de red (tiempos de espera, conexiones rein
 respuesta de error HTTP (un 4xx/5xx del servidor es un fallo de validación, no algo que arregle un
 reintento). Usa `retry_attempts=1` para desactivar los reintentos.
 
+!!! warning "Por defecto solo se reintenta un fallo al conectar"
+    Tras un agotamiento de tiempo de lectura o una conexión cortada, el servidor puede haber procesado ya la
+    petición, y estas importaciones no llevan clave de idempotencia: reenviarla podría importar las mismas filas
+    dos veces (o fallar por lo que escribió el primer intento). Por eso, por defecto solo se reintentan los fallos
+    en los que la petición no llegó a enviarse (no se puede abrir la conexión, o no hay ninguna libre).
+    `retry_ambiguous=True` reintenta también los resultados desconocidos: úsalo solo en una importación que
+    puedas repetir sin riesgo, y comprueba el resultado después.
+
 ## Relacionado: localizaciones como GeoJSON
 
 Para dibujar mapas, usa [`client.locations_geojson`](locations_geojson.md): es otro endpoint que
