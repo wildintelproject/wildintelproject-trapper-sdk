@@ -124,13 +124,33 @@ print(report)        # 40 downloaded, 0 already there, 0 failed, in downloads/do
 - **A run can be repeated.** A file that is already in the folder is skipped (`skip_existing=True`), and a file is
   only given its name when it is complete (it is a `.part` until then), so after an interruption or a failure you
   run the same call again and it carries on.
+- **A manifest, to continue a run with a check** (`manifest=True`, or the path of a file). `skip_existing` trusts the
+  name of a file on disk: one that was changed, or damaged after it was written, is taken as done. With a manifest
+  the run is recorded in `<folder>/.trapper-download.jsonl`, one line per file: `pending` before it is downloaded,
+  then `done` with the size it was written with, or `failed` with the error. A repeated run skips a file only if the
+  manifest says it is `done`, under the same name, and the file has that size; a `failed` or `pending` one, a file
+  that is gone or has another size, is downloaded again. A file that is there from before the manifest is trusted by
+  its name and noted. The manifest of another server is discarded (a warning says so). It is also written to
+  while the run goes, so an interrupted run leaves it up to date, and it is rewritten at the end with one line per
+  file. `report.manifest` is its path (the file is not there if the run had nothing to write). The list of resources is still the one you give: the repeated run reads it
+  again. An entry is by resource, kind (the original and the preview are separate) and path from the folder of the manifest (the absolute path if they are on different drives), so
+  one manifest can serve several folders without taking a file of one for a file of the other, and moving a folder
+  with its manifest keeps the record. With `on_error="raise"` the file that stopped the run is noted as `failed`
+  (with several workers, the ones still running at that moment stay `pending`). Two things are refused: a manifest
+  path that is where a file would be downloaded (`ValueError`, before that file), and a file that is not a manifest
+  (it is never replaced). The error text is stored with the token of a signed link masked. A path that another
+  resource has an entry for, in any state (two resources with the same name, in a list that is not the same any
+  more), is not adopted by its name: the file is downloaded over it, and a resource that had completed it goes back
+  to `pending`. Use one manifest for one run at
+  a time: two runs at once that share it can overwrite each other's record (one after the other is fine).
+  `client.deployments.download_resources(12, "out/", manifest=True)` and the same for a collection.
 - **A failure does not stop the rest** (`on_error="continue"`): it goes in `report.failed` (`{resource pk: message}`).
   `on_error="raise"` stops at the first one. Each file is retried like `download()` does (`retry_attempts`, ...).
 - **Several files at once.** `max_workers=4` downloads four files at a time (the default, `1`, is one after another).
   The names and the skipping are decided before any download starts, `progress_callback` is still called from your
   thread, and a lazy `filter_fn`/iterator is only read a little ahead. With more than one worker the lists of the
   report are in the order the downloads finished. Start with a few workers: they all hit the same Trapper server.
-- **The report** (`DownloadReport`): `downloaded`, `skipped` (lists of paths), `failed`, `ok` and `total`. It is not a list: to
+- **The report** (`DownloadReport`): `downloaded`, `skipped` (lists of paths), `failed`, `manifest`, `ok` and `total`. It is not a list: to
   go over the files written, use `report.downloaded`. The downloads of `classification_media` return another type (a
   `DownloadedFiles`, which *is* a list of paths, see [Classification media](classification_media.md)).
 - **Names.** `<name><extension>`, the extension from the resource's `mime`; `-<pk>` is added when two resources share a
