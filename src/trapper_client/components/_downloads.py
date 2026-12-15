@@ -102,6 +102,7 @@ class DownloadManifest:
         self.entries: Dict[str, Dict[str, Any]] = {}
         self._by_path: Dict[str, set[str]] = {}  # path -> the ids of the entries that have it (so a lookup is not a scan)
         self.discarded = False
+        self.refused = False  # a download was refused because it would be written over this file: it is not rewritten
         self._out: TextIO | None = None
         self._dirty = False
         self._load()
@@ -183,11 +184,14 @@ class DownloadManifest:
 
         Inside it, the manifest would make ``target`` a folder, and the file could not be written there. The paths are
         compared once the links are followed: a link to the ``.part`` file would share its file with the download.
+        The download writes to ``<target>.part`` with the name as it is given, so that is the staging file to look at,
+        and not only the one of the target once its link is followed (they differ if ``target`` is a link).
         """
         mine, there = Path(os.path.realpath(self.path)), Path(os.path.realpath(target))
-        part = there.with_name(there.name + ".part")
-        return (mine in (there, part) or there in mine.parents or part in mine.parents
-                or self._same_file(there) or self._same_file(part))   # a hard link is another name for the same file
+        stagings = {target.with_name(target.name + ".part"), there.with_name(there.name + ".part")}
+        parts = [Path(os.path.realpath(p)) for p in stagings]
+        return (mine in (there, *parts) or there in mine.parents or any(p in mine.parents for p in parts)
+                or any(self._same_file(p) for p in (there, *stagings)))   # a hard link is another name for the same file
 
     def _same_file(self, other: Path) -> bool:
         try:
@@ -268,6 +272,8 @@ class DownloadManifest:
         if self._out is not None:
             self._out.close()
             self._out = None
+        if self.refused:  # its path was refused: it is not written whole over a file that is something else
+            return
         if not self._dirty and not self.discarded:  # a discarded one is replaced even if the run wrote no entry
             return
         part = self.path.with_name(f".{uuid.uuid4().hex}.tmp")

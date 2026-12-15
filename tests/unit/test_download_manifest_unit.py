@@ -555,3 +555,51 @@ def test_with_the_real_download_a_run_is_recorded_and_the_next_one_skips_it(tmp_
     again = client.resources.download_many([res(1, "photo")], tmp_path, manifest=True)
 
     assert first.ok and (tmp_path / "photo.jpg").read_bytes() == b"IMAGE" and len(again.skipped) == 1
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+def test_a_manifest_linked_to_the_part_file_of_a_download_that_is_a_link_is_refused(resources, tmp_path, workers):
+    out = tmp_path / "out"
+    out.mkdir()
+    where = tmp_path / "run.jsonl"
+    where.write_text(json.dumps({"manifest": 2, "server": SERVER}) + "\n")
+    (out / "photo.jpg").symlink_to(out / "other.jpg")         # the target is a link that goes nowhere...
+    (out / "photo.jpg.part").symlink_to(where)                # ...and the file it is written through is the manifest
+
+    with pytest.raises(ValueError, match="use another path"):
+        resources.download_many([res(1, "photo")], out, manifest=where, max_workers=workers)
+
+    assert resources.calls == [] and json.loads(where.read_text()) == {"manifest": 2, "server": SERVER}
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+def test_a_manifest_that_was_refused_is_not_written_over_the_file_at_its_path(resources, tmp_path, workers):
+    where = tmp_path / "photo.jpg"
+    where.write_text("")                                      # an empty file: it would be taken for a manifest to replace
+
+    with pytest.raises(ValueError, match="use another path"):
+        resources.download_many([res(1, "photo")], tmp_path, manifest=where, max_workers=workers)
+
+    assert where.read_text() == "" and resources.calls == []
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+def test_a_resource_named_like_the_fallback_name_of_another_does_not_take_its_file(resources, tmp_path, workers):
+    # 7 is "photo-2"; 1 is "photo"; 2 is "photo" too, and its fallback "photo-2" is the name of 7 already
+    report = resources.download_many([res(7, "photo-2"), res(1, "photo"), res(2, "photo")], tmp_path,
+                                     manifest=True, max_workers=workers)
+
+    files = {p.name: p.read_text() for p in tmp_path.iterdir() if p.suffix == ".jpg"}
+    assert report.ok and len(report.downloaded) == 3 and len(files) == 3
+    assert sorted(files.values()) == ["file 1", "file 2", "file 7"]
+    assert files["photo-2.jpg"] == "file 7"                   # its own, not overwritten by resource 2
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+def test_without_a_manifest_a_folder_where_a_file_goes_fails_and_is_not_taken_for_skipped(resources, tmp_path, workers):
+    (tmp_path / "photo.jpg").mkdir()
+
+    report = resources.download_many([res(1, "photo")], tmp_path, max_workers=workers)
+
+    assert not report.ok and report.skipped == [] and "is a folder" in report.failed[1]
+    assert resources.calls == []

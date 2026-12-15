@@ -731,10 +731,11 @@ class ResourcesComponent(TrapperComponent[Resource]):
                         record.done(record.key(kind, resource.pk, target), target)
                         return True
                     return False
-                return target.exists()
+                return target.is_file()  # a folder is not a file that is there: it reaches fetch(), which fails it
 
             def check_manifest_path(target: Path) -> None:
                 if record is not None and record.collides(target):
+                    record.refused = True   # and so it is not rewritten at the end over what is at its path
                     raise ValueError(f"manifest {record.path} is where the file {target.name} is downloaded: "
                                      "use another path for it")
 
@@ -831,5 +832,9 @@ class ResourcesComponent(TrapperComponent[Resource]):
         candidate = f"{name}{extension}"
         if candidate.lower() in used:
             candidate = f"{name}-{resource.pk}{extension}"
+            number = 2
+            while candidate.lower() in used:      # "photo-2" of another resource may be that name already
+                candidate = f"{name}-{resource.pk}-{number}{extension}"
+                number += 1
         used.add(candidate.lower())
         return candidate
