@@ -107,6 +107,28 @@ class TestDeployments:
         assert _codes(report) == [(3, "overlap"), (7, "overlap")]
         assert "no end" in report.warnings[1].message
 
+    def test_a_long_deployment_overlaps_every_later_one_it_covers(self, tmp_path):
+        report = validate_deployments_csv(_csv(tmp_path, DEP + (
+            "a,L1,2026-01-01,2026-01-10\nb,L1,2026-01-02,2026-01-03\nc,L1,2026-01-04,2026-01-05\n"
+            "d,L1,2026-01-11,2026-01-12\n")))
+
+        assert _codes(report) == [(3, "overlap"), (4, "overlap")]
+        assert [i.message.split("row ")[1].split(" ")[0] for i in report.warnings] == ["2", "2"]  # c with a, not with b
+
+    def test_a_deployment_overlapping_several_names_them_all(self, tmp_path):
+        report = validate_deployments_csv(_csv(tmp_path, DEP + (
+            "a,L1,2026-01-01,2026-01-10\nb,L1,2026-01-02,2026-01-09\nc,L1,2026-01-04,2026-01-05\n")))
+
+        assert _codes(report) == [(3, "overlap"), (4, "overlap")]
+        assert "rows 2, 3" in report.warnings[1].message
+
+    def test_a_deployment_without_end_overlaps_all_the_later_ones(self, tmp_path):
+        report = validate_deployments_csv(_csv(tmp_path, DEP + (
+            "a,L1,2026-01-01,\nb,L1,2026-01-02,2026-01-03\nc,L1,2026-01-04,2026-01-05\n")))
+
+        assert _codes(report) == [(3, "overlap"), (4, "overlap")]
+        assert all("no end" in w.message and "row 2 " in w.message for w in report.warnings)
+
     def test_overlaps_compare_locations_by_their_stored_form_and_ignore_the_row_order(self, tmp_path):
         report = validate_deployments_csv(_csv(tmp_path, DEP + (
             "b,Don 01,2026-01-15,2026-03-01\na,don-01,2026-01-01,2026-02-01\n")))

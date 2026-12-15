@@ -299,9 +299,18 @@ def validate_deployments_csv(
 
     for place, spans in by_location.items():
         spans.sort(key=lambda s: s[0])
-        for (start_a, end_a, row_a), (start_b, _, row_b) in zip(spans, spans[1:]):
-            if end_a is None or start_b < end_a:
-                report._add("warning", "overlap", f"the deployment overlaps the one of row {row_a} at the same location "
-                            f"'{place}'" + (" (that one has no end)" if end_a is None else ""), row_b, "deploymentStart")
+        open_spans: list = []  # the earlier deployments still running when the next one starts, in row order
+        for start_b, end_b, row_b in spans:
+            open_spans = [span for span in open_spans if span[1] is None or span[1] > start_b]
+            if open_spans:
+                rows = [span[2] for span in open_spans]
+                if len(rows) == 1:
+                    text = f"the deployment overlaps the one of row {rows[0]} at the same location '{place}'" + (
+                        " (that one has no end)" if open_spans[0][1] is None else "")
+                else:
+                    text = (f"the deployment overlaps the ones of rows {', '.join(map(str, rows))} at the same location "
+                            f"'{place}'" + (" (some have no end)" if any(span[1] is None for span in open_spans) else ""))
+                report._add("warning", "overlap", text, row_b, "deploymentStart")
+            open_spans.append((start_b, end_b, row_b))
     report.issues.sort(key=lambda i: (i.row is None, i.row or 0))
     return report
