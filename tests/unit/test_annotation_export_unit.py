@@ -39,7 +39,8 @@ def _ai(pk, final, provider=1, run="run-a", confidence=0.93):
                            "attrs": {"collar": "yes"}, "attr_confidence": {"collar": 0.8},
                            "predictions": [{"observation": 70 + pk, "attribute_type": "species", "value": "Lynx pardinus", "label": "",
                                             "confidence": confidence, "tier": "direct", "is_winner": True,
-                                            "stage_order": 0,
+                                            "stage_order": 0, "ai_provider": 7, "ai_provider_name": "stage model",
+                                            "ai_run": "run-stage", "created_at": "2026-12-08T22:58:00Z",
                                             "species": {"pk": 1, "latin_name": "Lynx pardinus"},
                                             "candidates": [{"label": "", "value": "Lynx lynx",
                                                             "species": {"pk": 2, "latin_name": "Lynx lynx"},
@@ -118,10 +119,15 @@ def test_the_predictions_of_each_resource_are_joined_with_one_read_of_the_ai_cla
     verdict = guess["predictions"][0]
     assert verdict["value"] == "Lynx pardinus" and verdict["is_winner"] is True and "candidates" not in guess
     assert verdict["species"] == "Lynx pardinus" and verdict["numeric_value"] is None
+    # who made each prediction, which can differ from the AI classification's own (a later stage of the pipeline)
+    assert (verdict["stage_order"], verdict["ai_provider"], verdict["ai_provider_name"], verdict["ai_run"]) == (
+        0, 7, "stage model", "run-stage")
+    assert verdict["created_at"].startswith("2026-12-08T22:58:00")
     assert verdict["candidates"] == [{"label": "", "value": "Lynx lynx", "species": "Lynx lynx", "confidence": 0.05}]
     counted = guess["predictions"][1]  # a numeric one: its value is in numeric_value, and it has no species
     assert counted["attribute_type"] == "count" and counted["numeric_value"] == 2.0 and counted["value"] is None
     assert counted["species"] is None and counted["candidates"] is None
+    assert counted["ai_provider"] is None and counted["stage_order"] is None and counted["created_at"] is None
     assert second["predictions"] == []
     client.ai_classifications.where.assert_called_once_with(project=1, with_candidates=True)
 

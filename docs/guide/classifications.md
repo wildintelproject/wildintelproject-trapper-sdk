@@ -295,7 +295,7 @@ A JSONL record:
 
 With `include_resource=True`, `resource` is an object: `pk`, `name`, `resource_type`, `mime`, `date_recorded`,
 `deployment` (its pk), `deployment_id` (its readable id) and `url`. In CSV those are the `resource_*` columns, and
-`predictions` is one column with a JSON text, and so are `bbox`, `attrs` and `attr_confidence`. `attrs` holds the custom attributes of the project's classificator, different in every project, so they go in one column and the header stays fixed. A prediction of a number (a count) has it in `numeric_value` and `value` empty; one of a species has `species` (its latin name). The `candidates` of each prediction (the alternatives the model gave) come filled when the server has them. The names are Trapper's own, not Camtrap DP's: for
+`predictions` is one column with a JSON text, and so are `bbox`, `attrs` and `attr_confidence`. `attrs` holds the custom attributes of the project's classificator, different in every project, so they go in one column and the header stays fixed. Each prediction says who made it (`ai_provider`, `ai_provider_name`, `ai_run`, `stage_order`, `created_at`), because the predictions behind one observation can come from different stages or models. A prediction of a number (a count) has it in `numeric_value` and `value` empty; one of a species has `species` (its latin name). The `candidates` of each prediction (the alternatives the model gave) come filled when the server has them. The names are Trapper's own, not Camtrap DP's: for
 Camtrap DP rows use `export_project_results()` above.
 
 It sends a `progress_callback` event per classification (`task="export"`, `unit="classifications"`).

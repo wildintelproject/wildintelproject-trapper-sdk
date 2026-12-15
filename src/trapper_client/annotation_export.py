@@ -25,7 +25,9 @@ The fields are Trapper's own names. A JSONL record is::
                                         "predictions": [{"attribute_type": "species", "value": "Lynx pardinus",
                                                          "numeric_value": null, "species": "Lynx pardinus",
                                                          "label": "", "confidence": 0.93, "tier": "direct",
-                                                         "is_winner": true,
+                                                         "is_winner": true, "stage_order": 0, "ai_provider": 1,
+                                                         "ai_provider_name": "...", "ai_run": "...",
+                                                         "created_at": "...",
                                                          "candidates": [{"label": "", "value": "Lynx lynx",
                                                                          "species": "Lynx lynx",
                                                                          "confidence": 0.05}]}]}]}]}
@@ -63,7 +65,7 @@ _OBSERVATION_COLUMNS = ["observation", "observation_type", "species", "count", "
 #: What is a JSON text in CSV: a list or a dict does not fit in a cell.
 _JSON_CELLS = ("bbox", "attrs", "attr_confidence")
 _PREDICTION_FIELDS = ["attribute_type", "value", "numeric_value", "species", "label", "confidence", "tier",
-                      "is_winner"]
+                      "is_winner", "stage_order", "ai_provider", "ai_provider_name", "ai_run", "created_at"]
 _ALTERNATIVE_FIELDS = ["label", "value", "species", "confidence"]
 _FORMATS = ("jsonl", "csv")
 
