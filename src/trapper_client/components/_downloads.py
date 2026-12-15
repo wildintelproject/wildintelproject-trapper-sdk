@@ -138,8 +138,15 @@ class DownloadManifest:
             self._index(key, None, entry.get("path"))
 
     def relative(self, target: Path) -> str:
-        """The path of ``target`` from the folder of the manifest, with ``/``: the same wherever the two are moved to."""
-        return Path(os.path.relpath(os.path.abspath(target), os.path.abspath(self.path.parent))).as_posix()
+        """The path of ``target`` from the folder of the manifest, with ``/``: the same wherever the two are moved to.
+
+        If there is no relative path (on Windows, the two are on different drives), it is the absolute one.
+        """
+        target = os.path.abspath(target)
+        try:
+            return Path(os.path.relpath(target, os.path.abspath(self.path.parent))).as_posix()
+        except ValueError:
+            return Path(target).as_posix()
 
     def key(self, kind: str, pk: Any, target: Path) -> str:
         """The id of a file in the manifest: the resource, the kind (an original and a preview are two files) and where

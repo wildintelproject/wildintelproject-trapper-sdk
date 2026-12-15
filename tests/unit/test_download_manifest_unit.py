@@ -431,3 +431,24 @@ def test_the_manifest_does_not_scan_every_entry_to_look_up_a_path(tmp_path):
         manifest.start(f"original:{i}@img{i}.jpg", tmp_path / f"img{i}.jpg")
 
     assert Counting.reads == 0
+
+
+def test_a_manifest_on_another_drive_than_the_folder_keeps_the_absolute_path_and_works(resources, tmp_path, monkeypatch):
+    import os
+
+    def other_drive(path, start=os.curdir):
+        raise ValueError("path is on mount 'D:', start on mount 'C:'")       # what Windows says
+
+    monkeypatch.setattr("trapper_client.components._downloads.os.path.relpath", other_drive)
+    where = tmp_path / "manifests" / "run.jsonl"
+
+    first = resources.download_many([res(1), res(2)], tmp_path / "out", manifest=where)
+    assert first.ok and resources.calls == [1, 2]
+    entries = DownloadManifest(where, SERVER).entries
+    assert sorted(e["path"] for e in entries.values()) == sorted(
+        [(tmp_path / "out" / "img1.jpg").as_posix(), (tmp_path / "out" / "img2.jpg").as_posix()])
+    resources.calls.clear()
+
+    again = resources.download_many([res(1), res(2)], tmp_path / "out", manifest=where)
+
+    assert resources.calls == [] and len(again.skipped) == 2

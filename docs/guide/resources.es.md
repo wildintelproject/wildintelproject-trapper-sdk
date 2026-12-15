@@ -133,7 +133,7 @@ print(report)        # 40 downloaded, 0 already there, 0 failed, in downloads/do
   servidor se descarta (un aviso lo dice). Se va escribiendo mientras corre la descarga, así que una ejecución
   interrumpida lo deja al día, y se reescribe al final con una línea por fichero. `report.manifest` es su ruta (el fichero no existe si la ejecución no tuvo nada que escribir). La
   lista de resources sigue siendo la que tú das: la ejecución repetida la lee de nuevo. Una entrada es por resource, tipo (el
-  original y la vista previa son distintos) y ruta desde la carpeta del manifiesto, así que un manifiesto puede servir
+  original y la vista previa son distintos) y ruta desde la carpeta del manifiesto (la absoluta si están en unidades distintas), así que un manifiesto puede servir
   a varias carpetas sin confundir un fichero de una con el de otra, y mover una carpeta con su manifiesto conserva el
   registro. Con `on_error="raise"` el fichero que detuvo la ejecución queda como `failed` (con varios workers, los que
   seguían en marcha en ese momento quedan `pending`). Se rechazan dos cosas: una ruta de manifiesto que es donde se

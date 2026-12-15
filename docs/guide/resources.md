@@ -133,7 +133,7 @@ print(report)        # 40 downloaded, 0 already there, 0 failed, in downloads/do
   its name and noted. The manifest of another server is discarded (a warning says so). It is also written to
   while the run goes, so an interrupted run leaves it up to date, and it is rewritten at the end with one line per
   file. `report.manifest` is its path (the file is not there if the run had nothing to write). The list of resources is still the one you give: the repeated run reads it
-  again. An entry is by resource, kind (the original and the preview are separate) and path from the folder of the manifest, so
+  again. An entry is by resource, kind (the original and the preview are separate) and path from the folder of the manifest (the absolute path if they are on different drives), so
   one manifest can serve several folders without taking a file of one for a file of the other, and moving a folder
   with its manifest keeps the record. With `on_error="raise"` the file that stopped the run is noted as `failed`
   (with several workers, the ones still running at that moment stay `pending`). Two things are refused: a manifest
