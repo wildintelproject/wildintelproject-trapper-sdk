@@ -21,7 +21,10 @@ The fields are Trapper's own names. A JSONL record is::
                        "bbox": [x, y, w, h], "observation_level": "group", "first_frame_index": 0, "distance": null}],
      "predictions": [{"ai_classification": 54, "ai_provider": 1, "ai_provider_name": "...", "ai_run": "...",
                       "observations": [{"observation": 28, ..., "confidence": 0.93,
-                                        "candidates": [{"value": "Lynx pardinus", "confidence": 0.93, ...}]}]}]}
+                                        "predictions": [{"attribute_type": "species", "value": "Lynx pardinus",
+                                                         "confidence": 0.93, "is_winner": true,
+                                                         "candidates": [{"label": "...", "value": "Lynx lynx",
+                                                                         "confidence": 0.05}]}]}]}]}
 
 ``resource`` is the primary key, or with ``include_resource=True`` an object with ``pk``, ``name``, ``resource_type``,
 ``mime``, ``date_recorded``, ``deployment`` (its pk), ``deployment_id`` (its readable id) and ``url``.
@@ -50,7 +53,8 @@ _RECORD_COLUMNS = ["classification", "project", "approved", "approved_by", "appr
 _RESOURCE_COLUMNS = ["name", "resource_type", "mime", "date_recorded", "deployment", "deployment_id", "url"]
 _OBSERVATION_COLUMNS = ["observation", "observation_type", "species", "count", "sex", "age", "behaviour",
                         "individual_id", "bbox", "observation_level", "first_frame_index", "distance"]
-_CANDIDATE_FIELDS = ["attribute_type", "value", "label", "confidence", "tier", "is_winner"]
+_PREDICTION_FIELDS = ["attribute_type", "value", "label", "confidence", "tier", "is_winner"]
+_ALTERNATIVE_FIELDS = ["label", "value", "confidence"]
 _FORMATS = ("jsonl", "csv")
 
 
@@ -105,8 +109,20 @@ def _observation(item: Any) -> Dict[str, Any]:
     return row
 
 
-def _candidates(data: Mapping[str, Any]) -> List[Dict[str, Any]]:
-    return [{name: _plain(c.get(name)) for name in _CANDIDATE_FIELDS} for c in data.get("predictions") or []]
+def _predictions(data: Mapping[str, Any]) -> List[Dict[str, Any]]:
+    """The predictions behind an observation: what the model said of each attribute, and the alternatives it gave.
+
+    The alternatives (``candidates``) are inside each prediction, and the server fills them only when asked
+    (``with_candidates=True``); with none they are ``None``.
+    """
+    out = []
+    for prediction in data.get("predictions") or []:
+        row = {name: _plain(prediction.get(name)) for name in _PREDICTION_FIELDS}
+        alternatives = prediction.get("candidates")
+        row["candidates"] = None if alternatives is None else [
+            {name: _plain(a.get(name)) for name in _ALTERNATIVE_FIELDS} for a in alternatives]
+        out.append(row)
+    return out
 
 
 def _prediction(ai: Any) -> Dict[str, Any]:
@@ -116,7 +132,7 @@ def _prediction(ai: Any) -> Dict[str, Any]:
         data = _fields(item)
         row = _observation(item)
         row["confidence"] = data.get("confidence")
-        row["candidates"] = _candidates(data)
+        row["predictions"] = _predictions(data)
         observations.append(row)
     return {"ai_classification": ai.pk, "ai_provider": ai.ai_provider, "ai_provider_name": ai.ai_provider_name,
             "ai_run": ai.ai_run, "observations": observations}
@@ -180,7 +196,7 @@ def _index_predictions(client: Any, project: int, ai_provider: int | None, ai_ru
     """The AI classifications of the project, compact, by the classification (resource) they predict."""
     filters = {k: v for k, v in (("ai_provider", ai_provider), ("ai_run", ai_run)) if v is not None}
     index: Dict[Any, list] = defaultdict(list)
-    for ai in client.ai_classifications.where(project=project, **filters):
+    for ai in client.ai_classifications.where(project=project, with_candidates=True, **filters):
         if ai.final_classification is not None:
             index[ai.final_classification].append(_prediction(ai))
     return index

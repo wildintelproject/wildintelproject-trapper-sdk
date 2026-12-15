@@ -37,7 +37,9 @@ def _ai(pk, final, provider=1, run="run-a", confidence=0.93):
                            "bbox": [0.1, 0.1, 0.3, 0.3], "confidence": confidence,
                            "predictions": [{"observation": 70 + pk, "attribute_type": "species", "value": "Lynx pardinus", "label": "",
                                             "confidence": confidence, "tier": "direct", "is_winner": True,
-                                            "stage_order": 0}]}]})
+                                            "stage_order": 0,
+                                            "candidates": [{"label": "", "value": "Lynx lynx",
+                                                            "confidence": 0.05}]}]}]})
 
 
 def _client(results, ais=(), flavor="ninja"):
@@ -107,9 +109,11 @@ def test_the_predictions_of_each_resource_are_joined_with_one_read_of_the_ai_cla
     assert first["predictions"][1]["ai_provider_name"] == "model 2" and first["predictions"][1]["ai_run"] == "run-b"
     guess = first["predictions"][0]["observations"][0]
     assert guess["confidence"] == 0.93 and guess["bbox"] == [0.1, 0.1, 0.3, 0.3]
-    assert guess["candidates"][0]["value"] == "Lynx pardinus" and guess["candidates"][0]["is_winner"] is True
+    verdict = guess["predictions"][0]
+    assert verdict["value"] == "Lynx pardinus" and verdict["is_winner"] is True and "candidates" not in guess
+    assert verdict["candidates"] == [{"label": "", "value": "Lynx lynx", "confidence": 0.05}]
     assert second["predictions"] == []
-    client.ai_classifications.where.assert_called_once_with(project=1)
+    client.ai_classifications.where.assert_called_once_with(project=1, with_candidates=True)
 
 
 def test_a_model_or_a_run_can_be_chosen_for_the_predictions(tmp_path):
@@ -117,7 +121,7 @@ def test_a_model_or_a_run_can_be_chosen_for_the_predictions(tmp_path):
 
     export_annotations(client, tmp_path / "a.jsonl", project=1, include_predictions=True, ai_provider=3, ai_run="r")
 
-    client.ai_classifications.where.assert_called_once_with(project=1, ai_provider=3, ai_run="r")
+    client.ai_classifications.where.assert_called_once_with(project=1, with_candidates=True, ai_provider=3, ai_run="r")
     with pytest.raises(ValueError, match="include_predictions"):
         export_annotations(client, tmp_path / "b.jsonl", project=1, ai_run="r")
 
