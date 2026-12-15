@@ -673,8 +673,11 @@ class ResourcesComponent(TrapperComponent[Resource]):
                 before it is downloaded, then ``done`` with its size, or ``failed``. With ``skip_existing`` a file
                 is left alone only if the manifest says it is done and it has the size that was written, so a file
                 that was changed or cut is downloaded again, and one that is not in the manifest is trusted by its
-                name and noted. A failed or pending one is retried. The list of resources is still the one you
-                give: a repeated run reads it again. A manifest of another server is discarded.
+                name and noted. A failed or pending one is retried (with ``on_error="raise"`` the file that stopped
+                the run is noted as failed; with several workers, the ones still running when it stopped stay
+                pending). The list of resources is still the one you give: a repeated run reads it again. The entries
+                are by resource, kind and path from the folder of the manifest, so one manifest can serve several
+                folders. A manifest of another server is discarded.
             max_workers: How many files are downloaded at once (``1``, the default, one after another). The
                 names are chosen, and ``skip_existing`` checked, before any download starts, and
                 ``progress_callback`` is called from the calling thread, so it needs no locking. With more than
@@ -718,11 +721,11 @@ class ResourcesComponent(TrapperComponent[Resource]):
                 if not skip_existing:
                     return False
                 if record is not None:
-                    known = record.verified(DownloadManifest.key(kind, resource.pk), target)
+                    known = record.verified(record.key(kind, resource.pk, target), target)
                     if known is not None:
                         return known
                     if target.exists():  # a file from before the manifest: trusted by its name, and noted
-                        record.done(DownloadManifest.key(kind, resource.pk), target)
+                        record.done(record.key(kind, resource.pk, target), target)
                         return True
                     return False
                 return target.exists()
@@ -740,12 +743,12 @@ class ResourcesComponent(TrapperComponent[Resource]):
                 if error is None:
                     report.downloaded.append(target)
                     if record is not None:
-                        record.done(DownloadManifest.key(kind, resource.pk), target)
+                        record.done(record.key(kind, resource.pk, target), target)
                     notify("downloaded", resource, index, path=target)
                 else:
                     report.failed[resource.pk] = str(error)
                     if record is not None:
-                        record.failed(DownloadManifest.key(kind, resource.pk), target, error)
+                        record.failed(record.key(kind, resource.pk, target), target, error)
                     notify("failed", resource, index, path=target, error=error)
 
             if max_workers == 1:
@@ -756,11 +759,13 @@ class ResourcesComponent(TrapperComponent[Resource]):
                         notify("skipped", resource, index, path=target)
                         continue
                     if record is not None:
-                        record.start(DownloadManifest.key(kind, resource.pk), target)
+                        record.start(record.key(kind, resource.pk, target), target)
                     try:
                         fetch(resource, target)
                     except Exception as exc:
                         if on_error == "raise":
+                            if record is not None:  # it stops the run, but the manifest says what happened to it
+                                record.failed(record.key(kind, resource.pk, target), target, exc)
                             raise
                         done(resource, index, target, exc)
                         continue
@@ -777,13 +782,15 @@ class ResourcesComponent(TrapperComponent[Resource]):
                         notify("skipped", resource, index, path=target)
                         continue
                     if record is not None:
-                        record.start(DownloadManifest.key(kind, resource.pk), target)
+                        record.start(record.key(kind, resource.pk, target), target)
                     yield resource, index, target
 
             for (resource, index, target), _, error in run_concurrently(
                 pending(), lambda job: fetch(job[0], job[2]), max_workers, thread_name_prefix="trapper-download",
             ):
                 if error is not None and on_error == "raise":
+                    if record is not None:
+                        record.failed(record.key(kind, resource.pk, target), target, error)
                     raise error
                 done(resource, index, target, error)
             finished = report.ok

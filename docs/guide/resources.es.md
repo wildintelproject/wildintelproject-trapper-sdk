@@ -132,8 +132,11 @@ print(report)        # 40 downloaded, 0 already there, 0 failed, in downloads/do
   otra vez. Un fichero que ya estaba antes del manifiesto se acepta por su nombre y se anota. El manifiesto de otro
   servidor se descarta (un aviso lo dice). Se va escribiendo mientras corre la descarga, así que una ejecución
   interrumpida lo deja al día, y se reescribe al final con una línea por fichero. `report.manifest` es su ruta. La
-  lista de resources sigue siendo la que tú das: la ejecución repetida la lee de nuevo. El original y la vista previa
-  de un resource son entradas distintas, así que pueden compartir carpeta.
+  lista de resources sigue siendo la que tú das: la ejecución repetida la lee de nuevo. Una entrada es por resource, tipo (el
+  original y la vista previa son distintos) y ruta desde la carpeta del manifiesto, así que un manifiesto puede servir
+  a varias carpetas sin confundir un fichero de una con el de otra, y mover una carpeta con su manifiesto conserva el
+  registro. Con `on_error="raise"` el fichero que detuvo la ejecución queda como `failed` (con varios workers, los que
+  seguían en marcha en ese momento quedan `pending`).
   `client.deployments.download_resources(12, "out/", manifest=True)`, y lo mismo con una colección.
 - **Un fallo no detiene el resto** (`on_error="continue"`): queda en `report.failed` (`{pk del resource: mensaje}`).
   `on_error="raise"` se detiene en el primero. Cada fichero se reintenta como en `download()` (`retry_attempts`, ...).

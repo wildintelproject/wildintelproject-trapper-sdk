@@ -57,7 +57,7 @@ def test_the_run_is_recorded_one_line_per_file_with_the_size_it_was_written_with
     header, *entries = lines(path)
     assert header == {"manifest": 1, "server": SERVER}
     assert [(e["id"], e["state"], e["path"], e["size"]) for e in entries] == [
-        ("original:1", "done", "img1.jpg", len("file 1")), ("original:2", "done", "img2.jpg", len("file 2"))]
+        ("original:1@img1.jpg", "done", "img1.jpg", len("file 1")), ("original:2@img2.jpg", "done", "img2.jpg", len("file 2"))]
     assert report.ok and DownloadManifest(path, SERVER).counts() == {"pending": 0, "done": 2, "failed": 0}
 
 
@@ -88,8 +88,8 @@ def test_a_failed_file_and_an_interrupted_one_are_tried_again(resources, tmp_pat
         resources.download_many([res(1), res(2), res(3), res(4)], tmp_path, manifest=True)
     manifest = DownloadManifest(tmp_path / DEFAULT_MANIFEST, SERVER)
     assert {k: v["state"] for k, v in manifest.entries.items()} == {
-        "original:1": "done", "original:2": "failed", "original:3": "pending"}
-    assert manifest.entries["original:2"]["error"] == "boom"
+        "original:1@img1.jpg": "done", "original:2@img2.jpg": "failed", "original:3@img3.jpg": "pending"}
+    assert manifest.entries["original:2@img2.jpg"]["error"] == "boom"
     resources.fail, resources.calls = {}, []
 
     report = resources.download_many([res(1), res(2), res(3), res(4)], tmp_path, manifest=True)
@@ -104,7 +104,7 @@ def test_a_file_from_before_the_manifest_is_trusted_by_its_name_and_noted(resour
     report = resources.download_many([res(1), res(2)], tmp_path, manifest=True)
 
     assert resources.calls == [2] and [p.name for p in report.skipped] == ["img1.jpg"]
-    entry = DownloadManifest(tmp_path / DEFAULT_MANIFEST, SERVER).entries["original:1"]
+    entry = DownloadManifest(tmp_path / DEFAULT_MANIFEST, SERVER).entries["original:1@img1.jpg"]
     assert entry["state"] == "done" and entry["size"] == len("from an earlier run")
 
 
@@ -137,7 +137,7 @@ def test_a_line_that_was_being_written_when_the_run_was_cut_is_ignored(resources
 
     manifest = DownloadManifest(tmp_path / DEFAULT_MANIFEST, SERVER)
 
-    assert list(manifest.entries) == ["original:1"] and not manifest.discarded
+    assert list(manifest.entries) == ["original:1@img1.jpg"] and not manifest.discarded
 
 
 def test_the_manifest_is_compacted_to_one_line_per_file_when_the_run_ends(resources, tmp_path):
@@ -156,7 +156,8 @@ def test_an_original_and_a_preview_of_one_resource_do_not_share_an_entry(resourc
     resources.download_many([res(1)], tmp_path, manifest=True)
     resources.download_many([res(1)], tmp_path, manifest=True, kind="thumbnail")
 
-    assert sorted(DownloadManifest(tmp_path / DEFAULT_MANIFEST, SERVER).entries) == ["original:1", "thumbnail:1"]
+    assert sorted(DownloadManifest(tmp_path / DEFAULT_MANIFEST, SERVER).entries) == [
+        "original:1@img1.jpg", "thumbnail:1@img1-thumbnail.jpg"]
     resources.calls.clear()
     resources.download_many([res(1)], tmp_path, manifest=True, kind="thumbnail")
     assert resources.calls == []
@@ -198,3 +199,46 @@ def test_the_collection_and_deployment_downloads_pass_the_manifest_on(tmp_path):
             else Deployment(pk=pk, deployment_id="d")
         comp.download_resources(directory=tmp_path, manifest=True, **kwargs)
         assert client.resources.download_many.call_args.kwargs["manifest"] is True
+
+
+def test_one_manifest_for_two_folders_keeps_an_entry_for_each_and_does_not_mix_them_up(resources, tmp_path):
+    where = tmp_path / "run.jsonl"
+    resources.download_many([res(1)], tmp_path / "a", manifest=where)
+    (tmp_path / "b").mkdir()
+    (tmp_path / "b" / "img1.jpg").write_text("other 6")           # the same name and size, other content
+    resources.calls.clear()
+
+    resources.download_many([res(1), res(2)], tmp_path / "b", manifest=where)
+    # what is in the manifest for "a" is not taken for what is in "b": the file of "b" had no entry of its own, so it
+    # is trusted by its name (as without a manifest) and noted under its own path, and "a" keeps its entry
+    assert resources.calls == [2]
+    manifest = DownloadManifest(where, SERVER)
+    assert sorted(manifest.entries) == ["original:1@a/img1.jpg", "original:1@b/img1.jpg", "original:2@b/img2.jpg"]
+
+    (tmp_path / "a" / "img1.jpg").write_text("changed in a")       # damaged in "a" only
+    resources.calls.clear()
+    resources.download_many([res(1)], tmp_path / "a", manifest=where)
+    resources.download_many([res(1)], tmp_path / "b", manifest=where)
+    assert resources.calls == [1] and (tmp_path / "a" / "img1.jpg").read_text() == "file 1"
+    assert (tmp_path / "b" / "img1.jpg").read_text() == "other 6"
+
+
+def test_moving_the_folder_with_its_manifest_keeps_the_record(resources, tmp_path):
+    resources.download_many([res(1), res(2)], tmp_path / "old", manifest=True)
+    (tmp_path / "old").rename(tmp_path / "moved")
+    resources.calls.clear()
+
+    report = resources.download_many([res(1), res(2)], tmp_path / "moved", manifest=True)
+
+    assert resources.calls == [] and len(report.skipped) == 2
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+def test_the_file_that_stops_a_run_with_on_error_raise_is_noted_as_failed(resources, tmp_path, workers):
+    resources.fail = {2: RuntimeError("boom")}
+
+    with pytest.raises(RuntimeError):
+        resources.download_many([res(1), res(2)], tmp_path, manifest=True, on_error="raise", max_workers=workers)
+
+    entry = DownloadManifest(tmp_path / DEFAULT_MANIFEST, SERVER).entries["original:2@img2.jpg"]
+    assert entry["state"] == "failed" and entry["error"] == "boom"

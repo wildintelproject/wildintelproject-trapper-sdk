@@ -658,5 +658,6 @@ class TestDownloadResourcesE2E:
         again = client.deployments.download_resources(deployment.pk, tmp_path, manifest=True)
 
         assert again.ok and again.downloaded == [cut] and len(again.skipped) == len(resources) - 1
-        assert cut.stat().st_size == DownloadManifest(first.manifest, client.base_url).entries[
-            DownloadManifest.key("original", resources[0].pk)]["size"]
+        manifest = DownloadManifest(first.manifest, client.base_url)
+        key = manifest.key("original", resources[0].pk, cut)
+        assert cut.stat().st_size == manifest.entries[key]["size"]

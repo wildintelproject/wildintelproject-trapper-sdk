@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import uuid
 from dataclasses import dataclass, field
@@ -78,8 +79,9 @@ class DownloadManifest:
     run goes (so an interrupted run leaves it up to date, and a torn last line is ignored), and rewritten whole, one
     line per file, when the run ends. The reader folds the lines in order, so the last one of a file wins.
 
-    A file counts as done only if the manifest says so, its name is the same and its size on disk is the one that was
-    written: a file that was cut, or changed afterwards, is downloaded again. A manifest of another server is
+    A file counts as done only if the manifest says so for that resource and that place (its path from the folder of the
+    manifest), and its size on disk is the one that was written: a file that was cut, or changed afterwards, is
+    downloaded again. A manifest of another server is
     discarded. There is one writer, the thread that runs the download.
 
     Args:
@@ -121,22 +123,26 @@ class DownloadManifest:
             return
         self.entries = entries
 
-    @staticmethod
-    def key(kind: str, pk: Any) -> str:
-        """The id of a file in the manifest: the same resource can be downloaded as an original and as a preview."""
-        return f"{kind}:{pk}"
+    def relative(self, target: Path) -> str:
+        """The path of ``target`` from the folder of the manifest, with ``/``: the same wherever the two are moved to."""
+        return Path(os.path.relpath(os.path.abspath(target), os.path.abspath(self.path.parent))).as_posix()
+
+    def key(self, kind: str, pk: Any, target: Path) -> str:
+        """The id of a file in the manifest: the resource, the kind (an original and a preview are two files) and where
+        it goes, so a manifest used for two folders keeps one entry for each, and never mistakes one for the other."""
+        return f"{kind}:{pk}@{self.relative(target)}"
 
     def verified(self, key: str, target: Path) -> bool | None:
         """Whether the file of ``key`` is there and whole.
 
         Returns:
-            ``None`` if the manifest does not know it, ``True`` if it is ``done`` under this name and the file has
-            the size that was written, ``False`` otherwise (not done, missing, another name or another size).
+            ``None`` if the manifest does not know it, ``True`` if it is ``done`` and the file has the size that was
+            written, ``False`` otherwise (not done, missing or another size).
         """
         entry = self.entries.get(key)
         if entry is None:
             return None
-        if entry["state"] != "done" or entry.get("path") != target.name:
+        if entry["state"] != "done":
             return False
         try:
             return target.is_file() and target.stat().st_size == entry.get("size")
@@ -145,15 +151,15 @@ class DownloadManifest:
 
     def start(self, key: str, target: Path) -> None:
         """Note that the file is about to be downloaded: if the run is cut now, it is ``pending``."""
-        self._set(key, {"state": "pending", "path": target.name, "size": None, "error": None})
+        self._set(key, {"state": "pending", "path": self.relative(target), "size": None, "error": None})
 
     def done(self, key: str, target: Path) -> None:
         """Note that the file was written, with its size."""
-        self._set(key, {"state": "done", "path": target.name, "size": target.stat().st_size, "error": None})
+        self._set(key, {"state": "done", "path": self.relative(target), "size": target.stat().st_size, "error": None})
 
     def failed(self, key: str, target: Path, error: BaseException | str) -> None:
         """Note that the file could not be downloaded."""
-        self._set(key, {"state": "failed", "path": target.name, "size": None, "error": str(error)})
+        self._set(key, {"state": "failed", "path": self.relative(target), "size": None, "error": str(error)})
 
     def counts(self) -> Dict[str, int]:
         """How many files are ``pending``, ``done`` and ``failed``."""
