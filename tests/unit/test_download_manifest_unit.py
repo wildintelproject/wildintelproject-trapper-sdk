@@ -55,7 +55,7 @@ def test_the_run_is_recorded_one_line_per_file_with_the_size_it_was_written_with
     path = tmp_path / DEFAULT_MANIFEST
     assert report.manifest == path
     header, *entries = lines(path)
-    assert header == {"manifest": 1, "server": SERVER}
+    assert header == {"manifest": 2, "server": SERVER}
     assert [(e["id"], e["state"], e["path"], e["size"]) for e in entries] == [
         ("original:1@img1.jpg", "done", "img1.jpg", len("file 1")), ("original:2@img2.jpg", "done", "img2.jpg", len("file 2"))]
     assert report.ok and DownloadManifest(path, SERVER).counts() == {"pending": 0, "done": 2, "failed": 0}
@@ -266,9 +266,10 @@ def test_the_next_run_does_not_glue_its_first_entry_to_a_line_that_was_cut(resou
 
 
 def test_a_manifest_of_another_version_is_not_used(resources, tmp_path, caplog):
+    """The first format (1) had ids without the path: an entry of it would never be found, so it is not read at all."""
     path = tmp_path / DEFAULT_MANIFEST
-    path.write_text('{"manifest": 2, "server": "%s"}\n{"id": "original:1@img1.jpg", "state": "done", "path": '
-                    '"img1.jpg", "size": 6, "error": null}\n' % SERVER)
+    path.write_text('{"manifest": 1, "server": "%s"}\n{"id": "original:1", "state": "done", "path": "img1.jpg", '
+                    '"size": 6, "error": null}\n' % SERVER)
     (tmp_path / "img1.jpg").write_text("file 1")
 
     with caplog.at_level(logging.WARNING):

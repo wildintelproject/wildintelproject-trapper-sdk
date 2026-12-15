@@ -89,7 +89,8 @@ class DownloadManifest:
         server: The ``base_url`` of the server: a manifest of another one is not used.
     """
 
-    VERSION = 1
+    #: The format of the file. 2: the id of an entry has the path (``kind:pk@path``); 1, in a branch that was never released, had not.
+    VERSION = 2
 
     def __init__(self, path: str | Path, server: str) -> None:
         self.path = Path(path)
