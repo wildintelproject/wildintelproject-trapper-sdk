@@ -32,7 +32,7 @@ def test_a_location_that_exists_refuses_the_table_and_blocks_the_rest(tmp_path):
     # Trapper imports the table in one transaction: with one error nothing is created
     assert preview.to_create == [] and [p.key for p in preview.refused] == ["don-01"]
     assert [p.key for p in preview.blocked] == ["new-02"]
-    assert "import nothing" in str(preview) and "1 rows with errors, 1 others blocked" in str(preview)
+    assert "import nothing" in str(preview) and "1 row with errors, 1 others blocked" in str(preview)
 
 
 def test_a_table_of_new_locations_is_ok(tmp_path):
@@ -208,3 +208,44 @@ def test_the_research_project_must_be_a_primary_key(tmp_path, project):
     with pytest.raises(TypeError):
         client.deployments.preview_import(_csv(tmp_path, DEP + "a,b,2026-01-01\n"), "UTC", research_project=project)
     assert sent == []
+
+
+# ── review fixes ──────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("pk", ["²", "①", "１０", "١٠", "1.5", "-3", ""])
+def test_an_id_that_is_not_ascii_digits_is_an_error_not_a_crash(tmp_path, pk):
+    preview = _deployments(tmp_path, f"_id,deploymentID,locationID,deploymentStart\n{pk},x,don-01,2026-01-01T00:00:00\n",
+                           update=True)
+
+    assert not preview.ok and [i.code for i in preview.report.errors] == ["invalid_value"]
+    assert preview.plans[0].action == "refused"
+
+
+def test_a_table_wide_error_does_not_say_that_rows_with_errors_block_the_others(tmp_path):
+    preview = _deployments(tmp_path, DEP + "n1,don-01,2026-01-01T00:00:00,\n", timezone="UTC")
+
+    text = str(preview)
+    assert text.startswith("1 deployment: Trapper would refuse the table and import nothing")
+    assert "the error is of the table as a whole" in text and "0 rows" not in text
+
+
+def test_the_summary_counts_in_the_singular_and_names_only_what_is_there(tmp_path):
+    one = preview_locations_table(_csv(tmp_path, LOC + "a,-6,37\n"), existing=[])
+    assert str(one) == "1 location: 1 to create"
+    update = _deployments(tmp_path, "_id,deploymentID,locationID,deploymentStart\n"
+                          "10,don01-2024a,don-01,2026-01-01T00:00:00\n11,don01-2024b,don-02,2026-01-01T00:00:00\n",
+                          update=True)
+    assert str(update) == "2 deployments: 2 to update"
+    refused = preview_locations_table(_csv(tmp_path, LOC + "don-01,-6,37\nb,-6,37\n", "r.csv"), existing=["don-01"])
+    assert "(1 row with errors, 1 others blocked)" in str(refused)
+
+
+def test_with_update_a_deployment_without_a_deployment_id_still_counts_by_its_pk(tmp_path):
+    client, _ = _client({"/api/v2/deployments/": _page([{"id": 10, "deployment_id": None, "research_project": 7}]),
+                         "/api/v2/locations/": _page(LOCATION_ROWS)})
+
+    preview = client.deployments.preview_import(
+        _csv(tmp_path, "_id,deploymentID,locationID,deploymentStart\n10,x,don-01,2026-01-01T00:00:00\n"),
+        "Europe/Madrid", research_project=7, update=True)
+
+    assert preview.ok and [p.action for p in preview.plans] == ["update"]

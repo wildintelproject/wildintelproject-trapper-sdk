@@ -21,6 +21,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `AIRun.deployment` and `deployment_id`, and the `deployment` filter of `ai_runs` (#307).
 - `TRAPPER_API_IMPROVEMENTS.md` records the change of 15 Dec 2026, with notes in #9 and #86.
 
+### Fixes to the preview and the status check
+- `preview_import(update=True)` no longer crashes on an `_id` such as `²` or `١٠`: only ASCII digits are a primary key, in the preview and in `validate_deployments_csv`.
+- The summary of an `ImportPreview` counts in the singular and says when the error is of the table as a whole and not of a row. With `update=True`, a deployment with no `deployment_id` still counts by its pk.
+- `client.status()` returns a report, and does not raise, for the unsupported 2.0.0a2 server. Asking only for features that are not probed on a version (`uploads` on v1) no longer says the server may be down.
+
 ### Previewing an import
 - `client.locations.preview_import(file, research_project)` and `client.deployments.preview_import(file, timezone, research_project, update=..., create_locations=..., ignore_dst=...)` say what each row of a CSV would do, without sending it: `create` or `update` only when the whole table is ok (Trapper imports a table in one transaction, so with one error it imports nothing), `refused` for a row with an error of its own and `blocked` for the others, with the findings of the local checks plus those from comparing with the project (a `locationID` or `deploymentID` that exists already, an `_id` that is not the project's, locations with another time zone). They return an `ImportPreview`, true when Trapper would take the table. The rules are those of Trapper's importers, read in its source and checked on a live server (#326).
 

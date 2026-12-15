@@ -155,3 +155,46 @@ def test_the_report_prints_and_becomes_plain_data():
     data = status.to_dict()
     assert data["features"]["ai_runs"] == {"state": UNAVAILABLE, "status": 404, "detail": "HTTP 404"}
     assert data["version"] == "v2" and data["notes"] == []
+
+
+def test_a_server_of_the_unsupported_2_0_0a2_version_is_a_report_not_an_exception():
+    """The release says v2 but the new API's probe is missing: ``api_flavor`` raises, ``status()`` must not."""
+    def handler(request):
+        path = request.url.path
+        if path == "/api/cs/version/":
+            return httpx.Response(200, json={"version": "v2.0.0a2"})
+        if path == "/api/v2/probe/auth/":
+            return httpx.Response(404, json={"detail": "x"})
+        return httpx.Response(200, json=PAGE)
+
+    client = TrapperClient(base_url="https://trapper.test", access_token="SECRET", trapper_version="auto")
+    client._client = httpx.Client(transport=httpx.MockTransport(handler))
+
+    status = client.status(["locations", "tasks"])
+
+    assert status.version == "v2" and status.flavor is None and status.reachable
+    assert {f.state for f in status.features.values()} == {UNKNOWN}
+    assert all("not known" in f.detail for f in status.features.values())
+    assert any("version could not be told" in n for n in status.notes)
+
+
+def test_asking_only_for_what_is_not_probed_does_not_say_the_server_is_down():
+    status = _v1().status(["uploads"])
+
+    assert status.reachable and status.version == "v1"
+    assert status.features["uploads"].state == UNKNOWN
+    assert not any("may be down" in n for n in status.notes)
+
+
+def test_a_server_that_answers_nothing_to_what_was_asked_is_still_reported_down_next_to_skipped_features():
+    # tasks is not in v1 (not asked); locations is asked and fails
+    def handler(request):
+        if request.url.path == "/api/cs/version/":
+            return httpx.Response(200, json={"version": "v1.7.4"})
+        raise httpx.ConnectError("refused", request=request)
+
+    client = _client(handler, "v1")
+    status = client.status(["tasks", "locations"])
+
+    assert status.features["tasks"].state == UNAVAILABLE
+    assert not status.reachable and any("may be down" in n for n in status.notes)
