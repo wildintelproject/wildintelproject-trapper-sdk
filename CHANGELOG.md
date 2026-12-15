@@ -26,6 +26,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - New `client.download_to(url, file, authenticate=False, progress_callback=..., retry_*)` for any file of the server whose URL you have: streamed to `<file>.part` and moved into place only when whole, with the retries of the other downloads. `authenticate=True` sends your credentials, and only to a URL of your own server.
 - The four streamed downloads (and `download_to`) share one implementation, in place of four copies of the write loop. `download_frames` now streams to disk instead of reading the whole file into memory, and a failure no longer leaves a `.part` file behind (#298).
 
+### Fixes to the streamed downloads
+- `classification_results.download_frames()` sent the account token to whatever URL `frames_url` held, so a hostile or redirected server could collect it. It now follows the same rule as every other request: the credentials go only to a URL with the scheme, host and port of `base_url`, and any other URL is fetched without them.
+- A relative URL given to `download_to()`, `download_package()` or `download_media_file()` keeps the path prefix of a server mounted under one (`https://host/trapper`); `/api/v2/files/1/` no longer lost it.
+- `download_to(authenticate=True)` accepts the address of your own server written with its default port (`https://host:443`) or in another case, like the rest of the SDK. One shared rule decides it everywhere (#338).
+
 ### Fixes to the preview and the status check
 - `preview_import(update=True)` no longer crashes on an `_id` such as `²` or `١٠`: only ASCII digits are a primary key, in the preview and in `validate_deployments_csv`.
 - The summary of an `ImportPreview` counts in the singular and says when the error is of the table as a whole and not of a row. With `update=True`, a deployment with no `deployment_id` still counts by its pk.

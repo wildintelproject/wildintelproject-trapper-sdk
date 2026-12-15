@@ -19,9 +19,29 @@ import httpx
 from trapper_client import err
 from trapper_client.progress import Progress
 
-__all__ = ["check_not_proxied", "raise_for_download", "save_stream"]
+__all__ = ["check_not_proxied", "is_own_server", "raise_for_download", "resolve_url", "save_stream"]
 
 ProgressCallback = Callable[[str, Mapping[str, Any]], None]
+
+
+def resolve_url(base_url: str, url: str) -> str:
+    """The absolute URL of ``url``: one that is absolute stays as it is, a relative one is joined to ``base_url``.
+
+    It is a concatenation, not ``urljoin``, so a server mounted under a prefix (``https://host/trapper``) keeps it for
+    a route written with a leading slash (``/api/v2/files/1/``), like every other URL the SDK builds.
+    """
+    if "://" in url:
+        return url
+    return f"{base_url.rstrip('/')}/{url.lstrip('/')}"
+
+
+def is_own_server(base_url: str, url: str) -> bool:
+    """Whether ``url`` has the scheme, host and port of ``base_url``: the only URLs that may get the credentials.
+
+    The default port counts (``https://host:443`` is ``https://host``), and the host is compared without case.
+    """
+    ours, theirs = httpx.URL(base_url), httpx.URL(url)
+    return (ours.scheme, ours.host, ours.port) == (theirs.scheme, theirs.host, theirs.port)
 
 
 def check_not_proxied(response: httpx.Response, what: str) -> None:

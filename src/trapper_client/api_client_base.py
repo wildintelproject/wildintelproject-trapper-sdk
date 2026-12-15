@@ -14,12 +14,12 @@ import tempfile
 
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, Mapping
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urlsplit
 import httpx
 import attr
 from typing_extensions import Literal
 from trapper_client import _codecs, _html_errors, _web_session, err
-from trapper_client._stream import check_not_proxied, raise_for_download, save_stream
+from trapper_client._stream import check_not_proxied, is_own_server, raise_for_download, resolve_url, save_stream
 from trapper_client.retry_utils import retrying_for_download
 from trapper_client._redact import protect_httpx_logs, redact_json, redact_query, redact_text
 from trapper_client.api_query import MAX_PAGE_SIZE
@@ -958,8 +958,7 @@ class APIClientBase:
             if path.startswith(NINJA_PREFIX) and not path.endswith("/"):
                 path += "/"  # the new API answers 301 without the trailing slash
             return (f"{self.base_url.rstrip('/')}/{path}", *self._auth())
-        ours, theirs = httpx.URL(self.base_url), httpx.URL(endpoint)
-        if (ours.scheme, ours.host, ours.port) != (theirs.scheme, theirs.host, theirs.port):
+        if not is_own_server(self.base_url, endpoint):
             return endpoint, {}, None
         return (endpoint, *self._auth())
 
@@ -1048,13 +1047,10 @@ class APIClientBase:
 
             client.download_to(package.download_url, "packages/", progress_callback=tqdm_progress())
         """
-        base = self.base_url.rstrip("/")
-        target_url = url if "://" in url else urljoin(f"{base}/", url)
-        if authenticate:
-            wanted, own = urlsplit(target_url), urlsplit(base)
-            if (wanted.scheme, wanted.netloc.lower()) != (own.scheme, own.netloc.lower()):
-                raise ValueError("authenticate=True is only for a URL of the server of this client: "
-                                 "the credentials are never sent to another host")
+        target_url = resolve_url(self.base_url, url)
+        if authenticate and not is_own_server(self.base_url, target_url):
+            raise ValueError("authenticate=True is only for a URL of the server of this client (the same scheme, host "
+                             "and port as base_url): the credentials are never sent to another server")
         target = Path(file)
         if str(file).endswith(("/", os.sep)):
             target.mkdir(parents=True, exist_ok=True)

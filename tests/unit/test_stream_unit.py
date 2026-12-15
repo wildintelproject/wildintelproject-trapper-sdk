@@ -203,7 +203,7 @@ def test_download_to_sends_the_credentials_only_when_asked_and_only_to_its_own_s
     client.download_to("api/v2/files/1/", tmp_path / "a", authenticate=True)
     assert seen[0].headers["authorization"] == "Token SECRET"
 
-    with pytest.raises(ValueError, match="never sent to another host"):
+    with pytest.raises(ValueError, match="never sent to another server"):
         client.download_to("https://elsewhere.test/f", tmp_path / "b", authenticate=True)
     with pytest.raises(ValueError):
         client.download_to("http://trapper.test/f", tmp_path / "c", authenticate=True)  # not even another scheme
@@ -328,3 +328,80 @@ def test_frames_that_fail_leave_no_part_file_and_a_missing_one_is_not_found(tmp_
     with pytest.raises(err.NotFoundError):
         missing.classification_results.download_frames(_frames(), tmp_path / "7.frames")
     assert list(tmp_path.iterdir()) == []
+
+
+# ── the origin of the credentials, and a server under a path prefix ───────────
+
+def _prefixed(handler, base_url="https://trapper.test/trapper") -> TrapperClient:
+    client = TrapperClient(base_url=base_url, access_token="SECRET", trapper_version="v2")
+    client._client = httpx.Client(transport=httpx.MockTransport(handler))
+    return client
+
+
+def test_frames_of_another_server_are_fetched_without_the_credentials(tmp_path):
+    seen = []
+    client = _client(lambda request: seen.append(request) or _ok())
+
+    client.classification_results.download_frames(_frames("https://evil.test/steal/frames/"), tmp_path / "a")
+    client.classification_results.download_frames(_frames("http://trapper.test/frames/"), tmp_path / "b")  # not clear
+
+    assert [str(r.url) for r in seen] == ["https://evil.test/steal/frames/", "http://trapper.test/frames/"]
+    assert all("authorization" not in r.headers for r in seen)
+
+
+def test_frames_of_its_own_server_keep_the_credentials_with_the_default_port(tmp_path):
+    seen = []
+    client = _client(lambda request: seen.append(request) or _ok())
+
+    client.classification_results.download_frames(_frames("https://TRAPPER.test:443/frames/7/"), tmp_path / "a")
+
+    assert seen[0].headers["authorization"] == "Token SECRET"
+
+
+def test_download_to_accepts_its_own_server_written_with_the_default_port_or_another_case(tmp_path):
+    seen = []
+    client = _client(lambda request: seen.append(request) or _ok())
+
+    client.download_to("https://trapper.test:443/api/v2/x/", tmp_path / "a", authenticate=True)
+    client.download_to("https://TRAPPER.test/api/v2/x/", tmp_path / "b", authenticate=True)
+    with pytest.raises(ValueError):
+        client.download_to("https://trapper.test:8443/api/v2/x/", tmp_path / "c", authenticate=True)
+
+    assert len(seen) == 2 and all(r.headers["authorization"] == "Token SECRET" for r in seen)
+
+
+@pytest.mark.parametrize("route", ["/api/v2/files/1/", "api/v2/files/1/", "//api/v2/files/1/"])
+def test_a_relative_url_keeps_the_path_prefix_of_the_server(tmp_path, route):
+    seen = []
+    client = _prefixed(lambda request: seen.append(str(request.url)) or _ok())
+
+    client.download_to(route, tmp_path / "a", authenticate=True)
+
+    assert seen == ["https://trapper.test/trapper/api/v2/files/1/"]
+
+
+def test_the_package_and_the_media_downloads_keep_the_path_prefix(tmp_path):
+    seen = []
+    client = _prefixed(lambda request: seen.append(str(request.url)) or _ok())
+
+    client.classification_package.download_package("/files/p/pkg.zip", tmp_path)
+    client.classification_media.download_media_file("/media/x.jpg", tmp_path / "x.jpg")
+
+    assert seen == ["https://trapper.test/trapper/files/p/pkg.zip", "https://trapper.test/trapper/media/x.jpg"]
+
+
+def test_frames_keep_the_path_prefix_and_the_credentials(tmp_path):
+    seen = []
+    client = _prefixed(lambda request: seen.append(request) or _ok())
+
+    client.classification_results.download_frames(_frames("/media_classification/frames/7/"), tmp_path / "a")
+
+    assert str(seen[0].url) == "https://trapper.test/trapper/media_classification/frames/7/"
+    assert seen[0].headers["authorization"] == "Token SECRET"
+
+
+def test_download_to_names_the_file_after_the_url_and_cleans_the_name(tmp_path):
+    client = _client(lambda request: _ok())
+
+    assert client.download_to("files/a:b*c.zip", tmp_path).name == "a_b_c.zip"
+    assert client.download_to("https://elsewhere.test/", tmp_path).name == "download"

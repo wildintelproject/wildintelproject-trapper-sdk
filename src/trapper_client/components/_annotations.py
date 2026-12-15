@@ -10,7 +10,6 @@ import time
 import warnings
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Mapping
-from urllib.parse import urljoin
 
 from trapper_client import err
 from trapper_client._pk import as_pk, takes_pk
@@ -425,8 +424,7 @@ class AnnotationsMixin:
         require_new_api(self.client, "download_frames")
         if not record.frames_url:
             raise ValueError(f"classification {record.pk} has no frames (frames_url is None)")
-        url = urljoin(f"{self.client.base_url.rstrip('/')}/", record.frames_url.lstrip("/"))
-        headers, auth = self.client._auth()
+        url, headers, auth = self.client._target(record.frames_url)  # the credentials only go to our own server
         with self.client._client.stream("GET", url, headers=headers, auth=auth) as response:
             raise_for_download(response, f"frames of classification {record.pk}")
             check_not_proxied(response, f"frames of classification {record.pk}")
