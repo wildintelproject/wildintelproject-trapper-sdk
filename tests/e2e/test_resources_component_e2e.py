@@ -630,3 +630,33 @@ class TestDownloadResourcesE2E:
         own = [e for e in events if e not in ("start", "advance", "finish")]
         assert report.ok and len(report.downloaded) == count and own == ["downloaded"] * count
         assert events[0] == "start" and events[-1] == "finish" and events.count("advance") == count
+
+    @pytest.mark.e2e
+    def test_a_download_with_a_manifest_continues_where_it_was_left(self, session_client, tmp_path):
+        """A file that was cut or changed on disk is downloaded again, the others are not."""
+        from trapper_client.components._downloads import DEFAULT_MANIFEST, DownloadManifest
+
+        client = session_client
+        found = None
+        for deployment in client.deployments.where(page_size=50):
+            resources = list(client.resources.where(deployments=deployment.pk, page_size=50))
+            if len(resources) >= 2:
+                found = deployment, resources
+                break
+        if not found:
+            pytest.skip("No deployment with two resources on this server")
+        deployment, resources = found
+
+        first = client.deployments.download_resources(deployment.pk, tmp_path, manifest=True)
+        self._skip_without_proxy(first)
+        assert first.ok and first.manifest == tmp_path / deployment.deployment_id / DEFAULT_MANIFEST
+        manifest = DownloadManifest(first.manifest, client.base_url)
+        assert manifest.counts() == {"pending": 0, "done": len(resources), "failed": 0}
+
+        cut = first.downloaded[0]
+        cut.write_bytes(cut.read_bytes()[:10])          # a file that is there but not whole
+        again = client.deployments.download_resources(deployment.pk, tmp_path, manifest=True)
+
+        assert again.ok and again.downloaded == [cut] and len(again.skipped) == len(resources) - 1
+        assert cut.stat().st_size == DownloadManifest(first.manifest, client.base_url).entries[
+            DownloadManifest.key("original", resources[0].pk)]["size"]

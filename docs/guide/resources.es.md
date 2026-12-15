@@ -123,6 +123,18 @@ print(report)        # 40 downloaded, 0 already there, 0 failed, in downloads/do
 - **Se puede repetir.** Un fichero que ya está en la carpeta se omite (`skip_existing=True`), y un fichero solo recibe
   su nombre cuando está completo (hasta entonces es un `.part`), así que tras una interrupción o un fallo repites la
   misma llamada y continúa.
+- **Un manifiesto, para continuar una ejecución con comprobación** (`manifest=True`, o la ruta de un fichero).
+  `skip_existing` se fía del nombre de un fichero en disco: uno que cambió, o se dañó después de escribirse, se da
+  por hecho. Con un manifiesto la ejecución queda registrada en `<carpeta>/.trapper-download.jsonl`, una línea por
+  fichero: `pending` antes de descargarlo, luego `done` con el tamaño con el que se escribió, o `failed` con el
+  error. Una ejecución repetida omite un fichero solo si el manifiesto dice que está `done`, con el mismo nombre, y el
+  fichero tiene ese tamaño; uno `failed` o `pending`, un fichero que ya no está o que tiene otro tamaño, se descarga
+  otra vez. Un fichero que ya estaba antes del manifiesto se acepta por su nombre y se anota. El manifiesto de otro
+  servidor se descarta (un aviso lo dice). Se va escribiendo mientras corre la descarga, así que una ejecución
+  interrumpida lo deja al día, y se reescribe al final con una línea por fichero. `report.manifest` es su ruta. La
+  lista de resources sigue siendo la que tú das: la ejecución repetida la lee de nuevo. El original y la vista previa
+  de un resource son entradas distintas, así que pueden compartir carpeta.
+  `client.deployments.download_resources(12, "out/", manifest=True)`, y lo mismo con una colección.
 - **Un fallo no detiene el resto** (`on_error="continue"`): queda en `report.failed` (`{pk del resource: mensaje}`).
   `on_error="raise"` se detiene en el primero. Cada fichero se reintenta como en `download()` (`retry_attempts`, ...).
 - **Varios ficheros a la vez.** `max_workers=4` descarga cuatro ficheros a la vez (por defecto, `1`, uno tras otro).
@@ -130,7 +142,7 @@ print(report)        # 40 downloaded, 0 already there, 0 failed, in downloads/do
   desde tu hilo, y un iterador perezoso (o `filter_fn`) solo se lee un poco por delante. Con más de un worker las
   listas del informe salen en el orden en que terminaron las descargas. Empieza con pocos: todos atacan al mismo
   servidor de Trapper.
-- **El informe** (`DownloadReport`): `downloaded`, `skipped` (listas de rutas), `failed`, `ok` y `total`. No es una lista: para
+- **El informe** (`DownloadReport`): `downloaded`, `skipped` (listas de rutas), `failed`, `manifest`, `ok` y `total`. No es una lista: para
   recorrer los ficheros escritos usa `report.downloaded`. Las descargas de `classification_media` devuelven otro tipo (un
   `DownloadedFiles`, que *sí* es una lista de rutas, ver [Classification media](classification_media.md)).
 - **Nombres.** `<name><extensión>`, la extensión sale del `mime` del resource; se añade `-<pk>` cuando dos resources

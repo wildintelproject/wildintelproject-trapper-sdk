@@ -1,14 +1,23 @@
 # SPDX-FileCopyrightText: 2026 WildINTEL Project <https://wildintel.eu/>
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
-"""What the components that download files share: the report of a run and the names of the files."""
+"""What the components that download files share: the report of a run, the manifest and the names of the files."""
 from __future__ import annotations
 
+import json
+import logging
 import re
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any, Dict, TextIO
 
-__all__ = ["DownloadReport", "safe_filename"]
+__all__ = ["DEFAULT_MANIFEST", "DownloadManifest", "DownloadReport", "safe_filename"]
+
+logger = logging.getLogger(__name__)
+
+#: The manifest of a folder when ``manifest=True``.
+DEFAULT_MANIFEST = ".trapper-download.jsonl"
 
 
 @dataclass
@@ -20,12 +29,14 @@ class DownloadReport:
         skipped: Paths that were already there (``skip_existing``).
         failed: ``{resource pk: message}`` for the files that could not be downloaded.
         directory: Where the files went.
+        manifest: The manifest of the run (``manifest=``), or ``None``.
     """
 
     directory: Path
     downloaded: list[Path] = field(default_factory=list)
     skipped: list[Path] = field(default_factory=list)
     failed: dict[int, str] = field(default_factory=dict)
+    manifest: Path | None = None
 
     @property
     def total(self) -> int:
@@ -58,3 +69,130 @@ def safe_filename(name: str, fallback: str = "resource") -> str:
     """
     cleaned = _UNSAFE.sub("_", str(name or "")).strip(" .")
     return cleaned or fallback
+
+
+class DownloadManifest:
+    """The record of a batch download, file by file: ``pending``, ``done`` (with the size it was written with) or ``failed``.
+
+    It is a JSON Lines file: a first line with the version and the server, then one line per change, appended as the
+    run goes (so an interrupted run leaves it up to date, and a torn last line is ignored), and rewritten whole, one
+    line per file, when the run ends. The reader folds the lines in order, so the last one of a file wins.
+
+    A file counts as done only if the manifest says so, its name is the same and its size on disk is the one that was
+    written: a file that was cut, or changed afterwards, is downloaded again. A manifest of another server is
+    discarded. There is one writer, the thread that runs the download.
+
+    Args:
+        path: The file of the manifest.
+        server: The ``base_url`` of the server: a manifest of another one is not used.
+    """
+
+    VERSION = 1
+
+    def __init__(self, path: str | Path, server: str) -> None:
+        self.path = Path(path)
+        self.server = server.rstrip("/")
+        self.entries: Dict[str, Dict[str, Any]] = {}
+        self.discarded = False
+        self._out: TextIO | None = None
+        self._dirty = False
+        self._load()
+
+    def _load(self) -> None:
+        if not self.path.is_file():
+            return
+        header: Dict[str, Any] | None = None
+        entries: Dict[str, Dict[str, Any]] = {}
+        with open(self.path, encoding="utf-8") as lines:
+            for line in lines:
+                try:
+                    row = json.loads(line)
+                except ValueError:  # a line that was being written when the run was cut
+                    continue
+                if not isinstance(row, dict):
+                    continue
+                if "manifest" in row:
+                    header = row
+                elif isinstance(row.get("id"), str) and row.get("state") in ("pending", "done", "failed"):
+                    entries[row["id"]] = row
+        if header is None or header.get("manifest") != self.VERSION or header.get("server") != self.server:
+            logger.warning("%s is a manifest of another server or version: it is not used", self.path)
+            self.discarded = True
+            return
+        self.entries = entries
+
+    @staticmethod
+    def key(kind: str, pk: Any) -> str:
+        """The id of a file in the manifest: the same resource can be downloaded as an original and as a preview."""
+        return f"{kind}:{pk}"
+
+    def verified(self, key: str, target: Path) -> bool | None:
+        """Whether the file of ``key`` is there and whole.
+
+        Returns:
+            ``None`` if the manifest does not know it, ``True`` if it is ``done`` under this name and the file has
+            the size that was written, ``False`` otherwise (not done, missing, another name or another size).
+        """
+        entry = self.entries.get(key)
+        if entry is None:
+            return None
+        if entry["state"] != "done" or entry.get("path") != target.name:
+            return False
+        try:
+            return target.is_file() and target.stat().st_size == entry.get("size")
+        except OSError:
+            return False
+
+    def start(self, key: str, target: Path) -> None:
+        """Note that the file is about to be downloaded: if the run is cut now, it is ``pending``."""
+        self._set(key, {"state": "pending", "path": target.name, "size": None, "error": None})
+
+    def done(self, key: str, target: Path) -> None:
+        """Note that the file was written, with its size."""
+        self._set(key, {"state": "done", "path": target.name, "size": target.stat().st_size, "error": None})
+
+    def failed(self, key: str, target: Path, error: BaseException | str) -> None:
+        """Note that the file could not be downloaded."""
+        self._set(key, {"state": "failed", "path": target.name, "size": None, "error": str(error)})
+
+    def counts(self) -> Dict[str, int]:
+        """How many files are ``pending``, ``done`` and ``failed``."""
+        out = {"pending": 0, "done": 0, "failed": 0}
+        for entry in self.entries.values():
+            out[entry["state"]] += 1
+        return out
+
+    def _header(self) -> Dict[str, Any]:
+        return {"manifest": self.VERSION, "server": self.server}
+
+    def _set(self, key: str, fields: Dict[str, Any]) -> None:
+        self.entries[key] = {"id": key, **fields}
+        if self._out is None:
+            fresh = self.discarded or not self.path.is_file()
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self._out = open(self.path, "w" if fresh else "a", encoding="utf-8")
+            if fresh:
+                self._out.write(json.dumps(self._header()) + "\n")
+            self.discarded = False
+        self._out.write(json.dumps(self.entries[key]) + "\n")
+        self._out.flush()
+        self._dirty = True
+
+    def close(self) -> None:
+        """End the run: rewrite the file whole, one line per file, replacing it atomically."""
+        if self._out is not None:
+            self._out.close()
+            self._out = None
+        if not self._dirty:
+            return
+        part = self.path.with_name(f".{uuid.uuid4().hex}.tmp")
+        try:
+            with open(part, "x", encoding="utf-8") as out:
+                out.write(json.dumps(self._header()) + "\n")
+                for entry in self.entries.values():
+                    out.write(json.dumps(entry) + "\n")
+            part.replace(self.path)
+        except BaseException:
+            part.unlink(missing_ok=True)
+            raise
+        self._dirty = False

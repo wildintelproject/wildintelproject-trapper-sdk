@@ -15,7 +15,7 @@ import httpx
 from trapper_client import _web_session
 from trapper_client import err
 from trapper_client.components._concurrency import run_concurrently
-from trapper_client.components._downloads import DownloadReport, safe_filename
+from trapper_client.components._downloads import DEFAULT_MANIFEST, DownloadManifest, DownloadReport, safe_filename
 from trapper_client.progress import Progress
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client._stream import check_not_proxied, save_stream
@@ -643,6 +643,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
         retry_min_wait: float = 1.0,
         retry_max_wait: float = 10.0,
         max_workers: int = 1,
+        manifest: bool | str | Path | None = None,
     ) -> DownloadReport:
         """Download the files of some resources into one folder.
 
@@ -666,6 +667,14 @@ class ResourcesComponent(TrapperComponent[Resource]):
             retry_attempts: Attempts for each file, the first one included (see :meth:`download`).
             retry_min_wait: Minimum backoff in seconds.
             retry_max_wait: Maximum backoff in seconds.
+            manifest: Keep a record of the run, to continue it if it is interrupted: ``True`` for
+                ``<directory>/.trapper-download.jsonl``, or the path of the file (see
+                :class:`~trapper_client.components._downloads.DownloadManifest`). Each file is noted as ``pending``
+                before it is downloaded, then ``done`` with its size, or ``failed``. With ``skip_existing`` a file
+                is left alone only if the manifest says it is done and it has the size that was written, so a file
+                that was changed or cut is downloaded again, and one that is not in the manifest is trusted by its
+                name and noted. A failed or pending one is retried. The list of resources is still the one you
+                give: a repeated run reads it again. A manifest of another server is discarded.
             max_workers: How many files are downloaded at once (``1``, the default, one after another). The
                 names are chosen, and ``skip_existing`` checked, before any download starts, and
                 ``progress_callback`` is called from the calling thread, so it needs no locking. With more than
@@ -694,11 +703,29 @@ class ResourcesComponent(TrapperComponent[Resource]):
         progress = Progress(progress_callback, "download", total, "files")
         progress.start()
         finished = False
+        record: DownloadManifest | None = None
         try:
             folder = Path(directory)
             folder.mkdir(parents=True, exist_ok=True)
-            report = DownloadReport(directory=folder)
+            if manifest:
+                where = folder / DEFAULT_MANIFEST if manifest is True else Path(manifest)
+                record = DownloadManifest(where, self.client.base_url)
+            report = DownloadReport(directory=folder, manifest=record.path if record else None)
             used: set[str] = set()
+
+            def skip(resource: Resource, target: Path) -> bool:
+                """Whether the file is there already: by the manifest when it knows it, else by its name."""
+                if not skip_existing:
+                    return False
+                if record is not None:
+                    known = record.verified(DownloadManifest.key(kind, resource.pk), target)
+                    if known is not None:
+                        return known
+                    if target.exists():  # a file from before the manifest: trusted by its name, and noted
+                        record.done(DownloadManifest.key(kind, resource.pk), target)
+                        return True
+                    return False
+                return target.exists()
 
             def notify(event: str, resource: Resource, index: int, **extra: Any) -> None:
                 if progress_callback:
@@ -712,18 +739,24 @@ class ResourcesComponent(TrapperComponent[Resource]):
             def done(resource: Resource, index: int, target: Path, error: BaseException | None) -> None:
                 if error is None:
                     report.downloaded.append(target)
+                    if record is not None:
+                        record.done(DownloadManifest.key(kind, resource.pk), target)
                     notify("downloaded", resource, index, path=target)
                 else:
                     report.failed[resource.pk] = str(error)
+                    if record is not None:
+                        record.failed(DownloadManifest.key(kind, resource.pk), target, error)
                     notify("failed", resource, index, path=target, error=error)
 
             if max_workers == 1:
                 for index, resource in enumerate(resources, start=1):
                     target = folder / self._file_name(resource, kind, used)
-                    if skip_existing and target.exists():
+                    if skip(resource, target):
                         report.skipped.append(target)
                         notify("skipped", resource, index, path=target)
                         continue
+                    if record is not None:
+                        record.start(DownloadManifest.key(kind, resource.pk), target)
                     try:
                         fetch(resource, target)
                     except Exception as exc:
@@ -739,10 +772,12 @@ class ResourcesComponent(TrapperComponent[Resource]):
                 """The resources to fetch; one already there is reported as skipped as it is passed over."""
                 for index, resource in enumerate(resources, start=1):
                     target = folder / self._file_name(resource, kind, used)
-                    if skip_existing and target.exists():
+                    if skip(resource, target):
                         report.skipped.append(target)
                         notify("skipped", resource, index, path=target)
                         continue
+                    if record is not None:
+                        record.start(DownloadManifest.key(kind, resource.pk), target)
                     yield resource, index, target
 
             for (resource, index, target), _, error in run_concurrently(
@@ -754,6 +789,8 @@ class ResourcesComponent(TrapperComponent[Resource]):
             finished = report.ok
             return report
         finally:
+            if record is not None:
+                record.close()
             progress.finish(ok=finished)
 
     @staticmethod

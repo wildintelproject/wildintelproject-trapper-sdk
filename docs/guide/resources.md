@@ -124,13 +124,24 @@ print(report)        # 40 downloaded, 0 already there, 0 failed, in downloads/do
 - **A run can be repeated.** A file that is already in the folder is skipped (`skip_existing=True`), and a file is
   only given its name when it is complete (it is a `.part` until then), so after an interruption or a failure you
   run the same call again and it carries on.
+- **A manifest, to continue a run with a check** (`manifest=True`, or the path of a file). `skip_existing` trusts the
+  name of a file on disk: one that was changed, or damaged after it was written, is taken as done. With a manifest
+  the run is recorded in `<folder>/.trapper-download.jsonl`, one line per file: `pending` before it is downloaded,
+  then `done` with the size it was written with, or `failed` with the error. A repeated run skips a file only if the
+  manifest says it is `done`, under the same name, and the file has that size; a `failed` or `pending` one, a file
+  that is gone or has another size, is downloaded again. A file that is there from before the manifest is trusted by
+  its name and noted. The manifest of another server is discarded (a warning says so). It is also written to
+  while the run goes, so an interrupted run leaves it up to date, and it is rewritten at the end with one line per
+  file. `report.manifest` is its path. The list of resources is still the one you give: the repeated run reads it
+  again. The original and the preview of a resource are separate entries, so they can share a folder.
+  `client.deployments.download_resources(12, "out/", manifest=True)` and the same for a collection.
 - **A failure does not stop the rest** (`on_error="continue"`): it goes in `report.failed` (`{resource pk: message}`).
   `on_error="raise"` stops at the first one. Each file is retried like `download()` does (`retry_attempts`, ...).
 - **Several files at once.** `max_workers=4` downloads four files at a time (the default, `1`, is one after another).
   The names and the skipping are decided before any download starts, `progress_callback` is still called from your
   thread, and a lazy `filter_fn`/iterator is only read a little ahead. With more than one worker the lists of the
   report are in the order the downloads finished. Start with a few workers: they all hit the same Trapper server.
-- **The report** (`DownloadReport`): `downloaded`, `skipped` (lists of paths), `failed`, `ok` and `total`. It is not a list: to
+- **The report** (`DownloadReport`): `downloaded`, `skipped` (lists of paths), `failed`, `manifest`, `ok` and `total`. It is not a list: to
   go over the files written, use `report.downloaded`. The downloads of `classification_media` return another type (a
   `DownloadedFiles`, which *is* a list of paths, see [Classification media](classification_media.md)).
 - **Names.** `<name><extension>`, the extension from the resource's `mime`; `-<pk>` is added when two resources share a
