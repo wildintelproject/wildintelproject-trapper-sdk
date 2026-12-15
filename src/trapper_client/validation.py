@@ -18,7 +18,8 @@ Example::
     report.raise_if_invalid()   # ValueError with every error, when there is one
 
 The import methods use them: ``client.deployments.import_deployments(..., check_table=True)`` refuses an invalid table
-before sending any chunk, and ``dry_run=True`` returns the report and sends nothing.
+before sending any chunk. ``preview_import()`` of both components adds what only the project knows (what exists already)
+and says what each row would do, without sending anything: see :mod:`trapper_client.import_preview`.
 """
 from __future__ import annotations
 

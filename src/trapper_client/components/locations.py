@@ -16,6 +16,7 @@ from trapper_client import err
 from trapper_client._pk import as_pk, takes_pk
 from trapper_client.components._annotations import require_new_api
 from trapper_client.components._geomap_writes import GeomapWritesMixin
+from trapper_client.import_preview import ImportPreview, preview_locations_table
 from trapper_client.validation import slugify, validate_locations_csv
 from trapper_client.components._web_forms import WebFormsMixin
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
@@ -336,6 +337,39 @@ class LocationsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Loca
 
     import_endpoint = "geomap/location/import/"
     #: Trapper v2 moved the import forms into the Django admin.
+
+    def preview_import(self, file: str | Path, research_project: int | ResearchProject) -> ImportPreview:
+        """Say what ``import_locations()`` would do with a CSV, without sending it.
+
+        It checks the table as :func:`~trapper_client.validation.validate_locations_csv` does, and compares it with the
+        locations that the research project has: Trapper's import only **creates** locations, and refuses the whole
+        table if a ``locationID`` (compared in its stored form) exists already. It reads the project's locations (one
+        listing) and writes nothing.
+
+        Args:
+            file: The CSV, as ``import_locations()`` takes it (a GPX file is not previewed).
+            research_project: The research project the import is for, as its pk or the object.
+
+        Returns:
+            An :class:`~trapper_client.import_preview.ImportPreview`: one :class:`~trapper_client.import_preview.RowPlan`
+            per row (``create`` or ``refused``) and the findings in ``report``. ``bool(preview)`` is whether Trapper
+            would take the table.
+
+        Raises:
+            TypeError: ``research_project`` is not a primary key.
+
+        Example::
+
+            preview = client.locations.preview_import("locations.csv", research_project=7)
+            print(preview)
+            if preview:
+                client.locations.import_locations("locations.csv", research_project=7, timezone="Europe/Madrid")
+        """
+        pk = as_pk(research_project, ResearchProject, "research_project")
+        if not isinstance(pk, int):
+            raise TypeError("preview_import(): give the research project as its primary key or the object")
+        existing = [row.location_id for row in self.where(research_project=pk, page_size=500) if row.location_id]
+        return preview_locations_table(file, existing)
 
     def import_locations(
         self,

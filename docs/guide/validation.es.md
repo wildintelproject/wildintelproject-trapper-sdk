@@ -54,6 +54,52 @@ known = [loc.location_id for loc in client.locations.where(research_project=7)]
 report = validate_deployments_csv("deployments.csv", locations=known)
 ```
 
+## Previsualizar una importación
+
+Las comprobaciones anteriores miran solo la tabla. `preview_import()` añade lo que tiene el proyecto y dice qué
+**haría** cada fila, sin escribir nada:
+
+```python
+preview = client.locations.preview_import("locations.csv", research_project=7)
+print(preview)
+# 40 locations: 38 to create, 2 refused; Trapper would refuse the table
+#   [error] row 5: locationID 'don-01' exists already in the research project: Trapper refuses the whole table ...
+#   [error] row 9: locationID 'Don 01' is the same as the one of row 5
+
+preview = client.deployments.preview_import("deployments.csv", "Europe/Madrid", research_project=7,
+                                            update=False, create_locations=False)
+if preview:                       # sin errores: Trapper aceptaría la tabla
+    client.deployments.import_deployments("deployments.csv", "Europe/Madrid", research_project=7)
+```
+
+Lee las localizaciones (y los despliegues) del proyecto con un listado cada una, y devuelve un `ImportPreview`:
+
+| | |
+|---|---|
+| `plans` | Un `RowPlan(row, key, action)` por fila: `create`, `update` (despliegues con `update=True`) o `refused` (la fila tiene un error). `key` es el identificador tal como lo guarda Trapper. |
+| `report` | Los hallazgos: los de las comprobaciones locales y los que salen de comparar con el proyecto. Las filas se cuentan como en una hoja de cálculo. |
+| `ok`, `bool(preview)` | `True` si no hay errores: Trapper aceptaría la tabla (los avisos no la detienen). |
+| `to_create`, `to_update`, `refused` | Los planes de cada tipo. |
+| `raise_if_refused()`, `to_dict()` | Un `ValueError` con los errores; la previsualización como datos planos. |
+
+Lo que hacen los importadores de Trapper, y por tanto lo que informa la previsualización (leído en el código de Trapper y
+comprobado en un servidor real):
+
+| Importación | Rechaza la **tabla entera** cuando | Código |
+|---|---|---|
+| Localizaciones | un `locationID` (tal como se guarda: `"Don 01"` es `don-01`) ya existe en el proyecto de investigación: la importación solo crea | `already_exists` |
+| Despliegues, sin `update` | un `deploymentID` ya existe en el proyecto de investigación | `already_exists` |
+| Despliegues, con `update` | un `_id` no es un despliegue del proyecto de investigación | `unknown_id` |
+| Despliegues, con `create_locations` | un `locationID` ya existe en el proyecto de investigación | `location_exists` |
+| Despliegues, sin `create_locations` | un `locationID` no es una localización del proyecto (`unknown_location`), o las localizaciones no tienen todas la zona horaria y el `ignore_DST` de la importación (`timezone_mismatch`, `ignore_dst_mismatch`) | |
+
+!!! note "Lo que no dice"
+    Con `update=True` una fila es `update`: la previsualización no compara sus valores con los del despliegue, así que
+    no dice qué campos cambian, ni que no cambie ninguno. La zona horaria y el `ignore_DST` de las localizaciones se
+    comprueban solo en la API nueva (v1 no los da). No se previsualiza un fichero GPX de localizaciones ni la tabla de
+    clasificaciones. El proyecto puede cambiar entre la previsualización y la importación: es una comprobación, no una
+    reserva.
+
 ## Al importar
 
 ```python
