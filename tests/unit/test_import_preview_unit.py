@@ -21,28 +21,31 @@ MADRID = ("Europe/Madrid", False)
 
 # ── locations ─────────────────────────────────────────────────────────────────
 
-def test_a_location_that_exists_is_refused_and_the_rest_would_be_created(tmp_path):
+def test_a_location_that_exists_refuses_the_table_and_blocks_the_rest(tmp_path):
     table = _csv(tmp_path, LOC + "don-01,-6.4,37.0\nNew 02,-6.5,37.1\n")
 
     preview = preview_locations_table(table, existing=["Don 01", "other"])
 
     assert isinstance(preview, ImportPreview) and not preview and not preview.ok
-    assert preview.plans == [RowPlan(2, "don-01", "refused"), RowPlan(3, "new-02", "create")]
+    assert preview.plans == [RowPlan(2, "don-01", "refused"), RowPlan(3, "new-02", "blocked")]
     assert [i.code for i in preview.report.errors] == ["already_exists"] and preview.report.errors[0].row == 2
-    assert [p.key for p in preview.to_create] == ["new-02"] and [p.key for p in preview.refused] == ["don-01"]
+    # Trapper imports the table in one transaction: with one error nothing is created
+    assert preview.to_create == [] and [p.key for p in preview.refused] == ["don-01"]
+    assert [p.key for p in preview.blocked] == ["new-02"]
+    assert "import nothing" in str(preview) and "1 rows with errors, 1 others blocked" in str(preview)
 
 
 def test_a_table_of_new_locations_is_ok(tmp_path):
     preview = preview_locations_table(_csv(tmp_path, LOC + "a,-6.4,37.0\nb,-6.5,37.1\n"), existing=["c"])
 
     assert preview.ok and bool(preview) and len(preview.to_create) == 2 and not preview.refused
-    assert str(preview).startswith("2 locations: 2 to create, 0 refused")
+    assert str(preview) == "2 locations: 2 to create"
 
 
 def test_the_local_findings_make_a_row_refused_too(tmp_path):
     preview = preview_locations_table(_csv(tmp_path, LOC + "a,400,37.0\nb,-6.5,37.1\n"), existing=[])
 
-    assert [p.action for p in preview.plans] == ["refused", "create"] and preview.report.errors[0].code == "out_of_range"
+    assert [p.action for p in preview.plans] == ["refused", "blocked"] and preview.report.errors[0].code == "out_of_range"
 
 
 def test_a_table_without_its_columns_has_no_plans(tmp_path):
@@ -73,7 +76,7 @@ def _deployments(tmp_path, body, **kwargs):
 def test_a_deployment_that_exists_is_refused_without_update(tmp_path):
     preview = _deployments(tmp_path, DEP + "don01-2024a,don-01,2026-01-01T00:00:00,\nnew-1,don-01,2026-02-01T00:00:00,\n")
 
-    assert [(p.key, p.action) for p in preview.plans] == [("don01-2024a", "refused"), ("new-1", "create")]
+    assert [(p.key, p.action) for p in preview.plans] == [("don01-2024a", "refused"), ("new-1", "blocked")]
     assert preview.report.errors[0].code == "already_exists" and not preview.ok
 
 
@@ -81,9 +84,17 @@ def test_with_update_each_id_must_be_a_deployment_of_the_project(tmp_path):
     preview = _deployments(tmp_path, "_id,deploymentID,locationID,deploymentStart\n"
                            "10,don01-2024a,don-01,2026-01-01T00:00:00\n999,x,don-01,2026-01-01T00:00:00\n", update=True)
 
-    assert [p.action for p in preview.plans] == ["update", "refused"]
+    assert [p.action for p in preview.plans] == ["blocked", "refused"]
     assert preview.report.errors[0].code == "unknown_id" and preview.report.errors[0].row == 3
-    assert [p.row for p in preview.to_update] == [2] and "1 to update" in str(preview)
+    assert preview.to_update == [] and [p.row for p in preview.blocked] == [2]
+
+
+def test_a_table_that_is_ok_says_update_for_each_row(tmp_path):
+    preview = _deployments(tmp_path, "_id,deploymentID,locationID,deploymentStart\n"
+                           "10,don01-2024a,don-01,2026-01-01T00:00:00\n11,don01-2024b,don-02,2026-01-01T00:00:00\n",
+                           update=True)
+
+    assert preview.ok and [p.action for p in preview.plans] == ["update", "update"] and "2 to update" in str(preview)
 
 
 def test_a_location_the_project_does_not_have_is_refused_unless_it_is_created(tmp_path):
@@ -100,6 +111,7 @@ def test_with_create_locations_a_location_that_exists_is_refused(tmp_path):
                            "n1,don-01,2026-01-01T00:00:00,-6.4,37.0\n", create_locations=True)
 
     assert not preview.ok and preview.report.errors[0].code == "location_exists"
+    assert preview.plans[0].action == "refused"
 
 
 def test_the_locations_must_have_the_time_zone_and_ignore_dst_of_the_import(tmp_path):
@@ -108,6 +120,8 @@ def test_the_locations_must_have_the_time_zone_and_ignore_dst_of_the_import(tmp_
     assert _deployments(tmp_path, body).ok
     wrong_zone = _deployments(tmp_path, body, timezone="UTC")
     assert [i.code for i in wrong_zone.report.errors] == ["timezone_mismatch"] and wrong_zone.report.errors[0].row is None
+    # the error is of the whole table: no row has one of its own, and none would be imported
+    assert [p.action for p in wrong_zone.plans] == ["blocked"] and wrong_zone.to_create == []
     assert [i.code for i in _deployments(tmp_path, body, ignore_dst=True).report.errors] == ["ignore_dst_mismatch"]
 
     mixed = preview_deployments_table(_csv(tmp_path, DEP + "a,don-01,2026-01-01T00:00:00,\nb,don-02,2026-01-01T00:00:00,\n"),
@@ -168,7 +182,7 @@ def test_locations_preview_import_reads_the_project_and_sends_nothing_else(tmp_p
 
     preview = client.locations.preview_import(_csv(tmp_path, LOC + "don-01,-6,37\nnew,-6,37\n"), research_project=7)
 
-    assert [p.action for p in preview.plans] == ["refused", "create"]
+    assert [p.action for p in preview.plans] == ["refused", "blocked"]
     assert {m for m, _, _ in sent} == {"GET"} and sent[0][2]["research_project"] == "7"
 
 
@@ -179,7 +193,7 @@ def test_deployments_preview_import_reads_deployments_and_locations(tmp_path):
         _csv(tmp_path, DEP + "don01-2024a,don-01,2026-01-01T00:00:00,\nnew,don-01,2026-06-01T00:00:00,\n"),
         "Europe/Madrid", research_project=7)
 
-    assert [p.action for p in preview.plans] == ["refused", "create"]
+    assert [p.action for p in preview.plans] == ["refused", "blocked"]
     assert {m for m, _, _ in sent} == {"GET"}
     assert {path for _, path, _ in sent} == {"/api/v2/deployments/", "/api/v2/locations/"}
     assert all(q["research_project"] == "7" for _, _, q in sent)

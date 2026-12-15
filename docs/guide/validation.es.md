@@ -62,7 +62,7 @@ Las comprobaciones anteriores miran solo la tabla. `preview_import()` añade lo 
 ```python
 preview = client.locations.preview_import("locations.csv", research_project=7)
 print(preview)
-# 40 locations: 38 to create, 2 refused; Trapper would refuse the table
+# 40 locations: Trapper would refuse the table and import nothing (2 rows with errors, 38 others blocked by them)
 #   [error] row 5: locationID 'don-01' exists already in the research project: Trapper refuses the whole table ...
 #   [error] row 9: locationID 'Don 01' is the same as the one of row 5
 
@@ -76,11 +76,14 @@ Lee las localizaciones (y los despliegues) del proyecto con un listado cada una,
 
 | | |
 |---|---|
-| `plans` | Un `RowPlan(row, key, action)` por fila: `create`, `update` (despliegues con `update=True`) o `refused` (la fila tiene un error). `key` es el identificador tal como lo guarda Trapper. |
+| `plans` | Un `RowPlan(row, key, action)` por fila. `create` o `update` (despliegues con `update=True`) **solo si la tabla entera está bien**. `refused`: la fila tiene un error propio. `blocked`: la fila no tiene ninguno, pero la tabla tiene errores en otro sitio, así que Trapper no importa nada. `key` es el identificador tal como lo guarda Trapper. |
 | `report` | Los hallazgos: los de las comprobaciones locales y los que salen de comparar con el proyecto. Las filas se cuentan como en una hoja de cálculo. |
 | `ok`, `bool(preview)` | `True` si no hay errores: Trapper aceptaría la tabla (los avisos no la detienen). |
-| `to_create`, `to_update`, `refused` | Los planes de cada tipo. |
+| `to_create`, `to_update`, `refused`, `blocked` | Los planes de cada tipo. Con cualquier error, `to_create` y `to_update` están vacíos. |
 | `raise_if_refused()`, `to_dict()` | Un `ValueError` con los errores; la previsualización como datos planos. |
+
+Trapper importa una tabla en **una sola transacción**: con un único error, en una fila o en la tabla entera (una zona
+horaria que no coincide), no importa nada. Por eso una fila sin error propio es `blocked`, no `create`.
 
 Lo que hacen los importadores de Trapper, y por tanto lo que informa la previsualización (leído en el código de Trapper y
 comprobado en un servidor real):

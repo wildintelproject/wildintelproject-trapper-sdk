@@ -352,7 +352,8 @@ class LocationsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Loca
 
         Returns:
             An :class:`~trapper_client.import_preview.ImportPreview`: one :class:`~trapper_client.import_preview.RowPlan`
-            per row (``create`` or ``refused``) and the findings in ``report``. ``bool(preview)`` is whether Trapper
+            per row (``create`` only if the whole table is ok; ``refused`` for a row with an error, ``blocked`` for the
+            others) and the findings in ``report``. ``bool(preview)`` is whether Trapper
             would take the table.
 
         Raises:

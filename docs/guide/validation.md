@@ -62,7 +62,7 @@ do**, with no write:
 ```python
 preview = client.locations.preview_import("locations.csv", research_project=7)
 print(preview)
-# 40 locations: 38 to create, 2 refused; Trapper would refuse the table
+# 40 locations: Trapper would refuse the table and import nothing (2 rows with errors, 38 others blocked by them)
 #   [error] row 5: locationID 'don-01' exists already in the research project: Trapper refuses the whole table ...
 #   [error] row 9: locationID 'Don 01' is the same as the one of row 5
 
@@ -76,11 +76,14 @@ It reads the project's locations (and deployments) with one listing each, and re
 
 | | |
 |---|---|
-| `plans` | One `RowPlan(row, key, action)` per row: `create`, `update` (deployments with `update=True`) or `refused` (the row has an error). `key` is the identifier as Trapper stores it. |
+| `plans` | One `RowPlan(row, key, action)` per row. `create` or `update` (deployments with `update=True`) **only when the whole table is ok**. `refused`: the row has an error of its own. `blocked`: the row has none, but the table has errors elsewhere, so Trapper imports nothing. `key` is the identifier as Trapper stores it. |
 | `report` | The findings: those of the local checks and those that come from comparing with the project. Rows count as a spreadsheet does. |
 | `ok`, `bool(preview)` | `True` when there is no error: Trapper would take the table (warnings do not stop it). |
-| `to_create`, `to_update`, `refused` | The plans of each kind. |
+| `to_create`, `to_update`, `refused`, `blocked` | The plans of each kind. With any error, `to_create` and `to_update` are empty. |
 | `raise_if_refused()`, `to_dict()` | A `ValueError` with the errors; the preview as plain data. |
+
+Trapper imports a table in **one transaction**: with a single error, in a row or in the table as a whole (a time zone
+that does not match), it imports nothing. That is why a row with no error of its own is `blocked`, not `create`.
 
 What Trapper's importers do, and so what the preview reports (read in Trapper's source and checked on a live server):
 
