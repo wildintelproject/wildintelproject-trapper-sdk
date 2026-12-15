@@ -4,6 +4,11 @@
 language: "en-US"
 tone_instructions: "Direct and concrete. Say what fails and with which input; skip praise and style nits."
 
+knowledge_base:
+  code_guidelines:
+    filePatterns:           # what to know about this repo, written once for Copilot and CodeRabbit
+      - ".github/copilot-instructions.md"
+
 reviews:
   profile: "chill"          # fewer, more relevant comments
   request_changes_workflow: false
