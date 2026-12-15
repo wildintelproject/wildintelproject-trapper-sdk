@@ -8,7 +8,7 @@ from __future__ import annotations
 import mimetypes
 import os
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, Iterator, Literal
+from typing import Any, Callable, Dict, Iterable, Iterator, Literal, Mapping
 
 import httpx
 
@@ -18,6 +18,7 @@ from trapper_client.components._concurrency import run_concurrently
 from trapper_client.components._downloads import DownloadReport, safe_filename
 from trapper_client.progress import Progress
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
+from trapper_client._stream import check_not_proxied, save_stream
 from trapper_client.retry_utils import retrying_for_download
 from trapper_client.schemas import PaginatedResult, Resource
 from trapper_client.api_query import APIQuery, LazyRows
@@ -175,6 +176,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
         retry_attempts: int = 3,
         retry_min_wait: float = 1.0,
         retry_max_wait: float = 10.0,
+        progress_callback: Callable[[str, Mapping[str, Any]], None] | None = None,
     ) -> Path:
         """Save the file of a resource (its image or video) to disk.
 
@@ -199,6 +201,8 @@ class ResourcesComponent(TrapperComponent[Resource]):
             retry_attempts: Attempts in total, the first one included (``1`` disables the retries).
             retry_min_wait: Minimum backoff in seconds.
             retry_max_wait: Maximum backoff in seconds.
+            progress_callback: Told how many bytes came (``task="download"``, ``unit="bytes"``, the ``Content-Length`` as
+                ``total``); ``tqdm_progress()`` and ``rich_progress()`` draw a bar from it. A retry starts it again.
 
         Returns:
             The ``Path`` of the saved file.
@@ -228,16 +232,17 @@ class ResourcesComponent(TrapperComponent[Resource]):
             Path(file).mkdir(parents=True, exist_ok=True)  # "downloads/" is a directory, there or not
         retrying = retrying_for_download(retry_attempts, retry_min_wait, retry_max_wait)
         if with_api_credentials:
-            return retrying(self._download_once, url, pk, kind, Path(file))
+            return retrying(self._download_once, url, pk, kind, Path(file), progress_callback)
         session = _web_session.epoch(self.client)
         try:
-            return retrying(self._download_once, url, pk, kind, Path(file))
+            return retrying(self._download_once, url, pk, kind, Path(file), progress_callback)
         except (err.NotFoundError, err.UnauthorizedError, err.ForbiddenError):
             if not _web_session.renew(self.client, since=session):  # an expired session gets 404 too
                 raise
-            return retrying(self._download_once, url, pk, kind, Path(file))
+            return retrying(self._download_once, url, pk, kind, Path(file), progress_callback)
 
-    def _download_once(self, url: str, pk: int, kind: str, target: Path) -> Path:
+    def _download_once(self, url: str, pk: int, kind: str, target: Path,
+                       progress_callback: Callable[[str, Mapping[str, Any]], None] | None = None) -> Path:
         """One attempt at :meth:`download`: stream to ``<target>.part`` and move it into place."""
         if is_ninja(self.client):
             headers, auth = self.client._auth()
@@ -248,25 +253,11 @@ class ResourcesComponent(TrapperComponent[Resource]):
             status = response.status_code
             if status != 200:
                 self._raise_download_error(response, pk, kind)
-            if response.headers.get("x-accel-redirect") and response.headers.get("content-length") == "0":
-                raise err.APIError(
-                    f"resource {pk}: the server answered 200 with no body and an X-Accel-Redirect header: "
-                    "it is not behind the proxy that serves Trapper's files, so the file cannot be downloaded"
-                )
+            check_not_proxied(response, f"resource {pk}")
             if target.is_dir():
                 extension = mimetypes.guess_extension((response.headers.get("content-type") or "").split(";")[0].strip()) or ""
                 target = target / f"{pk}-{kind}{'.jpg' if extension == '.jpe' else extension}"
-            target.parent.mkdir(parents=True, exist_ok=True)
-            part = target.with_name(target.name + ".part")
-            try:
-                with part.open("wb") as handle:
-                    for chunk in response.iter_bytes():
-                        handle.write(chunk)
-                part.replace(target)
-            except BaseException:
-                part.unlink(missing_ok=True)
-                raise
-        return target
+            return save_stream(response, target, progress_callback)
 
     @staticmethod
     def _raise_download_error(response: httpx.Response, pk: int, kind: str) -> None:

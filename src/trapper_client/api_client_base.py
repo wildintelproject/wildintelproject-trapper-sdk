@@ -8,15 +8,19 @@ from __future__ import annotations
 import threading
 import csv
 import io
+import os
 import re
 import tempfile
 
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator
+from typing import Any, Callable, Dict, Iterator, Mapping
+from urllib.parse import urljoin, urlsplit
 import httpx
 import attr
 from typing_extensions import Literal
 from trapper_client import _codecs, _html_errors, _web_session, err
+from trapper_client._stream import check_not_proxied, raise_for_download, save_stream
+from trapper_client.retry_utils import retrying_for_download
 from trapper_client._redact import protect_httpx_logs, redact_json, redact_query, redact_text
 from trapper_client.api_query import MAX_PAGE_SIZE
 import logging
@@ -995,6 +999,82 @@ class APIClientBase:
             params=query,
             json=body,
         )
+
+    def download_to(
+        self,
+        url: str,
+        file: str | Path,
+        *,
+        authenticate: bool = False,
+        progress_callback: Callable[[str, Mapping[str, Any]], None] | None = None,
+        retry_attempts: int = 3,
+        retry_min_wait: float = 0.5,
+        retry_max_wait: float = 8.0,
+    ) -> Path:
+        """Save a file served by the Trapper server to disk, streaming it, with the byte count.
+
+        It is what the downloads of the SDK (a resource, a media file, a data package) do, for a URL you already have:
+        the file is streamed to ``<file>.part`` and moved into place only when it is whole, so a failure leaves
+        nothing at ``file``; network failures and ``502``/``503``/``504`` answers are retried with exponential backoff
+        (tenacity); a ``404`` or any other answer is an error, since another attempt cannot fix it.
+
+        Args:
+            url: The URL, absolute or relative to the server. The links that Trapper gives for a file (``filePath`` of a
+                media row, ``DataPackage.download_url``) carry their own token, so nothing is sent with them by default.
+            file: Where to save it. An existing directory (or a path that ends in ``/``) saves it there under the name
+                the URL ends in.
+            authenticate: Send the client's credentials (the access token, or user and password) with the request. It is
+                for the routes of the API that need them, and only for a URL of the server of this client: another host
+                would get your token.
+            progress_callback: Told how many bytes came (``task="download"``, ``unit="bytes"``, the ``Content-Length`` as
+                ``total`` when the server sends one); ``tqdm_progress()`` and ``rich_progress()`` draw a bar from it. A
+                retry starts it again.
+            retry_attempts: Attempts in total, the first one included (``1`` disables the retries).
+            retry_min_wait: Minimum backoff in seconds.
+            retry_max_wait: Maximum backoff in seconds.
+
+        Returns:
+            The ``Path`` of the saved file.
+
+        Raises:
+            ValueError: ``authenticate=True`` for a URL that is not of the server of this client.
+            err.NotFoundError: Trapper answers ``404`` (the link is no longer valid, or the account cannot see the file).
+            err.APIError: Any other failure, including a server that answers ``200`` with an empty body and an
+                ``X-Accel-Redirect`` header, which is a Trapper that is not behind the proxy that serves its files.
+
+        Example::
+
+            from trapper_client.progress import tqdm_progress
+
+            client.download_to(package.download_url, "packages/", progress_callback=tqdm_progress())
+        """
+        base = self.base_url.rstrip("/")
+        target_url = url if "://" in url else urljoin(f"{base}/", url)
+        if authenticate:
+            wanted, own = urlsplit(target_url), urlsplit(base)
+            if (wanted.scheme, wanted.netloc.lower()) != (own.scheme, own.netloc.lower()):
+                raise ValueError("authenticate=True is only for a URL of the server of this client: "
+                                 "the credentials are never sent to another host")
+        target = Path(file)
+        if str(file).endswith(("/", os.sep)):
+            target.mkdir(parents=True, exist_ok=True)
+        if target.is_dir():
+            name = Path(urlsplit(target_url).path.rstrip("/")).name
+            target = target / (re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", name).strip(" .") or "download")
+        retrying = retrying_for_download(retry_attempts, retry_min_wait, retry_max_wait)
+        return retrying(self._download_url_once, target_url, target, authenticate, progress_callback)
+
+    def _download_url_once(self, url: str, target: Path, authenticate: bool,
+                           progress_callback: Callable[[str, Mapping[str, Any]], None] | None) -> Path:
+        """One attempt at :meth:`download_to`."""
+        options: Dict[str, Any] = {}
+        if authenticate:
+            options["headers"], options["auth"] = self._auth()
+        with self._client.stream("GET", url, **options) as response:
+            what = f"download of {url.split('?')[0]}"
+            raise_for_download(response, what)
+            check_not_proxied(response, what)
+            return save_stream(response, target, progress_callback)
 
     def _select_file(self, file: str | Path | None) -> Path:
         """Resolve output file path and ensure parent directory exists.

@@ -9,10 +9,12 @@ import logging
 import time
 import warnings
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping
+from typing import Any, Callable, Dict, Iterable, List, Mapping
+from urllib.parse import urljoin
 
 from trapper_client import err
 from trapper_client._pk import as_pk, takes_pk
+from trapper_client._stream import check_not_proxied, raise_for_download, save_stream
 from trapper_client.api_client_base import with_pk
 from trapper_client.components.base import is_ninja
 from trapper_client.schemas import (
@@ -393,7 +395,12 @@ class AnnotationsMixin:
         response = self.client.get_one(_CLASSIFICATION.format(pk=pk) + "predictions/")
         return ClassificationPredictions.model_validate(with_pk(response))
 
-    def download_frames(self, record: Classification | UserClassification | AIClassification, file: str | Path) -> Path:
+    def download_frames(
+        self,
+        record: Classification | UserClassification | AIClassification,
+        file: str | Path,
+        progress_callback: Callable[[str, Mapping[str, Any]], None] | None = None,
+    ) -> Path:
         """Save the frames file of a classification: every box of every object (**Trapper v2 only**).
 
         It is zstd-compressed MessagePack, saved as it comes. A final classification gives its source's. It is
@@ -402,9 +409,12 @@ class AnnotationsMixin:
         Args:
             record: A final, user or AI classification as the SDK returned it (its ``frames_url`` is used).
             file: Where to save it.
+            progress_callback: Told how many bytes came (``task="download"``, ``unit="bytes"``), as in
+                :meth:`~trapper_client.components.resources.ResourcesComponent.download`.
 
         Returns:
-            The ``Path`` of the saved file.
+            The ``Path`` of the saved file. It is streamed to a ``.part`` file and moved into place, so a failure leaves
+            nothing at ``file``.
 
         Raises:
             UnsupportedVersionError: On Trapper v1.
@@ -415,13 +425,12 @@ class AnnotationsMixin:
         require_new_api(self.client, "download_frames")
         if not record.frames_url:
             raise ValueError(f"classification {record.pk} has no frames (frames_url is None)")
-        response = self.client.make_request(record.frames_url.lstrip("/"), method="GET")
-        target = Path(file)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        part = target.with_name(target.name + ".part")
-        part.write_bytes(response.content)
-        part.replace(target)
-        return target
+        url = urljoin(f"{self.client.base_url.rstrip('/')}/", record.frames_url.lstrip("/"))
+        headers, auth = self.client._auth()
+        with self.client._client.stream("GET", url, headers=headers, auth=auth) as response:
+            raise_for_download(response, f"frames of classification {record.pk}")
+            check_not_proxied(response, f"frames of classification {record.pk}")
+            return save_stream(response, Path(file), progress_callback)
 
     @takes_pk(classification_id=Classification)
     def mark_favorite(self, classification_id: int | Classification, is_favorite: bool = True) -> None:

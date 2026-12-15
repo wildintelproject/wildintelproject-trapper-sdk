@@ -429,6 +429,48 @@ class TestResourceDownloadE2E:
         assert path.read_bytes()[:3] in (b"\xff\xd8\xff", b"\x89PN", b"GIF")
 
     @pytest.mark.e2e
+    def test_the_download_reports_the_bytes_that_came(self, session_client, tmp_path):
+        """The byte progress adds up to the size of the file, and to the Content-Length when the server sends it."""
+        from trapper_client import err
+
+        page = session_client.resources.get(page_size=1)
+        if not page.results:
+            pytest.skip("No resources on this server")
+        events = []
+        try:
+            path = session_client.resources.download(page.results[0].pk, tmp_path,
+                                                     progress_callback=lambda event, data: events.append((event, dict(data))))
+        except err.APIError as exc:
+            if "proxy" in str(exc):
+                pytest.skip("this Trapper is not behind the proxy that serves its files (X-Accel-Redirect)")
+            raise
+        assert events[0][0] == "start" and events[-1][0] == "finish" and events[-1][1]["ok"] is True
+        assert all(d["unit"] == "bytes" and d["task"] == "download" for _, d in events)
+        assert events[-1][1]["done"] == path.stat().st_size
+        total = events[0][1]["total"]
+        assert total is None or total == path.stat().st_size
+
+    @pytest.mark.e2e
+    def test_download_to_saves_a_route_of_the_api_with_the_credentials(self, session_client, tmp_path):
+        """``client.download_to(..., authenticate=True)`` reads a file route as the client's own credentials."""
+        from trapper_client import err
+        from trapper_client.components.base import is_ninja
+
+        if not is_ninja(session_client):
+            pytest.skip("only the new API takes the API credentials on the file route (v1 needs a web session)")
+        page = session_client.resources.get(page_size=1)
+        if not page.results:
+            pytest.skip("No resources on this server")
+        route = session_client.resources.media_endpoint.format(pk=page.results[0].pk, field="file")
+        try:
+            path = session_client.download_to(route, tmp_path / "original", authenticate=True)
+        except err.APIError as exc:
+            if "proxy" in str(exc):
+                pytest.skip("this Trapper is not behind the proxy that serves its files (X-Accel-Redirect)")
+            raise
+        assert path.stat().st_size > 0 and [p.name for p in tmp_path.iterdir()] == ["original"]
+
+    @pytest.mark.e2e
     def test_a_resource_that_does_not_exist_is_not_found(self, session_client, tmp_path):
         from trapper_client import err
 
