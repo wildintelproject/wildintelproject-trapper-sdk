@@ -17,7 +17,7 @@ class AIRunsComponent(TrapperComponent[AIRun]):
     ``GET /api/v2/ai-runs/`` (and ``/{uuid}/``): the runs of the projects whose classifications the account may
     view, newest first. A run's ``pk`` is the ``ai_run`` of the AI classifications, observations and predictions.
 
-    **Filters** (any other is a ``400``): ``project``, ``collection``, ``project_collection``, ``kind``
+    **Filters** (any other is a ``400``): ``project``, ``collection``, ``project_collection``, ``deployment``, ``kind``
     (``pipeline``, ``enrichment``, ``calibration``, ``imported``), ``status`` and ``id`` (UUIDs, comma-separated).
     Order with ``sort_by="created_at"`` or ``"finished_at"``, and ``reverse``.
     """

@@ -43,7 +43,7 @@ class TasksComponent(TrapperComponent[Task]):
 
     ``GET /api/v2/tasks/`` and ``/{task_id}/``: the classification imports, the processing of collections and the
     data packages that the routes queue (they answer with a ``task_id``), newest first. A task is the account's own;
-    a superuser reads another user's with ``user=<pk>``. Filter with ``status``. The outcome of a task is kept for a
+    a superuser reads another user's with ``user=<pk>``. Filter with ``status`` and ``name``. The outcome of a task is kept for a
     limited time, after which it is ``EXPIRED``.
 
     Example::
@@ -52,7 +52,7 @@ class TasksComponent(TrapperComponent[Task]):
         task = client.tasks.wait(response)            # polls until it ends; raises TaskFailedError if it fails
         print(task.result["message"])
 
-        for task in client.tasks.where(status="FAILURE"):
+        for task in client.tasks.where(status="FAILURE", name="data_package"):
             print(task.name, task.error)
     """
 
