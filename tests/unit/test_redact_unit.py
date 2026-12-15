@@ -1,6 +1,8 @@
 """Tokens never reach the logs or the error messages."""
 import logging
 
+import pytest
+
 import httpx
 
 from trapper_client import TrapperClient
@@ -44,3 +46,42 @@ def test_signed_urls_of_object_stores_are_masked():
     out = redact_text(url)
     assert SECRET not in out and "AKIA" not in out and "X-Amz-Algorithm=AWS4-HMAC-SHA256" in out
     assert redact_query({"X-Amz-Signature": SECRET})["X-Amz-Signature"] == MASK
+
+
+def test_redact_text_masks_the_pairs_of_a_dict_or_json_written_as_text():
+    assert SECRET not in redact_text(f"{{'rt': '{SECRET}', 'page': 1}}")
+    assert SECRET not in redact_text(f'{{"rt": ["not a valid token {SECRET}"], "x": 1}}')
+    assert redact_text("{'rt': 'a', 'page': 1}") == f"{{'rt': '{MASK}', 'page': 1}}"
+    assert redact_text("{'keywords': 'a'}") == "{'keywords': 'a'}"
+
+
+def test_redact_json_masks_keys_and_strings():
+    from trapper_client._redact import redact_json
+    body = {"detail": f"bad ?rt={SECRET}", "errors": [{"field": "rt", "message": "x"}, {"rt": [SECRET]}], "n": 1}
+    out = redact_json(body)
+    assert SECRET not in str(out) and out["n"] == 1 and out["errors"][0]["field"] == "rt"
+
+
+def _error_client(body):
+    def handler(request):
+        return httpx.Response(400, json=body)
+    client = TrapperClient(base_url="https://trapper.test", access_token="ACCESS", trapper_version="v2")
+    client._client = httpx.Client(transport=httpx.MockTransport(handler))
+    return client
+
+
+def test_a_problem_that_echoes_a_token_does_not_carry_it(caplog):
+    from trapper_client import err
+    body = {"status": 400, "code": "validation_error", "title": "Bad Request", "type": "about:blank",
+            "detail": f"Invalid ?rt={SECRET}", "errors": [{"field": "rt", "location": "query", "message": f"{SECRET} is wrong"}]}
+    with caplog.at_level(logging.DEBUG), pytest.raises(err.BadRequestError) as caught:
+        _error_client(body).make_request("api/v2/x/", method="GET")
+    assert SECRET not in caplog.text and SECRET not in str(caught.value)
+    assert SECRET not in str(caught.value.detail) and SECRET not in str(caught.value.errors)
+
+
+def test_an_old_style_json_error_that_echoes_a_token_does_not_carry_it(caplog):
+    from trapper_client import err
+    with caplog.at_level(logging.DEBUG), pytest.raises(err.BadRequestError) as caught:
+        _error_client({"rt": [f"Not a valid token {SECRET}"], "page": 1}).make_request("api/v2/x/", method="GET")
+    assert SECRET not in caplog.text and SECRET not in str(caught.value) and SECRET not in repr(caught.value.args)

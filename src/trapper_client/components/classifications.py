@@ -21,6 +21,7 @@ from trapper_client.components._classification_filters import ClassificationFilt
 from trapper_client.components.base import TrapperComponent, csv_row, is_ninja, versioned
 from trapper_client.progress import Progress
 from trapper_client.csv_chunking import DEFAULT_MAX_CHUNK_BYTES, split_csv_by_size
+from trapper_client._redact import redact_text
 from trapper_client.retry_utils import retrying_for_chunk_upload
 from trapper_client.schemas import (
     ClassificationImportResponse,
@@ -624,7 +625,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
                     "every scientificName must belong to the project's classificator, each _id must "
                     "be a classification of the project, and classificationMethod should be present."
                 )
-            return f"non-JSON response (likely an unhandled server error):{hint} {response.text[:1000]}"
+            return redact_text(f"non-JSON response (likely an unhandled server error):{hint} {response.text[:1000]}")
 
         if err.is_problem(payload):
             return err.problem_text(payload)
@@ -636,7 +637,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
             # Trapper offers only the projects the account administers: an expert or a collaborator gets this.
             message += (" (Trapper accepts the import only from an admin of the classification project: an expert or "
                         "a collaborator of it, or a project that does not exist, gets this answer)")
-        return f"{message}: {errors}" if errors else message
+        return redact_text(f"{message}: {errors}" if errors else message)
 
 
 #: ``client.classification_results`` is this component: the name says what it reads (the final classifications,

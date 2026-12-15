@@ -12,6 +12,7 @@ from typing import Any, Dict
 from urllib.parse import urljoin, urlparse
 
 from trapper_client import err
+from trapper_client._redact import redact_text
 from trapper_client.api_query import APIQuery
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.retry_utils import retrying_for_download
@@ -342,7 +343,7 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
         try:
             payload = response.json()
         except ValueError:
-            return f"non-JSON response (likely an unhandled server error): {response.text[:1000]}"
+            return redact_text(f"non-JSON response (likely an unhandled server error): {response.text[:1000]}")
 
         if err.is_problem(payload):
             return err.problem_text(payload)

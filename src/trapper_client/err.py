@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Exceptions for the Trapper API client."""
+from __future__ import annotations
+
+from trapper_client._redact import redact_json
 
 
 class APIError(Exception):
@@ -165,6 +168,7 @@ def problem_text(body: dict) -> str:
     Returns:
         The text, a sentence followed by one line per item.
     """
+    body = redact_json(body)
     head = f"{body.get('status')} {body.get('code') or body.get('title')}: {body.get('detail')}"
     lines = []
     for item in body.get("errors") or []:
@@ -194,6 +198,7 @@ def problem_fields(response: object) -> dict:
         return {}
     if not is_problem(body):
         return {}
+    body = redact_json(body)
     return {
         "status": body.get("status"),
         "code": body.get("code"),

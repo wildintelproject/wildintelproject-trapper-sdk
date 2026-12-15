@@ -17,7 +17,7 @@ import httpx
 import attr
 from typing_extensions import Literal
 from trapper_client import _codecs, _html_errors, _web_session, err
-from trapper_client._redact import protect_httpx_logs, redact_query, redact_text
+from trapper_client._redact import protect_httpx_logs, redact_json, redact_query, redact_text
 from trapper_client.api_query import MAX_PAGE_SIZE
 import logging
 
@@ -1144,12 +1144,13 @@ class APIClientBase:
         except ValueError:  # not JSON
             message = self._short_text(response)
         else:
+            body = redact_json(body)  # an error that echoes a token must not carry it to the log or the exception
             wrapped = body.get("_error") if isinstance(body, dict) else None
             message = wrapped.get("message", body) if isinstance(wrapped, dict) else body
             if problem:
                 message = err.problem_text(body)
 
-        self.logger.error(f"Request failed [{response.status_code}] {message}")
+        self.logger.error(f"Request failed [{response.status_code}] {redact_text(message)}")
 
         if not raise_on_error:
             return response
