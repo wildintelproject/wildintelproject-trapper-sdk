@@ -2,4 +2,8 @@
 
 ::: trapper_client.trapper_client.TrapperClient
 
+::: trapper_client.status.ServerStatus
+
+::: trapper_client.status.FeatureStatus
+
 ::: trapper_client.uploader.UploaderProtocol

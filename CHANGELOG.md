@@ -21,6 +21,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `AIRun.deployment` and `deployment_id`, and the `deployment` filter of `ai_runs` (#307).
 - `TRAPPER_API_IMPROVEMENTS.md` records the change of 15 Dec 2026, with notes in #9 and #86.
 
+### Checking the server
+- `client.status()` asks the server what it is and what it offers, and answers with a `ServerStatus`: `reachable`, `version`, `flavor`, `release`, `authenticated`, `user` and the state of each feature (`available`, `forbidden`, `unavailable` or `unknown`: the lists, `uploads` and `citizen_science`). It does not raise for a server that is down, that refuses the credentials or that lacks a route; `status.available("tasks", "ai_runs")` and `status.to_dict()` read it (#328).
+
 ### Secrets, uploads and imports
 - **Fix:** the DEBUG logs, the error messages and the `httpx` logger no longer carry download tokens (`?rt=`, `token`, `X-Amz-Signature`, ...): the value of sensitive parameters is masked in URLs, queries, CSV samples, error answers (JSON problems included) and HTML error snippets. The `detail` and `errors` of an error are masked too (#309, #318).
 - **Fix:** a TUS upload resumes only from a URL that is on the configured server under `uploader/tus/`, so a doctored `.tusmeta.json` cannot make the SDK send the token elsewhere; the HTTP uploader of v1 records the server in its state and does not reuse chunks sent to another one (#311).
