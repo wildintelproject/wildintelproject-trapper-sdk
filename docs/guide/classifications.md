@@ -305,6 +305,53 @@ puts a `'` before such a cell, so the spreadsheet shows it. Pass `spreadsheet_sa
 
 It sends a `progress_callback` event per classification (`task="export"`, `unit="classifications"`).
 
+## A dataset to train a model (Trapper v2 only)
+
+`export_dataset()` downloads the images of a project and writes their boxes in the layout that a training tool
+expects: **YOLO**, **COCO** or **MegaDetector**.
+
+```python
+done = client.classification_results.export_dataset(
+    project_id=7, directory="dataset/",
+    format="yolo",               # "coco" (the default), "yolo" or "megadetector"
+    source="human",              # the final classifications; "ai" for the boxes of the models
+    val_fraction=0.2,            # hold out a fifth of the images as validation
+)
+print(done)   # DatasetExport(images=840, boxes=1213, classes={'Lynx pardinus': 0, ...}, splits={'train': 672, 'val': 168})
+```
+
+| Format | What is written |
+|---|---|
+| `yolo` | `images/<split>/`, `labels/<split>/<image>.txt` (`class cx cy w h`, normalised), `classes.txt` and `data.yaml` |
+| `coco` | `images/<split>/` and `annotations/instances_<split>.json` (boxes in pixels `[x, y, w, h]`, categories from 1) |
+| `megadetector` | `images/` and `megadetector.json` (`detection_categories`, `classification_categories`, boxes normalised `[x, y, w, h]`) |
+
+**Where the boxes come from.** A box is the `bbox` of an observation, `[x, y, w, h]` normalised to 0-1 from the top left
+corner. `source="human"` reads the final classifications (`approved=True` by default; `None` takes all of them);
+`source="ai"` reads the AI classifications and keeps their `confidence` (`score` in COCO, `conf` in MegaDetector), and
+`min_confidence=` drops the weak ones. The two are not mixed. An observation with no box is not a detection and is left
+out, and a box that falls outside the image is clipped to it; one with no area is dropped. With `source="ai"`, pass
+`ai_provider=` or `ai_run=` to choose one model: an image with the classifications of several would get the boxes of all.
+
+**The classes.** The class of a box is the species (its latin name) of an animal, or the type of the observation
+(`human`, `vehicle`) of any other. The ids follow the order of `classes=[...]` if you give it (a box of another class is
+left out), else the alphabetical order of the names found, so the same project gives the same ids. They are in
+`done.classes`, `classes.txt`, `data.yaml` and the categories of the JSON.
+
+**The split.** `val_fraction=0.2` holds out about a fifth of the images. Which ones depends on the resource and on
+`seed=`, so it is the same in every run and a resource never changes side. MegaDetector has one file and cannot hold out a
+split.
+
+**The images.** The originals are downloaded `max_workers=4` at a time and a file that is there already is not
+downloaded again, so an interrupted export is continued by running it again. A download that fails does not stop the
+rest: the image is left out and is in `done.failed` (`{resource pk: error}`, without any token). `download_images=False`
+writes only the annotations; COCO then needs the images to be in place, to read their size. An image with no box is left
+out unless `include_empty=True`; for a human source, an image with no box is one that nobody drew a box on, which is not the
+same as an image with nothing in it. A video or a sound is not an image, and is counted in `done.skipped`.
+
+The classifications and the boxes are read first and kept in memory (they are small); the images are not. It sends a
+`progress_callback` event per image (`task="export"`, `unit="images"`).
+
 ## Importing observations from a CSV
 
 Unlike locations/deployments import (which simulate an HTML form), this is a **real, token-authenticated

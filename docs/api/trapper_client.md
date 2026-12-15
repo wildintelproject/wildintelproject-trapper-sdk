@@ -8,4 +8,6 @@
 
 ::: trapper_client.annotation_export.AnnotationExport
 
+::: trapper_client.dataset_export.DatasetExport
+
 ::: trapper_client.uploader.UploaderProtocol

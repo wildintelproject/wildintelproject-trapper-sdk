@@ -10,13 +10,14 @@ import json
 import logging
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Union
+from typing import Any, Callable, Dict, List, Mapping, Sequence, Union
 
 from tenacity import Retrying
 
 from trapper_client import err
 from trapper_client.api_query import APIQuery, LazyRows
 from trapper_client.annotation_export import AnnotationExport, export_annotations
+from trapper_client.dataset_export import DatasetExport, export_dataset
 from trapper_client.components._annotations import AnnotationsMixin
 from trapper_client.components._classification_filters import ClassificationFiltersMixin, RequireProjectMixin, check_page
 from trapper_client.components.base import TrapperComponent, csv_row, is_ninja, versioned
@@ -298,6 +299,66 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
             self.client, file, project_id, format=format, include_predictions=include_predictions,
             include_resource=include_resource, ai_provider=ai_provider, ai_run=ai_run,
             spreadsheet_safe=spreadsheet_safe, progress_callback=progress_callback, **filters)
+
+    @takes_pk(project_id=ClassificationProject)
+    def export_dataset(
+            self,
+            project_id: int | ClassificationProject,
+            directory: str | Path,
+            *,
+            format: str = "coco",
+            source: str = "human",
+            approved: bool | None = True,
+            min_confidence: float = 0.0,
+            classes: Sequence[str] | None = None,
+            include_empty: bool = False,
+            val_fraction: float = 0.0,
+            seed: int = 0,
+            download_images: bool = True,
+            max_workers: int = 4,
+            progress_callback: Callable[[str, Mapping[str, Any]], None] | None = None,
+            **filters: Any,
+    ) -> DatasetExport:
+        """Download the images of a project and write their boxes as a dataset: YOLO, COCO or MegaDetector.
+
+        The boxes are the ones on the observations of the final classifications (``source="human"``, the approved
+        ones by default) or of the AI classifications (``source="ai"``, with ``min_confidence``). The class of a box
+        is the species of an animal, or the type of the observation. See :mod:`trapper_client.dataset_export` for the
+        layouts and the rules. **Trapper v2 only.**
+
+        Args:
+            project_id: Classification project primary key.
+            directory: The folder of the dataset.
+            format: ``"coco"`` (the default), ``"yolo"`` or ``"megadetector"``.
+            source: ``"human"`` or ``"ai"``.
+            approved: With ``source="human"``: only the approved (``True``), only the rest (``False``) or all (``None``).
+            min_confidence: With ``source="ai"``, leave out the boxes with less confidence than this.
+            classes: The classes to keep, in the order of their ids (the others are left out). By default all of them,
+                alphabetically.
+            include_empty: Also write the images that have no box.
+            val_fraction: The share of images held out as ``val`` (``0`` to ``1``), the same in every run.
+            seed: To vary which ones.
+            download_images: ``False`` writes only the annotations.
+            max_workers: How many images are downloaded at once.
+            progress_callback: Told once per image (``task="export"``, ``unit="images"``).
+            **filters: Filters of the list that is read (``deployment=3``, ``ai_provider=1``...).
+
+        Returns:
+            A :class:`~trapper_client.dataset_export.DatasetExport`.
+
+        Raises:
+            UnsupportedVersionError: On Trapper v1.
+            ValueError: A wrong ``format``, ``source``, ``val_fraction`` or ``max_workers``.
+
+        Example::
+
+            client.classification_results.export_dataset(1, "dataset/", format="yolo", val_fraction=0.2)
+        """
+        return export_dataset(
+            self.client, directory, project_id, format=format, source=source, approved=approved,
+            min_confidence=min_confidence, classes=classes, include_empty=include_empty, val_fraction=val_fraction,
+            seed=seed, download_images=download_images, max_workers=max_workers,
+            progress_callback=progress_callback, **filters)
 
     @takes_pk(project_id=ClassificationProject)
     def import_classifications(

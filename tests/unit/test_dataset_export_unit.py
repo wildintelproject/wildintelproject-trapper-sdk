@@ -1,0 +1,353 @@
+"""Export a project as a dataset (YOLO, COCO, MegaDetector). No server needed."""
+import json
+import struct
+from unittest.mock import MagicMock
+
+import httpx
+import pytest
+
+from trapper_client import DatasetExport, TrapperClient, err
+from trapper_client.dataset_export import _image_size, export_dataset
+from trapper_client.schemas import AIClassification, Classification
+
+WIDTH, HEIGHT = 100, 50
+
+
+def jpeg(width=WIDTH, height=HEIGHT):
+    """The head of a JPEG with the size in it: enough to read it."""
+    return (b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
+            + b"\xff\xc0\x00\x11\x08" + struct.pack(">HH", height, width) + b"\x03\x01\x22\x00\x02\x11\x01\x03\x11\x01"
+            + b"\xff\xd9")
+
+
+def _resource(pk, resource_type="I", mime="image/jpeg", name=None):
+    return {"pk": pk, "name": name or f"cam01_{pk:04d}", "resource_type": resource_type, "mime": mime,
+            "deployment": 3, "deployment_id": "cam01-2024a"}
+
+
+def _classification(pk, observations, **resource):
+    return Classification.model_validate({
+        "pk": pk, "resource": _resource(pk, **resource), "collection": 1, "updated_at": "2026-12-08T22:57:39Z",
+        "approved": True, "approved_by_name": "ana", "project": 1, "is_setup": False, "classified": True,
+        "classified_ai": False, "bboxes": True, "dynamic_attrs": observations})
+
+
+def _obs(pk, species="Lynx pardinus", observation_type="animal", bbox=(0.1, 0.2, 0.3, 0.4), **extra):
+    return {"pk": pk, "observation_type": observation_type, "species": species, "count": "1",
+            "bbox": None if bbox is None else list(bbox), **extra}
+
+
+def _ai(pk, final, boxes, provider=1):
+    return AIClassification.model_validate({
+        "pk": pk, "final_classification": final, "resource": _resource(final), "ai_provider": provider,
+        "ai_provider_name": f"model {provider}", "ai_run": "run-a", "project": 1, "approved": False,
+        "dynamic_attrs": [{"pk": 100 + i, "observation_type": "animal", "species": species, "count": "1",
+                           "bbox": box, "confidence": conf} for i, (species, box, conf) in enumerate(boxes)]})
+
+
+class Client:
+    """A v2 client: it lists what it is given and ``resources.download`` writes a JPEG."""
+
+    def __init__(self, results=(), ais=(), flavor="ninja", fail=()):
+        self.api_flavor = flavor
+        self.classification_results = MagicMock()
+        self.classification_results.where.side_effect = lambda **kw: iter(results)
+        self.ai_classifications = MagicMock()
+        self.ai_classifications.where.side_effect = lambda **kw: iter(ais)
+        self.downloads = []
+        self.fail = set(fail)
+        self.resources = MagicMock()
+        self.resources.download.side_effect = self._download
+
+    def _download(self, pk, target, kind="original"):
+        self.downloads.append(pk)
+        if pk in self.fail:
+            raise err.APIError(f"resource {pk}: redirected to https://cdn.test/x?token=SECRET123&a=1")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(jpeg())
+        return target
+
+
+def _json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _two():
+    return [_classification(1, [_obs(10), _obs(11, species="Oryctolagus cuniculus", bbox=(0.5, 0.5, 0.2, 0.2))]),
+            _classification(2, [_obs(12, observation_type="human", species=None, bbox=(0, 0, 1, 1))])]
+
+
+# ── yolo ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def test_yolo_writes_the_images_the_labels_the_classes_and_the_yaml(tmp_path):
+    result = export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+
+    assert isinstance(result, DatasetExport) and result.ok
+    assert result.images == 2 and result.boxes == 3
+    assert result.classes == {"Lynx pardinus": 0, "Oryctolagus cuniculus": 1, "human": 2}     # alphabetical, case apart
+    assert (tmp_path / "images" / "train" / "cam01_0001-1.jpg").read_bytes() == jpeg()
+    lines = (tmp_path / "labels" / "train" / "cam01_0001-1.txt").read_text().splitlines()
+    assert lines == ["0 0.250000 0.400000 0.300000 0.400000",       # centre and size, normalised
+                     "1 0.600000 0.600000 0.200000 0.200000"]
+    assert (tmp_path / "labels" / "train" / "cam01_0002-2.txt").read_text() == "2 0.500000 0.500000 1.000000 1.000000\n"
+    assert (tmp_path / "classes.txt").read_text() == "Lynx pardinus\nOryctolagus cuniculus\nhuman\n"
+    yaml = (tmp_path / "data.yaml").read_text()
+    assert "train: images/train" in yaml and "val: images/train" in yaml
+    assert '0: "Lynx pardinus"' in yaml and '2: "human"' in yaml
+
+
+# ── coco ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def test_coco_has_the_boxes_in_pixels_and_the_categories_from_one(tmp_path):
+    result = export_dataset(Client(_two()), tmp_path, 1)           # coco is the default
+
+    document = _json(tmp_path / "annotations" / "instances_train.json")
+    assert result.files == [tmp_path / "annotations" / "instances_train.json"]
+    assert document["categories"] == [{"id": 1, "name": "Lynx pardinus"}, {"id": 2, "name": "Oryctolagus cuniculus"},
+                                      {"id": 3, "name": "human"}]
+    assert document["images"][0] == {"id": 1, "file_name": "train/cam01_0001-1.jpg", "width": WIDTH, "height": HEIGHT}
+    first = document["annotations"][0]
+    assert first["bbox"] == [10.0, 10.0, 30.0, 20.0] and first["category_id"] == 1 and first["image_id"] == 1
+    assert first["area"] == 600.0 and first["iscrowd"] == 0 and "score" not in first
+    assert [a["id"] for a in document["annotations"]] == [1, 2, 3]
+
+
+def test_coco_needs_the_size_of_the_images_so_without_them_it_says_so(tmp_path):
+    with pytest.raises(ValueError, match="COCO needs the size"):
+        export_dataset(Client(_two()), tmp_path, 1, download_images=False)
+
+
+def test_coco_without_downloading_uses_the_images_that_are_in_place(tmp_path):
+    (tmp_path / "images" / "train").mkdir(parents=True)
+    for pk in (1, 2):
+        (tmp_path / "images" / "train" / f"cam01_000{pk}-{pk}.jpg").write_bytes(jpeg(200, 100))
+    client = Client(_two())
+
+    export_dataset(client, tmp_path, 1, download_images=False)
+
+    assert client.downloads == []
+    assert _json(tmp_path / "annotations" / "instances_train.json")["images"][0]["width"] == 200
+
+
+# ── megadetector ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+def test_megadetector_has_detections_with_normalised_boxes_and_the_species(tmp_path):
+    export_dataset(Client(_two()), tmp_path, 1, format="megadetector")
+
+    document = _json(tmp_path / "megadetector.json")
+    assert document["detection_categories"] == {"1": "animal", "2": "person"}
+    assert document["classification_categories"] == {"0": "Lynx pardinus", "1": "Oryctolagus cuniculus"}
+    first, second = document["images"]
+    assert first["file"] == "images/cam01_0001-1.jpg" and (tmp_path / first["file"]).is_file()
+    assert first["detections"][0] == {"category": "1", "conf": 1.0, "bbox": [0.1, 0.2, 0.3, 0.4],
+                                      "classifications": [["0", 1.0]]}
+    assert second["detections"][0]["category"] == "2" and "classifications" not in second["detections"][0]
+    assert first["max_detection_conf"] == 1.0
+
+
+def test_megadetector_has_one_file_so_it_cannot_hold_out_a_split(tmp_path):
+    with pytest.raises(ValueError, match="one file"):
+        export_dataset(Client(_two()), tmp_path, 1, format="megadetector", val_fraction=0.2)
+
+
+# ── ai ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def test_the_boxes_of_a_model_come_with_their_confidence_and_the_weak_ones_can_be_left_out(tmp_path):
+    ais = [_ai(54, 1, [("Lynx pardinus", [0.1, 0.1, 0.2, 0.2], 0.9), ("Lynx pardinus", [0.5, 0.5, 0.2, 0.2], 0.2)])]
+
+    result = export_dataset(Client(ais=ais), tmp_path, 1, source="ai", min_confidence=0.5)
+
+    assert result.source == "ai" and result.boxes == 1 and result.skipped["low_confidence"] == 1
+    annotation = _json(tmp_path / "annotations" / "instances_train.json")["annotations"][0]
+    assert annotation["score"] == 0.9
+
+
+def test_a_source_that_does_not_exist_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="source"):
+        export_dataset(Client(), tmp_path, 1, source="both")
+
+
+# ── the boxes ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def test_a_box_outside_the_image_is_clipped_and_one_without_area_or_that_is_not_a_box_is_dropped(tmp_path):
+    results = [_classification(1, [
+        _obs(10, bbox=(0.9, 0.9, 0.5, 0.5)),            # goes out of the image: clipped to 0.9, 0.9, 0.1, 0.1
+        _obs(11, bbox=(0.2, 0.2, 0.0, 0.3)),            # no width
+        _obs(12, bbox=(2, 2, 0.1, 0.1)),                # out of the image altogether
+        _obs(13, bbox=None),                            # an observation with no box is not a detection
+        {**_obs(14), "bbox": [0.1, 0.2, 0.3]},          # three numbers
+        {**_obs(15), "bbox": ["a", 0, 1, 1]}])]         # not numbers
+
+    result = export_dataset(Client(results), tmp_path, 1, format="yolo")
+
+    assert result.boxes == 1 and result.skipped["bad_box"] == 4
+    assert (tmp_path / "labels" / "train" / "cam01_0001-1.txt").read_text() == "0 0.950000 0.950000 0.100000 0.100000\n"
+
+
+def test_an_image_with_no_box_is_left_out_unless_empty_ones_are_asked_for(tmp_path):
+    results = [_classification(1, [_obs(10)]), _classification(2, [_obs(11, bbox=None)])]
+
+    left = export_dataset(Client(results), tmp_path / "a", 1, format="yolo")
+    kept = export_dataset(Client(results), tmp_path / "b", 1, format="yolo", include_empty=True)
+
+    assert left.images == 1 and left.skipped["no_box"] == 1
+    assert kept.images == 2 and (tmp_path / "b" / "labels" / "train" / "cam01_0002-2.txt").read_text() == ""
+
+
+def test_a_video_is_not_an_image_and_is_left_out(tmp_path):
+    results = [_classification(1, [_obs(10)]), _classification(2, [_obs(11)], resource_type="V", mime="video/mp4")]
+    client = Client(results)
+
+    result = export_dataset(client, tmp_path, 1, format="yolo")
+
+    assert result.images == 1 and result.skipped["not_image"] == 1 and client.downloads == [1]
+
+
+# ── the classes ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+def test_the_classes_are_chosen_and_ordered_by_the_caller_and_the_rest_are_left_out(tmp_path):
+    result = export_dataset(Client(_two()), tmp_path, 1, format="yolo", classes=["Oryctolagus cuniculus", "Lynx pardinus"])
+
+    assert result.classes == {"Oryctolagus cuniculus": 0, "Lynx pardinus": 1} and result.skipped["other_class"] == 1
+    assert (tmp_path / "classes.txt").read_text() == "Oryctolagus cuniculus\nLynx pardinus\n"
+    assert result.images == 1            # the image of the person has no box left
+
+
+def test_the_same_project_gives_the_same_ids_whatever_the_order_it_is_read_in(tmp_path):
+    first = export_dataset(Client(_two()), tmp_path / "a", 1, format="yolo")
+    second = export_dataset(Client(list(reversed(_two()))), tmp_path / "b", 1, format="yolo")
+
+    assert first.classes == second.classes
+
+
+# ── the split ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def _many(n):
+    return [_classification(pk, [_obs(1000 + pk)]) for pk in range(1, n + 1)]
+
+
+def test_a_share_of_the_images_is_held_out_and_it_is_the_same_in_every_run(tmp_path):
+    first = export_dataset(Client(_many(60)), tmp_path / "a", 1, format="yolo", val_fraction=0.25)
+    again = export_dataset(Client(_many(60)), tmp_path / "b", 1, format="yolo", val_fraction=0.25)
+    other = export_dataset(Client(_many(60)), tmp_path / "c", 1, format="yolo", val_fraction=0.25, seed=7)
+
+    assert first.splits == again.splits and set(first.splits) == {"train", "val"}
+    assert 5 <= first.splits["val"] <= 25 and sum(first.splits.values()) == 60
+    assert sorted(p.name for p in (tmp_path / "a" / "images" / "val").iterdir()) == sorted(
+        p.name for p in (tmp_path / "b" / "images" / "val").iterdir())
+    assert sorted(p.name for p in (tmp_path / "a" / "images" / "val").iterdir()) != sorted(
+        p.name for p in (tmp_path / "c" / "images" / "val").iterdir())
+    assert "val: images/val" in (tmp_path / "a" / "data.yaml").read_text()
+    assert (tmp_path / "a" / "labels" / "val").is_dir()
+
+
+def test_coco_has_a_file_per_split(tmp_path):
+    export_dataset(Client(_many(60)), tmp_path, 1, val_fraction=0.25)
+
+    train, val = (_json(tmp_path / "annotations" / f"instances_{s}.json") for s in ("train", "val"))
+    assert len(train["images"]) + len(val["images"]) == 60 and val["images"]
+    assert val["images"][0]["file_name"].startswith("val/")
+
+
+@pytest.mark.parametrize("value", [-0.1, 1, 1.5, True])
+def test_a_val_fraction_that_is_not_a_share_is_refused(tmp_path, value):
+    with pytest.raises(ValueError, match="val_fraction"):
+        export_dataset(Client(_two()), tmp_path, 1, val_fraction=value)
+
+
+# ── the images ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+def test_an_image_that_is_there_already_is_not_downloaded_again(tmp_path):
+    first, second = Client(_two()), Client(_two())
+
+    export_dataset(first, tmp_path, 1, format="yolo")
+    export_dataset(second, tmp_path, 1, format="yolo")
+
+    assert sorted(first.downloads) == [1, 2] and second.downloads == []
+
+
+def test_an_image_that_cannot_be_downloaded_is_reported_without_the_token_and_left_out(tmp_path):
+    client = Client(_two(), fail={2})
+
+    result = export_dataset(client, tmp_path, 1, format="yolo")
+
+    assert not result.ok and result.images == 1 and list(result.failed) == [2]
+    assert "SECRET123" not in result.failed[2] and "token=***" in result.failed[2]
+    assert not (tmp_path / "labels" / "train" / "cam01_0002-2.txt").exists()
+
+
+def test_the_images_are_downloaded_at_once_and_the_progress_is_told_per_image(tmp_path):
+    events = []
+
+    export_dataset(Client(_many(5)), tmp_path, 1, format="yolo", max_workers=3,
+                   progress_callback=lambda event, info: events.append((event, info.get("task"))))
+
+    assert events[0][0] == "start" and events[-1][0] == "finish"
+    assert sum(1 for e, _ in events if e == "advance") == 5 and {t for _, t in events} == {"export"}
+
+
+@pytest.mark.parametrize("workers", [0, True, "2"])
+def test_a_max_workers_that_is_not_a_count_is_refused(tmp_path, workers):
+    with pytest.raises(ValueError, match="max_workers"):
+        export_dataset(Client(_two()), tmp_path, 1, max_workers=workers)
+
+
+def test_a_name_that_is_not_a_safe_file_name_is_made_one_and_two_with_one_name_do_not_meet(tmp_path):
+    results = [_classification(1, [_obs(10)], name="a/b:c?.jpg"), _classification(2, [_obs(11)], name="a/b:c?.jpg")]
+
+    export_dataset(Client(results), tmp_path, 1, format="yolo")
+
+    names = sorted(p.name for p in (tmp_path / "images" / "train").iterdir())
+    assert len(names) == 2 and all("/" not in n and ":" not in n and "?" not in n for n in names)
+
+
+# ── on a v1 server, and through the component ────────────────────────────────────────────────────────────────
+
+def test_it_is_not_for_trapper_v1(tmp_path):
+    with pytest.raises(err.UnsupportedVersionError):
+        export_dataset(Client(flavor="legacy"), tmp_path, 1)
+
+
+def test_the_component_method_reads_the_classifications_through_the_client(tmp_path):
+    def handler(request):
+        if request.url.path.endswith("/files/") or "/storage/" in request.url.path:
+            return httpx.Response(200, content=jpeg())
+        body = {"pagination": {"page": 1, "pages": 1, "page_size": 10, "total": 1},
+                "results": [_classification(1, [_obs(10)]).model_dump(mode="json", by_alias=False)]}
+        return httpx.Response(200, json=body)
+
+    client = TrapperClient(base_url="https://trapper.test", access_token="T", trapper_version="v2")
+    client._client = httpx.Client(transport=httpx.MockTransport(handler))
+    client.resources.download = lambda pk, target, kind="original": (target.parent.mkdir(parents=True, exist_ok=True),
+                                                                      target.write_bytes(jpeg()), target)[-1]
+
+    result = client.classification_results.export_dataset(1, tmp_path, format="yolo", approved=None)
+
+    assert result.images == 1 and result.boxes == 1 and (tmp_path / "labels" / "train" / "cam01_0001-1.txt").is_file()
+
+
+# ── the size of an image ──────────────────────────────────────────────────────────────────────────────────────────
+
+def test_the_size_is_read_from_the_head_of_the_file(tmp_path):
+    png = tmp_path / "a.png"
+    png.write_bytes(b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 640, 480) + b"\x08\x02\x00\x00\x00")
+    gif = tmp_path / "a.gif"
+    gif.write_bytes(b"GIF89a" + struct.pack("<HH", 320, 200) + b"\x00\x00\x00")
+    webp = tmp_path / "a.webp"
+    webp.write_bytes(b"RIFF\x00\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00\x00\x00\x00\x00" + (799).to_bytes(3, "little")
+                     + (599).to_bytes(3, "little"))
+    other = tmp_path / "a.bin"
+    other.write_bytes(b"not an image at all")
+
+    assert _image_size(png) == (640, 480) and _image_size(gif) == (320, 200) and _image_size(webp) == (800, 600)
+    assert _image_size(tmp_path / "a.jpg") is None and _image_size(other) is None
+    (tmp_path / "b.jpg").write_bytes(jpeg(1920, 1080))
+    assert _image_size(tmp_path / "b.jpg") == (1920, 1080)
+
+
+def test_a_jpeg_with_fill_bytes_before_a_marker_is_read(tmp_path):
+    """The JPEG may have ``FF`` fill bytes before a marker: the size is after them."""
+    padded = jpeg(640, 480).replace(b"\xff\xc0\x00\x11", b"\xff\xff\xff\xff\xc0\x00\x11")
+    (tmp_path / "padded.jpg").write_bytes(padded)
+
+    assert _image_size(tmp_path / "padded.jpg") == (640, 480)

@@ -307,6 +307,54 @@ nombre). Por defecto el CSV pone un `'` delante de esa celda, para que la hoja l
 
 Envía un evento de `progress_callback` por clasificación (`task="export"`, `unit="classifications"`).
 
+## Un dataset para entrenar un modelo (solo Trapper v2)
+
+`export_dataset()` descarga las imágenes de un proyecto y escribe sus cajas con la estructura que espera una herramienta
+de entrenamiento: **YOLO**, **COCO** o **MegaDetector**.
+
+```python
+done = client.classification_results.export_dataset(
+    project_id=7, directory="dataset/",
+    format="yolo",               # "coco" (por defecto), "yolo" o "megadetector"
+    source="human",              # las clasificaciones finales; "ai" para las cajas de los modelos
+    val_fraction=0.2,            # aparta una quinta parte de las imágenes para validación
+)
+print(done)   # DatasetExport(images=840, boxes=1213, classes={'Lynx pardinus': 0, ...}, splits={'train': 672, 'val': 168})
+```
+
+| Formato | Qué se escribe |
+|---|---|
+| `yolo` | `images/<split>/`, `labels/<split>/<imagen>.txt` (`clase cx cy w h`, normalizado), `classes.txt` y `data.yaml` |
+| `coco` | `images/<split>/` y `annotations/instances_<split>.json` (cajas en píxeles `[x, y, w, h]`, categorías desde 1) |
+| `megadetector` | `images/` y `megadetector.json` (`detection_categories`, `classification_categories`, cajas normalizadas `[x, y, w, h]`) |
+
+**De dónde salen las cajas.** Una caja es el `bbox` de una observación, `[x, y, w, h]` normalizado de 0 a 1 desde la
+esquina superior izquierda. `source="human"` lee las clasificaciones finales (`approved=True` por defecto; `None` las
+toma todas); `source="ai"` lee las clasificaciones de IA y guarda su `confidence` (`score` en COCO, `conf` en
+MegaDetector), y `min_confidence=` descarta las débiles. No se mezclan. Una observación sin caja no es una detección y se
+deja fuera, una caja que se sale de la imagen se recorta a ella, y una sin área se descarta. Con `source="ai"`, pasa
+`ai_provider=` o `ai_run=` para elegir un modelo: una imagen con las clasificaciones de varios recibiría las cajas de todos.
+
+**Las clases.** La clase de una caja es la especie (su nombre latino) de un animal, o el tipo de la observación
+(`human`, `vehicle`) en las demás. Los ids siguen el orden de `classes=[...]` si lo das (una caja de otra clase se deja
+fuera), y si no el orden alfabético de los nombres encontrados, así que el mismo proyecto da los mismos ids. Están en
+`done.classes`, `classes.txt`, `data.yaml` y las categorías del JSON.
+
+**La partición.** `val_fraction=0.2` aparta cerca de una quinta parte de las imágenes. Cuáles depende del resource y de
+`seed=`, así que es igual en cada ejecución y un resource nunca cambia de lado. MegaDetector tiene un solo fichero y no
+puede apartar una partición.
+
+**Las imágenes.** Los originales se descargan de `max_workers=4` en `max_workers=4` y un fichero que ya está no se baja
+otra vez, así que una exportación interrumpida se continúa ejecutándola de nuevo. Una descarga que falla no detiene el
+resto: la imagen se deja fuera y queda en `done.failed` (`{pk del resource: error}`, sin ningún token).
+`download_images=False` escribe solo las anotaciones; COCO necesita entonces las imágenes en su sitio, para leer su
+tamaño. Una imagen sin cajas se deja fuera salvo con `include_empty=True`; con una fuente humana, una imagen sin cajas
+es una en la que nadie dibujó una caja, que no es lo mismo que una imagen sin nada. Un vídeo o un sonido no es una
+imagen y se cuenta en `done.skipped`.
+
+Las clasificaciones y las cajas se leen primero y se guardan en memoria (son pequeñas); las imágenes no. Envía un
+evento de `progress_callback` por imagen (`task="export"`, `unit="images"`).
+
 ## Importar observaciones desde un CSV
 
 A diferencia de la importación de localizaciones y despliegues (que simula un formulario HTML), este es un
