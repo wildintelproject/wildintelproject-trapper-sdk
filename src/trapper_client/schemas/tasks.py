@@ -17,6 +17,8 @@ class TaskStatus:
 
     PENDING = "PENDING"
     STARTED = "STARTED"
+    #: A task that reports how far it is: the counts so far are in ``Task.result``.
+    PROGRESS = "PROGRESS"
     RETRY = "RETRY"
     SUCCESS = "SUCCESS"
     FAILURE = "FAILURE"
@@ -41,7 +43,7 @@ class Task(TrapperSchema):
         created_at: When it was queued.
         started_at: When it started to run.
         finished_at: When it ended (``SUCCESS``, ``FAILURE`` or ``REVOKED``).
-        result: On ``SUCCESS``, what it returned: a ``message`` and the task's own keys (a data package has
+        result: On ``SUCCESS``, what it returned (on ``PROGRESS``, the counts so far): a ``message`` and the task's own keys (a data package has
             ``package`` and ``download_url``).
         error: On ``FAILURE``, ``"<type>: <message>"``.
     """

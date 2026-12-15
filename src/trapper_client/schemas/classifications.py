@@ -414,8 +414,10 @@ class DataPackage(TrapperSchema):
         is_released: A release: complete data and metadata, listed for everyone who may view the project's
             classifications.
         created_at: When it was built.
-        format: ``camtrapdp`` or ``trapper``; ``None`` for a package built before its options were recorded.
-        file_type: Format of its tables (``csv.gz`` or ``parquet``).
+        options: The settings it was built with (``format``, ``file_type``, ...); ``None`` for a package built before
+            they were recorded.
+        format: ``camtrapdp`` or ``trapper``, read from ``options`` (older servers answer it directly).
+        file_type: Format of its tables (``csv.gz`` or ``parquet``), read from ``options``.
         download_url: Site-relative address of the zip. It carries a token and works without credentials: treat it as
             a secret.
         owner: Primary key of who built it.
@@ -427,11 +429,23 @@ class DataPackage(TrapperSchema):
     pk: int
     is_released: bool = False
     created_at: Optional[datetime] = None
+    options: Optional[Dict[str, Any]] = None
     format: Optional[str] = None
     file_type: Optional[str] = None
     download_url: str
     owner: Optional[int] = None
     owner_name: Optional[str] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _format_from_options(cls, data: Any) -> Any:
+        if isinstance(data, dict) and isinstance(data.get("options"), dict):
+            opts = data["options"]
+            data = {**data}
+            for key in ("format", "file_type"):
+                if data.get(key) is None and opts.get(key) is not None:
+                    data[key] = opts[key]
+        return data
 
     @field_validator("created_at", mode="before")
     @classmethod

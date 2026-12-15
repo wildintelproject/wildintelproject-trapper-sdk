@@ -2980,6 +2980,14 @@ New for clients: `sort_by`/`reverse` on every list (ties by `id`), `page_size` u
 
 ### Issues on the new API
 
+**Change of 15 Dec 2026 (`0fa1787` to `2700bed`).** Built locally from `2700bed`; the whole e2e suite of the SDK passes on it (426 passed,
+none failed). A task that reports how far it is has the state `PROGRESS`, with the counts so far in `result`, and `tasks/` filters by `name`. An
+AI run names the deployment it covers (`deployment`, `deployment_id`) and `ai-runs/` filters by `deployment`. In a deployment of a citizen-science
+project `media_state` can be `uploading` (a first value: while an upload to it is open), and it is `in_progress` while an AI run of the deployment is
+active. A data package in `packages/` lists its settings as one `options` object; the two keys `format` and `file_type` it had are gone. The data
+package is built by deployment, with thumbnails, events and AI per deployment, and the processing resumes what is missing. The other entries were not
+run again on this image.
+
 **Change of 14 Dec 2026 (`c8b78863` to `0fa1787`).** Built locally from `0fa1787` and run on the test instance. There is a
 **tasks resource**: `GET /api/v2/tasks/` and `tasks/<id>/` read the tasks the caller started. The classification import and the
 collection processing always queue a task and answer `{"task_id", "message"}` (the import with `202`, the processing with `200`), with
@@ -3543,6 +3551,10 @@ GET /api/v2/tasks/343c806d-.../
 
 `status` is `PENDING`, `STARTED`, `RETRY`, `SUCCESS`, `FAILURE`, `REVOKED` or `EXPIRED` (the outcome is kept a limited time); a failed task has
 `error` as `<type>: <message>`. The list filters by `status`. Not checked: how much per-row detail the `error` of a failed import carries.
+
+**Now (image of `2700bed`, 15 Dec 2026).** A task that reports its progress has the state `PROGRESS`, and `result` then holds the counts so far (it was
+`null` until `SUCCESS`). `tasks/?name=data_package` filters by the public name, or by the function name of any other task; checked: it answers the
+data package tasks of the caller.
 
 **In the SDK.** `client.tasks` lists and reads the tasks and `client.tasks.wait()` polls one until it ends, raising `err.TaskFailedError` when it
 failed (`wait_for_import()` stays for locations and deployments, which are not tasks of this resource).
@@ -6571,6 +6583,10 @@ may credit a result to (`id`, `name`, `version`, `description`, `provider_type`,
 ```text
 GET /api/v2/ai-providers/  → 200 count 1, {"id": 1, "name": "DeepFaune Classifier v1.2", "provider_type": "detection", "kind": "external", "is_active": true, ...}
 ```
+
+**Now (image of `2700bed`, 15 Dec 2026).** A run names the one deployment it covers: `deployment` (the pk) and `deployment_id` (its text identifier), both
+`null` for a run over a whole collection or an import. `ai-runs/?deployment=<pk>[,<pk>]` filters by it. Checked: the field is in every row; on the
+test data no run covers one deployment, so the filter answers none.
 
 **Remaining.** No route for pipelines, and none to start or cancel a run.
 

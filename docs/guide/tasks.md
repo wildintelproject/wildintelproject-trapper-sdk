@@ -25,12 +25,14 @@ and returns the `Task` when it has ended.
 | `FAILURE`, `REVOKED`, `EXPIRED` | `err.TaskFailedError`, with the `task` and its `error` (`"<type>: <message>"`). With `raise_on_failure=False` the `Task` is returned and `task.status` says. |
 | not over after `timeout` | `TimeoutError`; with `raise_on_timeout=False` the last state is returned. |
 
+A task that reports how far it is has the state `PROGRESS` while it runs, with the counts so far in `task.result`.
+
 `EXPIRED` is a task whose outcome is no longer kept: the outcome of a task is kept for a limited time.
 
 ## Listing and reading
 
 ```python
-for task in client.tasks.where(status="FAILURE"):      # newest first
+for task in client.tasks.where(status="FAILURE", name="data_package"):      # newest first; `name` filters by task
     print(task.created_at, task.name, task.error)
 
 client.tasks.find("343c806d-2cc1-4022-89b2-8180cdd6545b")

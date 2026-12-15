@@ -103,6 +103,10 @@ class AIRun(TrapperSchema):
     collection: Optional[int] = None
     project_collection: Optional[int] = None
     collection_name: Optional[str] = None
+    #: The one deployment the run covers (an upload's pipeline run, a calibration); ``None`` for a run over a whole
+    #: collection, an import, and once the deployment is deleted.
+    deployment: Optional[int] = None
+    deployment_id: Optional[str] = None
     created_by: Optional[int] = None
     created_by_name: Optional[str] = None
     created_at: datetime

@@ -25,12 +25,14 @@ construido con `wait=False`, o el `httpx.Response` de una colección), consulta 
 | `FAILURE`, `REVOKED`, `EXPIRED` | `err.TaskFailedError`, con la `task` y su `error` (`"<tipo>: <mensaje>"`). Con `raise_on_failure=False` se devuelve la `Task` y `task.status` lo dice. |
 | sin terminar tras `timeout` | `TimeoutError`; con `raise_on_timeout=False` se devuelve el último estado. |
 
+Una tarea que informa de su avance está en estado `PROGRESS` mientras corre, con los recuentos hasta ahora en `task.result`.
+
 `EXPIRED` es una tarea cuyo resultado ya no se conserva: el resultado de una tarea se guarda un tiempo limitado.
 
 ## Listar y leer
 
 ```python
-for task in client.tasks.where(status="FAILURE"):      # la más reciente primero
+for task in client.tasks.where(status="FAILURE", name="data_package"):      # la más reciente primero; `name` filtra por tarea
     print(task.created_at, task.name, task.error)
 
 client.tasks.find("343c806d-2cc1-4022-89b2-8180cdd6545b")

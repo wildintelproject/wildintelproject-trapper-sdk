@@ -362,3 +362,23 @@ def test_the_new_api_checks_the_names_of_the_options():
         client.classification_package.get_project_package(1, nope=1)
     with warnings_off():
         client.classification_package.get_project_package(1, split_custom_attrs=True, format="trapper", private_species=[1])
+
+
+def test_package_reads_format_from_its_options():
+    pkg = DataPackage.model_validate({"id": 3, "is_released": False, "created_at": None, "download_url": URL,
+                                      "options": {"format": "trapper", "file_type": "parquet"}})
+    assert (pkg.format, pkg.file_type) == ("trapper", "parquet")
+    assert pkg.options == {"format": "trapper", "file_type": "parquet"}
+    assert DataPackage.model_validate({**PACKAGE, "options": None}).format == "camtrapdp"
+
+
+def test_progress_task_shows_its_counts():
+    t = Task.model_validate(task("PROGRESS", result={"done": 2, "total": 5}))
+    assert TaskStatus.PROGRESS == "PROGRESS" and not t.ended and t.result == {"done": 2, "total": 5}
+
+
+def test_ai_run_names_its_deployment():
+    from trapper_client.schemas import AIRun
+    run = AIRun.model_validate({"id": TID, "kind": "pipeline", "status": "success", "project": 1,
+                                "created_at": "2026-12-14T13:55:02Z", "deployment": 4, "deployment_id": "D-4"})
+    assert (run.deployment, run.deployment_id) == (4, "D-4")
