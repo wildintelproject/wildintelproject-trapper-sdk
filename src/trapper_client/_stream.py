@@ -99,6 +99,7 @@ def save_stream(response: httpx.Response, target: Path, progress_callback: Progr
     target.parent.mkdir(parents=True, exist_ok=True)
     part = target.with_name(target.name + ".part")
     progress = Progress(progress_callback, "download", total=_content_length(response), unit="bytes")
+    created = False
     try:
         progress.start()
         counted = 0
@@ -107,6 +108,7 @@ def save_stream(response: httpx.Response, target: Path, progress_callback: Progr
         # is created with "x", which does not follow a link that is put in its place in the meantime.
         part.unlink(missing_ok=True)
         with part.open("xb") as handle:
+            created = True   # only now it is a file of this call: if "x" failed, it is somebody else's
             for chunk in response.iter_bytes():
                 handle.write(chunk)
                 came = getattr(response, "num_bytes_downloaded", None)
@@ -120,7 +122,8 @@ def save_stream(response: httpx.Response, target: Path, progress_callback: Progr
                     progress.advance(step)
         part.replace(target)
     except BaseException:
-        part.unlink(missing_ok=True)
+        if created:  # a staging file that this call did not create (another download of the same file) is not its to remove
+            part.unlink(missing_ok=True)
         progress.finish(ok=False)
         raise
     progress.finish(ok=True)
