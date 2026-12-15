@@ -11,6 +11,7 @@ import os
 import pytest
 
 from trapper_client import TrapperClient
+from trapper_client.dataset_export import _is_image
 
 
 def _env(name: str) -> str:
@@ -37,10 +38,12 @@ def project() -> int:
 @pytest.fixture(scope="module")
 def has_boxes(client, project) -> bool:
     for ai in client.ai_classifications.where(project=project):
+        if not _is_image(ai.resource):      # a video is left out by the export, so a box of one proves nothing
+            continue
         for item in ai.dynamic_attrs or []:
             if (item.model_dump(mode="json").get("bbox")):
                 return True
-    pytest.skip("The project has no AI classification with a box")
+    pytest.skip("The project has no AI classification of an image with a box")
 
 
 @pytest.mark.e2e

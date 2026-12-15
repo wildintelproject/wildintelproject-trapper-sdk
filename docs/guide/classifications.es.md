@@ -341,7 +341,9 @@ deja fuera, una caja que se sale de la imagen se recorta a ella, y una sin área
 (`human`, `vehicle`) en las demás. Los ids siguen el orden de `classes=[...]` si lo das (una caja de otra clase se deja
 fuera), y si no el orden alfabético de los nombres encontrados, así que el mismo proyecto da los mismos ids. Están en
 `done.classes`, `classes.txt`, `data.yaml` y las categorías del JSON, con los ids que hay en los ficheros: desde 0 en
-YOLO y MegaDetector, desde 1 en COCO.
+YOLO, desde 1 en COCO. En MegaDetector el fichero tiene dos clases de categoría: las detecciones (`animal` 1, `person` 2,
+`vehicle` 3, que son las del formato y no están en `done.classes`) y la clasificación de la especie de un animal, que son
+las de `done.classes`, desde 0, así que un proyecto sin especies no tiene ninguna.
 
 **La partición.** `val_fraction=0.2` aparta cerca de una quinta parte de las imágenes. Cuáles depende del resource y de
 `seed=`, así que es igual en cada ejecución y un resource nunca cambia de lado. MegaDetector tiene un solo fichero y no

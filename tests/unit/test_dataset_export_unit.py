@@ -2,12 +2,14 @@
 import json
 from pathlib import Path
 import struct
+from unittest import mock
 from unittest.mock import MagicMock
 
 import httpx
 import pytest
 
 from trapper_client import DatasetExport, TrapperClient, err
+import trapper_client.dataset_export as dataset_export
 from trapper_client.dataset_export import _image_size, export_dataset
 from trapper_client.schemas import AIClassification, Classification
 
@@ -784,3 +786,105 @@ def test_an_image_whose_path_is_a_link_to_another_place_of_the_folder_goes_to_th
 
     assert result.images == 2 and link.is_symlink() and (tmp_path / "stash" / "x.jpg").read_bytes() == jpeg()
     assert (tmp_path / "images" / "train" / "cam01_0002-2.jpg").read_bytes() == jpeg()
+
+
+# ── what the review of the pull request found ────────────────────────────────────────────────────────────────────
+
+def _ai_nested(pk, final, boxes):
+    """A model whose confidence is inside ``species`` and ``observation_type``, as a percentage (the new v2 shape)."""
+    return AIClassification.model_validate({
+        "pk": pk, "final_classification": final, "resource": _resource(final), "ai_provider": 1,
+        "ai_provider_name": "model 1", "ai_run": "run-a", "project": 1, "approved": False,
+        "dynamic_attrs": [{"pk": 100 + i, "observation_type": {"value": "animal", "confidence": percent},
+                           "species": {"value": species, "confidence": percent}, "count": 1, "bbox": box}
+                          for i, (species, box, percent) in enumerate(boxes)]})
+
+
+def test_the_confidence_of_a_model_that_has_it_inside_the_species_is_the_one_that_min_confidence_looks_at(tmp_path):
+    ais = [_ai_nested(54, 1, [("Lynx pardinus", [0.1, 0.1, 0.2, 0.2], 90), ("Lynx pardinus", [0.5, 0.5, 0.2, 0.2], 41)])]
+
+    result = export_dataset(Client(ais=ais), tmp_path / "c", 1, source="ai", min_confidence=0.5)
+    export_dataset(Client(ais=ais), tmp_path / "m", 1, source="ai", format="megadetector")
+
+    assert result.boxes == 1 and result.skipped["low_confidence"] == 1                  # the box at 41 % is left out
+    assert _json(tmp_path / "c" / "annotations" / "instances_train.json")["annotations"][0]["score"] == 0.9
+    detections = _json(tmp_path / "m" / "megadetector.json")["images"][0]["detections"]
+    assert sorted(d["conf"] for d in detections) == [0.41, 0.9]                         # and not 1.0 for what has a value
+
+
+def test_an_image_that_could_not_be_removed_stays_on_the_list_for_the_next_export(tmp_path):
+    export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+    real_unlink = Path.unlink
+
+    def denied(self, *args, **kwargs):
+        if self.name.startswith("cam01_0002"):
+            raise PermissionError("denied")
+        return real_unlink(self, *args, **kwargs)
+
+    with mock.patch.object(Path, "unlink", denied):
+        export_dataset(Client(_two()[:1]), tmp_path, 1, format="yolo")                  # the resource 2 is gone: stale
+    listed = json.loads((tmp_path / ".trapper-dataset.json").read_text())["files"]
+    assert "images/train/cam01_0002-2.jpg" in listed and "labels/train/cam01_0002-2.txt" in listed   # to try again
+
+    export_dataset(Client(_two()[:1]), tmp_path, 1, format="yolo")                       # the permission is back
+    assert _names(tmp_path, "images/train") == {"cam01_0001-1.jpg"} and not (tmp_path / "labels/train/cam01_0002-2.txt").exists()
+    assert "images/train/cam01_0002-2.jpg" not in json.loads((tmp_path / ".trapper-dataset.json").read_text())["files"]
+
+
+def test_megadetector_gives_the_ids_of_the_species_that_the_file_has_and_nothing_for_what_has_none(tmp_path):
+    rows = [_classification(1, [_obs(1, species=None, observation_type="human", bbox=(0, 0, 1, 1)),
+                                _obs(2, species=None, observation_type="vehicle", bbox=(0.1, 0.1, 0.2, 0.2))])]
+
+    result = export_dataset(Client(rows), tmp_path, 1, format="megadetector")
+
+    document = _json(tmp_path / "megadetector.json")
+    assert result.classes == {} and document["classification_categories"] == {}
+    assert document["detection_categories"] == {"2": "person", "3": "vehicle"}          # these ids are the format's own
+
+
+def test_a_run_that_is_cut_after_the_labels_leaves_them_on_the_list_and_the_next_export_removes_them(tmp_path):
+    real = dataset_export._write_text
+
+    def cut(path, text, folder):
+        if Path(path).name == "data.yaml":
+            raise OSError("disk full")
+        return real(path, text, folder)
+
+    with mock.patch.object(dataset_export, "_write_text", cut):
+        with pytest.raises(OSError):
+            export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+    assert (tmp_path / "labels/train/cam01_0001-1.txt").exists() and (tmp_path / "classes.txt").exists()
+
+    export_dataset(Client(_two()), tmp_path, 1, format="megadetector")                  # another format: yolo is not wanted
+
+    assert not (tmp_path / "labels").exists() and not (tmp_path / "classes.txt").exists()
+
+
+def test_a_relative_link_of_an_earlier_export_is_not_moved_to_another_depth_and_the_image_is_downloaded(tmp_path):
+    (tmp_path / "stash").mkdir()
+    (tmp_path / "stash" / "x.jpg").write_bytes(jpeg())
+    (tmp_path / "images" / "train").mkdir(parents=True)
+    (tmp_path / "images" / "train" / "cam01_0001-1.jpg").symlink_to("../../stash/x.jpg")   # inside the folder, from there
+    (tmp_path / ".trapper-dataset.json").write_text(
+        json.dumps({"version": 1, "files": ["images/train/cam01_0001-1.jpg"]}))
+
+    result = export_dataset(Client(_two()), tmp_path, 1, format="megadetector")        # the images go to images/
+
+    moved = tmp_path / "images" / "cam01_0001-1.jpg"
+    assert result.failed == {} and moved.is_file() and not moved.is_symlink() and moved.read_bytes() == jpeg()
+    assert (tmp_path / "stash" / "x.jpg").read_bytes() == jpeg()
+
+
+def test_the_file_that_a_current_image_is_a_link_to_is_not_removed_as_stale(tmp_path):
+    export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+    train = tmp_path / "images" / "train" / "cam01_0001-1.jpg"
+    (tmp_path / "images" / "val").mkdir()
+    val = tmp_path / "images" / "val" / "cam01_0001-1.jpg"
+    val.symlink_to(train)                                                               # the image of val is the one of train
+
+    with mock.patch.object(dataset_export, "_split_of", lambda pk, fraction, seed: "val" if pk == 1 else "train"):
+        export_dataset(Client(_two()), tmp_path, 1, format="yolo", val_fraction=0.9)
+
+    assert val.is_symlink() and val.exists() and train.exists()                         # the link still leads to a file
+    listed = json.loads((tmp_path / ".trapper-dataset.json").read_text())["files"]
+    assert "images/train/cam01_0001-1.jpg" in listed                                    # kept, to be removed when it is free

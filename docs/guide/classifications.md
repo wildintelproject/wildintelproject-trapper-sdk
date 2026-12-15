@@ -339,7 +339,9 @@ out, and a box that falls outside the image is clipped to it; one with no area i
 (`human`, `vehicle`) of any other. The ids follow the order of `classes=[...]` if you give it (a box of another class is
 left out), else the alphabetical order of the names found, so the same project gives the same ids. They are in
 `done.classes`, `classes.txt`, `data.yaml` and the categories of the JSON, with the ids that are in the files: from 0 in
-YOLO and MegaDetector, from 1 in COCO.
+YOLO, from 1 in COCO. In MegaDetector the file has two kinds of category: the detections (`animal` 1, `person` 2,
+`vehicle` 3, which are the ones of the format and are not in `done.classes`) and the classification of the species of an
+animal, which are the ones in `done.classes`, from 0, so a project with no species has none.
 
 **The split.** `val_fraction=0.2` holds out about a fifth of the images. Which ones depends on the resource and on
 `seed=`, so it is the same in every run and a resource never changes side. MegaDetector has one file and cannot hold out a

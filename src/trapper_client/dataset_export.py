@@ -57,7 +57,7 @@ import uuid
 import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Sequence, Set, Tuple
 
 from trapper_client._redact import redact_text
 from trapper_client.annotation_export import _existing_mode, _fields, _mode_of, _observation
@@ -179,7 +179,12 @@ def _boxes_of(items: Sequence[Any], source: str, counts: Dict[str, int], min_con
             continue
         confidence = None
         if source == "ai":
-            confidence = _fields(item).get("confidence")
+            fields = _fields(item)
+            # ``classification_confidence`` is the one the schema normalises (a v2 observation that has its confidence
+            # inside ``species`` or ``observation_type`` has only this one); ``confidence`` is for what has no other
+            confidence = fields.get("classification_confidence")
+            if confidence in (None, ""):
+                confidence = fields.get("confidence")
             try:
                 confidence = None if confidence is None else float(confidence)
             except (TypeError, ValueError):
@@ -374,16 +379,27 @@ def _plain(folder: Path, relative: Any) -> Path | None:
     return path
 
 
-def _remove(folder: Path, stale: set[str]) -> None:
-    """Remove the files of an earlier export that are not in this one, and the folders that are left empty."""
+def _remove(folder: Path, stale: set[str], backing: Set[Path] = frozenset()) -> Set[str]:
+    """Remove the files of an earlier export that are not in this one, and the folders that are left empty.
+
+    Returns the paths that were **not** removed and must stay on the list, so that the next export tries again: the ones
+    that could not be (no permission) and the ones that a current image is a link to (``backing``, real paths), which
+    would be left dangling.
+    """
+    kept: Set[str] = set()
+    root = Path(os.path.realpath(folder))
     for relative in sorted(stale):
         path = _plain(folder, relative)    # whatever the caller passes, only what is its own and where it says
         if path is None or path.is_dir():
+            continue
+        if root / relative in backing:
+            kept.add(relative)
             continue
         try:
             path.unlink(missing_ok=True)
         except OSError as exc:
             logger.warning("%s was not removed: %s", path, exc)
+            kept.add(relative)
             continue
         for parent in path.parents:
             if parent == folder:
@@ -392,6 +408,7 @@ def _remove(folder: Path, stale: set[str]) -> None:
                 parent.rmdir()
             except OSError:  # not empty
                 break
+    return kept
 
 
 def _as_list(value: Any) -> List[Any] | None:
@@ -641,6 +658,12 @@ def export_dataset(
         previous = _load_state(folder)
         earlier = {Path(r).name: r for r in previous if r.startswith("images/")}
         wanted = {_relative(folder, where(image)) for image in selected}
+        if format == "yolo":
+            wanted |= {_relative(folder, _label_path(folder, i)) for i in selected} | {"classes.txt", "data.yaml"}
+        elif format == "coco":
+            wanted |= {_relative(folder, _annotation_path(folder, s)) for s in {i.split for i in selected} or {"train"}}
+        else:
+            wanted.add("megadetector.json")
         _save_state(folder, previous | wanted)      # if this is cut, everything it may have written is on the list
 
         def fetch(image: _Image) -> None:
@@ -649,7 +672,8 @@ def export_dataset(
             target = _within(folder, where(image))
             if not target.exists():       # it may be there from an earlier export, in the other split: move it
                 old = _plain(folder, earlier.get(image.file_name))
-                if old is not None and old != target and old.is_file():
+                # a link is not moved: a relative one would point to another place from the folder it is moved to
+                if old is not None and old != target and old.is_file() and not old.is_symlink():
                     target.parent.mkdir(parents=True, exist_ok=True)
                     old.replace(target)
             if target.exists() and target.stat().st_size > 0:
@@ -679,10 +703,15 @@ def export_dataset(
         elif format == "coco":
             files = _coco(folder, selected, file_ids, source)
         else:
-            files = _megadetector(folder, selected, ids)
+            # the detection categories are the ones of the format (animal, person, vehicle); the ids that the file has of
+            # its own are the ones of the species, so those are the ones the result gives
+            species = [n for n in names if any(b.name == n and b.kind == "animal" and b.species
+                                               for i in selected for b in i.boxes)]
+            file_ids = {name: index for index, name in enumerate(species)}
+            files = _megadetector(folder, selected, file_ids)
         owned = {_relative(folder, p) for p in [*files, *labels] + [where(i) for i in selected] if p.exists()}
-        _remove(folder, previous - owned)
-        _save_state(folder, owned)
+        backing = {Path(os.path.realpath(where(i))) for i in selected}
+        _save_state(folder, owned | _remove(folder, previous - owned, backing))
     except BaseException:
         progress.finish(ok=False)
         raise
