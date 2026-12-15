@@ -744,6 +744,8 @@ class ResourcesComponent(TrapperComponent[Resource]):
                     progress.advance(status=event, resource=resource, index=index, **extra)
 
             def fetch(resource: Resource, target: Path) -> Path:
+                if target.is_dir():  # download() would write inside it, and the folder would be taken for the file
+                    raise IsADirectoryError(f"{target} is a folder: a file cannot be downloaded to that path")
                 return self.download(resource.pk, target, kind=kind, retry_attempts=retry_attempts,
                                      retry_min_wait=retry_min_wait, retry_max_wait=retry_max_wait)
 

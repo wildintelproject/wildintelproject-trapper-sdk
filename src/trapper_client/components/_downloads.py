@@ -186,7 +186,14 @@ class DownloadManifest:
         """
         mine, there = Path(os.path.realpath(self.path)), Path(os.path.realpath(target))
         part = there.with_name(there.name + ".part")
-        return mine in (there, part) or there in mine.parents or part in mine.parents
+        return (mine in (there, part) or there in mine.parents or part in mine.parents
+                or self._same_file(there) or self._same_file(part))   # a hard link is another name for the same file
+
+    def _same_file(self, other: Path) -> bool:
+        try:
+            return os.path.samefile(self.path, other)
+        except OSError:  # one of them is not there
+            return False
 
     def start(self, key: str, target: Path) -> None:
         """Note that the file is about to be downloaded: if the run is cut now, it is ``pending``.

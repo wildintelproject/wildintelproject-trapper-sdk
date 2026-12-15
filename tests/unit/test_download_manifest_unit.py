@@ -500,8 +500,58 @@ def test_a_folder_with_the_name_of_a_file_is_not_taken_for_the_file_in_any_run(r
 
     for _ in range(2):
         report = resources.download_many([res(1, "photo")], tmp_path, manifest=True)
-        assert report.skipped == [] and not report.ok and 1 in report.failed        # it is tried, and it fails
+        assert report.skipped == [] and not report.ok and "is a folder" in report.failed[1]   # it fails, clearly
 
-    assert resources.calls == [1, 1]                                    # and it is never taken for downloaded
+    assert resources.calls == []                                        # nothing is downloaded over a folder
     entry = DownloadManifest(tmp_path / DEFAULT_MANIFEST, SERVER).entries["original:1@photo.jpg"]
     assert entry["state"] == "failed"
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+@pytest.mark.parametrize("name", ["photo.jpg", "photo.jpg.part"])
+def test_a_manifest_that_is_a_hard_link_to_a_download_or_its_part_file_is_refused(resources, tmp_path, workers, name):
+    import os
+
+    (tmp_path / "out").mkdir()
+    where = tmp_path / "run.jsonl"
+    where.write_text(json.dumps({"manifest": 2, "server": SERVER}) + "\n")
+    os.link(where, tmp_path / "out" / name)             # another name for the file of the manifest
+
+    with pytest.raises(ValueError, match="use another path"):
+        resources.download_many([res(1, "photo")], tmp_path / "out", manifest=where, max_workers=workers)
+
+    assert resources.calls == [] and json.loads(where.read_text()) == {"manifest": 2, "server": SERVER}
+
+
+def _real_client(body=b"IMAGE"):
+    """A client of the new API whose server answers any request with an image: the real download runs."""
+    import httpx
+
+    from trapper_client import TrapperClient
+
+    client = TrapperClient(base_url=SERVER, access_token="T", trapper_version="v2")
+    client._client = httpx.Client(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, content=body, headers={"content-type": "image/jpeg"})))
+    return client
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+def test_with_the_real_download_a_folder_in_the_place_of_a_file_fails_and_is_never_recorded_as_done(tmp_path, workers):
+    (tmp_path / "photo.jpg").mkdir()
+    client = _real_client()
+
+    for _ in range(2):
+        report = client.resources.download_many([res(1, "photo")], tmp_path, manifest=True, max_workers=workers)
+        assert not report.ok and report.downloaded == [] and "is a folder" in report.failed[1]
+
+    assert list((tmp_path / "photo.jpg").iterdir()) == []                          # nothing was written inside it
+    assert DownloadManifest(tmp_path / DEFAULT_MANIFEST, SERVER).entries["original:1@photo.jpg"]["state"] == "failed"
+
+
+def test_with_the_real_download_a_run_is_recorded_and_the_next_one_skips_it(tmp_path):
+    client = _real_client(b"IMAGE")
+
+    first = client.resources.download_many([res(1, "photo")], tmp_path, manifest=True)
+    again = client.resources.download_many([res(1, "photo")], tmp_path, manifest=True)
+
+    assert first.ok and (tmp_path / "photo.jpg").read_bytes() == b"IMAGE" and len(again.skipped) == 1
