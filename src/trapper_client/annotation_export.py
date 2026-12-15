@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import csv
 import json
+import stat
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass
@@ -297,12 +298,15 @@ def export_annotations(
     predictions = _index_predictions(client, project, ai_provider, ai_run) if include_predictions else None
     progress = Progress(progress_callback, "export", unit="classifications")
     target.parent.mkdir(parents=True, exist_ok=True)
-    # one staging file per export, beside the destination: two exports to the same path do not share it
-    part = target.with_name(f".{target.name}.{uuid.uuid4().hex}.part")
+    # One staging file per export, beside the destination: two exports to the same path do not share it. Its name does
+    # not come from the destination's, which may already be as long as a name can be.
+    part = target.with_name(f".{uuid.uuid4().hex}.part")
+    created = False
     classifications = rows = 0
     progress.start()
     try:
         with open(part, "x", encoding="utf-8", newline="") as out:  # "x": it must not be a file that is there
+            created = True
             writer = None
             if chosen == "csv":
                 writer = csv.DictWriter(out, _csv_header(include_resource, include_predictions), extrasaction="ignore")
@@ -318,9 +322,12 @@ def export_annotations(
                         rows += 1
                 classifications += 1
                 progress.advance(1)
+        if target.exists():  # replacing a file does not keep its access: a private one stays private
+            part.chmod(stat.S_IMODE(target.stat().st_mode))
         part.replace(target)
     except BaseException:
-        part.unlink(missing_ok=True)
+        if created:  # a staging file that this export did not create is not its to remove
+            part.unlink(missing_ok=True)
         progress.finish(ok=False)
         raise
     progress.finish(ok=True)

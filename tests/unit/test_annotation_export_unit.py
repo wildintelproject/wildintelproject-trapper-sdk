@@ -319,3 +319,38 @@ def test_two_exports_to_the_same_file_do_not_share_their_staging_file(tmp_path):
 
     assert len(seen[0]) == 1 and seen[0][0].endswith(".part")
     assert [r["classification"] for r in _read(target)] == [1] and [p.name for p in tmp_path.iterdir()] == ["a.jsonl"]
+
+
+def test_a_destination_with_the_longest_name_still_exports(tmp_path):
+    name = "n" * (255 - len(".jsonl")) + ".jsonl"  # as long as a name can be
+    export_annotations(_client([_classification(1, [_obs(10)])]), tmp_path / name, project=1)
+    assert [p.name for p in tmp_path.iterdir()] == [name]
+
+
+def test_a_staging_file_that_the_export_did_not_create_is_not_removed(tmp_path, monkeypatch):
+    import uuid as uuid_module
+
+    fixed = uuid_module.UUID(int=7)
+    monkeypatch.setattr("trapper_client.annotation_export.uuid.uuid4", lambda: fixed)
+    other = tmp_path / f".{fixed.hex}.part"
+    other.write_text("the staging file of another export")
+    events = []
+
+    with pytest.raises(FileExistsError):
+        export_annotations(_client([_classification(1, [_obs(10)])]), tmp_path / "a.jsonl", project=1,
+                           progress_callback=lambda e, d: events.append(e))
+
+    assert other.read_text() == "the staging file of another export"
+    assert events == ["start", "finish"]  # the failure is still told
+
+
+def test_replacing_a_private_file_keeps_it_private(tmp_path):
+    import os
+
+    target = tmp_path / "a.jsonl"
+    target.write_text("old\n")
+    target.chmod(0o600)
+
+    export_annotations(_client([_classification(1, [_obs(10)])]), target, project=1)
+
+    assert os.stat(target).st_mode & 0o777 == 0o600 and _read(target)[0]["classification"] == 1
