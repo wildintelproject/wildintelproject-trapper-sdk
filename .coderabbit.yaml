@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Review of the pull requests by CodeRabbit. What it says is a hypothesis to check (reproduce it with a test or against
+# a Trapper server), not an order: see .github/copilot-instructions.md for what to know about this repo.
+language: "en-US"
+tone_instructions: "Direct and concrete. Say what fails and with which input; skip praise and style nits."
+
+reviews:
+  profile: "chill"          # fewer, more relevant comments
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  auto_review:
+    enabled: true
+    drafts: false           # a draft is not reviewed: mark it ready when the local checks are done
+    base_branches:
+      - "development"
+  path_filters:
+    - "!uv.lock"
+    - "!site/**"
+    - "!**/*.lock"
+    - "!workshop/**"
+  path_instructions:
+    - path: "src/trapper_client/**/*.py"
+      instructions: |
+        This is a typed client of the Trapper API, which has two versions: v1 (legacy, DRF) and v2 (Django Ninja).
+        Check that a change works on both, or is refused on the one it does not apply to
+        (`require_new_api`, `is_ninja`). Look for: credentials sent to a URL that is not the configured server;
+        tokens or signed URLs in logs or exception messages (`_redact.py`); a retry of a request that may have
+        reached the server (an import must not be sent twice); a file written in place instead of `<file>.part` and
+        moved when whole; fields of a Pydantic schema that the server sends and the model drops silently.
+    - path: "src/trapper_client/schemas/**/*.py"
+      instructions: |
+        The models read what Trapper sends, which differs between v1 and v2. A field that is missing from a model is
+        dropped without an error: check it against a real answer when you can.
+    - path: "tests/**/*.py"
+      instructions: |
+        Unit tests use `httpx.MockTransport`, not the network. `tests/e2e` needs a real server and is skipped
+        without `WILDINTEL_*` variables. Ask for a test that fails without the change.
+    - path: "docs/**/*.md"
+      instructions: |
+        Every guide has an English and a Spanish copy (`x.md` and `x.es.md`): they must say the same. The docs build
+        with `mkdocs build --strict`, so a broken link or anchor fails it.
+    - path: "CHANGELOG.md"
+      instructions: "A change that a user of the SDK can see needs an entry under \"Upcoming release\"."
