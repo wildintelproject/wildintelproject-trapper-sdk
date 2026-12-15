@@ -88,6 +88,11 @@ def save_stream(response: httpx.Response, target: Path, progress_callback: Progr
     The file appears under its name only when it is whole. If anything fails (the connection, the disk, a callback that
     raises) the ``.part`` file is removed and the error goes on. The folder of ``target`` is created.
 
+    A ``.part`` that is there (a leftover of a cut run, or somebody's link) is removed before the file is created with
+    ``"x"``, so it is never written through. Two downloads to the **same** ``target`` at the same time are not supported:
+    they share the ``.part`` name, and one can remove the file that the other has open (the batch downloads give each
+    resource its own name, so they never do it).
+
     With ``progress_callback`` it sends the standard events (see :mod:`trapper_client.progress`): ``start``, one
     ``advance`` per chunk and ``finish`` (``ok=False`` if it failed), as ``task="download"`` and ``unit="bytes"``.
     ``total`` is the ``Content-Length`` (``None`` if the server does not send it). The bytes counted are those that came

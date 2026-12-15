@@ -24,6 +24,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Downloads with a byte count
 - `resources.download()`, `classification_package.download_package()` / `download_project_package()`, `classification_media.download_media_file()` and `classification_results.download_frames()` take `progress_callback=`: it is told how many bytes came (`task="download"`, `unit="bytes"`, the `Content-Length` as `total`), so `tqdm_progress()` and `rich_progress()` draw a bar for one big file. A retried download starts its events again, and the attempt that failed ends with `ok=False`.
 - New `client.download_to(url, file, authenticate=False, progress_callback=..., retry_*)` for any file of the server whose URL you have: streamed to `<file>.part` and moved into place only when whole, with the retries of the other downloads. `authenticate=True` sends your credentials, and only to a URL of your own server.
+- Two downloads to the same path at the same time are not supported (they share the `.part` file); the docs say so (#344).
 - The four streamed downloads (and `download_to`) share one implementation, in place of four copies of the write loop. `download_frames` now streams to disk instead of reading the whole file into memory, and a failure no longer leaves a `.part` file behind (#298).
 
 ### A dataset to train a model
