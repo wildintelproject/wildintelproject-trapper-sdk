@@ -436,7 +436,7 @@ class APIClientBase:
             return None
 
         if self.is_json(response):
-            data = self._handle_json_response(response)
+            data = self._handle_json_response(response, endpoint)
             rows = data.get("results", [])
             if file is None:
                 return rows
@@ -578,7 +578,7 @@ class APIClientBase:
         if "next_after" in pagination:
             yield from self._next_after(endpoint, query, raise_on_error, pagination["next_after"])
             return
-        page = pagination.get("page", 1)
+        page = pagination.get("page") or 1
         pages = pagination.get("pages") or 1
         last_rows = len(first.get("results") or [])
 
@@ -597,7 +597,7 @@ class APIClientBase:
                 yield None
                 return
             rows = next_page.get("results") if isinstance(next_page, dict) else None
-            if beyond and (not rows or int((next_page.get("pagination") or {}).get("page", page)) != page):
+            if beyond and (not rows or int((next_page.get("pagination") or {}).get("page") or page) != page):
                 return
             last_rows = len(rows or [])
             yield next_page
@@ -617,7 +617,7 @@ class APIClientBase:
                 yield None
                 return
             yield answer
-            after = answer["pagination"]["next_after"]
+            after = (answer.get("pagination") or {}).get("next_after")  # absent on the last page, as null
 
     def export_all(
         self,
@@ -648,7 +648,7 @@ class APIClientBase:
             return None
 
         if self.is_json(response):
-            data = self._handle_json_response(response)
+            data = self._handle_json_response(response, endpoint)
             rows = data.get("results", [])
 
             for next_page in self._next_pages(endpoint, query, raise_on_error, data):
@@ -1142,7 +1142,7 @@ class APIClientBase:
         try:
             body = response.json()
         except ValueError:  # not JSON
-            message = self._short_text(response)
+            message = redact_text(self._short_text(response))
         else:
             body = redact_json(body)  # an error that echoes a token must not carry it to the log or the exception
             wrapped = body.get("_error") if isinstance(body, dict) else None

@@ -143,6 +143,10 @@ def to_geodataframe(source: Any, longitude: str = "longitude", latitude: str = "
             raise ValueError(f"the rows have no '{longitude}' and '{latitude}' columns")
     from shapely.geometry import Point  # it comes with GeoPandas
 
+    # rows that come as text (a CSV read by hand, "-6.44") are numbers here; what is not a number has no place
+    pandas = _need("pandas")
+    frame[longitude] = pandas.to_numeric(frame[longitude], errors="coerce")
+    frame[latitude] = pandas.to_numeric(frame[latitude], errors="coerce")
     valid = frame[longitude].between(-180, 180) & frame[latitude].between(-90, 90)
     points = [Point(x, y) if ok else None for x, y, ok in zip(frame[longitude], frame[latitude], valid)]
     return geopandas.GeoDataFrame(frame, geometry=geopandas.GeoSeries(points, index=frame.index, crs=WGS84), crs=WGS84)

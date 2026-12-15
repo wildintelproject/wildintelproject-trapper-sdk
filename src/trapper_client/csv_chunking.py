@@ -68,7 +68,7 @@ def split_csv_by_size(
     """
     chunks: list[Path] = []
     try:
-        with Path(file).open("r", newline="", encoding="utf-8") as f:
+        with Path(file).open("r", newline="", encoding="utf-8-sig") as f:  # a BOM (Excel) is not part of a name
             reader = csv.reader(f)  # row by row: the file may be too large to hold
             header = next(reader, None)
             if header is None:

@@ -492,7 +492,7 @@ class TrapperComponent(Generic[TModel]):
         raw_pagination = data.get("pagination", {})
         pagination = Pagination.model_validate(
             {
-                "page": raw_pagination.get("page", 1),
+                "page": raw_pagination.get("page") or 1,
                 "page_size": raw_pagination.get("page_size", len(items)),
                 "pages": raw_pagination.get("pages") or 1,
                 "count": raw_pagination.get("count", len(items)),
