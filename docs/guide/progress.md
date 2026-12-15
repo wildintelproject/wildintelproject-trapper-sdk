@@ -16,10 +16,38 @@ order: one `start`, any number of `advance`, one `finish`.
 |---|---|---|---|
 | `resources.download_many()`, `collections` and `deployments` downloads | `download` | `files` | `total=` if given |
 | `classification_media.download_project_media_files()`, `download_collection_media_files()` | `download` | `files` | the files to download |
+| `resources.download()`, `classification_package.download_package()` / `download_project_package()`, `classification_media.download_media_file()`, `classification_results.download_frames()`, `client.download_to()` | `download` | `bytes` | the `Content-Length`, `None` if the server does not send it |
 | `HTTPUploader` (v1), `TusUploader` (v2) | `upload` | `bytes` | the size of the file |
 | `import_locations()`, `import_deployments()`, `import_classifications()` | `import` | `chunks` | 1, or the chunks with `split=True` |
 
-An upload that resumes starts with `done` at what was already sent.
+An upload that resumes starts with `done` at what was already sent. A download that is retried (a cut connection, a
+`502`/`503`/`504`) starts its events again from `0`: the attempt that failed ends with `finish` and `ok=False`, so a bar
+closes before the next one opens. The bytes counted are those that came over the wire, so with a compressed answer they
+match the `Content-Length` and not the size of the saved file.
+
+## One big file
+
+A data package is a zip of hundreds of megabytes. A single file shows no progress between files, so it reports bytes:
+
+```python
+from trapper_client.progress import tqdm_progress
+
+client.classification_package.download_project_package(7, "doñana.zip", progress_callback=tqdm_progress())
+client.resources.download(29, "images/", progress_callback=tqdm_progress())
+```
+
+`download_to()` does the same for any URL of the server that you already have (the link of a media row, the
+`download_url` of a package). The file goes to `<file>.part` and is moved into place only when it is whole; network
+failures and `502`/`503`/`504` are retried. The links Trapper gives carry their own token, so nothing is sent with them;
+`authenticate=True` sends your credentials to a route of the API, and only to a URL of your own server:
+
+```python
+path = client.download_to(package.download_url, "packages/", progress_callback=tqdm_progress())
+path = client.download_to("api/v2/...", "original.jpg", authenticate=True)
+```
+
+The methods that download many files (`download_many()`, the downloads of a collection or a deployment) report files, not
+the bytes of each one.
 
 The operations also keep sending the events of their own that they always had (`"downloaded"`, `"skipped"`,
 `"failed"`, `"chunk_progress"`, `"upload_created"`...): a callback that reads only the three above works with all of

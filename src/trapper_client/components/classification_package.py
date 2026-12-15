@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Callable, Dict, Mapping
 
 from urllib.parse import urljoin, urlparse
 
@@ -15,6 +15,7 @@ from trapper_client import err
 from trapper_client._redact import redact_text
 from trapper_client.api_query import APIQuery
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
+from trapper_client._stream import check_not_proxied, save_stream
 from trapper_client.retry_utils import retrying_for_download
 from trapper_client.schemas import DataPackage, ResultsDataPackageResponse
 from trapper_client._pk import takes_pk
@@ -372,6 +373,7 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
         retry_attempts: int = 3,
         retry_min_wait: float = 1.0,
         retry_max_wait: float = 10.0,
+        progress_callback: Callable[[str, Mapping[str, Any]], None] | None = None,
     ) -> Path:
         """Save a package Trapper built (the ``package`` URL of :meth:`get_project_package`) to a zip.
 
@@ -385,6 +387,9 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
             retry_attempts: Attempts in total, the first one included.
             retry_min_wait: Minimum backoff in seconds.
             retry_max_wait: Maximum backoff in seconds.
+            progress_callback: Told how many bytes came (``task="download"``, ``unit="bytes"``, the ``Content-Length`` as
+                ``total``): a package is large, so ``tqdm_progress()`` or ``rich_progress()`` draw a bar from it. A retry
+                starts it again.
 
         Returns:
             The ``Path`` of the zip.
@@ -410,9 +415,10 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
             name = Path(urlparse(url).path.rstrip("/")).name or "package"
             target = target / (name if name.lower().endswith(".zip") else f"{name}.zip")
         retrying = retrying_for_download(retry_attempts, retry_min_wait, retry_max_wait)
-        return retrying(self._download_once, url, target)
+        return retrying(self._download_once, url, target, progress_callback)
 
-    def _download_once(self, url: str, target: Path) -> Path:
+    def _download_once(self, url: str, target: Path,
+                       progress_callback: Callable[[str, Mapping[str, Any]], None] | None = None) -> Path:
         if "://" not in url:  # a relative one is of the server
             url = urljoin(f"{self.client.base_url.rstrip('/')}/", url)
         with self.client._client.stream("GET", url) as response:
@@ -428,27 +434,14 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
                 raise err.HTTP_ERRORS_MAP.get(status, err.APIError)(
                     f"package: the server answered {status}", **err.problem_fields(response)
                 )
-            if response.headers.get("x-accel-redirect") and response.headers.get("content-length") == "0":
-                raise err.APIError(
-                    "package: the server answered 200 with no body and an X-Accel-Redirect header: it is not behind "
-                    "the proxy that serves Trapper's files, so the package cannot be downloaded"
-                )
-            target.parent.mkdir(parents=True, exist_ok=True)
-            part = target.with_name(target.name + ".part")
-            try:
-                with part.open("wb") as handle:
-                    for chunk in response.iter_bytes():
-                        handle.write(chunk)
-                part.replace(target)
-            except BaseException:
-                part.unlink(missing_ok=True)
-                raise
-        return target
+            check_not_proxied(response, "package")
+            return save_stream(response, target, progress_callback)
 
     @takes_pk(project_id=ClassificationProject)
     def download_project_package(
         self, project_id: int | ClassificationProject, file: str | Path, query: Dict[str, Any] | None = None,
-        retry_attempts: int = 3, retry_min_wait: float = 1.0, retry_max_wait: float = 10.0, **kwargs: Any,
+        retry_attempts: int = 3, retry_min_wait: float = 1.0, retry_max_wait: float = 10.0,
+        progress_callback: Callable[[str, Mapping[str, Any]], None] | None = None, **kwargs: Any,
     ) -> Path:
         """Build (or take from the cache) the package of a project and save it to a zip.
 
@@ -459,11 +452,12 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
             retry_attempts: Attempts of the download, as in :meth:`download_package`.
             retry_min_wait: Shortest wait between them, in seconds.
             retry_max_wait: Longest wait between them, in seconds.
+            progress_callback: Told how many bytes of the zip came, as in :meth:`download_package`.
             **kwargs: More parameters (``clear_cache=True``, ``approved_only=False``, ...).
 
         Returns:
             The ``Path`` of the zip.
         """
         response = self.get_project_package(project_id, query=query, **kwargs)
-        return self.download_package(response, file, retry_attempts, retry_min_wait, retry_max_wait)
+        return self.download_package(response, file, retry_attempts, retry_min_wait, retry_max_wait, progress_callback)
 

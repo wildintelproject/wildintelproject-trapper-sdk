@@ -11,7 +11,7 @@ import logging
 import tempfile
 import zipfile
 from pathlib import Path
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable, Dict, List, Mapping
 
 from pydantic import BaseModel
 
@@ -24,6 +24,7 @@ from trapper_client.progress import Progress
 from trapper_client.components._classification_filters import check_page as _check_page, ClassificationFiltersMixin, true_false
 from trapper_client.components.base import TrapperComponent, csv_row, is_ninja
 from trapper_client.components.classification_projects import ClassificationProjectsComponent
+from trapper_client._stream import check_not_proxied, save_stream
 from trapper_client.retry_utils import retrying_for_download
 from trapper_client.schemas import Media, PaginatedResult
 from trapper_client._pk import takes_pk
@@ -871,6 +872,7 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
         retry_attempts: int = 3,
         retry_min_wait: float = 0.5,
         retry_max_wait: float = 8.0,
+        progress_callback: Callable[[str, Mapping[str, Any]], None] | None = None,
     ) -> Path:
         """Download one media file with retry support.
 
@@ -892,6 +894,8 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
             retry_attempts: Attempts in total, the first one included (``1`` disables the retries).
             retry_min_wait: Minimum exponential backoff delay in seconds.
             retry_max_wait: Maximum exponential backoff delay in seconds.
+            progress_callback: Told how many bytes came (``task="download"``, ``unit="bytes"``, the ``Content-Length`` as
+                ``total``); ``tqdm_progress()`` and ``rich_progress()`` draw a bar from it. A retry starts it again.
 
         Returns:
             Path to the downloaded media file.
@@ -909,13 +913,14 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
             output_path = self.client._select_file(file)
         retrying = retrying_for_download(retry_attempts, retry_min_wait, retry_max_wait)
         try:
-            return retrying(self._download_once, file_url, output_path, temporary)
+            return retrying(self._download_once, file_url, output_path, temporary, progress_callback)
         except BaseException:
             if temporary:
                 output_path.unlink(missing_ok=True)
             raise
 
-    def _download_once(self, file_url: str, target: Path, add_suffix: bool = False) -> Path:
+    def _download_once(self, file_url: str, target: Path, add_suffix: bool = False,
+                       progress_callback: Callable[[str, Mapping[str, Any]], None] | None = None) -> Path:
         """One attempt at :meth:`download_media_file`: stream to ``<target>.part`` and move it into place.
 
         With ``add_suffix`` the extension of the answer's content type is added to ``target``.
@@ -933,24 +938,12 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
                     f"download of {file_url.split('?')[0]}: the server answered {status}",
                     **err.problem_fields(response),
                 )
-            if response.headers.get("x-accel-redirect") and response.headers.get("content-length") == "0":
-                raise err.APIError(
-                    "download: the server answered 200 with no body and an X-Accel-Redirect header: it is not behind "
-                    "the proxy that serves Trapper's files, so the file cannot be downloaded"
-                )
-            part = target.with_name(target.name + ".part")
-            try:
-                with part.open("wb") as handle:
-                    for chunk in response.iter_bytes():
-                        handle.write(chunk)
-                final = target
-                if add_suffix:
-                    kind = str(response.headers.get("content-type") or "").split(";")[0].strip()
-                    final = target.with_name(target.name + (mimetypes.guess_extension(kind) or ""))
-                part.replace(final)
-                if final != target:
-                    target.unlink(missing_ok=True)  # the empty file that reserved the name
-            except BaseException:
-                part.unlink(missing_ok=True)
-                raise
+            check_not_proxied(response, "download")
+            final = target
+            if add_suffix:
+                kind = str(response.headers.get("content-type") or "").split(";")[0].strip()
+                final = target.with_name(target.name + (mimetypes.guess_extension(kind) or ""))
+            save_stream(response, final, progress_callback)
+            if final != target:
+                target.unlink(missing_ok=True)  # the empty file that reserved the name
         return final

@@ -24,7 +24,8 @@ ruta = client.classification_package.download_package(response, "paquetes/")   #
 ```
 
 `download_package()` acepta la respuesta o su URL, descarga el zip a `<fichero>.part` y lo mueve a su sitio, y
-reintenta los fallos de red. También hay un script listo para usar:
+reintenta los fallos de red. Un paquete es grande: `progress_callback=tqdm_progress()` dibuja una barra en bytes (véase
+[progreso](progress.es.md)). También hay un script listo para usar:
 [`examples/download_camtrapdp_for_classification_project.py`](https://github.com/wildintelproject/wildintelproject-trapper-sdk/blob/development/examples/download_camtrapdp_for_classification_project.py).
 
 ## La API nueva: lo construye una tarea

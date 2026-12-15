@@ -25,7 +25,8 @@ path = client.classification_package.download_package(response, "packages/")   #
 ```
 
 `download_package()` takes the response or its URL, streams the zip to `<file>.part` and moves it into place, and
-retries network failures. There's also a ready-to-run script:
+retries network failures. A package is large: `progress_callback=tqdm_progress()` draws a bar in bytes (see
+[progress](progress.md)). There's also a ready-to-run script:
 [`examples/download_camtrapdp_for_classification_project.py`](https://github.com/wildintelproject/wildintelproject-trapper-sdk/blob/development/examples/download_camtrapdp_for_classification_project.py).
 
 ## The new API: a task builds it
