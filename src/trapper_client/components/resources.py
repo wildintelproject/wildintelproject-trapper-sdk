@@ -689,8 +689,8 @@ class ResourcesComponent(TrapperComponent[Resource]):
             A :class:`DownloadReport`.
 
         Raises:
-            ValueError: ``kind`` or ``on_error`` is not valid, ``max_workers`` is below 1, or the credentials are
-                missing (v1 needs ``user_name``/``user_password``).
+            ValueError: ``kind`` or ``on_error`` is not valid, ``max_workers`` is below 1, ``manifest`` is a folder
+                (or an empty text), or the credentials are missing (v1 needs ``user_name``/``user_password``).
         """
         if kind not in self.media_fields:
             raise ValueError(f"kind must be one of {', '.join(self.media_fields)}, not {kind!r}")
@@ -710,7 +710,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
         try:
             folder = Path(directory)
             folder.mkdir(parents=True, exist_ok=True)
-            if manifest:
+            if manifest is not None and manifest is not False:  # "" is not "no manifest": it is not a file
                 where = folder / DEFAULT_MANIFEST if manifest is True else Path(manifest)
                 record = DownloadManifest(where, self.client.base_url)
             report = DownloadReport(directory=folder, manifest=record.path if record else None)

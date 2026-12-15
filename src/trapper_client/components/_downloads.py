@@ -93,6 +93,8 @@ class DownloadManifest:
 
     def __init__(self, path: str | Path, server: str) -> None:
         self.path = Path(path)
+        if self.path.is_dir():
+            raise ValueError(f"manifest must be a file, not the folder {self.path}")
         self.server = server.rstrip("/")
         self.entries: Dict[str, Dict[str, Any]] = {}
         self.discarded = False
@@ -179,10 +181,20 @@ class DownloadManifest:
             self._out = open(self.path, "w" if fresh else "a", encoding="utf-8")
             if fresh:
                 self._out.write(json.dumps(self._header()) + "\n")
+            elif not self._ends_with_newline():  # a line that was being written when the last run was cut
+                self._out.write("\n")  # ends it, so the next entry is a line of its own and not glued to the fragment
             self.discarded = False
         self._out.write(json.dumps(self.entries[key]) + "\n")
         self._out.flush()
         self._dirty = True
+
+    def _ends_with_newline(self) -> bool:
+        with open(self.path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            if f.tell() == 0:
+                return True
+            f.seek(-1, os.SEEK_END)
+            return f.read(1) == b"\n"
 
     def close(self) -> None:
         """End the run: rewrite the file whole, one line per file, replacing it atomically."""

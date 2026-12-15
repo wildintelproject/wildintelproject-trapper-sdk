@@ -242,3 +242,47 @@ def test_the_file_that_stops_a_run_with_on_error_raise_is_noted_as_failed(resour
 
     entry = DownloadManifest(tmp_path / DEFAULT_MANIFEST, SERVER).entries["original:2@img2.jpg"]
     assert entry["state"] == "failed" and entry["error"] == "boom"
+
+
+def test_the_next_run_does_not_glue_its_first_entry_to_a_line_that_was_cut(resources, tmp_path):
+    resources.download_many([res(1)], tmp_path, manifest=True)
+    with open(tmp_path / DEFAULT_MANIFEST, "a", encoding="utf-8") as f:
+        f.write('{"id": "original:9@z.jpg", "state": "pend')       # cut in the middle of a line, with no newline
+
+    manifest = DownloadManifest(tmp_path / DEFAULT_MANIFEST, SERVER)
+    manifest.start("original:2@img2.jpg", tmp_path / "img2.jpg")
+    manifest._out.close()
+    manifest._out = None                                             # as a run that is cut before it ends
+
+    raw = (tmp_path / DEFAULT_MANIFEST).read_text(encoding="utf-8").splitlines()
+    unparseable = []
+    for line in raw:
+        try:
+            json.loads(line)
+        except ValueError:
+            unparseable.append(line)
+    assert unparseable == ['{"id": "original:9@z.jpg", "state": "pend']            # only the fragment itself
+    assert DownloadManifest(tmp_path / DEFAULT_MANIFEST, SERVER).entries["original:2@img2.jpg"]["state"] == "pending"
+
+
+def test_a_manifest_of_another_version_is_not_used(resources, tmp_path, caplog):
+    path = tmp_path / DEFAULT_MANIFEST
+    path.write_text('{"manifest": 2, "server": "%s"}\n{"id": "original:1@img1.jpg", "state": "done", "path": '
+                    '"img1.jpg", "size": 6, "error": null}\n' % SERVER)
+    (tmp_path / "img1.jpg").write_text("file 1")
+
+    with caplog.at_level(logging.WARNING):
+        manifest = DownloadManifest(path, SERVER)
+
+    assert manifest.entries == {} and manifest.discarded and "another server or version" in caplog.text
+
+
+@pytest.mark.parametrize("bad", ["", "folder"])
+def test_a_manifest_that_is_a_folder_or_empty_is_refused_with_a_clear_message(resources, tmp_path, bad):
+    (tmp_path / "folder").mkdir()
+    target = str(tmp_path / bad) if bad else ""
+
+    with pytest.raises(ValueError, match="must be a file"):
+        resources.download_many([res(1)], tmp_path / "out", manifest=target)
+
+    assert resources.calls == []
