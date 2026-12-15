@@ -202,7 +202,7 @@ class DownloadManifest:
         if self._out is not None:
             self._out.close()
             self._out = None
-        if not self._dirty:
+        if not self._dirty and not self.discarded:  # a discarded one is replaced even if the run wrote no entry
             return
         part = self.path.with_name(f".{uuid.uuid4().hex}.tmp")
         try:
@@ -215,3 +215,4 @@ class DownloadManifest:
             part.unlink(missing_ok=True)
             raise
         self._dirty = False
+        self.discarded = False

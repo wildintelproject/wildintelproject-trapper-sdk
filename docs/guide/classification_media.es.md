@@ -219,5 +219,5 @@ print(files.ok)            # False si algo falló
 !!! note "No es el informe de `resources`"
     `DownloadedFiles` es una `list` de rutas (`len(files)` cuenta los ficheros nuevos y `for path in files` los recorre), y
     tiene `.failed`, `.skipped`, `.archive` y `.ok`. Las descargas de `resources`, `deployments` y `collections` devuelven
-    un `DownloadReport`, que no es una lista (`.downloaded`, `.skipped`, `.failed`, `.directory`, `.total` y `.ok`; ver
+    un `DownloadReport`, que no es una lista (`.downloaded`, `.skipped`, `.failed`, `.directory`, `.manifest`, `.total` y `.ok`; ver
     [Resources](resources.md)). Los dos mantienen su forma para el código que ya los usa.

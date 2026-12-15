@@ -287,3 +287,15 @@ def test_a_manifest_that_is_a_folder_or_empty_is_refused_with_a_clear_message(re
         resources.download_many([res(1)], tmp_path / "out", manifest=target)
 
     assert resources.calls == []
+
+
+def test_a_manifest_of_another_server_is_replaced_even_when_no_file_is_downloaded(resources, tmp_path, caplog):
+    path = tmp_path / DEFAULT_MANIFEST
+    path.write_text('{"manifest": 2, "server": "https://other.test"}\n')
+
+    with caplog.at_level(logging.WARNING):
+        report = resources.download_many([], tmp_path, manifest=True)
+
+    assert report.manifest == path and "another server" in caplog.text
+    assert lines(path) == [{"manifest": 2, "server": SERVER}]        # the record of the other server is gone
+    assert resources.calls == []
