@@ -37,7 +37,9 @@ downloaded again, and what no longer belongs to the dataset is removed, so a val
 the disk and is not trusted blindly: it can only remove what is inside the folder and of the shape of what the SDK
 writes (``images/``, ``labels/``, ``annotations/`` and the files at the top; a path with ``.``, ``..`` or an empty
 segment is never of that shape). It cannot tell an image that the SDK wrote from a file of yours that has the same
-shape in those folders, so a list that was put there can remove a photo of yours that is in ``images/<split>/``.
+shape in those folders, so a list that was put there can remove a photo of yours that is in ``images/<split>/``. What
+is under a folder that is a link to another place is neither removed nor moved (it would be another file than the one
+the list names), and an image whose own path is a link goes to the file it points to, and the link stays.
 Nothing is written outside the folder: a link that leads out of it (a file, or a folder that the images or the labels
 go in) is a ``ValueError`` before anything is downloaded or written, while a link to another place of the folder is
 written through.
@@ -357,11 +359,26 @@ def _relative(folder: Path, path: Path) -> str:
     return path.relative_to(folder).as_posix()
 
 
+def _plain(folder: Path, relative: Any) -> Path | None:
+    """``folder / relative`` if it is inside the folder, of the shape of what the SDK writes, and really there.
+
+    "Really there" means that no folder of the path is a link to another place: ``images/train`` that is a link to
+    ``thesis`` would make ``images/train/old.jpg`` the file ``thesis/old.jpg``, which is not the one the list names, and
+    which the export must neither remove nor move. The file itself may be a link (it is the link that is the file).
+    """
+    path = _inside(folder, relative)
+    if path is None or not _is_ours(relative):
+        return None
+    if Path(os.path.realpath(path.parent)) != Path(os.path.realpath(folder)) / Path(relative).parent:
+        return None
+    return path
+
+
 def _remove(folder: Path, stale: set[str]) -> None:
     """Remove the files of an earlier export that are not in this one, and the folders that are left empty."""
     for relative in sorted(stale):
-        path = _inside(folder, relative)
-        if path is None or not _is_ours(relative) or path.is_dir():   # whatever the caller passes, only its own shape
+        path = _plain(folder, relative)    # whatever the caller passes, only what is its own and where it says
+        if path is None or path.is_dir():
             continue
         try:
             path.unlink(missing_ok=True)
@@ -627,9 +644,11 @@ def export_dataset(
         _save_state(folder, previous | wanted)      # if this is cut, everything it may have written is on the list
 
         def fetch(image: _Image) -> None:
-            target = where(image)
+            # A link to another place of the folder is written through, as the other files are: the image goes to the
+            # file it points to and the link stays (a download replaces what is at its path, which would be the link)
+            target = _within(folder, where(image))
             if not target.exists():       # it may be there from an earlier export, in the other split: move it
-                old = _inside(folder, earlier.get(image.file_name))
+                old = _plain(folder, earlier.get(image.file_name))
                 if old is not None and old != target and old.is_file():
                     target.parent.mkdir(parents=True, exist_ok=True)
                     old.replace(target)

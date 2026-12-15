@@ -707,3 +707,80 @@ def test_the_paths_that_the_export_itself_writes_are_of_its_shape(tmp_path):
         export_dataset(Client(_many(6)), folder, 1, format=fmt, **({} if fmt == "megadetector" else {"val_fraction": 0.3}))
         listed = json.loads((folder / ".trapper-dataset.json").read_text())["files"]
         assert listed and all(_is_ours(path) for path in listed), [p for p in listed if not _is_ours(p)]
+
+
+# ── links inside the folder ──────────────────────────────────────────────────────────────────────────────────────
+
+def test_a_stale_entry_under_a_folder_that_is_a_link_to_another_folder_removes_nothing_of_that_folder(tmp_path):
+    (tmp_path / "thesis").mkdir()
+    (tmp_path / "thesis" / "old.jpg").write_text("mine")
+    (tmp_path / "images").mkdir()
+    (tmp_path / "images" / "train").symlink_to(tmp_path / "thesis")          # images/train/old.jpg is thesis/old.jpg
+    (tmp_path / ".trapper-dataset.json").write_text(json.dumps({"version": 1, "files": ["images/train/old.jpg"]}))
+
+    export_dataset(Client(_two()), tmp_path, 1, format="yolo", val_fraction=0.5)
+
+    assert (tmp_path / "thesis" / "old.jpg").read_text() == "mine"
+
+
+def test_a_stale_entry_that_is_a_link_to_a_file_of_the_folder_removes_the_link_and_not_the_file(tmp_path):
+    (tmp_path / "notes.txt").write_text("my notes")
+    (tmp_path / "images" / "train").mkdir(parents=True)
+    (tmp_path / "images" / "train" / "old.jpg").symlink_to(tmp_path / "notes.txt")
+    (tmp_path / ".trapper-dataset.json").write_text(json.dumps({"version": 1, "files": ["images/train/old.jpg"]}))
+
+    export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+
+    assert (tmp_path / "notes.txt").read_text() == "my notes" and not (tmp_path / "images" / "train" / "old.jpg").is_symlink()
+
+
+def test_an_image_of_an_earlier_export_is_not_moved_from_under_a_folder_that_is_a_link_to_another_folder(tmp_path):
+    (tmp_path / "thesis").mkdir()
+    (tmp_path / "thesis" / "cam01_0001-1.jpg").write_bytes(b"mine")        # a file of the user, with the name of an image
+    (tmp_path / "images").mkdir()
+    (tmp_path / "images" / "val").symlink_to(tmp_path / "thesis")
+    (tmp_path / ".trapper-dataset.json").write_text(
+        json.dumps({"version": 1, "files": ["images/val/cam01_0001-1.jpg"]}))
+
+    export_dataset(Client(_two()), tmp_path, 1, format="yolo")                # no split: every image goes to train
+
+    assert (tmp_path / "thesis" / "cam01_0001-1.jpg").read_bytes() == b"mine"                # it was not taken
+    assert (tmp_path / "images" / "train" / "cam01_0001-1.jpg").read_bytes() == jpeg()      # its own was downloaded
+
+
+def test_plain_is_a_path_of_the_shape_where_no_folder_of_it_is_a_link(tmp_path):
+    from trapper_client.dataset_export import _plain
+
+    (tmp_path / "other").mkdir()
+    (tmp_path / "images").mkdir()
+    (tmp_path / "images" / "train").symlink_to(tmp_path / "other")
+    (tmp_path / "images" / "val").mkdir()
+
+    assert _plain(tmp_path, "images/val/a.jpg") == tmp_path / "images" / "val" / "a.jpg"
+    assert _plain(tmp_path, "classes.txt") == tmp_path / "classes.txt"
+    assert _plain(tmp_path, "images/train/a.jpg") is None                      # train is another folder
+    assert _plain(tmp_path, "notes.txt") is None and _plain(tmp_path, "images/../notes.txt") is None
+
+
+class _SavingClient(Client):
+    """A client whose download is the real ``save_stream``: it replaces what is at the path, as the real one does."""
+
+    def _download(self, pk, target, kind="original"):
+        from trapper_client._stream import save_stream
+
+        self.downloads.append(pk)
+        transport = httpx.MockTransport(lambda request: httpx.Response(200, content=jpeg()))
+        with httpx.Client(transport=transport).stream("GET", "https://trapper.test/f") as response:
+            return save_stream(response, target)
+
+
+def test_an_image_whose_path_is_a_link_to_another_place_of_the_folder_goes_to_that_place_and_the_link_stays(tmp_path):
+    (tmp_path / "images" / "train").mkdir(parents=True)
+    (tmp_path / "stash").mkdir()
+    link = tmp_path / "images" / "train" / "cam01_0001-1.jpg"
+    link.symlink_to(tmp_path / "stash" / "x.jpg")                               # it points to a file that is not there yet
+
+    result = export_dataset(_SavingClient(_two()), tmp_path, 1, format="yolo")
+
+    assert result.images == 2 and link.is_symlink() and (tmp_path / "stash" / "x.jpg").read_bytes() == jpeg()
+    assert (tmp_path / "images" / "train" / "cam01_0002-2.jpg").read_bytes() == jpeg()
