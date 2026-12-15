@@ -20,6 +20,7 @@ reviews:
     drafts: false           # a draft is not reviewed: mark it ready when the local checks are done
     base_branches:
       - "development"
+    auto_pause_after_reviewed_commits: 20    # the default (5) pauses a PR that goes through several rounds of review
   path_filters:
     - "!uv.lock"
     - "!site/**"
