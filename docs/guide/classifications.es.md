@@ -289,13 +289,15 @@ Un registro JSONL:
  "predictions": [{"ai_classification": 54, "ai_provider": 1, "ai_provider_name": "...", "ai_run": "...",
                   "observations": [{"observation": 28, "species": "Lynx pardinus", "confidence": 0.93,
                                     "predictions": [{"attribute_type": "species", "value": "Lynx pardinus",
+                                                     "numeric_value": null, "species": "Lynx pardinus",
                                                      "confidence": 0.93, "is_winner": true,
-                                                     "candidates": [{"label": "", "value": "Lynx lynx", "confidence": 0.05}]}]}]}]}
+                                                     "candidates": [{"label": "", "value": "Lynx lynx",
+                                                                     "species": "Lynx lynx", "confidence": 0.05}]}]}]}]}
 ```
 
 Con `include_resource=True`, `resource` es un objeto: `pk`, `name`, `resource_type`, `mime`, `date_recorded`,
 `deployment` (su pk), `deployment_id` (su id legible) y `url`. En CSV son las columnas `resource_*`, y `predictions`
-es una columna con un texto JSON, igual que `bbox`, `attrs` y `attr_confidence`. `attrs` guarda los atributos personalizados del clasificador del proyecto, distintos en cada uno, así que van en una sola columna y la cabecera no cambia. Los `candidates` de cada predicción (las alternativas que dio el modelo) vienen rellenos cuando el servidor los tiene. Los nombres son los propios de Trapper, no los de Camtrap DP: para
+es una columna con un texto JSON, igual que `bbox`, `attrs` y `attr_confidence`. `attrs` guarda los atributos personalizados del clasificador del proyecto, distintos en cada uno, así que van en una sola columna y la cabecera no cambia. Una predicción de un número (un recuento) lo lleva en `numeric_value` y deja `value` vacío; una de especie lleva `species` (su nombre latino). Los `candidates` de cada predicción (las alternativas que dio el modelo) vienen rellenos cuando el servidor los tiene. Los nombres son los propios de Trapper, no los de Camtrap DP: para
 filas Camtrap DP usa `export_project_results()`, más arriba.
 
 Envía un evento de `progress_callback` por clasificación (`task="export"`, `unit="classifications"`).

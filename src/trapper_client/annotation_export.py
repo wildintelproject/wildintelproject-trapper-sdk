@@ -23,8 +23,11 @@ The fields are Trapper's own names. A JSONL record is::
      "predictions": [{"ai_classification": 54, "ai_provider": 1, "ai_provider_name": "...", "ai_run": "...",
                       "observations": [{"observation": 28, ..., "confidence": 0.93,
                                         "predictions": [{"attribute_type": "species", "value": "Lynx pardinus",
-                                                         "confidence": 0.93, "is_winner": true,
-                                                         "candidates": [{"label": "...", "value": "Lynx lynx",
+                                                         "numeric_value": null, "species": "Lynx pardinus",
+                                                         "label": "", "confidence": 0.93, "tier": "direct",
+                                                         "is_winner": true,
+                                                         "candidates": [{"label": "", "value": "Lynx lynx",
+                                                                         "species": "Lynx lynx",
                                                                          "confidence": 0.05}]}]}]}]}
 
 ``resource`` is the primary key, or with ``include_resource=True`` an object with ``pk``, ``name``, ``resource_type``,
@@ -59,8 +62,9 @@ _OBSERVATION_COLUMNS = ["observation", "observation_type", "species", "count", "
                         "attr_confidence"]
 #: What is a JSON text in CSV: a list or a dict does not fit in a cell.
 _JSON_CELLS = ("bbox", "attrs", "attr_confidence")
-_PREDICTION_FIELDS = ["attribute_type", "value", "label", "confidence", "tier", "is_winner"]
-_ALTERNATIVE_FIELDS = ["label", "value", "confidence"]
+_PREDICTION_FIELDS = ["attribute_type", "value", "numeric_value", "species", "label", "confidence", "tier",
+                      "is_winner"]
+_ALTERNATIVE_FIELDS = ["label", "value", "species", "confidence"]
 _FORMATS = ("jsonl", "csv")
 
 
@@ -115,6 +119,14 @@ def _observation(item: Any) -> Dict[str, Any]:
     return row
 
 
+def _read(row: Mapping[str, Any], name: str) -> Any:
+    """A field of a prediction or of an alternative; ``species`` (an object on the server) is its latin name."""
+    value = _plain(row.get(name))
+    if name == "species" and isinstance(value, Mapping):
+        return value.get("latin_name") or value.get("display_name") or value.get("english_name")
+    return value
+
+
 def _predictions(data: Mapping[str, Any]) -> List[Dict[str, Any]]:
     """The predictions behind an observation: what the model said of each attribute, and the alternatives it gave.
 
@@ -123,10 +135,10 @@ def _predictions(data: Mapping[str, Any]) -> List[Dict[str, Any]]:
     """
     out = []
     for prediction in data.get("predictions") or []:
-        row = {name: _plain(prediction.get(name)) for name in _PREDICTION_FIELDS}
+        row = {name: _read(prediction, name) for name in _PREDICTION_FIELDS}
         alternatives = prediction.get("candidates")
         row["candidates"] = None if alternatives is None else [
-            {name: _plain(a.get(name)) for name in _ALTERNATIVE_FIELDS} for a in alternatives]
+            {name: _read(a, name) for name in _ALTERNATIVE_FIELDS} for a in alternatives]
         out.append(row)
     return out
 

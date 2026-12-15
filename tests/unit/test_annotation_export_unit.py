@@ -40,8 +40,12 @@ def _ai(pk, final, provider=1, run="run-a", confidence=0.93):
                            "predictions": [{"observation": 70 + pk, "attribute_type": "species", "value": "Lynx pardinus", "label": "",
                                             "confidence": confidence, "tier": "direct", "is_winner": True,
                                             "stage_order": 0,
+                                            "species": {"pk": 1, "latin_name": "Lynx pardinus"},
                                             "candidates": [{"label": "", "value": "Lynx lynx",
-                                                            "confidence": 0.05}]}]}]})
+                                                            "species": {"pk": 2, "latin_name": "Lynx lynx"},
+                                                            "confidence": 0.05}]},
+                                           {"observation": 70 + pk, "attribute_type": "count", "numeric_value": 2.0,
+                                            "confidence": 0.7}]}]})
 
 
 def _client(results, ais=(), flavor="ninja"):
@@ -113,7 +117,11 @@ def test_the_predictions_of_each_resource_are_joined_with_one_read_of_the_ai_cla
     assert guess["confidence"] == 0.93 and guess["bbox"] == [0.1, 0.1, 0.3, 0.3]
     verdict = guess["predictions"][0]
     assert verdict["value"] == "Lynx pardinus" and verdict["is_winner"] is True and "candidates" not in guess
-    assert verdict["candidates"] == [{"label": "", "value": "Lynx lynx", "confidence": 0.05}]
+    assert verdict["species"] == "Lynx pardinus" and verdict["numeric_value"] is None
+    assert verdict["candidates"] == [{"label": "", "value": "Lynx lynx", "species": "Lynx lynx", "confidence": 0.05}]
+    counted = guess["predictions"][1]  # a numeric one: its value is in numeric_value, and it has no species
+    assert counted["attribute_type"] == "count" and counted["numeric_value"] == 2.0 and counted["value"] is None
+    assert counted["species"] is None and counted["candidates"] is None
     assert second["predictions"] == []
     client.ai_classifications.where.assert_called_once_with(project=1, with_candidates=True)
 
