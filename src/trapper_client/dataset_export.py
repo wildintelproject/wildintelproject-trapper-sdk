@@ -10,7 +10,9 @@ The images of the project are downloaded and, beside them, their boxes are writt
   a validation split, ``val_fraction``: the training images are never passed off as validation ones).
 - ``"coco"``: ``images/<split>/<image>`` and ``annotations/instances_<split>.json`` (boxes in pixels, ``[x, y, w, h]``).
 - ``"megadetector"``: ``images/<image>`` and ``megadetector.json``, the format of the batch output of MegaDetector
-  (``images``, ``detection_categories``, ``classification_categories``; boxes normalised ``[x, y, w, h]``).
+  (``images``, ``detection_categories``, ``classification_categories``; boxes normalised ``[x, y, w, h]``). It declares
+  ``format_version`` ``"1.4"``, with the ``max_detection_conf`` of each image, which the current documentation of the
+  format (1.6) no longer lists; the detections are in the order of the observations, not sorted by confidence.
 
 A box is what Trapper stores on an observation: ``bbox = [x, y, w, h]``, normalised to 0-1, from the top left corner.
 It comes from the **final classifications** (``source="human"``, the approved ones by default) or from the **AI
@@ -39,6 +41,7 @@ import json
 import logging
 import math
 import mimetypes
+import numbers
 import os
 import struct
 import uuid
@@ -48,7 +51,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Sequence, Tuple
 
 from trapper_client._redact import redact_text
-from trapper_client.annotation_export import _fields, _observation
+from trapper_client.annotation_export import _existing_mode, _fields, _mode_of, _observation
 from trapper_client.components._concurrency import run_concurrently
 from trapper_client.components._downloads import safe_filename
 from trapper_client.progress import Progress
@@ -142,7 +145,7 @@ def _kind_and_class(row: Mapping[str, Any]) -> Tuple[str, str, str | None]:
     """The type of the observation, its class and its species: an animal's class is its species, else its type."""
     kind = str(row.get("observation_type") or "").strip().lower() or "animal"
     species = row.get("species")
-    species = str(species).strip() if species not in (None, "") else None
+    species = str(species).strip() if species not in (None, "", "None") else None   # v1 writes a missing one as "None"
     if kind == "animal":
         return kind, species or "animal", species
     return kind, kind, species
@@ -184,6 +187,7 @@ def _collect(client: Any, project: int, source: str, approved: bool | None, min_
              filters: Dict[str, Any], counts: Dict[str, int]) -> Dict[int, _Image]:
     """The images with their boxes, by resource pk, in the order they were read."""
     images: Dict[int, _Image] = {}
+    not_images: set = set()
     if source == "human":
         query = dict(filters)
         if approved is not None:
@@ -196,7 +200,9 @@ def _collect(client: Any, project: int, source: str, approved: bool | None, min_
         if resource is None or resource.pk is None:
             continue
         if not _is_image(resource):
-            counts["not_image"] += 1
+            if resource.pk not in not_images:    # a resource, once: a video that two models classified is one video
+                not_images.add(resource.pk)
+                counts["not_image"] += 1
             continue
         image = images.get(resource.pk)
         if image is None:
@@ -322,15 +328,37 @@ def _remove(folder: Path, stale: set[str]) -> None:
                 break
 
 
-def _write_text(path: Path, text: str) -> None:
-    """Write a file whole or not at all."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_name(f".{uuid.uuid4().hex}.part")
+def _as_list(value: Any) -> List[Any] | None:
+    """``list(value)``, or ``None`` if it is not something to go through."""
     try:
-        part.write_text(text, encoding="utf-8")
-        part.replace(path)
+        return list(value)
+    except TypeError:
+        return None
+
+
+def _write_text(path: Path, text: str) -> None:
+    """Write a file whole or not at all, as ``export_annotations`` does.
+
+    A link is written through (the staging file and the replacement are beside the file it points to, and the link stays a
+    link), and a file that is there keeps its permission bits: a private ``data.yaml`` is not made wider by exporting again.
+    """
+    target = path.resolve() if path.is_symlink() else path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    part = target.with_name(f".{uuid.uuid4().hex}.part")
+    created = False
+    try:
+        # "x", with the mode of the destination if it is there: the text is never in a file that others could read
+        descriptor = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, _mode_of(target))
+        created = True
+        with os.fdopen(descriptor, "w", encoding="utf-8") as out:
+            out.write(text)
+        mode = _existing_mode(target)   # one look: the umask may have narrowed the one it was created with
+        if mode is not None:
+            part.chmod(mode)
+        part.replace(target)
     except BaseException:
-        part.unlink(missing_ok=True)
+        if created:   # a staging file that this call did not create is not its to remove
+            part.unlink(missing_ok=True)
         raise
 
 
@@ -464,8 +492,9 @@ def export_dataset(
 
     Raises:
         UnsupportedVersionError: On Trapper v1.
-        ValueError: A wrong ``format``, ``source``, ``val_fraction`` or ``max_workers``, ``val_fraction`` with
-            MegaDetector, or COCO where the size of an image cannot be known.
+        ValueError: A wrong ``format``, ``source``, ``val_fraction``, ``min_confidence``, ``classes`` (a text instead
+            of a list of names) or ``max_workers``, ``val_fraction`` with MegaDetector, or COCO where the size of an
+            image cannot be known.
 
     Example::
 
@@ -478,8 +507,15 @@ def export_dataset(
         raise ValueError(f"format must be one of {FORMATS}, not {format!r}")
     if source not in SOURCES:
         raise ValueError(f"source must be one of {SOURCES}, not {source!r}")
-    if isinstance(val_fraction, bool) or not 0 <= val_fraction < 1:
-        raise ValueError(f"val_fraction must be at least 0 and less than 1, not {val_fraction!r}")
+    if isinstance(val_fraction, bool) or not isinstance(val_fraction, numbers.Real) or not 0 <= val_fraction < 1:
+        raise ValueError(f"val_fraction must be a number, at least 0 and less than 1, not {val_fraction!r}")
+    if isinstance(min_confidence, bool) or not isinstance(min_confidence, numbers.Real) or not 0 <= min_confidence <= 1:
+        raise ValueError(f"min_confidence must be a number from 0 to 1 (a fraction), not {min_confidence!r}")
+    if classes is not None:
+        names_given = None if isinstance(classes, (str, bytes)) else _as_list(classes)
+        if names_given is None or not all(isinstance(name, str) for name in names_given):
+            raise ValueError(f"classes must be a list of names, not {classes!r}")
+        classes = names_given    # a generator is read once
     if format == "megadetector" and val_fraction:
         raise ValueError("megadetector has one file: it cannot hold out a validation split (val_fraction)")
     if isinstance(max_workers, bool) or not isinstance(max_workers, int) or max_workers < 1:

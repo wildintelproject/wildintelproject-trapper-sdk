@@ -23,7 +23,9 @@ with its own shape (checked on Trapper v1 and v2):
 | Needs a project | for `deployment` and `collection` | yes, in the URL | yes |
 
 So **to know what each image shows, use the results table**; the list tells you which resources are classified and
-approved, and nothing more. Its `dynamic_attrs` carry only `observation_type`, `species` and `count`.
+approved, and nothing more. On v1 its `dynamic_attrs` carry only `observation_type`, `species` and `count`; on v2 each
+observation has the fields of the results table (`bbox`, `confidence`, `sex`, ... checked on a live server), which is
+what `export_dataset()` reads.
 
 ### What each thing is
 
@@ -342,6 +344,10 @@ YOLO and MegaDetector, from 1 in COCO.
 **The split.** `val_fraction=0.2` holds out about a fifth of the images. Which ones depends on the resource and on
 `seed=`, so it is the same in every run and a resource never changes side. MegaDetector has one file and cannot hold out a
 split.
+
+**The MegaDetector file** declares `format_version` `"1.4"` and has the `max_detection_conf` of each image, which the
+current documentation of the format (1.6) no longer lists. It is valid as the version it says it is, and the detections
+are in the order of the observations (not sorted by confidence). If a tool needs a newer version, change that line.
 
 **The images.** The originals are downloaded `max_workers=4` at a time and a file that is there already is not
 downloaded again, so an interrupted export is continued by running it again. The folder keeps

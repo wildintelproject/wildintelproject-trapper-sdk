@@ -23,7 +23,9 @@ cada una con su propia forma (comprobado en Trapper v1 y v2):
 | Necesita proyecto | para `deployment` y `collection` | sí, en la URL | sí |
 
 Así que **para saber qué muestra cada imagen, usa la tabla de resultados**; la lista dice qué resources están
-clasificados y aprobados, y nada más. Sus `dynamic_attrs` solo llevan `observation_type`, `species` y `count`.
+clasificados y aprobados, y nada más. En v1 sus `dynamic_attrs` solo llevan `observation_type`, `species` y `count`; en v2
+cada observación tiene los campos de la tabla de resultados (`bbox`, `confidence`, `sex`, ... comprobado en un servidor
+real), que es lo que lee `export_dataset()`.
 
 ### Qué es cada cosa
 
@@ -344,6 +346,10 @@ YOLO y MegaDetector, desde 1 en COCO.
 **La partición.** `val_fraction=0.2` aparta cerca de una quinta parte de las imágenes. Cuáles depende del resource y de
 `seed=`, así que es igual en cada ejecución y un resource nunca cambia de lado. MegaDetector tiene un solo fichero y no
 puede apartar una partición.
+
+**El fichero de MegaDetector** declara `format_version` `"1.4"` y lleva el `max_detection_conf` de cada imagen, que la
+documentación actual del formato (1.6) ya no lista. Es válido como la versión que dice ser, y las detecciones van en el
+orden de las observaciones (no por confianza). Si una herramienta necesita una versión más nueva, cambia esa línea.
 
 **Las imágenes.** Los originales se descargan de `max_workers=4` en `max_workers=4` y un fichero que ya está no se baja
 otra vez, así que una exportación interrumpida se continúa ejecutándola de nuevo. La carpeta guarda

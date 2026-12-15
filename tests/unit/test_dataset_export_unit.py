@@ -463,3 +463,81 @@ def test_exporting_fewer_resources_to_a_folder_removes_the_images_and_labels_of_
     assert _names(tmp_path, "images/train") == {"cam01_0001-1.jpg"}
     assert _names(tmp_path, "labels/train") == {"cam01_0001-1.txt"}
     assert (tmp_path / "classes.txt").read_text() == "Lynx pardinus\nOryctolagus cuniculus\n"
+
+
+# ── the rules of the files, and the parameters ───────────────────────────────────────────────────────────────────
+
+def test_exporting_again_keeps_the_permissions_of_a_file_that_was_made_private(tmp_path):
+    export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+    (tmp_path / "data.yaml").chmod(0o600)
+
+    export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+
+    assert (tmp_path / "data.yaml").stat().st_mode & 0o777 == 0o600
+
+
+def test_a_file_that_is_a_link_is_written_through_and_stays_a_link(tmp_path):
+    real = tmp_path / "elsewhere" / "classes.txt"
+    real.parent.mkdir()
+    real.write_text("old")
+    folder = tmp_path / "dataset"
+    folder.mkdir()
+    (folder / "classes.txt").symlink_to(real)
+
+    export_dataset(Client(_two()), folder, 1, format="yolo")
+
+    assert (folder / "classes.txt").is_symlink() and real.read_text() == "Lynx pardinus\nOryctolagus cuniculus\nhuman\n"
+    assert not [p for p in real.parent.iterdir() if p.name.endswith(".part")]       # nothing is left beside the target
+
+
+@pytest.mark.parametrize("classes", ["Lynx pardinus", b"lynx", [1, 2], ["Lynx pardinus", None], 5])
+def test_classes_must_be_a_list_of_names_and_not_a_text_that_would_be_one_class_per_letter(tmp_path, classes):
+    with pytest.raises(ValueError, match="classes must be a list of names"):
+        export_dataset(Client(_two()), tmp_path, 1, format="yolo", classes=classes)
+    assert not tmp_path.exists() or list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("name, value", [("val_fraction", "0.2"), ("val_fraction", None), ("val_fraction", float("nan")),
+                                         ("min_confidence", "0.5"), ("min_confidence", 1.5), ("min_confidence", -0.1),
+                                         ("min_confidence", True)])
+def test_a_number_that_is_not_one_or_is_out_of_range_is_a_value_error_with_what_to_pass(tmp_path, name, value):
+    with pytest.raises(ValueError, match=name):
+        export_dataset(Client(_two()), tmp_path, 1, format="yolo", **{name: value})
+
+
+def test_a_video_that_two_models_classified_is_counted_once_as_not_an_image(tmp_path):
+    video = [_ai(1, 1, [("Lynx pardinus", [0.1, 0.1, 0.2, 0.2], 0.9)]), _ai(2, 1, [("Lynx pardinus", [0.1, 0.1, 0.2, 0.2], 0.8)])]
+    for row in video:
+        row.resource.mime = "video/mp4"
+    other = _ai(3, 2, [("Lynx pardinus", [0.1, 0.1, 0.2, 0.2], 0.9)])
+    other.resource.mime = "video/mp4"
+
+    result = export_dataset(Client([], ais=video + [other]), tmp_path, 1, format="yolo", source="ai")
+
+    assert result.skipped["not_image"] == 2 and result.images == 0          # two videos, not three rows
+
+
+def test_a_species_that_is_the_text_none_is_no_species(tmp_path):
+    result = export_dataset(Client([_classification(1, [_obs(1, species="None")])]), tmp_path, 1, format="yolo")
+
+    assert result.classes == {"animal": 0}                                   # an animal of no known species
+
+
+def test_a_second_run_without_the_images_keeps_the_ones_that_are_there_and_in_the_list(tmp_path):
+    export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+    before = _names(tmp_path, "images/train")
+
+    again = Client(_two())
+    export_dataset(again, tmp_path, 1, format="yolo", download_images=False)
+
+    assert _names(tmp_path, "images/train") == before and again.downloads == []         # not downloaded, not pruned
+    listed = json.loads((tmp_path / ".trapper-dataset.json").read_text())["files"]
+    assert all(f"images/train/{n}" in listed for n in before)
+
+
+def test_a_run_that_does_not_download_does_not_list_images_that_are_not_there_and_removes_nothing(tmp_path):
+    result = export_dataset(Client(_two()), tmp_path, 1, format="yolo", download_images=False)
+
+    assert result.images == 2 and not (tmp_path / "images").exists()
+    listed = json.loads((tmp_path / ".trapper-dataset.json").read_text())["files"]
+    assert not [f for f in listed if f.startswith("images/")] and "classes.txt" in listed
