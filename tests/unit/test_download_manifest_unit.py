@@ -603,3 +603,22 @@ def test_without_a_manifest_a_folder_where_a_file_goes_fails_and_is_not_taken_fo
 
     assert not report.ok and report.skipped == [] and "is a folder" in report.failed[1]
     assert resources.calls == []
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+def test_a_hard_link_to_the_manifest_as_the_part_file_of_a_target_that_is_a_link_is_refused(resources, tmp_path, workers):
+    import os
+
+    out = tmp_path / "out"
+    out.mkdir()
+    where = tmp_path / "run.jsonl"
+    where.write_text(json.dumps({"manifest": 2, "server": SERVER}) + "\n")
+    (out / "existing.jpg").write_bytes(b"EXISTING")
+    (out / "photo.jpg").symlink_to(out / "existing.jpg")      # the target is a link to a file that is there
+    os.link(where, out / "photo.jpg.part")                    # and the file it is written through is the manifest
+
+    with pytest.raises(ValueError, match="use another path"):
+        resources.download_many([res(1, "photo")], out, manifest=where, skip_existing=False, max_workers=workers)
+
+    assert resources.calls == [] and json.loads(where.read_text()) == {"manifest": 2, "server": SERVER}
+    assert (out / "existing.jpg").read_bytes() == b"EXISTING"
