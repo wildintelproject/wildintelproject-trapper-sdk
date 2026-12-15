@@ -99,6 +99,7 @@ nav:
       - Locations GeoJSON: guide/locations_geojson.md
       - Data frames: guide/dataframes.md
       - Progress: guide/progress.md
+      - Checking the server: guide/status.md
       - Checking a CSV: guide/validation.md
       - Evaluating an AI model: guide/evaluation.md
       - Background tasks: guide/tasks.md
@@ -197,6 +198,7 @@ plugins:
             Component Guides: Guías de componentes
             "Trapper versions (v1 / v2)": "Versiones de Trapper (v1 / v2)"
             Locations: Localizaciones
+            "Checking the server": "Comprobar el servidor"
             Locations GeoJSON: Localizaciones GeoJSON
             Deployments: Despliegues
             "Project deployments (v2)": "Despliegues de proyecto (v2)"

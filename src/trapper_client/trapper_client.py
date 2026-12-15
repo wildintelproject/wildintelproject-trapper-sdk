@@ -53,7 +53,7 @@ Usage::
 """
 
 import logging
-from typing import TYPE_CHECKING, Any, Callable, Dict, Type, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, Iterable, Type, Union
 
 import attr
 from pydantic import BaseModel
@@ -90,6 +90,7 @@ if TYPE_CHECKING:  # the uploaders import optional packages (the ``upload`` extr
     from trapper_client.components.http_uploader import HTTPUploader
     from trapper_client.components.tus_uploader import TusUploader
     from trapper_client.uploader import UploaderProtocol
+    from trapper_client.status import ServerStatus
 
 logger = logging.getLogger(__name__)
 
@@ -192,6 +193,36 @@ class TrapperClient(APIClientBase):
         self.users: UsersComponent = UsersComponent(self)
 
     # ── Uploader ──────────────────────────────────────────────────────────────
+
+    def status(self, features: "Iterable[str] | None" = None) -> "ServerStatus":
+        """Check the server: its version, whether the credentials work, and which features it offers.
+
+        It does not raise for a server that is down, refuses the credentials or lacks a route: each is a value of the
+        report. It asks for one row of each list (about twenty light requests), so call it once at the start of a
+        script, not in a loop.
+
+        Args:
+            features: Names to check (see :data:`trapper_client.status.LIST_FEATURES` and ``SPECIAL_FEATURES``); all by
+                default.
+
+        Returns:
+            A :class:`~trapper_client.status.ServerStatus`: ``version``, ``flavor``, ``release``, ``authenticated``,
+            ``user`` and ``features`` (each ``available``, ``forbidden``, ``unavailable`` or ``unknown``). Print it
+            for a table.
+
+        Raises:
+            ValueError: A name in ``features`` is not one of the features.
+
+        Example::
+
+            status = client.status()
+            print(status)
+            if not status.available("tasks", "ai_runs"):
+                print("this server cannot follow tasks or AI runs")
+        """
+        from trapper_client.status import check_server
+
+        return check_server(self, features)
 
     def get_uploader(self, **kwargs: Any) -> "UploaderProtocol":
         """Return the package uploader that matches the server's Trapper version.
