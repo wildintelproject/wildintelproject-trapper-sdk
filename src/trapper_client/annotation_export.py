@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import csv
 import json
+import uuid
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -64,6 +65,10 @@ _OBSERVATION_COLUMNS = ["observation", "observation_type", "species", "count", "
                         "attr_confidence"]
 #: What is a JSON text in CSV: a list or a dict does not fit in a cell.
 _JSON_CELLS = ("bbox", "attrs", "attr_confidence")
+#: Keyed by the name of a custom attribute, which may be "value": never read as a ``{"value": x}`` wrapper.
+_MAPS = frozenset({"attrs", "attr_confidence"})
+#: A cell that starts with one of these is a formula for a spreadsheet.
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 _PREDICTION_FIELDS = ["attribute_type", "value", "numeric_value", "species", "label", "confidence", "tier",
                       "is_winner", "stage_order", "ai_provider", "ai_provider_name", "ai_run", "created_at"]
 _ALTERNATIVE_FIELDS = ["label", "value", "species", "confidence"]
@@ -101,7 +106,7 @@ def _plain(value: Any) -> Any:
 def _fields(item: Any) -> Dict[str, Any]:
     """The fields of an observation, a model or a dict, as a dict of plain data (the extras of a model included)."""
     raw = item.model_dump(mode="json") if hasattr(item, "model_dump") else dict(item)
-    return {key: _plain(value) for key, value in raw.items()}
+    return {key: value if key in _MAPS else _plain(value) for key, value in raw.items()}
 
 
 def _count(value: Any) -> Any:
@@ -174,7 +179,7 @@ def _record(classification: Any, include_resource: bool, predictions: Mapping[An
         "observations": [_observation(item) for item in classification.dynamic_attrs or []],
     }
     if predictions is not None:
-        record["predictions"] = predictions.get(classification.pk, [])
+        record["predictions"] = _predictions_of(predictions, classification)
     return record
 
 
@@ -199,6 +204,12 @@ def _csv_rows(record: Mapping[str, Any]) -> Iterator[Dict[str, Any]]:
         yield row
 
 
+def _spreadsheet_safe(row: Dict[str, Any]) -> Dict[str, Any]:
+    """Put a ``'`` before a text cell that starts like a formula, so a spreadsheet shows it and does not run it."""
+    return {name: f"'{value}" if isinstance(value, str) and value.startswith(_FORMULA_START) else value
+            for name, value in row.items()}
+
+
 def _csv_header(include_resource: bool, include_predictions: bool) -> List[str]:
     columns = list(_RECORD_COLUMNS)
     if include_resource:
@@ -216,13 +227,24 @@ def _format_of(file: Path, format: str | None) -> str:
 
 
 def _index_predictions(client: Any, project: int, ai_provider: int | None, ai_run: str | None) -> Dict[Any, list]:
-    """The AI classifications of the project, compact, by the classification (resource) they predict."""
+    """The AI classifications of the project, compact, by the classification they predict.
+
+    The key is ``("classification", pk)``. One that Trapper sends without ``final_classification`` is found by its
+    resource instead, ``("resource", pk)``: a classification project has one final classification per resource.
+    """
     filters = {k: v for k, v in (("ai_provider", ai_provider), ("ai_run", ai_run)) if v is not None}
     index: Dict[Any, list] = defaultdict(list)
     for ai in client.ai_classifications.where(project=project, with_candidates=True, **filters):
         if ai.final_classification is not None:
-            index[ai.final_classification].append(_prediction(ai))
+            index[("classification", ai.final_classification)].append(_prediction(ai))
+        elif ai.resource is not None and ai.resource.pk is not None:
+            index[("resource", ai.resource.pk)].append(_prediction(ai))
     return index
+
+
+def _predictions_of(index: Mapping[Any, list], classification: Any) -> list:
+    return [*index.get(("classification", classification.pk), []),
+            *index.get(("resource", classification.resource.pk), [])]
 
 
 def export_annotations(
@@ -235,6 +257,7 @@ def export_annotations(
     include_resource: bool = False,
     ai_provider: int | None = None,
     ai_run: str | None = None,
+    spreadsheet_safe: bool = True,
     progress_callback: Callable[[str, Mapping[str, Any]], None] | None = None,
     **filters: Any,
 ) -> AnnotationExport:
@@ -250,6 +273,9 @@ def export_annotations(
         include_resource: Add the resource (name, date, deployment, ...) instead of its primary key only.
         ai_provider: With ``include_predictions``, only the predictions of this model.
         ai_run: With ``include_predictions``, only the predictions of this run.
+        spreadsheet_safe: In CSV, put a ``'`` before a text cell that starts with ``=``, ``+``, ``-``, ``@``, a tab or
+            a return, which a spreadsheet would run as a formula (the text is free: an individual id, a name). Pass
+            ``False`` to write the text as it is. JSONL is never changed.
         progress_callback: Told, once per classification written, ``task="export"``, ``unit="classifications"``.
         **filters: Filters of ``classification_results.where()``, e.g. ``approved=True`` or ``deployment=4``.
 
@@ -270,12 +296,13 @@ def export_annotations(
         raise ValueError("ai_provider and ai_run only choose which predictions to add: pass include_predictions=True")
     predictions = _index_predictions(client, project, ai_provider, ai_run) if include_predictions else None
     progress = Progress(progress_callback, "export", unit="classifications")
-    part = target.with_name(target.name + ".part")
     target.parent.mkdir(parents=True, exist_ok=True)
+    # one staging file per export, beside the destination: two exports to the same path do not share it
+    part = target.with_name(f".{target.name}.{uuid.uuid4().hex}.part")
     classifications = rows = 0
     progress.start()
     try:
-        with open(part, "w", encoding="utf-8", newline="") as out:
+        with open(part, "x", encoding="utf-8", newline="") as out:  # "x": it must not be a file that is there
             writer = None
             if chosen == "csv":
                 writer = csv.DictWriter(out, _csv_header(include_resource, include_predictions), extrasaction="ignore")
@@ -287,7 +314,7 @@ def export_annotations(
                     rows += 1
                 else:
                     for row in _csv_rows(record):
-                        writer.writerow(row)
+                        writer.writerow(_spreadsheet_safe(row) if spreadsheet_safe else row)
                         rows += 1
                 classifications += 1
                 progress.advance(1)

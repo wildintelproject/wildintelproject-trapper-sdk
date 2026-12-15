@@ -258,3 +258,64 @@ def test_the_example_of_the_docstring_runs_and_the_class_is_in_the_package(tmp_p
         1, tmp_path / "annotations.jsonl", approved=True, include_predictions=True, include_resource=True)
 
     assert isinstance(done, trapper_client.AnnotationExport) and done.classifications == 0
+
+
+def test_a_custom_attribute_named_value_is_kept_and_the_observation_parses(tmp_path):
+    from trapper_client.schemas import AIObservationAttr
+
+    parsed = AIObservationAttr.model_validate(
+        {"observation_type": "animal", "attrs": {"value": "yes"}, "attr_confidence": {"value": 0.8}})
+    assert parsed.attrs == {"value": "yes"} and parsed.attr_confidence == {"value": 0.8}
+
+    client = _client([_classification(1, [_obs(10, attrs={"value": "yes"}, attr_confidence={"value": 0.8})])])
+    export_annotations(client, tmp_path / "a.jsonl", project=1)
+    observation = _read(tmp_path / "a.jsonl")[0]["observations"][0]
+    assert observation["attrs"] == {"value": "yes"} and observation["attr_confidence"] == {"value": 0.8}
+
+
+def test_the_predictions_of_an_ai_classification_without_final_classification_are_found_by_the_resource(tmp_path):
+    lost = _ai(54, final=1)
+    lost.final_classification = None
+    lost.resource = lost.resource.model_copy(update={"pk": 2})
+    client = _client([_classification(1, [_obs(10)]), _classification(2, [_obs(11)])], [lost, _ai(55, final=1)])
+
+    export_annotations(client, tmp_path / "a.jsonl", project=1, include_predictions=True)
+
+    first, second = _read(tmp_path / "a.jsonl")
+    assert [p["ai_classification"] for p in first["predictions"]] == [55]
+    assert [p["ai_classification"] for p in second["predictions"]] == [54]
+
+
+def test_a_csv_cell_that_a_spreadsheet_would_run_gets_a_quote_and_jsonl_is_left_alone(tmp_path):
+    observations = [_obs(10, individual_id="=HYPERLINK(\"http://x\")"), _obs(11, individual_id="-3"),
+                    _obs(12, individual_id="@sum"), _obs(13, individual_id="+1"), _obs(14, individual_id="fine")]
+    export_annotations(_client([_classification(1, observations)]), tmp_path / "a.csv", project=1)
+
+    with open(tmp_path / "a.csv", encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert [r["individual_id"] for r in rows] == ["'=HYPERLINK(\"http://x\")", "'-3", "'@sum", "'+1", "fine"]
+    assert rows[0]["bbox"] == "[0.1, 0.2, 0.3, 0.4]" and rows[0]["count"] == "2"  # a number or a JSON text is not text
+
+    export_annotations(_client([_classification(1, observations)]), tmp_path / "b.csv", project=1,
+                       spreadsheet_safe=False)
+    with open(tmp_path / "b.csv", encoding="utf-8", newline="") as f:
+        assert next(csv.DictReader(f))["individual_id"] == '=HYPERLINK("http://x")'
+
+    export_annotations(_client([_classification(1, observations)]), tmp_path / "a.jsonl", project=1)
+    assert _read(tmp_path / "a.jsonl")[0]["observations"][0]["individual_id"] == '=HYPERLINK("http://x")'
+
+
+def test_two_exports_to_the_same_file_do_not_share_their_staging_file(tmp_path):
+    target = tmp_path / "a.jsonl"
+    seen = []
+
+    def first_while_second_runs(event, data):
+        if event == "advance" and not seen:
+            seen.append(sorted(p.name for p in tmp_path.iterdir()))
+            export_annotations(_client([_classification(2, [_obs(20)])]), target, project=1)  # runs inside the first
+
+    export_annotations(_client([_classification(1, [_obs(10)])]), target, project=1,
+                       progress_callback=first_while_second_runs)
+
+    assert len(seen[0]) == 1 and seen[0][0].endswith(".part")
+    assert [r["classification"] for r in _read(target)] == [1] and [p.name for p in tmp_path.iterdir()] == ["a.jsonl"]

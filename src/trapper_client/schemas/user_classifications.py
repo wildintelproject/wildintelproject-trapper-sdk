@@ -95,7 +95,8 @@ class UserObservationAttr(BaseModel):
             except (TypeError, ValueError):
                 pass
         for name, value in data.items():
-            if isinstance(value, dict) and "value" in value:
+            # ``attrs`` and ``attr_confidence`` are keyed by the name of a custom attribute, which may be "value"
+            if name not in ("attrs", "attr_confidence") and isinstance(value, dict) and "value" in value:
                 data[name] = value["value"]
         if isinstance(data.get("count"), int) and not isinstance(data.get("count"), bool):
             data["count"] = str(data["count"])

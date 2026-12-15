@@ -298,6 +298,11 @@ With `include_resource=True`, `resource` is an object: `pk`, `name`, `resource_t
 `predictions` is one column with a JSON text, and so are `bbox`, `attrs` and `attr_confidence`. `attrs` holds the custom attributes of the project's classificator, different in every project, so they go in one column and the header stays fixed. Each prediction says who made it (`ai_provider`, `ai_provider_name`, `ai_run`, `stage_order`, `created_at`), because the predictions behind one observation can come from different stages or models. A prediction of a number (a count) has it in `numeric_value` and `value` empty; one of a species has `species` (its latin name). The `candidates` of each prediction (the alternatives the model gave) come filled when the server has them. The names are Trapper's own, not Camtrap DP's: for
 Camtrap DP rows use `export_project_results()` above.
 
+**Spreadsheets.** A text cell that starts with `=`, `+`, `-`, `@`, a tab or a return would be run as a formula when the
+CSV is opened in a spreadsheet, and the text of an annotation is free (an individual id, a name). By default the CSV
+puts a `'` before such a cell, so the spreadsheet shows it. Pass `spreadsheet_safe=False` to write the text as it is
+(for a program that reads the CSV); JSONL is never changed.
+
 It sends a `progress_callback` event per classification (`task="export"`, `unit="classifications"`).
 
 ## Importing observations from a CSV

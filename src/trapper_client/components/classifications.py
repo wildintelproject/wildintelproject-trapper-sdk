@@ -255,6 +255,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
             include_resource: bool = False,
             ai_provider: int | None = None,
             ai_run: str | None = None,
+            spreadsheet_safe: bool = True,
             progress_callback: Callable[[str, Mapping[str, Any]], None] | None = None,
             **filters: Any,
     ) -> AnnotationExport:
@@ -273,6 +274,9 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
             include_resource: Add the resource (name, date, deployment, ...) and not only its primary key.
             ai_provider: With ``include_predictions``, only the predictions of this model.
             ai_run: With ``include_predictions``, only the predictions of this run.
+            spreadsheet_safe: In CSV, put a ``'`` before a text cell that starts with ``=``, ``+``, ``-``, ``@``, a tab
+                or a return, so a spreadsheet shows it and does not run it as a formula. ``False`` writes the text as
+                it is. JSONL is never changed.
             progress_callback: Told once per classification (``task="export"``).
             **filters: Filters of :meth:`where`, e.g. ``approved=True``.
 
@@ -291,7 +295,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
         return export_annotations(
             self.client, file, project_id, format=format, include_predictions=include_predictions,
             include_resource=include_resource, ai_provider=ai_provider, ai_run=ai_run,
-            progress_callback=progress_callback, **filters)
+            spreadsheet_safe=spreadsheet_safe, progress_callback=progress_callback, **filters)
 
     @takes_pk(project_id=ClassificationProject)
     def import_classifications(
