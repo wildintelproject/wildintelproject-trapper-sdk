@@ -356,7 +356,10 @@ otra vez, así que una exportación interrumpida se continúa ejecutándola de n
 `.trapper-dataset.json`, la lista de los ficheros que el SDK escribió en ella: si exportas a la misma carpeta con otros
 parámetros (otro `seed`, otro formato, otras `classes`), una imagen que cambia de partición se mueve (no se descarga
 otra vez) y lo que ya no pertenece al dataset se borra, así que una imagen de validación no queda también en `train`. Un
-fichero que el SDK no escribió no se toca nunca. Una descarga que falla no detiene el
+fichero que el SDK no escribió no se toca nunca, y la lista solo puede hacer que borre lo que está dentro de la carpeta y
+tiene la forma de lo que escribe (`images/`, `labels/`, `annotations/` y los ficheros de arriba). No se escribe fuera de
+la carpeta: un fichero, o una carpeta de las imágenes o de las etiquetas, que sea un enlace que sale de ella es un
+`ValueError` antes de descargar nada (un enlace a otro sitio de la carpeta sí se escribe a través). Una descarga que falla no detiene el
 resto: la imagen se deja fuera y queda en `done.failed` (`{pk del resource: error}`, sin ningún token).
 `download_images=False` escribe solo las anotaciones; COCO necesita entonces las imágenes en su sitio, para leer su
 tamaño. Una imagen sin cajas se deja fuera salvo con `include_empty=True`; con una fuente humana, una imagen sin cajas

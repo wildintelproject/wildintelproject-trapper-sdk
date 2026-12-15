@@ -476,18 +476,107 @@ def test_exporting_again_keeps_the_permissions_of_a_file_that_was_made_private(t
     assert (tmp_path / "data.yaml").stat().st_mode & 0o777 == 0o600
 
 
-def test_a_file_that_is_a_link_is_written_through_and_stays_a_link(tmp_path):
-    real = tmp_path / "elsewhere" / "classes.txt"
-    real.parent.mkdir()
-    real.write_text("old")
+def test_a_file_that_is_a_link_to_another_place_of_the_folder_is_written_through_and_stays_a_link(tmp_path):
     folder = tmp_path / "dataset"
-    folder.mkdir()
+    real = folder / "elsewhere" / "classes.txt"
+    real.parent.mkdir(parents=True)
+    real.write_text("old")
     (folder / "classes.txt").symlink_to(real)
 
     export_dataset(Client(_two()), folder, 1, format="yolo")
 
     assert (folder / "classes.txt").is_symlink() and real.read_text() == "Lynx pardinus\nOryctolagus cuniculus\nhuman\n"
     assert not [p for p in real.parent.iterdir() if p.name.endswith(".part")]       # nothing is left beside the target
+
+
+# ── nothing is written outside the folder ────────────────────────────────────────────────────────────────────────
+
+def _folder_and_outside(tmp_path):
+    folder, outside = tmp_path / "dataset", tmp_path / "outside"
+    folder.mkdir()
+    outside.mkdir()
+    return folder, outside
+
+
+@pytest.mark.parametrize("fmt, name", [("yolo", "classes.txt"), ("yolo", "data.yaml"), ("coco", "annotations"),
+                                       ("megadetector", "megadetector.json"), ("yolo", ".trapper-dataset.json")])
+def test_a_file_or_folder_of_the_export_that_is_a_link_out_of_the_folder_is_refused_before_anything_is_written(
+        tmp_path, fmt, name):
+    folder, outside = _folder_and_outside(tmp_path)
+    victim = outside / "important"
+    victim.write_text("IMPORTANT") if name.endswith((".txt", ".yaml", ".json")) else victim.mkdir()
+    (folder / name).symlink_to(victim)
+    client = Client(_two())
+
+    with pytest.raises(ValueError, match="leads outside the dataset folder"):
+        export_dataset(client, folder, 1, format=fmt)
+
+    assert (victim.read_text() == "IMPORTANT") if victim.is_file() else list(victim.iterdir()) == []
+    assert client.downloads == [] and not (folder / "images").exists()          # it did not even download
+
+
+@pytest.mark.parametrize("name", ["images", "labels"])
+def test_a_folder_that_the_images_or_the_labels_go_in_and_is_a_link_out_of_the_folder_is_refused(tmp_path, name):
+    folder, outside = _folder_and_outside(tmp_path)
+    (folder / name).symlink_to(outside)
+    client = Client(_two())
+
+    with pytest.raises(ValueError, match="leads outside the dataset folder"):
+        export_dataset(client, folder, 1, format="yolo")
+
+    assert list(outside.iterdir()) == [] and client.downloads == []
+
+
+def test_a_split_folder_that_is_a_link_out_of_the_folder_is_refused(tmp_path):
+    folder, outside = _folder_and_outside(tmp_path)
+    (folder / "images").mkdir()
+    (folder / "images" / "train").symlink_to(outside)
+
+    with pytest.raises(ValueError, match="leads outside the dataset folder"):
+        export_dataset(Client(_two()), folder, 1, format="yolo")
+
+    assert list(outside.iterdir()) == []
+
+
+def test_a_label_file_that_is_a_link_out_of_the_folder_is_refused_and_the_file_is_not_written(tmp_path):
+    folder, outside = _folder_and_outside(tmp_path)
+    victim = outside / "important.txt"
+    victim.write_text("IMPORTANT")
+    (folder / "labels" / "train").mkdir(parents=True)
+    (folder / "labels" / "train" / "cam01_0001-1.txt").symlink_to(victim)
+
+    with pytest.raises(ValueError, match="leads outside the dataset folder"):
+        export_dataset(Client(_two()), folder, 1, format="yolo")
+
+    assert victim.read_text() == "IMPORTANT"
+
+
+def test_a_folder_that_is_itself_a_link_is_the_dataset_folder(tmp_path):
+    real = tmp_path / "real"
+    real.mkdir()
+    (tmp_path / "dataset").symlink_to(real)
+
+    result = export_dataset(Client(_two()), tmp_path / "dataset", 1, format="yolo")
+
+    assert result.images == 2 and (real / "classes.txt").is_file() and (real / "images" / "train").is_dir()
+
+
+# ── the list of the files is not to be trusted ───────────────────────────────────────────────────────────────────
+
+def test_a_list_of_files_that_was_put_there_does_not_make_the_export_remove_what_is_not_of_the_dataset(tmp_path):
+    (tmp_path / "notes.txt").write_text("my notes")
+    (tmp_path / "thesis").mkdir()
+    (tmp_path / "thesis" / "draft.docx").write_text("draft")
+    (tmp_path / "images" / "other").mkdir(parents=True)
+    (tmp_path / "images" / "other" / "deep" / "x.jpg").parent.mkdir()
+    (tmp_path / "images" / "other" / "deep" / "x.jpg").write_text("not a shape of the export")
+    (tmp_path / ".trapper-dataset.json").write_text(json.dumps({"version": 1, "files": [
+        "notes.txt", "thesis/draft.docx", "images/other/deep/x.jpg", "labels/notes.md", "annotations/other.json"]}))
+
+    export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+
+    assert (tmp_path / "notes.txt").read_text() == "my notes" and (tmp_path / "thesis" / "draft.docx").is_file()
+    assert (tmp_path / "images" / "other" / "deep" / "x.jpg").is_file()
 
 
 @pytest.mark.parametrize("classes", ["Lynx pardinus", b"lynx", [1, 2], ["Lynx pardinus", None], 5])

@@ -354,7 +354,10 @@ downloaded again, so an interrupted export is continued by running it again. The
 `.trapper-dataset.json`, the list of the files the SDK wrote in it: if you export to the same folder with other
 parameters (another `seed`, another format, other `classes`), an image that changes split is moved (not downloaded again)
 and what no longer belongs to the dataset is removed, so a validation image is never left in `train` as well. A file
-that the SDK did not write is never touched. A download that fails does not stop the
+that the SDK did not write is never touched, and the list can only make it remove what is inside the folder and has the
+shape of what it writes (`images/`, `labels/`, `annotations/` and the files at the top). Nothing is written outside the
+folder: a file, or a folder for the images or the labels, that is a link leading out of it is a `ValueError` before
+anything is downloaded (a link to another place of the folder is written through). A download that fails does not stop the
 rest: the image is left out and is in `done.failed` (`{resource pk: error}`, without any token). `download_images=False`
 writes only the annotations; COCO then needs the images to be in place, to read their size. An image with no box is left
 out unless `include_empty=True`; for a human source, an image with no box is one that nobody drew a box on, which is not the

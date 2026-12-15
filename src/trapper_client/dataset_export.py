@@ -33,7 +33,11 @@ by running it again.
 The folder keeps ``.trapper-dataset.json``, the list of the files that the SDK wrote in it. When the folder is used again
 with other parameters (another ``seed``, another format, another ``classes``) the image that changes split is moved, not
 downloaded again, and what no longer belongs to the dataset is removed, so a validation image is never left in
-``train`` too. A file that the SDK did not write, and so is not in that list, is never touched.
+``train`` too. A file that the SDK did not write, and so is not in that list, is never touched. The list is a file on
+the disk and is not trusted blindly: it can only remove what is inside the folder and of the shape of what the SDK
+writes (``images/``, ``labels/``, ``annotations/`` and the files at the top), and nothing is written outside the
+folder: a link that leads out of it (a file, or a folder that the images or the labels go in) is a ``ValueError``
+before anything is downloaded or written, while a link to another place of the folder is written through.
 """
 from __future__ import annotations
 
@@ -280,6 +284,40 @@ def _image_size(path: Path) -> Tuple[int, int] | None:
 STATE = ".trapper-dataset.json"
 
 
+#: What each format writes at the top of the folder (besides ``images``): the places to look at before it writes.
+_OUTPUTS = {"yolo": ("labels", "classes.txt", "data.yaml"), "coco": ("annotations",), "megadetector": ("megadetector.json",)}
+
+#: The files at the top of a dataset folder that the SDK writes.
+_TOP_FILES = frozenset({"classes.txt", "data.yaml", "megadetector.json"})
+
+
+def _is_ours(relative: str) -> bool:
+    """Whether a path from the dataset folder is of the shape of what the SDK writes (and so it may remove it)."""
+    parts = relative.split("/")
+    if len(parts) == 1:
+        return parts[0] in _TOP_FILES
+    if parts[0] == "images":
+        return len(parts) in (2, 3)                       # images/<image> (MegaDetector) or images/<split>/<image>
+    if parts[0] == "labels":
+        return len(parts) == 3 and parts[2].endswith(".txt")
+    if parts[0] == "annotations":
+        return len(parts) == 2 and parts[1].startswith("instances_") and parts[1].endswith(".json")
+    return False
+
+
+def _within(folder: Path, path: Path) -> Path:
+    """``path`` once its links are followed, which must be inside the dataset folder: it is where the SDK writes.
+
+    A link inside the folder to another place inside it is fine. One that leads out of it (a file, or a folder that the
+    labels or the images go in) would make the export write over something that is not the dataset's.
+    """
+    root, real = Path(os.path.realpath(folder)), Path(os.path.realpath(path))
+    if real != root and root not in real.parents:
+        raise ValueError(f"{path} leads outside the dataset folder {folder} (it is a link, or it is in one): "
+                         "nothing is written there. Use the real folder as the directory, or remove the link")
+    return real
+
+
 def _inside(folder: Path, relative: Any) -> Path | None:
     """``folder / relative`` if it is a path inside the folder, else ``None`` (the state file is not to be trusted)."""
     if not isinstance(relative, str) or not relative or os.path.isabs(relative):
@@ -295,13 +333,15 @@ def _load_state(folder: Path) -> set[str]:
     """The files that an earlier export wrote in the folder, as paths from it (empty if there is no list)."""
     try:
         data = json.loads((folder / STATE).read_text(encoding="utf-8"))
-        return {r for r in data["files"] if _inside(folder, r) is not None}
+        # The list is a file on the disk: what it names is only trusted if it is inside the folder and of the shape of
+        # what the SDK writes, so a list that was put there cannot make the export remove anything else.
+        return {r for r in data["files"] if _inside(folder, r) is not None and _is_ours(r)}
     except (OSError, ValueError, KeyError, TypeError):
         return set()
 
 
 def _save_state(folder: Path, owned: set[str]) -> None:
-    _write_text(folder / STATE, json.dumps({"version": 1, "files": sorted(owned)}, indent=1))
+    _write_text(folder / STATE, json.dumps({"version": 1, "files": sorted(owned)}, indent=1), folder)
 
 
 def _relative(folder: Path, path: Path) -> str:
@@ -336,13 +376,14 @@ def _as_list(value: Any) -> List[Any] | None:
         return None
 
 
-def _write_text(path: Path, text: str) -> None:
-    """Write a file whole or not at all, as ``export_annotations`` does.
+def _write_text(path: Path, text: str, folder: Path) -> None:
+    """Write a file whole or not at all, as ``export_annotations`` does, and always inside the dataset folder.
 
-    A link is written through (the staging file and the replacement are beside the file it points to, and the link stays a
-    link), and a file that is there keeps its permission bits: a private ``data.yaml`` is not made wider by exporting again.
+    A link is written through if it leads to another place of the folder (the staging file and the replacement are beside
+    the file it points to, and the link stays a link); one that leads out of the folder is an error (:func:`_within`). A
+    file that is there keeps its permission bits: a private ``data.yaml`` is not made wider by exporting again.
     """
-    target = path.resolve() if path.is_symlink() else path
+    target = _within(folder, path)
     target.parent.mkdir(parents=True, exist_ok=True)
     part = target.with_name(f".{uuid.uuid4().hex}.part")
     created = False
@@ -369,9 +410,9 @@ def _yolo(folder: Path, images: List[_Image], classes: Dict[str, int]) -> List[P
         for box in image.boxes:
             x, y, w, h = box.bbox
             lines.append(f"{classes[box.name]} {x + w / 2:.6f} {y + h / 2:.6f} {w:.6f} {h:.6f}")
-        _write_text(folder / "labels" / image.split / f"{stem}.txt", "".join(line + "\n" for line in lines))
+        _write_text(folder / "labels" / image.split / f"{stem}.txt", "".join(line + "\n" for line in lines), folder)
     names = sorted(classes, key=classes.get)
-    _write_text(folder / "classes.txt", "".join(f"{name}\n" for name in names))
+    _write_text(folder / "classes.txt", "".join(f"{name}\n" for name in names), folder)
     splits = {image.split for image in images}
     lines = [f"path: {json.dumps(folder.resolve().as_posix())}", "train: images/train"]
     if "val" in splits:
@@ -380,7 +421,7 @@ def _yolo(folder: Path, images: List[_Image], classes: Dict[str, int]) -> List[P
         lines.append("# no val: export with val_fraction to hold out a share of the images for validation")
     lines.append("names:")
     lines += [f"  {classes[name]}: {json.dumps(name, ensure_ascii=False)}" for name in names]
-    _write_text(folder / "data.yaml", "\n".join(lines) + "\n")
+    _write_text(folder / "data.yaml", "\n".join(lines) + "\n", folder)
     return [folder / "classes.txt", folder / "data.yaml"]
 
 
@@ -404,7 +445,7 @@ def _coco(folder: Path, images: List[_Image], classes: Dict[str, int], source: s
         path = folder / "annotations" / f"instances_{split}.json"
         _write_text(path, json.dumps({"info": {"description": f"Trapper, {source} classifications"},
                                       "images": out_images, "annotations": annotations, "categories": categories},
-                                     ensure_ascii=False))
+                                     ensure_ascii=False), folder)
         files.append(path)
     return files
 
@@ -437,7 +478,7 @@ def _megadetector(folder: Path, images: List[_Image], classes: Dict[str, int]) -
                 "classification_categories": {str(classes[name]): name for name in sorted(species, key=classes.get)},
                 "images": out}
     path = folder / "megadetector.json"
-    _write_text(path, json.dumps(document, ensure_ascii=False))
+    _write_text(path, json.dumps(document, ensure_ascii=False), folder)
     return [path]
 
 
@@ -550,6 +591,11 @@ def export_dataset(
         folder.mkdir(parents=True, exist_ok=True)
         where = (lambda image: folder / "images" / image.file_name) if format == "megadetector" else (
             lambda image: folder / "images" / image.split / image.file_name)
+        # Before anything is downloaded or written: nowhere that this export writes leads out of the folder
+        for place in (STATE, "images", *_OUTPUTS[format]):
+            _within(folder, folder / place)
+        for parent in {where(image).parent for image in selected}:
+            _within(folder, parent)
 
         previous = _load_state(folder)
         earlier = {Path(r).name: r for r in previous if r.startswith("images/")}
