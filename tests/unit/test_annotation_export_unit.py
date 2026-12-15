@@ -354,3 +354,25 @@ def test_replacing_a_private_file_keeps_it_private(tmp_path):
     export_annotations(_client([_classification(1, [_obs(10)])]), target, project=1)
 
     assert os.stat(target).st_mode & 0o777 == 0o600 and _read(target)[0]["classification"] == 1
+
+
+def test_the_staging_file_is_created_with_the_mode_of_the_destination_not_widened_later(tmp_path, monkeypatch):
+    import os
+
+    modes = []
+    real_open = os.open
+
+    def spy(path, flags, mode=0o777, *args, **kwargs):
+        if str(path).endswith(".part"):
+            modes.append(mode)
+        return real_open(path, flags, mode, *args, **kwargs)
+
+    monkeypatch.setattr("trapper_client.annotation_export.os.open", spy)
+    private = tmp_path / "private.jsonl"
+    private.write_text("old\n")
+    private.chmod(0o600)
+
+    export_annotations(_client([_classification(1, [_obs(10)])]), private, project=1)
+    export_annotations(_client([_classification(1, [_obs(10)])]), tmp_path / "new.jsonl", project=1)
+
+    assert modes == [0o600, 0o666]        # an existing private file's mode from the first byte; a new file's usual one

@@ -268,7 +268,9 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
 
         Args:
             project_id: Classification project primary key.
-            file: Where to write. ``format`` is taken from its suffix (``.jsonl`` or ``.csv``) unless given.
+            file: Where to write. ``format`` is taken from its suffix (``.jsonl`` or ``.csv``) unless given. It is
+                written to a staging file and moved into place when whole; an existing file keeps its permission bits
+                (not its owner, group or ACLs). See :func:`~trapper_client.annotation_export.export_annotations`.
             format: ``"jsonl"`` or ``"csv"``.
             include_predictions: Add what the AI models said about each resource.
             include_resource: Add the resource (name, date, deployment, ...) and not only its primary key.

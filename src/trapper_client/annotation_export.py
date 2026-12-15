@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import stat
 import uuid
 from collections import defaultdict
@@ -248,6 +249,14 @@ def _predictions_of(index: Mapping[Any, list], classification: Any) -> list:
             *index.get(("resource", classification.resource.pk), [])]
 
 
+def _mode_of(target: Path) -> int:
+    """The permission bits of the destination if it exists, else the usual ones for a new file (the umask applies)."""
+    try:
+        return stat.S_IMODE(target.stat().st_mode)
+    except OSError:
+        return 0o666
+
+
 def export_annotations(
     client: Any,
     file: str | Path,
@@ -266,8 +275,11 @@ def export_annotations(
 
     Args:
         client: The client.
-        file: Where to write. It is written to ``<file>.part`` and moved into place when whole, so a failure leaves
-            nothing at ``file``.
+        file: Where to write. It is written to a staging file beside it and moved into place when whole, so a failure
+            while writing leaves nothing at ``file`` (and keeps the file that was there). The move is the commit
+            point: an exception that a ``progress_callback`` raises on the last event comes after it, with the new file
+            in place. If ``file`` exists, its permission bits are kept (its owner, group and ACLs are not): the new
+            file is created with that mode.
         project: The classification project.
         format: ``"jsonl"`` or ``"csv"``. By default, the suffix of ``file``.
         include_predictions: Add what the AI models said about each resource (see the module's description).
@@ -305,8 +317,11 @@ def export_annotations(
     classifications = rows = 0
     progress.start()
     try:
-        with open(part, "x", encoding="utf-8", newline="") as out:  # "x": it must not be a file that is there
-            created = True
+        # "x": it must not be a file that is there. It is created with the mode of the destination if it exists, so a
+        # private file is never written to with wider access while the export runs.
+        descriptor = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, _mode_of(target))
+        created = True
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="") as out:
             writer = None
             if chosen == "csv":
                 writer = csv.DictWriter(out, _csv_header(include_resource, include_predictions), extrasaction="ignore")
@@ -322,8 +337,8 @@ def export_annotations(
                         rows += 1
                 classifications += 1
                 progress.advance(1)
-        if target.exists():  # replacing a file does not keep its access: a private one stays private
-            part.chmod(stat.S_IMODE(target.stat().st_mode))
+        if target.exists():  # the umask may have narrowed the mode it was created with: set exactly the destination's
+            part.chmod(_mode_of(target))
         part.replace(target)
     except BaseException:
         if created:  # a staging file that this export did not create is not its to remove
