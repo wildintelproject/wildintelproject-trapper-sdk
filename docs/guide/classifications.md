@@ -255,6 +255,56 @@ Additional field on the export endpoints:
 |---|---|---|---|
 | `camtrapdp` | boolean | `True` | `True` = CamtrapDP standard rows, `False` = Trapper's internal format |
 
+## Annotations as JSONL or CSV (Trapper v2 only)
+
+`export_annotations()` writes the classifications of a project in a plain format, to analyse or to share. JSONL has
+**one record per classification** with its observations nested; CSV has **one row per observation** (a classification
+without any, a blank, is one row with the observation columns empty). The format comes from the suffix of the file.
+
+```python
+done = client.classification_results.export_annotations(
+    project_id=7, file="annotations.jsonl",
+    approved=True,               # the filters of where()
+    include_resource=True,       # name, date recorded, deployment ... and not only the pk
+    include_predictions=True,    # what the AI models said about each resource
+)
+print(done)   # AnnotationExport(path=..., format='jsonl', classifications=1250, rows=1250)
+```
+
+It is streamed: the file is written as the pages come, to `<file>.part`, and moved into place when whole. The only
+thing kept in memory, with `include_predictions=True`, is a compact index of the AI classifications, read once and
+not row by row. `ai_provider=` and `ai_run=` choose one model for the predictions.
+
+A JSONL record:
+
+```json
+{"classification": 12, "project": 7, "approved": true, "approved_by": "ana", "approved_at": "2026-12-09T10:00:00+00:00",
+ "updated_at": "...", "resource": 5,
+ "observations": [{"observation": 31, "observation_type": "animal", "species": "Lynx pardinus", "count": 1,
+                   "sex": "male", "age": "adult", "behaviour": "undefined", "individual_id": null,
+                   "bbox": [0.1, 0.2, 0.3, 0.4], "observation_level": "group", "first_frame_index": 0, "distance": null,
+                   "attrs": {"collar": "yes"}, "attr_confidence": null}],
+ "predictions": [{"ai_classification": 54, "ai_provider": 1, "ai_provider_name": "...", "ai_run": "...",
+                  "observations": [{"observation": 28, "species": "Lynx pardinus", "confidence": 0.93,
+                                    "predictions": [{"attribute_type": "species", "value": "Lynx pardinus",
+                                                     "numeric_value": null, "species": "Lynx pardinus",
+                                                     "confidence": 0.93, "is_winner": true,
+                                                     "candidates": [{"label": "", "value": "Lynx lynx",
+                                                                     "species": "Lynx lynx", "confidence": 0.05}]}]}]}]}
+```
+
+With `include_resource=True`, `resource` is an object: `pk`, `name`, `resource_type`, `mime`, `date_recorded`,
+`deployment` (its pk), `deployment_id` (its readable id) and `url`. In CSV those are the `resource_*` columns, and
+`predictions` is one column with a JSON text, and so are `bbox`, `attrs` and `attr_confidence`. `attrs` holds the custom attributes of the project's classificator, different in every project, so they go in one column and the header stays fixed. Each prediction says who made it (`ai_provider`, `ai_provider_name`, `ai_run`, `stage_order`, `created_at`), because the predictions behind one observation can come from different stages or models. A prediction of a number (a count) has it in `numeric_value` and `value` empty; one of a species has `species` (its latin name). The `candidates` of each prediction (the alternatives the model gave) come filled when the server has them. The names are Trapper's own, not Camtrap DP's: for
+Camtrap DP rows use `export_project_results()` above.
+
+**Spreadsheets.** A text cell that starts with `=`, `+`, `-`, `@`, a tab or a return would be run as a formula when the
+CSV is opened in a spreadsheet, and the text of an annotation is free (an individual id, a name). By default the CSV
+puts a `'` before such a cell, so the spreadsheet shows it. Pass `spreadsheet_safe=False` to write the text as it is
+(for a program that reads the CSV); JSONL is never changed.
+
+It sends a `progress_callback` event per classification (`task="export"`, `unit="classifications"`).
+
 ## Importing observations from a CSV
 
 Unlike locations/deployments import (which simulate an HTML form), this is a **real, token-authenticated

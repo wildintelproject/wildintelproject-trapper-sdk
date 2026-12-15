@@ -6,7 +6,7 @@ order: one `start`, any number of `advance`, one `finish`.
 
 | Event | `data` |
 |---|---|
-| `start` | `task` (`"download"`, `"upload"`, `"import"`), `total` (`None` if unknown), `unit` (`"files"`, `"bytes"`, `"chunks"`), `done` |
+| `start` | `task` (`"download"`, `"upload"`, `"import"`, `"export"`), `total` (`None` if unknown), `unit` (`"files"`, `"bytes"`, `"chunks"`, `"classifications"`), `done` |
 | `advance` | `task`, `n` (what was done now), `done` (all so far), `total`, `unit`, and what the operation says about it (a download: `status`, `path`, `resource` or `media_id`, `error`) |
 | `finish` | `task`, `ok` (`False` if something failed or the operation stopped), `done`, `total`, `unit` |
 
@@ -19,6 +19,7 @@ order: one `start`, any number of `advance`, one `finish`.
 | `resources.download()`, `classification_package.download_package()` / `download_project_package()`, `classification_media.download_media_file()`, `classification_results.download_frames()`, `client.download_to()` | `download` | `bytes` | the `Content-Length`, `None` if the server does not send it |
 | `HTTPUploader` (v1), `TusUploader` (v2) | `upload` | `bytes` | the size of the file |
 | `import_locations()`, `import_deployments()`, `import_classifications()` | `import` | `chunks` | 1, or the chunks with `split=True` |
+| `classification_results.export_annotations()` | `export` | `classifications` | `None`: the pages come as it goes |
 
 An upload that resumes starts with `done` at what was already sent. A download that is retried (a cut connection, a
 `502`/`503`/`504`) starts its events again from `0`: the attempt that failed ends with `finish` and `ok=False`, so a bar
