@@ -35,6 +35,8 @@ def _ai(pk, final, provider=1, run="run-a", confidence=0.93):
         "ai_provider_name": f"model {provider}", "ai_run": run, "project": 1, "approved": False,
         "dynamic_attrs": [{"pk": 70 + pk, "observation_type": "animal", "species": "Lynx pardinus", "count": "1",
                            "bbox": [0.1, 0.1, 0.3, 0.3], "confidence": confidence,
+                           "observation_level": "individual", "first_frame_index": 3, "distance": 12.5,
+                           "attrs": {"collar": "yes"}, "attr_confidence": {"collar": 0.8},
                            "predictions": [{"observation": 70 + pk, "attribute_type": "species", "value": "Lynx pardinus", "label": "",
                                             "confidence": confidence, "tier": "direct", "is_winner": True,
                                             "stage_order": 0,
@@ -206,3 +208,39 @@ def test_the_component_method_reads_every_page_through_the_client(tmp_path):
     done = client.classification_results.export_annotations(1, tmp_path / "a.jsonl", approved=True)
 
     assert done.classifications == 2 and [r["classification"] for r in _read(tmp_path / "a.jsonl")] == [1, 2]
+
+
+def test_the_ai_observations_keep_their_level_frame_distance_and_custom_attributes(tmp_path):
+    client = _client([_classification(1, [_obs(10, attrs={"collar": "yes", "group_size": 3})])], [_ai(54, final=1)])
+
+    export_annotations(client, tmp_path / "a.jsonl", project=1, include_predictions=True)
+
+    record = _read(tmp_path / "a.jsonl")[0]
+    assert record["observations"][0]["attrs"] == {"collar": "yes", "group_size": 3}
+    guess = record["predictions"][0]["observations"][0]
+    assert (guess["observation_level"], guess["first_frame_index"], guess["distance"]) == ("individual", 3, 12.5)
+    assert guess["attrs"] == {"collar": "yes"} and guess["attr_confidence"] == {"collar": 0.8}
+
+
+def test_in_csv_the_custom_attributes_are_a_json_text_and_empty_ones_are_blank(tmp_path):
+    client = _client([_classification(1, [_obs(10, attrs={"collar": "yes"}), _obs(11)])])
+
+    export_annotations(client, tmp_path / "a.csv", project=1)
+
+    with open(tmp_path / "a.csv", encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert json.loads(rows[0]["attrs"]) == {"collar": "yes"} and rows[1]["attrs"] == ""
+    assert rows[0]["attr_confidence"] == ""
+
+
+def test_the_example_of_the_docstring_runs_and_the_class_is_in_the_package(tmp_path):
+    import trapper_client
+
+    client = TrapperClient(base_url="https://trapper.test", access_token="T", trapper_version="v2")
+    client._client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(
+        200, json={"pagination": {"page": 1, "pages": 1, "page_size": 1, "total": 0}, "results": []})))
+
+    done = client.classification_results.export_annotations(
+        1, tmp_path / "annotations.jsonl", approved=True, include_predictions=True, include_resource=True)
+
+    assert isinstance(done, trapper_client.AnnotationExport) and done.classifications == 0

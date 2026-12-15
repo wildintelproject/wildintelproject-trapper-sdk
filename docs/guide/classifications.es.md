@@ -284,7 +284,8 @@ Un registro JSONL:
  "updated_at": "...", "resource": 5,
  "observations": [{"observation": 31, "observation_type": "animal", "species": "Lynx pardinus", "count": 1,
                    "sex": "male", "age": "adult", "behaviour": "undefined", "individual_id": null,
-                   "bbox": [0.1, 0.2, 0.3, 0.4], "observation_level": "group", "first_frame_index": 0, "distance": null}],
+                   "bbox": [0.1, 0.2, 0.3, 0.4], "observation_level": "group", "first_frame_index": 0, "distance": null,
+                   "attrs": {"collar": "yes"}, "attr_confidence": null}],
  "predictions": [{"ai_classification": 54, "ai_provider": 1, "ai_provider_name": "...", "ai_run": "...",
                   "observations": [{"observation": 28, "species": "Lynx pardinus", "confidence": 0.93,
                                     "predictions": [{"attribute_type": "species", "value": "Lynx pardinus",
@@ -294,7 +295,7 @@ Un registro JSONL:
 
 Con `include_resource=True`, `resource` es un objeto: `pk`, `name`, `resource_type`, `mime`, `date_recorded`,
 `deployment` (su pk), `deployment_id` (su id legible) y `url`. En CSV son las columnas `resource_*`, y `predictions`
-es una columna con un texto JSON (como `bbox`). Los `candidates` de cada predicción (las alternativas que dio el modelo) vienen rellenos cuando el servidor los tiene. Los nombres son los propios de Trapper, no los de Camtrap DP: para
+es una columna con un texto JSON, igual que `bbox`, `attrs` y `attr_confidence`. `attrs` guarda los atributos personalizados del clasificador del proyecto, distintos en cada uno, así que van en una sola columna y la cabecera no cambia. Los `candidates` de cada predicción (las alternativas que dio el modelo) vienen rellenos cuando el servidor los tiene. Los nombres son los propios de Trapper, no los de Camtrap DP: para
 filas Camtrap DP usa `export_project_results()`, más arriba.
 
 Envía un evento de `progress_callback` por clasificación (`task="export"`, `unit="classifications"`).

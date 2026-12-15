@@ -286,7 +286,7 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
         Example::
 
             client.classification_results.export_annotations(
-                "annotations.jsonl", project_id=1, approved=True, include_predictions=True, include_resource=True)
+                1, "annotations.jsonl", approved=True, include_predictions=True, include_resource=True)
         """
         return export_annotations(
             self.client, file, project_id, format=format, include_predictions=include_predictions,

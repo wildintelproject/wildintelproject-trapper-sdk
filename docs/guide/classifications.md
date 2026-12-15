@@ -282,7 +282,8 @@ A JSONL record:
  "updated_at": "...", "resource": 5,
  "observations": [{"observation": 31, "observation_type": "animal", "species": "Lynx pardinus", "count": 1,
                    "sex": "male", "age": "adult", "behaviour": "undefined", "individual_id": null,
-                   "bbox": [0.1, 0.2, 0.3, 0.4], "observation_level": "group", "first_frame_index": 0, "distance": null}],
+                   "bbox": [0.1, 0.2, 0.3, 0.4], "observation_level": "group", "first_frame_index": 0, "distance": null,
+                   "attrs": {"collar": "yes"}, "attr_confidence": null}],
  "predictions": [{"ai_classification": 54, "ai_provider": 1, "ai_provider_name": "...", "ai_run": "...",
                   "observations": [{"observation": 28, "species": "Lynx pardinus", "confidence": 0.93,
                                     "predictions": [{"attribute_type": "species", "value": "Lynx pardinus",
@@ -292,7 +293,7 @@ A JSONL record:
 
 With `include_resource=True`, `resource` is an object: `pk`, `name`, `resource_type`, `mime`, `date_recorded`,
 `deployment` (its pk), `deployment_id` (its readable id) and `url`. In CSV those are the `resource_*` columns, and
-`predictions` is one column with a JSON text (so is `bbox`). The `candidates` of each prediction (the alternatives the model gave) come filled when the server has them. The names are Trapper's own, not Camtrap DP's: for
+`predictions` is one column with a JSON text, and so are `bbox`, `attrs` and `attr_confidence`. `attrs` holds the custom attributes of the project's classificator, different in every project, so they go in one column and the header stays fixed. The `candidates` of each prediction (the alternatives the model gave) come filled when the server has them. The names are Trapper's own, not Camtrap DP's: for
 Camtrap DP rows use `export_project_results()` above.
 
 It sends a `progress_callback` event per classification (`task="export"`, `unit="classifications"`).

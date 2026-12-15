@@ -18,7 +18,8 @@ The fields are Trapper's own names. A JSONL record is::
      "updated_at": "...", "resource": 5 | {...},
      "observations": [{"observation": 31, "observation_type": "animal", "species": "Lynx pardinus", "count": 1,
                        "sex": "unknown", "age": "adult", "behaviour": "undefined", "individual_id": null,
-                       "bbox": [x, y, w, h], "observation_level": "group", "first_frame_index": 0, "distance": null}],
+                       "bbox": [x, y, w, h], "observation_level": "group", "first_frame_index": 0, "distance": null,
+                     "attrs": {"collar": "yes"}, "attr_confidence": null}],
      "predictions": [{"ai_classification": 54, "ai_provider": 1, "ai_provider_name": "...", "ai_run": "...",
                       "observations": [{"observation": 28, ..., "confidence": 0.93,
                                         "predictions": [{"attribute_type": "species", "value": "Lynx pardinus",
@@ -33,7 +34,9 @@ The fields are Trapper's own names. A JSONL record is::
 In CSV the columns are the ones of the record, then those of the observation: ``classification, project, approved,
 approved_by, approved_at, updated_at, resource``, the ``resource_*`` columns (``include_resource``), ``observation,
 observation_type, species, count, sex, age, behaviour, individual_id, bbox, observation_level, first_frame_index,
-distance`` and, with ``include_predictions``, ``predictions`` as a JSON text. ``bbox`` is a JSON text too.
+distance, attrs, attr_confidence`` and, with ``include_predictions``, ``predictions``. ``bbox``, ``attrs``,
+``attr_confidence`` and ``predictions`` are JSON texts (``attrs`` holds the custom attributes of the project's
+classificator, which are different in every project: one column keeps the header fixed).
 """
 from __future__ import annotations
 
@@ -52,7 +55,10 @@ __all__ = ["AnnotationExport", "export_annotations"]
 _RECORD_COLUMNS = ["classification", "project", "approved", "approved_by", "approved_at", "updated_at", "resource"]
 _RESOURCE_COLUMNS = ["name", "resource_type", "mime", "date_recorded", "deployment", "deployment_id", "url"]
 _OBSERVATION_COLUMNS = ["observation", "observation_type", "species", "count", "sex", "age", "behaviour",
-                        "individual_id", "bbox", "observation_level", "first_frame_index", "distance"]
+                        "individual_id", "bbox", "observation_level", "first_frame_index", "distance", "attrs",
+                        "attr_confidence"]
+#: What is a JSON text in CSV: a list or a dict does not fit in a cell.
+_JSON_CELLS = ("bbox", "attrs", "attr_confidence")
 _PREDICTION_FIELDS = ["attribute_type", "value", "label", "confidence", "tier", "is_winner"]
 _ALTERNATIVE_FIELDS = ["label", "value", "confidence"]
 _FORMATS = ("jsonl", "csv")
@@ -171,8 +177,11 @@ def _csv_rows(record: Mapping[str, Any]) -> Iterator[Dict[str, Any]]:
         base["predictions"] = json.dumps(record["predictions"], ensure_ascii=False)
     for observation in record["observations"] or [{}]:
         row = {**base, **observation}
-        if isinstance(row.get("bbox"), list):
-            row["bbox"] = json.dumps(row["bbox"])
+        for name in _JSON_CELLS:
+            if row.get(name):
+                row[name] = json.dumps(row[name], ensure_ascii=False)
+            elif name in row:
+                row[name] = ""
         yield row
 
 
