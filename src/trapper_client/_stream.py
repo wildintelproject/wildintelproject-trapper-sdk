@@ -103,7 +103,10 @@ def save_stream(response: httpx.Response, target: Path, progress_callback: Progr
         progress.start()
         counted = 0
         on_the_wire: bool | None = None  # does the response count what came over the wire? decided at the first chunk
-        with part.open("wb") as handle:
+        # A ``.part`` that is there is a leftover (or somebody's link): it is removed, not written through, and the file
+        # is created with "x", which does not follow a link that is put in its place in the meantime.
+        part.unlink(missing_ok=True)
+        with part.open("xb") as handle:
             for chunk in response.iter_bytes():
                 handle.write(chunk)
                 came = getattr(response, "num_bytes_downloaded", None)

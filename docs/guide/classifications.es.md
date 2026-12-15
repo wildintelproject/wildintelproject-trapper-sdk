@@ -324,7 +324,7 @@ print(done)   # DatasetExport(images=840, boxes=1213, classes={'Lynx pardinus': 
 
 | Formato | Qué se escribe |
 |---|---|
-| `yolo` | `images/<split>/`, `labels/<split>/<imagen>.txt` (`clase cx cy w h`, normalizado), `classes.txt` y `data.yaml` |
+| `yolo` | `images/<split>/`, `labels/<split>/<imagen>.txt` (`clase cx cy w h`, normalizado), `classes.txt` y `data.yaml` (con `val` solo si hay partición de validación: pasa `val_fraction`) |
 | `coco` | `images/<split>/` y `annotations/instances_<split>.json` (cajas en píxeles `[x, y, w, h]`, categorías desde 1) |
 | `megadetector` | `images/` y `megadetector.json` (`detection_categories`, `classification_categories`, cajas normalizadas `[x, y, w, h]`) |
 
@@ -338,14 +338,19 @@ deja fuera, una caja que se sale de la imagen se recorta a ella, y una sin área
 **Las clases.** La clase de una caja es la especie (su nombre latino) de un animal, o el tipo de la observación
 (`human`, `vehicle`) en las demás. Los ids siguen el orden de `classes=[...]` si lo das (una caja de otra clase se deja
 fuera), y si no el orden alfabético de los nombres encontrados, así que el mismo proyecto da los mismos ids. Están en
-`done.classes`, `classes.txt`, `data.yaml` y las categorías del JSON.
+`done.classes`, `classes.txt`, `data.yaml` y las categorías del JSON, con los ids que hay en los ficheros: desde 0 en
+YOLO y MegaDetector, desde 1 en COCO.
 
 **La partición.** `val_fraction=0.2` aparta cerca de una quinta parte de las imágenes. Cuáles depende del resource y de
 `seed=`, así que es igual en cada ejecución y un resource nunca cambia de lado. MegaDetector tiene un solo fichero y no
 puede apartar una partición.
 
 **Las imágenes.** Los originales se descargan de `max_workers=4` en `max_workers=4` y un fichero que ya está no se baja
-otra vez, así que una exportación interrumpida se continúa ejecutándola de nuevo. Una descarga que falla no detiene el
+otra vez, así que una exportación interrumpida se continúa ejecutándola de nuevo. La carpeta guarda
+`.trapper-dataset.json`, la lista de los ficheros que el SDK escribió en ella: si exportas a la misma carpeta con otros
+parámetros (otro `seed`, otro formato, otras `classes`), una imagen que cambia de partición se mueve (no se descarga
+otra vez) y lo que ya no pertenece al dataset se borra, así que una imagen de validación no queda también en `train`. Un
+fichero que el SDK no escribió no se toca nunca. Una descarga que falla no detiene el
 resto: la imagen se deja fuera y queda en `done.failed` (`{pk del resource: error}`, sin ningún token).
 `download_images=False` escribe solo las anotaciones; COCO necesita entonces las imágenes en su sitio, para leer su
 tamaño. Una imagen sin cajas se deja fuera salvo con `include_empty=True`; con una fuente humana, una imagen sin cajas

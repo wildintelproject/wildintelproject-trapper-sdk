@@ -1,5 +1,6 @@
 """Export a project as a dataset (YOLO, COCO, MegaDetector). No server needed."""
 import json
+from pathlib import Path
 import struct
 from unittest.mock import MagicMock
 
@@ -92,7 +93,8 @@ def test_yolo_writes_the_images_the_labels_the_classes_and_the_yaml(tmp_path):
     assert (tmp_path / "labels" / "train" / "cam01_0002-2.txt").read_text() == "2 0.500000 0.500000 1.000000 1.000000\n"
     assert (tmp_path / "classes.txt").read_text() == "Lynx pardinus\nOryctolagus cuniculus\nhuman\n"
     yaml = (tmp_path / "data.yaml").read_text()
-    assert "train: images/train" in yaml and "val: images/train" in yaml
+    assert "train: images/train" in yaml and "val:" not in yaml.replace("# no val", "")       # no split: no val
+    assert "# no val: export with val_fraction" in yaml
     assert '0: "Lynx pardinus"' in yaml and '2: "human"' in yaml
 
 
@@ -351,3 +353,113 @@ def test_a_jpeg_with_fill_bytes_before_a_marker_is_read(tmp_path):
     (tmp_path / "padded.jpg").write_bytes(padded)
 
     assert _image_size(tmp_path / "padded.jpg") == (640, 480)
+
+
+# ── a folder that is used again ──────────────────────────────────────────────────────────────────────────────────
+
+def _names(folder, sub):
+    return {p.name for p in (folder / sub).iterdir()} if (folder / sub).is_dir() else set()
+
+
+def test_a_second_export_with_another_seed_moves_the_images_and_no_image_is_in_both_splits(tmp_path):
+    first, second = Client(_many(40)), Client(_many(40))
+
+    export_dataset(first, tmp_path, 1, format="yolo", val_fraction=0.3, seed=0)
+    result = export_dataset(second, tmp_path, 1, format="yolo", val_fraction=0.3, seed=9)
+
+    train, val = _names(tmp_path, "images/train"), _names(tmp_path, "images/val")
+    assert not train & val and len(train) + len(val) == 40 == result.images
+    labels_train = {Path(n).stem for n in _names(tmp_path, "labels/train")}
+    labels_val = {Path(n).stem for n in _names(tmp_path, "labels/val")}
+    assert not labels_train & labels_val and labels_train == {Path(n).stem for n in train}
+    assert second.downloads == []                       # the ones that changed side were moved, not downloaded again
+
+
+def test_the_files_of_the_other_format_and_the_images_that_no_longer_belong_are_removed(tmp_path):
+    export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+    assert (tmp_path / "data.yaml").is_file() and (tmp_path / "labels").is_dir()
+
+    result = export_dataset(Client(_two()), tmp_path, 1, format="coco", classes=["Lynx pardinus"])
+
+    assert not (tmp_path / "labels").exists() and not (tmp_path / "data.yaml").exists()
+    assert not (tmp_path / "classes.txt").exists()
+    assert _names(tmp_path, "images/train") == {"cam01_0001-1.jpg"}            # the image of the person is gone
+    assert result.images == 1 and (tmp_path / "annotations" / "instances_train.json").is_file()
+
+
+def test_a_file_that_the_sdk_did_not_write_is_never_touched(tmp_path):
+    (tmp_path / "images" / "train").mkdir(parents=True)
+    mine = tmp_path / "images" / "train" / "my-own-photo.jpg"
+    mine.write_bytes(b"mine")
+    notes = tmp_path / "notes.txt"
+    notes.write_text("my notes")
+    export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+
+    export_dataset(Client(_two()), tmp_path, 1, format="coco", classes=["human"])
+
+    assert mine.read_bytes() == b"mine" and notes.read_text() == "my notes"
+
+
+def test_a_list_of_files_that_points_outside_the_folder_removes_nothing_outside(tmp_path):
+    outside = tmp_path / "outside.txt"
+    outside.write_text("keep")
+    folder = tmp_path / "dataset"
+    folder.mkdir()
+    (folder / ".trapper-dataset.json").write_text(json.dumps(
+        {"version": 1, "files": ["../outside.txt", str(outside), 7, "images/train/../../../outside.txt"]}))
+
+    export_dataset(Client(_two()), folder, 1, format="yolo")
+
+    assert outside.read_text() == "keep"
+
+
+def test_a_list_of_files_that_is_not_readable_is_ignored(tmp_path):
+    (tmp_path / ".trapper-dataset.json").write_text("{not json")
+
+    result = export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+
+    assert result.images == 2 and json.loads((tmp_path / ".trapper-dataset.json").read_text())["files"]
+
+
+def test_the_list_of_files_has_what_was_written_and_nothing_else(tmp_path):
+    export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+
+    listed = set(json.loads((tmp_path / ".trapper-dataset.json").read_text())["files"])
+    on_disk = {p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*") if p.is_file()} - {".trapper-dataset.json"}
+    assert listed == on_disk
+
+
+# ── the ids of the classes ───────────────────────────────────────────────────────────────────────────────────────
+
+def test_the_classes_of_the_result_are_the_ids_that_are_in_the_files_of_each_format(tmp_path):
+    coco = export_dataset(Client(_two()), tmp_path / "c", 1, format="coco")
+    yolo = export_dataset(Client(_two()), tmp_path / "y", 1, format="yolo")
+    md = export_dataset(Client(_two()), tmp_path / "m", 1, format="megadetector")
+
+    categories = {c["name"]: c["id"] for c in _json(tmp_path / "c" / "annotations" / "instances_train.json")["categories"]}
+    assert coco.classes == categories and min(categories.values()) == 1                   # COCO counts from 1
+    assert yolo.classes == {"Lynx pardinus": 0, "Oryctolagus cuniculus": 1, "human": 2}   # the ids of the labels
+    in_yolo = dict((line.split(": ", 1)[1].strip('"'), int(line.split(":")[0])) for line in
+                   (tmp_path / "y" / "data.yaml").read_text().splitlines() if line.startswith("  "))
+    assert in_yolo == yolo.classes
+    species = _json(tmp_path / "m" / "megadetector.json")["classification_categories"]
+    assert all(md.classes[name] == int(cid) for cid, name in species.items())
+
+
+def test_with_a_split_the_yaml_has_a_val_that_is_a_real_folder(tmp_path):
+    export_dataset(Client(_many(40)), tmp_path, 1, format="yolo", val_fraction=0.3)
+
+    yaml = (tmp_path / "data.yaml").read_text()
+    assert "val: images/val" in yaml and (tmp_path / "images" / "val").is_dir() and "# no val" not in yaml
+
+
+def test_exporting_fewer_resources_to_a_folder_removes_the_images_and_labels_of_the_ones_that_are_gone(tmp_path):
+    export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+    assert (tmp_path / "images" / "train" / "cam01_0002-2.jpg").is_file()
+
+    result = export_dataset(Client(_two()[:1]), tmp_path, 1, format="yolo")
+
+    assert result.images == 1
+    assert _names(tmp_path, "images/train") == {"cam01_0001-1.jpg"}
+    assert _names(tmp_path, "labels/train") == {"cam01_0001-1.txt"}
+    assert (tmp_path / "classes.txt").read_text() == "Lynx pardinus\nOryctolagus cuniculus\n"

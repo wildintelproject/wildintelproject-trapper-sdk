@@ -6,7 +6,8 @@
 The images of the project are downloaded and, beside them, their boxes are written in the layout of the format:
 
 - ``"yolo"``: ``images/<split>/<image>`` and ``labels/<split>/<image>.txt`` (one line per box, ``class cx cy w h``,
-  normalised), ``classes.txt`` and ``data.yaml`` (the file that Ultralytics reads).
+  normalised), ``classes.txt`` and ``data.yaml`` (the file that Ultralytics reads; it has a ``val`` only if the export has
+  a validation split, ``val_fraction``: the training images are never passed off as validation ones).
 - ``"coco"``: ``images/<split>/<image>`` and ``annotations/instances_<split>.json`` (boxes in pixels, ``[x, y, w, h]``).
 - ``"megadetector"``: ``images/<image>`` and ``megadetector.json``, the format of the batch output of MegaDetector
   (``images``, ``detection_categories``, ``classification_categories``; boxes normalised ``[x, y, w, h]``).
@@ -20,11 +21,17 @@ detection and is left out, and a box that falls outside the image is clipped to 
 The class of a box is the species (its latin name) of an animal observation, and the observation type (``human``,
 ``vehicle``) of any other. The ids go in the order of ``classes`` if it is given (and a box of another class is
 dropped), else in the alphabetical order of the names found, so the same project gives the same ids; they are in
-``classes.txt``, ``data.yaml``, ``categories`` and ``classification_categories``, and in :class:`DatasetExport`.
+``classes.txt``, ``data.yaml``, ``categories`` and ``classification_categories``, and in :class:`DatasetExport`
+(``classes`` has the ids that are in the files: from 0 in YOLO and MegaDetector, from 1 in COCO).
 
 The classifications and the boxes are read first (they are small and are kept in memory), then the images are
 downloaded, a few at a time. A file that is there already is not downloaded again, so an interrupted export is continued
 by running it again.
+
+The folder keeps ``.trapper-dataset.json``, the list of the files that the SDK wrote in it. When the folder is used again
+with other parameters (another ``seed``, another format, another ``classes``) the image that changes split is moved, not
+downloaded again, and what no longer belongs to the dataset is removed, so a validation image is never left in
+``train`` too. A file that the SDK did not write, and so is not in that list, is never touched.
 """
 from __future__ import annotations
 
@@ -67,7 +74,8 @@ class DatasetExport:
         source: ``"human"`` or ``"ai"``.
         images: How many images are in the dataset.
         boxes: How many boxes.
-        classes: The class ids, ``{name: id}``. In MegaDetector these are the species (``classification_categories``).
+        classes: The class ids, ``{name: id}``, as they are in the files: from 0 in YOLO and MegaDetector (where the
+            species are the ``classification_categories``), from 1 in COCO.
         splits: How many images each split has (``{"train": 80, "val": 20}``; ``{"train": n}`` with no split).
         files: The annotation files that were written.
         skipped: What was left out and how many: ``not_image`` (a video or a sound), ``no_box`` (an image with no box,
@@ -263,6 +271,57 @@ def _image_size(path: Path) -> Tuple[int, int] | None:
         return None
 
 
+STATE = ".trapper-dataset.json"
+
+
+def _inside(folder: Path, relative: Any) -> Path | None:
+    """``folder / relative`` if it is a path inside the folder, else ``None`` (the state file is not to be trusted)."""
+    if not isinstance(relative, str) or not relative or os.path.isabs(relative):
+        return None
+    path = folder / relative
+    try:
+        return path if path.resolve().is_relative_to(folder.resolve()) else None
+    except OSError:
+        return None
+
+
+def _load_state(folder: Path) -> set[str]:
+    """The files that an earlier export wrote in the folder, as paths from it (empty if there is no list)."""
+    try:
+        data = json.loads((folder / STATE).read_text(encoding="utf-8"))
+        return {r for r in data["files"] if _inside(folder, r) is not None}
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
+
+
+def _save_state(folder: Path, owned: set[str]) -> None:
+    _write_text(folder / STATE, json.dumps({"version": 1, "files": sorted(owned)}, indent=1))
+
+
+def _relative(folder: Path, path: Path) -> str:
+    return path.relative_to(folder).as_posix()
+
+
+def _remove(folder: Path, stale: set[str]) -> None:
+    """Remove the files of an earlier export that are not in this one, and the folders that are left empty."""
+    for relative in sorted(stale):
+        path = _inside(folder, relative)
+        if path is None or path.is_dir():
+            continue
+        try:
+            path.unlink(missing_ok=True)
+        except OSError as exc:
+            logger.warning("%s was not removed: %s", path, exc)
+            continue
+        for parent in path.parents:
+            if parent == folder:
+                break
+            try:
+                parent.rmdir()
+            except OSError:  # not empty
+                break
+
+
 def _write_text(path: Path, text: str) -> None:
     """Write a file whole or not at all."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -285,9 +344,13 @@ def _yolo(folder: Path, images: List[_Image], classes: Dict[str, int]) -> List[P
         _write_text(folder / "labels" / image.split / f"{stem}.txt", "".join(line + "\n" for line in lines))
     names = sorted(classes, key=classes.get)
     _write_text(folder / "classes.txt", "".join(f"{name}\n" for name in names))
-    splits = {image.split for image in images} or {"train"}
-    lines = [f"path: {json.dumps(folder.resolve().as_posix())}", "train: images/train",
-             f"val: images/{'val' if 'val' in splits else 'train'}", "names:"]
+    splits = {image.split for image in images}
+    lines = [f"path: {json.dumps(folder.resolve().as_posix())}", "train: images/train"]
+    if "val" in splits:
+        lines.append("val: images/val")
+    else:   # no validation images: it does not say that the training ones are (a trainer that needs a val will say so)
+        lines.append("# no val: export with val_fraction to hold out a share of the images for validation")
+    lines.append("names:")
     lines += [f"  {classes[name]}: {json.dumps(name, ensure_ascii=False)}" for name in names]
     _write_text(folder / "data.yaml", "\n".join(lines) + "\n")
     return [folder / "classes.txt", folder / "data.yaml"]
@@ -295,7 +358,7 @@ def _yolo(folder: Path, images: List[_Image], classes: Dict[str, int]) -> List[P
 
 def _coco(folder: Path, images: List[_Image], classes: Dict[str, int], source: str) -> List[Path]:
     files: List[Path] = []
-    categories = [{"id": cid + 1, "name": name} for name, cid in sorted(classes.items(), key=lambda kv: kv[1])]
+    categories = [{"id": cid, "name": name} for name, cid in sorted(classes.items(), key=lambda kv: kv[1])]
     for split in sorted({image.split for image in images} or {"train"}):
         out_images, annotations = [], []
         for image in (i for i in images if i.split == split):
@@ -304,7 +367,7 @@ def _coco(folder: Path, images: List[_Image], classes: Dict[str, int], source: s
             for box in image.boxes:
                 x, y, w, h = box.bbox
                 width, height = image.width, image.height
-                record = {"id": len(annotations) + 1, "image_id": image.pk, "category_id": classes[box.name] + 1,
+                record = {"id": len(annotations) + 1, "image_id": image.pk, "category_id": classes[box.name],
                           "bbox": [round(x * width, 2), round(y * height, 2), round(w * width, 2), round(h * height, 2)],
                           "area": round(w * width * h * height, 2), "iscrowd": 0}
                 if box.confidence is not None:
@@ -439,6 +502,7 @@ def export_dataset(
         selected.append(image)
     names = list(dict.fromkeys(classes)) if classes is not None else sorted({b.name for i in selected for b in i.boxes})
     ids = {name: index for index, name in enumerate(names)}
+    file_ids = {name: index + 1 for name, index in ids.items()} if format == "coco" else ids   # COCO counts from 1
     for image in selected:
         image.file_name = _file_name(image)
         image.split = _split_of(image.pk, val_fraction, seed)
@@ -451,8 +515,18 @@ def export_dataset(
         where = (lambda image: folder / "images" / image.file_name) if format == "megadetector" else (
             lambda image: folder / "images" / image.split / image.file_name)
 
+        previous = _load_state(folder)
+        earlier = {Path(r).name: r for r in previous if r.startswith("images/")}
+        wanted = {_relative(folder, where(image)) for image in selected}
+        _save_state(folder, previous | wanted)      # if this is cut, everything it may have written is on the list
+
         def fetch(image: _Image) -> None:
             target = where(image)
+            if not target.exists():       # it may be there from an earlier export, in the other split: move it
+                old = _inside(folder, earlier.get(image.file_name))
+                if old is not None and old != target and old.is_file():
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    old.replace(target)
             if target.exists() and target.stat().st_size > 0:
                 return
             if download_images:
@@ -473,12 +547,17 @@ def export_dataset(
                 raise ValueError(
                     f"COCO needs the size of every image in pixels and it could not be read for {len(unknown)} "
                     f"(for example {unknown[0]}): leave download_images=True, or have the images in place")
+        labels: List[Path] = []
         if format == "yolo":
             files = _yolo(folder, selected, ids)
+            labels = [folder / "labels" / i.split / f"{Path(i.file_name).stem}.txt" for i in selected]
         elif format == "coco":
-            files = _coco(folder, selected, ids, source)
+            files = _coco(folder, selected, file_ids, source)
         else:
             files = _megadetector(folder, selected, ids)
+        owned = {_relative(folder, p) for p in [*files, *labels] + [where(i) for i in selected] if p.exists()}
+        _remove(folder, previous - owned)
+        _save_state(folder, owned)
     except BaseException:
         progress.finish(ok=False)
         raise
@@ -486,5 +565,5 @@ def export_dataset(
     splits: Dict[str, int] = {}
     for image in selected:
         splits[image.split] = splits.get(image.split, 0) + 1
-    return DatasetExport(folder, format, source, len(selected), sum(len(i.boxes) for i in selected), ids,
+    return DatasetExport(folder, format, source, len(selected), sum(len(i.boxes) for i in selected), file_ids,
                          splits or {"train": 0}, files, counts, failed)

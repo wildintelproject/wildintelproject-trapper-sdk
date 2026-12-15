@@ -322,7 +322,7 @@ print(done)   # DatasetExport(images=840, boxes=1213, classes={'Lynx pardinus': 
 
 | Format | What is written |
 |---|---|
-| `yolo` | `images/<split>/`, `labels/<split>/<image>.txt` (`class cx cy w h`, normalised), `classes.txt` and `data.yaml` |
+| `yolo` | `images/<split>/`, `labels/<split>/<image>.txt` (`class cx cy w h`, normalised), `classes.txt` and `data.yaml` (with a `val` only if there is a validation split: pass `val_fraction`) |
 | `coco` | `images/<split>/` and `annotations/instances_<split>.json` (boxes in pixels `[x, y, w, h]`, categories from 1) |
 | `megadetector` | `images/` and `megadetector.json` (`detection_categories`, `classification_categories`, boxes normalised `[x, y, w, h]`) |
 
@@ -336,14 +336,19 @@ out, and a box that falls outside the image is clipped to it; one with no area i
 **The classes.** The class of a box is the species (its latin name) of an animal, or the type of the observation
 (`human`, `vehicle`) of any other. The ids follow the order of `classes=[...]` if you give it (a box of another class is
 left out), else the alphabetical order of the names found, so the same project gives the same ids. They are in
-`done.classes`, `classes.txt`, `data.yaml` and the categories of the JSON.
+`done.classes`, `classes.txt`, `data.yaml` and the categories of the JSON, with the ids that are in the files: from 0 in
+YOLO and MegaDetector, from 1 in COCO.
 
 **The split.** `val_fraction=0.2` holds out about a fifth of the images. Which ones depends on the resource and on
 `seed=`, so it is the same in every run and a resource never changes side. MegaDetector has one file and cannot hold out a
 split.
 
 **The images.** The originals are downloaded `max_workers=4` at a time and a file that is there already is not
-downloaded again, so an interrupted export is continued by running it again. A download that fails does not stop the
+downloaded again, so an interrupted export is continued by running it again. The folder keeps
+`.trapper-dataset.json`, the list of the files the SDK wrote in it: if you export to the same folder with other
+parameters (another `seed`, another format, other `classes`), an image that changes split is moved (not downloaded again)
+and what no longer belongs to the dataset is removed, so a validation image is never left in `train` as well. A file
+that the SDK did not write is never touched. A download that fails does not stop the
 rest: the image is left out and is in `done.failed` (`{resource pk: error}`, without any token). `download_images=False`
 writes only the annotations; COCO then needs the images to be in place, to read their size. An image with no box is left
 out unless `include_empty=True`; for a human source, an image with no box is one that nobody drew a box on, which is not the
