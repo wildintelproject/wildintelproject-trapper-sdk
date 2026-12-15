@@ -251,7 +251,7 @@ A GPX file is imported instead of a CSV, never with it (Trapper refuses both tog
 uploading the rest; with `raise_on_error=False` it uploads every chunk regardless and returns
 `False` if any of them failed.
 
-### Retrying a chunk that times out: `retry_attempts`
+### Retrying a failed upload: `retry_attempts`
 
 If the connection to the server cannot be made, the request fails with a network-level error (rather than a
 normal error response). That's retried automatically — using [tenacity](https://github.com/jd/tenacity), with exponential
@@ -270,9 +270,9 @@ client.locations.import_locations(
 )
 ```
 
-Only network-level failures (timeouts, connection resets, ...) are retried — never an HTTP error
-response (a 4xx/5xx from the server is a validation failure, not something a retry fixes). Set
-`retry_attempts=1` to disable retrying.
+Only network-level failures are retried, and by default only those that happen **before the request is
+sent** (see the warning below) — never an HTTP error response (a 4xx/5xx from the server is a validation
+failure, not something a retry fixes). Set `retry_attempts=1` to disable retrying.
 
 !!! warning "Only a failure to connect is retried by default"
     After a read timeout or a connection reset the server may have processed the request already, and these

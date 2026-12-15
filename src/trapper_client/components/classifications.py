@@ -317,13 +317,10 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
                 Ignored otherwise.
             chunk_size: Maximum size in bytes of each chunk when ``split=True``.
                 Ignored otherwise. Defaults to 512 KiB.
-            retry_attempts: Maximum number of attempts (first try + retries)
-                per chunk/file upload when the request fails with a
-                network-level error (read timeout, connection reset, ...) —
-                the failure mode expected when a chunk is still too large or
-                slow for the server. Does not retry on HTTP error responses
-                (those are validation failures a retry can't fix). Set to
-                ``1`` to disable retrying.
+            retry_attempts: Maximum number of attempts (first try + retries) per chunk/file upload. By default
+                only a failure before the request is sent is retried (the connection cannot be made, or none is
+                free); a read timeout or a reset connection is not, see ``retry_ambiguous``. HTTP error responses
+                are never retried (they are validation failures a retry can't fix). Set to ``1`` to disable retrying.
             retry_min_wait: Minimum exponential backoff delay in seconds
                 between retry attempts.
             retry_max_wait: Maximum exponential backoff delay in seconds

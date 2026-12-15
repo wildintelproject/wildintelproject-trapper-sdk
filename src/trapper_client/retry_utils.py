@@ -3,10 +3,12 @@
 # Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
 """Shared tenacity retry helper for chunked CSV imports.
 
-Network-level failures (read timeouts, connection resets, ...) are the
-transient failure this is meant to smooth over — e.g. a server rejecting or
-timing out on a chunk that's still too large/slow for it. A 4xx/5xx HTTP
-response is a different kind of failure (a validation error, a missing
+Failures before the request is sent (the connection cannot be made, or none
+is free) are what an import retries by default: sending it again cannot do the
+work twice. A read timeout or a reset connection may have reached the server
+(these imports have no idempotency key), so it is retried only with
+``retry_ambiguous=True`` (see :func:`retrying_for_chunk_upload`). A 4xx/5xx
+HTTP response is a different kind of failure (a validation error, a missing
 project, ...); retrying can't fix that, and it never triggers this retry
 since the import methods return the raw response instead of raising for it.
 """

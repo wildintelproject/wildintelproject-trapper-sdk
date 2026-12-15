@@ -315,10 +315,10 @@ for r in results:
 
 Con `split=True` el valor devuelto es una **lista** de resultados (uno por fragmento), en lugar de uno solo.
 
-### Reintentar subidas que agotan el tiempo
+### Reintentar una subida fallida
 
-Si un fragmento sigue siendo demasiado grande o lento para el servidor, la subida puede fallar con un
-tiempo de espera a nivel de red en lugar de una respuesta de error normal.
+Si no se puede establecer la conexión con el servidor, la subida falla con un error de red en lugar de
+una respuesta de error normal.
 `retry_attempts`/`retry_min_wait`/`retry_max_wait` reintentan ese modo de fallo concreto (con
 [tenacity](https://github.com/jd/tenacity) y espera exponencial), nunca una respuesta 4xx/5xx, porque
 es un fallo de validación que un reintento no arregla:

@@ -257,11 +257,10 @@ Un fichero GPX se importa en lugar del CSV, nunca junto a él (Trapper rechaza l
 fragmento, sin subir el resto; con `raise_on_error=False` sube todos los fragmentos de todos modos y
 devuelve `False` si alguno falló.
 
-### Reintentar un fragmento que agota el tiempo: `retry_attempts`
+### Reintentar una subida fallida: `retry_attempts`
 
-Si un fragmento sigue siendo demasiado grande o lento para el servidor, la petición puede fallar con un
-tiempo de espera a nivel de red (en lugar de una respuesta de error normal) antes de que el servidor
-llegue a responder. Eso se reintenta automáticamente, con [tenacity](https://github.com/jd/tenacity) y
+Si no se puede establecer la conexión con el servidor, la petición falla con un error de red (en lugar de
+una respuesta de error normal). Eso se reintenta automáticamente, con [tenacity](https://github.com/jd/tenacity) y
 espera exponencial, hasta `retry_attempts` veces:
 
 ```python
@@ -277,9 +276,9 @@ client.locations.import_locations(
 )
 ```
 
-Solo se reintentan los fallos a nivel de red (tiempos de espera, conexiones reiniciadas, ...), nunca una
-respuesta de error HTTP (un 4xx/5xx del servidor es un fallo de validación, no algo que arregle un
-reintento). Usa `retry_attempts=1` para desactivar los reintentos.
+Solo se reintentan los fallos a nivel de red, y por defecto solo los que ocurren **antes de enviar la
+petición** (ver el aviso de abajo), nunca una respuesta de error HTTP (un 4xx/5xx del servidor es un fallo
+de validación, no algo que arregle un reintento). Usa `retry_attempts=1` para desactivar los reintentos.
 
 !!! warning "Por defecto solo se reintenta un fallo al conectar"
     Tras un agotamiento de tiempo de lectura o una conexión cortada, el servidor puede haber procesado ya la
