@@ -165,6 +165,8 @@ class HTTPUploader:
             meta.update({
                 "file": str(file_path),
                 "remote": remote_path,
+                # the chunks marked done are on this server only
+                "server": self._server(),
                 "file_hash": file_hash,
                 "size": file_path.stat().st_size,
                 "mtime_ns": file_path.stat().st_mtime_ns,
@@ -175,11 +177,19 @@ class HTTPUploader:
             })
         await self._write_metadata(state, _init)
 
+    def _server(self) -> str | None:
+        """The server the state is for: its ``base_url`` without a trailing slash."""
+        base = getattr(self.client, "base_url", None)
+        return base.rstrip("/") if isinstance(base, str) else None
+
     def _metadata_is_valid(self, state: _UploadState, file_path: Path, remote_path: str, size: int) -> bool:
         """Return True when the persisted metadata matches the current file and target path."""
         if state.meta.get("file") != str(file_path):
             return False
         if state.meta.get("remote") != remote_path:
+            return False
+        # chunks sent to another server are not on this one (a state without a server is built again)
+        if state.meta.get("server") != self._server():
             return False
         # the same name may hold other content: the hashes and the chunks sent would be those of the old file
         if state.meta.get("size") != size or state.meta.get("mtime_ns") != file_path.stat().st_mtime_ns:
