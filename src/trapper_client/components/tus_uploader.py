@@ -124,8 +124,21 @@ class TusUploader:
         mtime = file_path.stat().st_mtime_ns
         if (meta.get("remote") == remote_path and meta.get("size") == size
                 and meta.get("mtime_ns") == mtime and meta.get("server") == self.client.base_url):
-            return meta.get("url")
+            return self._own_url(meta.get("url"))
         return None
+
+    def _own_url(self, url: Any) -> Optional[str]:
+        """The stored upload URL when it is on the server we talk to, under the tus endpoint; else ``None``.
+
+        The sidecar file can be edited or prepared by someone else, and the URL gets the token: it is trusted
+        only when it is what :meth:`_resolve_location` would have made of it.
+        """
+        if not isinstance(url, str):
+            return None
+        prefix = self.client.base_url.rstrip("/") + "/" + TUS_ENDPOINT
+        if not url.startswith(prefix) or self._resolve_location(url) != url:
+            return None
+        return url
 
     def _save_state(self, file_path: Path, remote_path: str, size: int, url: str) -> None:
         self._meta_path(file_path).write_text(json.dumps({
