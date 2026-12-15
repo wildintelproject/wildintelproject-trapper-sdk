@@ -249,12 +249,18 @@ def _predictions_of(index: Mapping[Any, list], classification: Any) -> list:
             *index.get(("resource", classification.resource.pk), [])]
 
 
-def _mode_of(target: Path) -> int:
-    """The permission bits of the destination if it exists, else the usual ones for a new file (the umask applies)."""
+def _existing_mode(target: Path) -> int | None:
+    """The permission bits of the destination, or ``None`` if it is not there (or cannot be read)."""
     try:
         return stat.S_IMODE(target.stat().st_mode)
     except OSError:
-        return 0o666
+        return None
+
+
+def _mode_of(target: Path) -> int:
+    """The permission bits of the destination if it exists, else the usual ones for a new file (the umask applies)."""
+    mode = _existing_mode(target)
+    return 0o666 if mode is None else mode
 
 
 def export_annotations(
@@ -337,8 +343,9 @@ def export_annotations(
                         rows += 1
                 classifications += 1
                 progress.advance(1)
-        if target.exists():  # the umask may have narrowed the mode it was created with: set exactly the destination's
-            part.chmod(_mode_of(target))
+        mode = _existing_mode(target)  # one look: a destination that went away since is not given a mode it never had
+        if mode is not None:  # the umask may have narrowed the mode it was created with: set exactly the destination's
+            part.chmod(mode)
         part.replace(target)
     except BaseException:
         if created:  # a staging file that this export did not create is not its to remove

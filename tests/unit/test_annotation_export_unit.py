@@ -376,3 +376,26 @@ def test_the_staging_file_is_created_with_the_mode_of_the_destination_not_widene
     export_annotations(_client([_classification(1, [_obs(10)])]), tmp_path / "new.jsonl", project=1)
 
     assert modes == [0o600, 0o666]        # an existing private file's mode from the first byte; a new file's usual one
+
+
+def test_a_destination_that_goes_away_during_the_export_does_not_widen_the_mode_of_the_file(tmp_path, monkeypatch):
+    import os
+    from pathlib import Path
+
+    target = tmp_path / "private.jsonl"
+    target.write_text("old\n")
+    target.chmod(0o600)
+
+    def vanishing(items):
+        for item in items:
+            yield item
+            target.unlink(missing_ok=True)          # the owner removes it while the export runs
+
+    client = _client([_classification(1, [_obs(10)]), _classification(2, [_obs(11)])])
+    original = client.classification_results.where
+    client.classification_results.where = lambda **kw: vanishing(original(**kw))
+    monkeypatch.setattr(Path, "exists", lambda self: True)      # an existence check that was true a moment before
+
+    export_annotations(client, target, project=1)
+
+    assert os.stat(target).st_mode & 0o777 == 0o600       # the mode of the staging file, which came from the private one
