@@ -137,3 +137,8 @@ class RequireProjectMixin:
         """Every page; see :meth:`TrapperComponent.get_all`. ``deployment`` and ``collection`` need ``project``."""
         self._require_project(query, kwargs)
         return super().get_all(query, *args, **kwargs)
+
+    def export(self, query: Dict[str, Any] | None = None, *args: Any, **kwargs: Any) -> Any:
+        """The export; see :meth:`TrapperComponent.export`. ``deployment`` and ``collection`` need ``project``."""
+        self._require_project(query, kwargs)
+        return super().export(query, *args, **kwargs)

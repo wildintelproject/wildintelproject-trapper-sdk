@@ -415,9 +415,11 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
             progress.start()
             ok = False
             try:
-                result = self._import_classifications_once(data, Path(file), validate, raise_on_error, retrying)
-                ok = True
-                progress.advance(1)
+                outcome: Dict[str, Any] = {}
+                result = self._import_classifications_once(
+                    data, Path(file), validate, raise_on_error, retrying, outcome)
+                ok = outcome.get("ok", True)
+                progress.advance(1, ok=ok)
                 return result
             finally:
                 progress.finish(ok=ok)
@@ -427,14 +429,18 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
         completed = False
         try:
             results = []
+            all_ok = True
             for i, chunk_path in enumerate(chunk_paths):
+                outcome = {}
                 results.append(
-                    self._import_classifications_once(data, chunk_path, validate, raise_on_error, retrying)
+                    self._import_classifications_once(data, chunk_path, validate, raise_on_error, retrying, outcome)
                 )
-                progress.advance(1, chunk=i)
+                chunk_ok = outcome.get("ok", True)
+                all_ok = all_ok and chunk_ok
+                progress.advance(1, chunk=i, ok=chunk_ok)
                 if i < len(chunk_paths) - 1:
                     time.sleep(delay)
-            completed = True
+            completed = all_ok
             return results
         finally:
             progress.finish(ok=completed)
@@ -539,8 +545,13 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
             validate: bool,
             raise_on_error: bool,
             retrying: Retrying,
+            outcome: Dict[str, Any] | None = None,
     ) -> ClassificationImportResponse | Dict[str, Any]:
-        """Perform one ``media_classification/api/classifications/import/`` POST for a single CSV file."""
+        """Perform one ``media_classification/api/classifications/import/`` POST for a single CSV file.
+
+        ``outcome``, when given, gets ``ok=False`` if the server answered an error that was not raised
+        (``raise_on_error=False``).
+        """
         endpoint = f"{self.endpoint.rstrip('/')}/import/"
         with file_path.open("rb") as fh:
             def _do_request():
@@ -571,6 +582,8 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
                     f"Classification import failed (status {response.status_code}): {detail}",
                     **err.problem_fields(response),
                 )
+            if outcome is not None:
+                outcome["ok"] = False
             try:
                 return response.json()
             except ValueError:

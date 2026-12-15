@@ -195,7 +195,7 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
                         raise StopIteration from None
                     raise
                 raw_results = response.get("results", [])
-                if beyond and int((response.get("pagination") or {}).get("page", requested)) != requested:
+                if beyond and int((response.get("pagination") or {}).get("page") or requested) != requested:
                     self._exhausted = True
                     raise StopIteration
 
@@ -213,7 +213,9 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
                 first_page = self._page == 0
                 if "next_after" in pagination:
                     self._by_after, self._after = True, pagination["next_after"]
-                self._page = int(pagination.get("page", requested))
+                elif self._by_after:  # a read by ``after`` whose answer leaves it out: there is no more
+                    self._after = None
+                self._page = int(pagination.get("page") or requested)
                 self._pages = int(pagination.get("pages") or 1)
                 self._last_index = 0
                 if first_page and self.unique_by and self._pages > 1:

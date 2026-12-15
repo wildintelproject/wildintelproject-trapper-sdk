@@ -98,11 +98,20 @@ class SequencesComponent(TrapperComponent[Sequence]):
             raise err.UnsupportedVersionError("of_cs_project() needs the new API of Trapper (v2): v1 has no route for it")
         if not isinstance(cs_project_slug, str) or not cs_project_slug.strip():
             raise ValueError("cs_project_slug must be the slug of a citizen-science project")
+        if isinstance(sequences, (str, bytes)) or not isinstance(sequences, Iterable):
+            raise TypeError(f"of_cs_project() takes a list of sequences, not {type(sequences).__name__}")
         pks = [as_pk(s, Sequence, "sequences") for s in sequences]
+        if None in pks:
+            raise TypeError("of_cs_project(): None is not a sequence")
         if not pks:
             return []
         query = {**filters, "id": ",".join(str(pk) for pk in pks)}
         if classifications is not None:
-            query["classifications"] = ",".join(str(as_pk(c, Classification, "classifications")) for c in classifications)
+            if isinstance(classifications, (str, bytes)) or not isinstance(classifications, Iterable):
+                raise TypeError(f"classifications takes a list of ids, not {type(classifications).__name__}")
+            ids = [as_pk(c, Classification, "classifications") for c in classifications]
+            if None in ids:
+                raise TypeError("of_cs_project(): None is not a classification")
+            query["classifications"] = ",".join(str(i) for i in ids)
         response = self.client.make_request(f"api/v2/cs/projects/{cs_project_slug.strip()}/sequences/", "GET", query=query)
         return [CSSequence.model_validate(row) for row in response.json()]

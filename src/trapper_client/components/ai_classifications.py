@@ -16,7 +16,7 @@ from trapper_client.components._annotations import (
 from trapper_client.components._classification_filters import RequireProjectMixin, camtrapdp_param
 from trapper_client.components.base import TrapperComponent, csv_row, is_ninja, versioned
 from trapper_client.components.user_classifications import _LIST_COMMON
-from trapper_client.schemas import AIClassification, AIClassificationRecordExport, Classification
+from trapper_client.schemas import AIClassification, AIClassificationRecordExport, AIProvider, Classification
 from trapper_client._pk import takes_pk
 from trapper_client.schemas import ClassificationProject
 
@@ -153,11 +153,11 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
             query=query, file=file, validate=validate, raw=raw, overwrite_endpoint=endpoint, **kwargs,
         )
 
-    @takes_pk(classification_id=Classification)
+    @takes_pk(classification_id=Classification, ai_provider_id=AIProvider)
     def annotate(
         self,
         classification_id: int | Classification,
-        ai_provider_id: int,
+        ai_provider_id: int | AIProvider,
         observations: Observations,
         *,
         is_setup: bool | None = None,
