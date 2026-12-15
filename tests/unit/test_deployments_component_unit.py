@@ -499,7 +499,7 @@ class TestImportDeploymentsRetry:
 
         result = component.import_deployments(
             file=csv_file, timezone="Europe/Madrid", research_project=7,
-            retry_min_wait=0.01, retry_max_wait=0.02,
+            retry_ambiguous=True, retry_min_wait=0.01, retry_max_wait=0.02,
         )
 
         assert result is True
@@ -512,7 +512,7 @@ class TestImportDeploymentsRetry:
         with pytest.raises(httpx.ReadTimeout):
             component.import_deployments(
                 file=csv_file, timezone="Europe/Madrid", research_project=7,
-                retry_attempts=3, retry_min_wait=0.01, retry_max_wait=0.02,
+                retry_attempts=3, retry_ambiguous=True, retry_min_wait=0.01, retry_max_wait=0.02,
             )
 
         assert client.session_post_multipart.call_count == 3
@@ -560,7 +560,7 @@ class TestImportDeploymentsRetry:
 
         component.import_deployments(
             file=csv_file, timezone="Europe/Madrid", research_project=7,
-            retry_min_wait=0.01, retry_max_wait=0.02,
+            retry_ambiguous=True, retry_min_wait=0.01, retry_max_wait=0.02,
         )
 
         assert positions == [0, 0]

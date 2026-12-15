@@ -45,9 +45,9 @@
   on very large single-file uploads.
 - **Automatic retry on network-level failures** — `retry_attempts`/`retry_min_wait`/`retry_max_wait`
   retry a chunk/file upload (via [tenacity](https://github.com/jd/tenacity), exponential backoff)
-  when the request fails with a timeout or connection error — the failure mode expected when a
-  chunk is still too large or slow for the server. HTTP error responses (validation failures) are
-  never retried, since a retry can't fix those.
+  when the connection cannot be made. A read timeout or a reset connection is *not* retried by default: the
+  server may have processed the chunk, and the imports have no idempotency key (`retry_ambiguous=True` retries
+  those too). HTTP error responses (validation failures) are never retried, since a retry can't fix those.
 
 ---
 

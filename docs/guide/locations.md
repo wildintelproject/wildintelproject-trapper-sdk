@@ -253,9 +253,8 @@ uploading the rest; with `raise_on_error=False` it uploads every chunk regardles
 
 ### Retrying a chunk that times out: `retry_attempts`
 
-If a chunk is still too large/slow for the server, the request itself can fail with a network-level
-timeout (rather than a normal error response) before the server even gets to respond. That's
-retried automatically — using [tenacity](https://github.com/jd/tenacity), with exponential
+If the connection to the server cannot be made, the request fails with a network-level error (rather than a
+normal error response). That's retried automatically — using [tenacity](https://github.com/jd/tenacity), with exponential
 backoff — up to `retry_attempts` times:
 
 ```python
@@ -274,6 +273,13 @@ client.locations.import_locations(
 Only network-level failures (timeouts, connection resets, ...) are retried — never an HTTP error
 response (a 4xx/5xx from the server is a validation failure, not something a retry fixes). Set
 `retry_attempts=1` to disable retrying.
+
+!!! warning "Only a failure to connect is retried by default"
+    After a read timeout or a connection reset the server may have processed the request already, and these
+    imports carry no idempotency key: sending it again could import the same rows twice (or fail on what the first
+    try wrote). So by default only the failures where the request was never sent (the connection cannot be made, or
+    none is free) are retried. `retry_ambiguous=True` also retries the unknown outcomes: use it only for an import
+    that you can repeat safely, and check the result afterwards.
 
 ## Related: locations as GeoJSON
 

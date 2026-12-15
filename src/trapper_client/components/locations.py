@@ -350,6 +350,7 @@ class LocationsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Loca
         retry_attempts: int = 3,
         retry_min_wait: float = 1.0,
         retry_max_wait: float = 10.0,
+        retry_ambiguous: bool = False,
         raise_on_error: bool = True,
         progress_callback: Callable[[str, Dict[str, Any]], None] | None = None,
         check_table: bool = False,
@@ -442,6 +443,9 @@ class LocationsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Loca
                 between retry attempts.
             retry_max_wait: Maximum exponential backoff delay in seconds
                 between retry attempts.
+            retry_ambiguous: Also retry when the outcome is unknown (a read timeout, a connection reset after the
+                request was sent): the server may have imported the chunk already, and the import has no
+                idempotency key, so a retry can import it twice. By default only a failure to connect is retried.
             progress_callback: ``callback(event, data)`` with the standard events of
                 :mod:`trapper_client.progress` (task ``"import"``, counted in ``"chunks"``: one when ``split=False``).
             raise_on_error: Whether to raise when the server doesn't confirm
@@ -496,7 +500,7 @@ class LocationsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Loca
             "ignore_DST": ignore_dst,
         }
 
-        retrying = retrying_for_chunk_upload(retry_attempts, retry_min_wait, retry_max_wait)
+        retrying = retrying_for_chunk_upload(retry_attempts, retry_min_wait, retry_max_wait, retry_ambiguous)
 
         progress = Progress(progress_callback, "import", 1, "chunks")
         if not split:

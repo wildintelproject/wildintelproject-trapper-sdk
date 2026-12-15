@@ -327,3 +327,10 @@ Same mechanism as [locations](locations.md#retrying-a-chunk-that-times-out-retry
 network-level timeout on an oversized/slow chunk is retried automatically (tenacity, exponential
 backoff) via `retry_attempts`/`retry_min_wait`/`retry_max_wait` — never an HTTP error response,
 which is a validation failure a retry can't fix. Set `retry_attempts=1` to disable retrying.
+
+!!! warning "Only a failure to connect is retried by default"
+    After a read timeout or a connection reset the server may have processed the request already, and these
+    imports carry no idempotency key: sending it again could import the same rows twice (or fail on what the first
+    try wrote). So by default only the failures where the request was never sent (the connection cannot be made, or
+    none is free) are retried. `retry_ambiguous=True` also retries the unknown outcomes: use it only for an import
+    that you can repeat safely, and check the result afterwards.
