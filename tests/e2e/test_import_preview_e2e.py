@@ -31,7 +31,7 @@ def test_the_preview_of_locations_tells_the_new_from_the_existing(real_session_c
 
     preview = client.locations.preview_import(table, project)
 
-    assert [p.action for p in preview.plans] == ["refused", "create"] and not preview.ok
+    assert [p.action for p in preview.plans] == ["refused", "blocked"] and not preview.ok
     assert preview.report.errors[0].code == "already_exists"
     assert preview.report.errors[0].row == 2
 

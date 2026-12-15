@@ -7,6 +7,10 @@ The local checks of :mod:`trapper_client.validation` find what is wrong in the t
 the project knows: whether a location or a deployment exists already, which Trapper's importers treat as follows (read in
 its source):
 
+Trapper imports a table in **one transaction**: with a single error, in a row or in the table as a whole, it imports
+nothing. So the preview says ``create`` or ``update`` for the rows only when the whole table is ``ok``; otherwise a row
+with an error is ``refused`` and every other row is ``blocked``.
+
 * **Locations**: each ``locationID`` (in its stored, slugified form) must be new in the research project. One that exists
   makes Trapper refuse the **whole table**: the import only creates.
 * **Deployments**: without ``update``, each ``deploymentID`` must be new in the research project (the whole table is
@@ -17,7 +21,7 @@ its source):
 Example::
 
     preview = client.locations.preview_import("locations.csv", research_project=7)
-    print(preview)                      # 40 rows: 38 to create, 2 refused
+    print(preview)                      # 40 locations: 38 to create
     if not preview.ok:
         for issue in preview.report.errors:
             print(issue)
@@ -41,11 +45,18 @@ __all__ = ["ImportPreview", "RowPlan", "preview_locations_table", "preview_deplo
 CREATE = "create"
 UPDATE = "update"
 REFUSED = "refused"
+BLOCKED = "blocked"
 
 
 @dataclass(frozen=True)
 class RowPlan:
-    """What one row would do: ``action`` is ``"create"``, ``"update"`` or ``"refused"`` (it has an error).
+    """What one row would do. ``action`` is:
+
+    * ``"create"`` or ``"update"``: the row would create or update a record. Only when the table has **no error**: Trapper
+      imports a table in one transaction, so with one error it imports nothing.
+    * ``"refused"``: the row has an error of its own.
+    * ``"blocked"``: the row has none, but the table has errors (in other rows, or in the table as a whole, such as a
+      time zone that does not match), so Trapper would refuse it and the row would not be imported.
 
     ``key`` is the identifier of the row as Trapper stores it (the slugified ``locationID`` or ``deploymentID``);
     ``row`` counts as a spreadsheet does (the header is row 1).
@@ -81,18 +92,23 @@ class ImportPreview:
 
     @property
     def to_create(self) -> List[RowPlan]:
-        """The rows that would create a location or a deployment."""
+        """The rows that would create a location or a deployment: none unless the whole table is ``ok``."""
         return [p for p in self.plans if p.action == CREATE]
 
     @property
     def to_update(self) -> List[RowPlan]:
-        """The rows that would update a deployment."""
+        """The rows that would update a deployment: none unless the whole table is ``ok``."""
         return [p for p in self.plans if p.action == UPDATE]
 
     @property
     def refused(self) -> List[RowPlan]:
-        """The rows that have an error."""
+        """The rows that have an error of their own."""
         return [p for p in self.plans if p.action == REFUSED]
+
+    @property
+    def blocked(self) -> List[RowPlan]:
+        """The rows with no error that Trapper would not import either, because it refuses the table."""
+        return [p for p in self.plans if p.action == BLOCKED]
 
     def raise_if_refused(self) -> None:
         """Raise ``ValueError`` listing the errors, if there is any (see :meth:`ValidationReport.raise_if_invalid`)."""
@@ -108,21 +124,27 @@ class ImportPreview:
         }
 
     def __str__(self) -> str:
-        parts = [f"{len(self.to_create)} to create"]
-        if self.kind == "deployments" and self.to_update:
-            parts.append(f"{len(self.to_update)} to update")
-        parts.append(f"{len(self.refused)} refused")
-        head = f"{len(self.plans)} {self.kind}: " + ", ".join(parts) + ("" if self.ok else "; Trapper would refuse the table")
+        if self.ok:
+            parts = [f"{len(self.to_create)} to create"]
+            if self.to_update:
+                parts.append(f"{len(self.to_update)} to update")
+            head = f"{len(self.plans)} {self.kind}: " + ", ".join(parts)
+        else:
+            head = (f"{len(self.plans)} {self.kind}: Trapper would refuse the table and import nothing "
+                    f"({len(self.refused)} rows with errors, {len(self.blocked)} others blocked by them)")
         findings = [f"  [{i.severity}] {i}" for i in self.report.issues[:50]]
         more = [f"  ... and {len(self.report.issues) - 50} more"] if len(self.report.issues) > 50 else []
         return "\n".join([head, *findings, *more])
 
 
 def _plans(preview: ImportPreview, keys: List[tuple[int, str]], update: bool = False) -> None:
-    """One plan per row: refused when the row has an error, else what the import does with it."""
+    """One plan per row. Trapper imports a table in one transaction: with any error, in a row or in the table, nothing is
+    imported, so a row with no error of its own is ``blocked``, not ``create``."""
     preview.report.issues.sort(key=lambda i: (i.row is None, i.row or 0))
     bad = {i.row for i in preview.report.errors if i.row is not None}
-    preview.plans = [RowPlan(n, key, REFUSED if n in bad else UPDATE if update else CREATE) for n, key in keys]
+    fine = UPDATE if update else CREATE
+    ok = preview.report.ok
+    preview.plans = [RowPlan(n, key, REFUSED if n in bad else fine if ok else BLOCKED) for n, key in keys]
 
 
 def preview_locations_table(file: str | Path, existing: Iterable[str]) -> ImportPreview:
