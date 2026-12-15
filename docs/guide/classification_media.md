@@ -218,5 +218,5 @@ print(files.ok)            # False when something failed
 !!! note "Not the same as the report of `resources`"
     `DownloadedFiles` is a `list` of the paths (`len(files)` counts the new files, and `for path in files` goes over them),
     and it has `.failed`, `.skipped`, `.archive` and `.ok`. The downloads of `resources`, `deployments` and `collections`
-    return a `DownloadReport`, which is not a list (`.downloaded`, `.skipped`, `.failed`, `.directory`, `.total` and `.ok`;
+    return a `DownloadReport`, which is not a list (`.downloaded`, `.skipped`, `.failed`, `.directory`, `.manifest`, `.total` and `.ok`;
     see [Resources](resources.md)). The two keep their form for the code that already uses them.

@@ -15,7 +15,7 @@ import httpx
 from trapper_client import _web_session
 from trapper_client import err
 from trapper_client.components._concurrency import run_concurrently
-from trapper_client.components._downloads import DownloadReport, safe_filename
+from trapper_client.components._downloads import DEFAULT_MANIFEST, DownloadManifest, DownloadReport, safe_filename
 from trapper_client.progress import Progress
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client._stream import check_not_proxied, save_stream
@@ -643,6 +643,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
         retry_min_wait: float = 1.0,
         retry_max_wait: float = 10.0,
         max_workers: int = 1,
+        manifest: bool | str | Path | None = None,
     ) -> DownloadReport:
         """Download the files of some resources into one folder.
 
@@ -666,6 +667,17 @@ class ResourcesComponent(TrapperComponent[Resource]):
             retry_attempts: Attempts for each file, the first one included (see :meth:`download`).
             retry_min_wait: Minimum backoff in seconds.
             retry_max_wait: Maximum backoff in seconds.
+            manifest: Keep a record of the run, to continue it if it is interrupted: ``True`` for
+                ``<directory>/.trapper-download.jsonl``, or the path of the file (see
+                :class:`~trapper_client.components._downloads.DownloadManifest`). Each file is noted as ``pending``
+                before it is downloaded, then ``done`` with its size, or ``failed``. With ``skip_existing`` a file
+                is left alone only if the manifest says it is done and it has the size that was written, so a file
+                that was changed or cut is downloaded again, and one that is not in the manifest is trusted by its
+                name and noted. A failed or pending one is retried (with ``on_error="raise"`` the file that stopped
+                the run is noted as failed; with several workers, the ones still running when it stopped stay
+                pending). The list of resources is still the one you give: a repeated run reads it again. The entries
+                are by resource, kind and path from the folder of the manifest, so one manifest can serve several
+                folders. A manifest of another server is discarded. Use one manifest for one run at a time.
             max_workers: How many files are downloaded at once (``1``, the default, one after another). The
                 names are chosen, and ``skip_existing`` checked, before any download starts, and
                 ``progress_callback`` is called from the calling thread, so it needs no locking. With more than
@@ -677,8 +689,9 @@ class ResourcesComponent(TrapperComponent[Resource]):
             A :class:`DownloadReport`.
 
         Raises:
-            ValueError: ``kind`` or ``on_error`` is not valid, ``max_workers`` is below 1, or the credentials are
-                missing (v1 needs ``user_name``/``user_password``).
+            ValueError: ``kind`` or ``on_error`` is not valid, ``max_workers`` is below 1, ``manifest`` is a folder,
+                an empty text, a file that is not a manifest, or the path of a file that is going to be downloaded,
+                or the credentials are missing (v1 needs ``user_name``/``user_password``).
         """
         if kind not in self.media_fields:
             raise ValueError(f"kind must be one of {', '.join(self.media_fields)}, not {kind!r}")
@@ -694,11 +707,37 @@ class ResourcesComponent(TrapperComponent[Resource]):
         progress = Progress(progress_callback, "download", total, "files")
         progress.start()
         finished = False
+        record: DownloadManifest | None = None
         try:
             folder = Path(directory)
             folder.mkdir(parents=True, exist_ok=True)
-            report = DownloadReport(directory=folder)
+            if manifest is not None and manifest is not False:  # "" is not "no manifest": it is not a file
+                where = folder / DEFAULT_MANIFEST if manifest is True else Path(manifest)
+                record = DownloadManifest(where, self.client.base_url)
+            report = DownloadReport(directory=folder, manifest=record.path if record else None)
             used: set[str] = set()
+
+            def skip(resource: Resource, target: Path) -> bool:
+                """Whether the file is there already: by the manifest when it knows it, else by its name."""
+                if not skip_existing:
+                    return False
+                if record is not None:
+                    known = record.verified(record.key(kind, resource.pk, target), target)
+                    if known is not None:
+                        return known
+                    if record.claimed_by_other(record.key(kind, resource.pk, target), target):
+                        return False  # it may hold the bytes of another resource: this one is downloaded over it
+                    if target.is_file():  # a file from before the manifest: trusted by its name, and noted
+                        record.done(record.key(kind, resource.pk, target), target)
+                        return True
+                    return False
+                return target.is_file()  # a folder is not a file that is there: it reaches fetch(), which fails it
+
+            def check_manifest_path(target: Path) -> None:
+                if record is not None and record.collides(target):
+                    record.refused = True   # and so it is not rewritten at the end over what is at its path
+                    raise ValueError(f"manifest {record.path} is where the file {target.name} is downloaded: "
+                                     "use another path for it")
 
             def notify(event: str, resource: Resource, index: int, **extra: Any) -> None:
                 if progress_callback:
@@ -706,28 +745,39 @@ class ResourcesComponent(TrapperComponent[Resource]):
                     progress.advance(status=event, resource=resource, index=index, **extra)
 
             def fetch(resource: Resource, target: Path) -> Path:
+                if target.is_dir():  # download() would write inside it, and the folder would be taken for the file
+                    raise IsADirectoryError(f"{target} is a folder: a file cannot be downloaded to that path")
                 return self.download(resource.pk, target, kind=kind, retry_attempts=retry_attempts,
                                      retry_min_wait=retry_min_wait, retry_max_wait=retry_max_wait)
 
             def done(resource: Resource, index: int, target: Path, error: BaseException | None) -> None:
                 if error is None:
                     report.downloaded.append(target)
+                    if record is not None:
+                        record.done(record.key(kind, resource.pk, target), target)
                     notify("downloaded", resource, index, path=target)
                 else:
                     report.failed[resource.pk] = str(error)
+                    if record is not None:
+                        record.failed(record.key(kind, resource.pk, target), target, error)
                     notify("failed", resource, index, path=target, error=error)
 
             if max_workers == 1:
                 for index, resource in enumerate(resources, start=1):
                     target = folder / self._file_name(resource, kind, used)
-                    if skip_existing and target.exists():
+                    check_manifest_path(target)
+                    if skip(resource, target):
                         report.skipped.append(target)
                         notify("skipped", resource, index, path=target)
                         continue
+                    if record is not None:
+                        record.start(record.key(kind, resource.pk, target), target)
                     try:
                         fetch(resource, target)
                     except Exception as exc:
                         if on_error == "raise":
+                            if record is not None:  # it stops the run, but the manifest says what happened to it
+                                record.failed(record.key(kind, resource.pk, target), target, exc)
                             raise
                         done(resource, index, target, exc)
                         continue
@@ -739,21 +789,28 @@ class ResourcesComponent(TrapperComponent[Resource]):
                 """The resources to fetch; one already there is reported as skipped as it is passed over."""
                 for index, resource in enumerate(resources, start=1):
                     target = folder / self._file_name(resource, kind, used)
-                    if skip_existing and target.exists():
+                    check_manifest_path(target)
+                    if skip(resource, target):
                         report.skipped.append(target)
                         notify("skipped", resource, index, path=target)
                         continue
+                    if record is not None:
+                        record.start(record.key(kind, resource.pk, target), target)
                     yield resource, index, target
 
             for (resource, index, target), _, error in run_concurrently(
                 pending(), lambda job: fetch(job[0], job[2]), max_workers, thread_name_prefix="trapper-download",
             ):
                 if error is not None and on_error == "raise":
+                    if record is not None:
+                        record.failed(record.key(kind, resource.pk, target), target, error)
                     raise error
                 done(resource, index, target, error)
             finished = report.ok
             return report
         finally:
+            if record is not None:
+                record.close()
             progress.finish(ok=finished)
 
     @staticmethod
@@ -775,5 +832,9 @@ class ResourcesComponent(TrapperComponent[Resource]):
         candidate = f"{name}{extension}"
         if candidate.lower() in used:
             candidate = f"{name}-{resource.pk}{extension}"
+            number = 2
+            while candidate.lower() in used:      # "photo-2" of another resource may be that name already
+                candidate = f"{name}-{resource.pk}-{number}{extension}"
+                number += 1
         used.add(candidate.lower())
         return candidate
