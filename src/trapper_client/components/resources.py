@@ -726,7 +726,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
                     if known is not None:
                         return known
                     if record.claimed_by_other(record.key(kind, resource.pk, target), target):
-                        return False  # it holds the bytes of another resource: this one is downloaded over it
+                        return False  # it may hold the bytes of another resource: this one is downloaded over it
                     if target.exists():  # a file from before the manifest: trusted by its name, and noted
                         record.done(record.key(kind, resource.pk, target), target)
                         return True

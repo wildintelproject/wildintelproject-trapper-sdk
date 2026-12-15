@@ -161,10 +161,13 @@ class DownloadManifest:
             return False
 
     def claimed_by_other(self, key: str, target: Path) -> bool:
-        """Whether another resource has completed its download to the path of ``target``: that file is not this one's."""
+        """Whether another resource has an entry for the path of ``target``, in whatever state.
+
+        A file there may hold its bytes (a download that failed does not remove the file it was going to replace, and
+        one that was written over goes back to ``pending``), so it is not this resource's to adopt by its name.
+        """
         path = self.relative(target)
-        return any(other != key and entry["state"] == "done" and entry.get("path") == path
-                   for other, entry in self.entries.items())
+        return any(other != key and entry.get("path") == path for other, entry in self.entries.items())
 
     def collides(self, target: Path) -> bool:
         """Whether the manifest is the file ``target`` is, or the ``.part`` file it is written through."""

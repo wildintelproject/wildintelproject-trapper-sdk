@@ -373,3 +373,19 @@ def test_a_file_from_before_the_manifest_is_still_adopted_when_no_other_resource
     report = resources.download_many([res(7, "photo")], tmp_path, manifest=True)
 
     assert resources.calls == [] and [p.name for p in report.skipped] == ["photo.jpg"]
+
+
+def test_a_file_whose_download_over_it_failed_is_not_adopted_by_a_third_resource_of_the_same_name(resources, tmp_path):
+    resources.download_many([res(1, "photo")], tmp_path, manifest=True)
+    resources.fail = {2: RuntimeError("boom")}
+    resources.download_many([res(2, "photo")], tmp_path, manifest=True)      # fails; photo.jpg is still resource 1's
+    entries = DownloadManifest(tmp_path / DEFAULT_MANIFEST, SERVER).entries
+    assert (entries["original:1@photo.jpg"]["state"], entries["original:2@photo.jpg"]["state"]) == ("pending", "failed")
+    resources.fail, resources.calls = {}, []
+
+    report = resources.download_many([res(3, "photo")], tmp_path, manifest=True)
+
+    assert resources.calls == [3] and report.skipped == [] and (tmp_path / "photo.jpg").read_text() == "file 3"
+    resources.calls.clear()
+    resources.download_many([res(2, "photo")], tmp_path, manifest=True)     # the one that failed is tried again too
+    assert resources.calls == [2] and (tmp_path / "photo.jpg").read_text() == "file 2"
