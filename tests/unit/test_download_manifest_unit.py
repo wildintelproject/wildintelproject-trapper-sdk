@@ -622,3 +622,51 @@ def test_a_hard_link_to_the_manifest_as_the_part_file_of_a_target_that_is_a_link
 
     assert resources.calls == [] and json.loads(where.read_text()) == {"manifest": 2, "server": SERVER}
     assert (out / "existing.jpg").read_bytes() == b"EXISTING"
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+@pytest.mark.parametrize("batch", [list, tuple])
+def test_a_manifest_that_is_the_file_of_a_later_resource_of_a_list_is_refused_before_the_first_download(
+        resources, tmp_path, workers, batch):
+    where = tmp_path / "run.jpg"                                   # the file name of the second resource
+
+    with pytest.raises(ValueError, match="use another path"):
+        resources.download_many(batch([res(1, "a"), res(2, "run"), res(3, "b")]), tmp_path,
+                                manifest=where, max_workers=workers)
+
+    assert resources.calls == [] and not where.exists() and list(tmp_path.iterdir()) == []   # nothing was downloaded or created
+
+
+def test_the_name_that_a_resource_gets_for_having_the_name_of_another_is_checked_too(resources, tmp_path):
+    where = tmp_path / "photo-2.jpg"                               # the second "photo" is saved as photo-2.jpg
+
+    with pytest.raises(ValueError, match="use another path"):
+        resources.download_many([res(1, "photo"), res(2, "photo")], tmp_path, manifest=where)
+
+    assert resources.calls == []
+
+
+def test_a_manifest_that_is_inside_the_path_of_a_later_file_of_a_list_is_refused_first(resources, tmp_path):
+    where = tmp_path / "run.jpg" / "manifest.jsonl"
+
+    with pytest.raises(ValueError, match="use another path"):
+        resources.download_many([res(1, "a"), res(2, "run")], tmp_path, manifest=where)
+
+    assert resources.calls == []
+
+
+def test_a_list_that_does_not_collide_is_downloaded_whole_with_the_names_it_would_have_had(resources, tmp_path):
+    report = resources.download_many([res(1, "photo"), res(2, "photo"), res(7, "photo-2")], tmp_path, manifest=True)
+
+    assert report.ok and sorted(p.name for p in tmp_path.iterdir() if p.suffix == ".jpg") == [
+        "photo-2-7.jpg", "photo-2.jpg", "photo.jpg"]
+
+
+def test_a_lazy_iterator_is_checked_when_its_resource_is_reached_as_the_docs_say(resources, tmp_path):
+    where = tmp_path / "run.jpg"
+
+    with pytest.raises(ValueError, match="use another path"):
+        resources.download_many((r for r in [res(1, "a"), res(2, "run"), res(3, "b")]), tmp_path, manifest=where)
+
+    assert resources.calls == [1]                                  # the names are not known beforehand
+    assert json.loads(where.read_text().splitlines()[0])["manifest"] == 2        # and the manifest is not written over
