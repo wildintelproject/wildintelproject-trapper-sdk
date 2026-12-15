@@ -399,3 +399,34 @@ def test_a_destination_that_goes_away_during_the_export_does_not_widen_the_mode_
     export_annotations(client, target, project=1)
 
     assert os.stat(target).st_mode & 0o777 == 0o600       # the mode of the staging file, which came from the private one
+
+
+def test_a_destination_that_is_a_link_is_written_through_and_stays_a_link(tmp_path):
+    import os
+
+    real_dir = tmp_path / "private"
+    real_dir.mkdir()
+    real = real_dir / "annotations.jsonl"
+    real.write_text("old\n")
+    real.chmod(0o600)
+    link = tmp_path / "latest.jsonl"
+    link.symlink_to(real)
+
+    result = export_annotations(_client([_classification(1, [_obs(10)])]), link, project=1)
+
+    assert link.is_symlink() and os.readlink(link) == str(real)        # the link is still a link
+    assert result.path == link and _read(real)[0]["classification"] == 1
+    assert os.stat(real).st_mode & 0o777 == 0o600
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["latest.jsonl", "private"]      # nothing was left beside the link
+    assert sorted(p.name for p in real_dir.iterdir()) == ["annotations.jsonl"]
+
+
+def test_a_link_to_a_file_that_is_not_there_creates_it_where_it_points(tmp_path):
+    real = tmp_path / "out" / "annotations.csv"
+    real.parent.mkdir()
+    link = tmp_path / "latest.csv"
+    link.symlink_to(real)
+
+    export_annotations(_client([_classification(1, [_obs(10)])]), link, project=1)
+
+    assert link.is_symlink() and real.is_file() and real.read_text().startswith("classification")

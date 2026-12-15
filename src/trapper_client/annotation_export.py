@@ -285,7 +285,8 @@ def export_annotations(
             while writing leaves nothing at ``file`` (and keeps the file that was there). The move is the commit
             point: an exception that a ``progress_callback`` raises on the last event comes after it, with the new file
             in place. If ``file`` exists, its permission bits are kept (its owner, group and ACLs are not): the new
-            file is created with that mode.
+            file is created with that mode. A symbolic link is written through: the file it points to is the one that
+            is replaced, and the link stays.
         project: The classification project.
         format: ``"jsonl"`` or ``"csv"``. By default, the suffix of ``file``.
         include_predictions: Add what the AI models said about each resource (see the module's description).
@@ -309,8 +310,11 @@ def export_annotations(
     from trapper_client.components._annotations import require_new_api
 
     require_new_api(client, "export_annotations")
-    target = Path(file)
-    chosen = _format_of(target, format)
+    requested = Path(file)
+    chosen = _format_of(requested, format)
+    # A link is written through, like ``open(link, "w")`` does: the staging file and the replacement are beside the
+    # file it points to, with its folder and its mode, and the link stays a link.
+    target = requested.resolve() if requested.is_symlink() else requested
     if (ai_provider is not None or ai_run is not None) and not include_predictions:
         raise ValueError("ai_provider and ai_run only choose which predictions to add: pass include_predictions=True")
     predictions = _index_predictions(client, project, ai_provider, ai_run) if include_predictions else None
@@ -353,4 +357,4 @@ def export_annotations(
         progress.finish(ok=False)
         raise
     progress.finish(ok=True)
-    return AnnotationExport(target, chosen, classifications, rows)
+    return AnnotationExport(requested, chosen, classifications, rows)
