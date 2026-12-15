@@ -21,6 +21,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `AIRun.deployment` and `deployment_id`, and the `deployment` filter of `ai_runs` (#307).
 - `TRAPPER_API_IMPROVEMENTS.md` records the change of 15 Dec 2026, with notes in #9 and #86.
 
+### Previewing an import
+- `client.locations.preview_import(file, research_project)` and `client.deployments.preview_import(file, timezone, research_project, update=..., create_locations=..., ignore_dst=...)` say what each row of a CSV would do, without sending it: `create`, `update` or `refused`, with the findings of the local checks plus those from comparing with the project (a `locationID` or `deploymentID` that exists already, an `_id` that is not the project's, locations with another time zone). They return an `ImportPreview`, true when Trapper would take the table. The rules are those of Trapper's importers, read in its source and checked on a live server (#326).
+
 ### Checking the server
 - `client.status()` asks the server what it is and what it offers, and answers with a `ServerStatus`: `reachable`, `version`, `flavor`, `release`, `authenticated`, `user` and the state of each feature (`available`, `forbidden`, `unavailable` or `unknown`: the lists, `uploads` and `citizen_science`). It does not raise for a server that is down, that refuses the credentials or that lacks a route; `status.available("tasks", "ai_runs")` and `status.to_dict()` read it (#328).
 

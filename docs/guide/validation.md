@@ -54,6 +54,50 @@ known = [loc.location_id for loc in client.locations.where(research_project=7)]
 report = validate_deployments_csv("deployments.csv", locations=known)
 ```
 
+## Previewing an import
+
+The checks above look only at the table. `preview_import()` adds what the project has, and says what each row **would
+do**, with no write:
+
+```python
+preview = client.locations.preview_import("locations.csv", research_project=7)
+print(preview)
+# 40 locations: 38 to create, 2 refused; Trapper would refuse the table
+#   [error] row 5: locationID 'don-01' exists already in the research project: Trapper refuses the whole table ...
+#   [error] row 9: locationID 'Don 01' is the same as the one of row 5
+
+preview = client.deployments.preview_import("deployments.csv", "Europe/Madrid", research_project=7,
+                                            update=False, create_locations=False)
+if preview:                       # no error: Trapper would take the table
+    client.deployments.import_deployments("deployments.csv", "Europe/Madrid", research_project=7)
+```
+
+It reads the project's locations (and deployments) with one listing each, and returns an `ImportPreview`:
+
+| | |
+|---|---|
+| `plans` | One `RowPlan(row, key, action)` per row: `create`, `update` (deployments with `update=True`) or `refused` (the row has an error). `key` is the identifier as Trapper stores it. |
+| `report` | The findings: those of the local checks and those that come from comparing with the project. Rows count as a spreadsheet does. |
+| `ok`, `bool(preview)` | `True` when there is no error: Trapper would take the table (warnings do not stop it). |
+| `to_create`, `to_update`, `refused` | The plans of each kind. |
+| `raise_if_refused()`, `to_dict()` | A `ValueError` with the errors; the preview as plain data. |
+
+What Trapper's importers do, and so what the preview reports (read in Trapper's source and checked on a live server):
+
+| Import | Refuses the **whole table** when | Code |
+|---|---|---|
+| Locations | a `locationID` (as stored: `"Don 01"` is `don-01`) exists already in the research project: the import only creates | `already_exists` |
+| Deployments, without `update` | a `deploymentID` exists already in the research project | `already_exists` |
+| Deployments, with `update` | an `_id` is not a deployment of the research project | `unknown_id` |
+| Deployments, with `create_locations` | a `locationID` exists already in the research project | `location_exists` |
+| Deployments, without `create_locations` | a `locationID` is not a location of the project (`unknown_location`), or the locations do not all have the time zone and the `ignore_DST` of the import (`timezone_mismatch`, `ignore_dst_mismatch`) | |
+
+!!! note "What it does not say"
+    With `update=True` a row is `update`: the preview does not compare its values with the deployment's, so it does not
+    say which fields change, or that none does. The time zone and `ignore_DST` of the locations are checked on the new
+    API only (v1 does not give them). A GPX file of locations and the table of classifications are not previewed. The
+    project can change between the preview and the import: it is a check, not a reservation.
+
 ## At import time
 
 ```python

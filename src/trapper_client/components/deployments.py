@@ -18,6 +18,7 @@ from trapper_client import err
 from trapper_client.components._annotations import require_new_api
 from trapper_client.components._concurrency import run_concurrently
 from trapper_client.components._geomap_writes import GeomapWritesMixin
+from trapper_client.import_preview import ImportPreview, preview_deployments_table
 from trapper_client.validation import slugify, validate_deployments_csv
 from trapper_client.components._web_forms import WebFormsMixin
 from trapper_client.components.base import csv_row, TrapperComponent, is_ninja, versioned
@@ -381,6 +382,61 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
 
     import_endpoint = "geomap/deployment/import/"
     #: Trapper v2 moved the import forms into the Django admin.
+
+    def preview_import(
+        self,
+        file: str | Path,
+        timezone: str,
+        research_project: int | ResearchProject,
+        update: bool = False,
+        create_locations: bool = False,
+        ignore_dst: bool = False,
+    ) -> ImportPreview:
+        """Say what ``import_deployments()`` would do with a CSV, without sending it.
+
+        It checks the table as :func:`~trapper_client.validation.validate_deployments_csv` does, and compares it with the
+        deployments and the locations that the research project has, as Trapper's importer does:
+
+        * without ``update``, a ``deploymentID`` that exists already makes it refuse the whole table;
+        * with ``update``, each ``_id`` must be a deployment of the project, and the row updates it (the preview does not
+          compare the values, so it does not say which fields change or whether any does);
+        * without ``create_locations``, each ``locationID`` must be a location of the project, and they must have the
+          time zone and the ``ignore_DST`` of the import (the new API tells them; v1 does not, so that is not checked);
+        * with ``create_locations``, a ``locationID`` that exists already makes it refuse the whole table.
+
+        It reads the project's deployments and locations (one listing each) and writes nothing.
+
+        Args:
+            file: The CSV, as ``import_deployments()`` takes it.
+            timezone: The time zone given to the import.
+            research_project: The research project the import is for, as its pk or the object.
+            update: As in ``import_deployments()``.
+            create_locations: As in ``import_deployments()``.
+            ignore_dst: As in ``import_deployments()``.
+
+        Returns:
+            An :class:`~trapper_client.import_preview.ImportPreview`: one :class:`~trapper_client.import_preview.RowPlan`
+            per row (``create``, ``update`` or ``refused``) and the findings in ``report``. ``bool(preview)`` is whether
+            Trapper would take the table.
+
+        Raises:
+            TypeError: ``research_project`` is not a primary key.
+
+        Example::
+
+            preview = client.deployments.preview_import("deployments.csv", "Europe/Madrid", research_project=7)
+            print(preview)
+        """
+        pk = as_pk(research_project, ResearchProject, "research_project")
+        if not isinstance(pk, int):
+            raise TypeError("preview_import(): give the research project as its primary key or the object")
+        deployments = {row.pk: row.deployment_id for row in self.where(research_project=pk, page_size=500)
+                       if row.deployment_id}
+        locations = {row.location_id: (row.timezone, row.ignore_DST)
+                     for row in self.client.locations.where(research_project=pk, page_size=500) if row.location_id}
+        return preview_deployments_table(
+            file, deployments=deployments, locations=locations, timezone=timezone, update=update,
+            create_locations=create_locations, ignore_dst=ignore_dst)
 
     def import_deployments(
         self,
