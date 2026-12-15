@@ -685,6 +685,11 @@ class ResourcesComponent(TrapperComponent[Resource]):
                 the position of the resource in ``resources``. At most ``2 * max_workers`` resources are read
                 ahead, so a lazy iterator is not loaded whole. An expired web session is renewed once.
 
+        With a ``manifest`` and a ``list`` or ``tuple`` of resources, the manifest is checked against the files of **all**
+        of them before the first is downloaded (``ValueError`` if it is the path of one, or inside it). With a lazy
+        iterator the names are not known beforehand and it is found when its resource is reached, after the ones before
+        it were downloaded (and noted in the manifest): pass a list to have it found first.
+
         Returns:
             A :class:`DownloadReport`.
 
@@ -761,6 +766,13 @@ class ResourcesComponent(TrapperComponent[Resource]):
                     if record is not None:
                         record.failed(record.key(kind, resource.pk, target), target, error)
                     notify("failed", resource, index, path=target, error=error)
+
+            if record is not None and isinstance(resources, (list, tuple)):
+                # The names are known, so the manifest is checked against all of them before the first download:
+                # with a lazy iterator it is found when its resource is reached, after the ones before it were downloaded
+                ahead: set[str] = set()
+                for resource in resources:
+                    check_manifest_path(folder / self._file_name(resource, kind, ahead))
 
             if max_workers == 1:
                 for index, resource in enumerate(resources, start=1):

@@ -140,7 +140,10 @@ print(report)        # 40 downloaded, 0 already there, 0 failed, in downloads/do
   descargaría un fichero (`ValueError`, antes de ese fichero) y un fichero que no es un manifiesto (nunca se
   reemplaza). El texto del error se guarda con el token de un enlace firmado enmascarado. Una ruta de la que otro
   resource tiene una entrada, en cualquier estado (dos resources con el mismo nombre, en una lista que ya no es la
-  misma), no se adopta por su nombre: se descarga encima, y un resource que la había completado vuelve a `pending`. Usa un manifiesto para una ejecución a la vez: dos
+  misma), no se adopta por su nombre: se descarga encima, y un resource que la había completado vuelve a `pending`. Si pasas una `list` o una `tuple`, la ruta del manifiesto se
+  comprueba contra los ficheros de todos los resources antes de descargar el primero; con un iterador perezoso (el
+  resultado de `where()`) los nombres no se conocen de antemano, así que se detecta al llegar a su resource, después de
+  descargar los anteriores. Usa un manifiesto para una ejecución a la vez: dos
   ejecuciones simultáneas que lo comparten pueden pisarse el registro (una detrás de otra no hay problema).
   `client.deployments.download_resources(12, "out/", manifest=True)`, y lo mismo con una colección.
 - **Un fallo no detiene el resto** (`on_error="continue"`): queda en `report.failed` (`{pk del resource: mensaje}`).

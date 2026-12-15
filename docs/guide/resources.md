@@ -141,8 +141,10 @@ print(report)        # 40 downloaded, 0 already there, 0 failed, in downloads/do
   (it is never replaced). The error text is stored with the token of a signed link masked. A path that another
   resource has an entry for, in any state (two resources with the same name, in a list that is not the same any
   more), is not adopted by its name: the file is downloaded over it, and a resource that had completed it goes back
-  to `pending`. Use one manifest for one run at
-  a time: two runs at once that share it can overwrite each other's record (one after the other is fine).
+  to `pending`. If you pass a `list` or a `tuple`, the path of the manifest is checked against the files of all the
+  resources before the first is downloaded; with a lazy iterator (the result of `where()`) the names are not known
+  beforehand, so it is found when its resource is reached, after the ones before it were downloaded. Use one manifest for
+  one run at a time: two runs at once that share it can overwrite each other's record (one after the other is fine).
   `client.deployments.download_resources(12, "out/", manifest=True)` and the same for a collection.
 - **A failure does not stop the rest** (`on_error="continue"`): it goes in `report.failed` (`{resource pk: message}`).
   `on_error="raise"` stops at the first one. Each file is retried like `download()` does (`retry_attempts`, ...).
