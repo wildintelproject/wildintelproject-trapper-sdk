@@ -321,11 +321,11 @@ With `raise_on_error=True` (the default), the whole call raises as soon as one c
 uploading the rest; with `raise_on_error=False` it uploads every chunk regardless and returns
 `False` if any of them failed.
 
-### Retrying a chunk that times out: `retry_attempts`
+### Retrying a failed upload: `retry_attempts`
 
-Same mechanism as [locations](locations.md#retrying-a-chunk-that-times-out-retry_attempts): a
-network-level timeout on an oversized/slow chunk is retried automatically (tenacity, exponential
-backoff) via `retry_attempts`/`retry_min_wait`/`retry_max_wait` — never an HTTP error response,
+Same mechanism as [locations](locations.md#retrying-a-failed-upload-retry_attempts): a
+network-level failure before the request is sent (the connection cannot be made) is retried automatically
+(tenacity, exponential backoff) via `retry_attempts`/`retry_min_wait`/`retry_max_wait` — never an HTTP error response,
 which is a validation failure a retry can't fix. Set `retry_attempts=1` to disable retrying.
 
 !!! warning "Only a failure to connect is retried by default"

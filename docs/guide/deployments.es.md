@@ -323,10 +323,10 @@ Con `raise_on_error=True` (el valor por defecto), toda la llamada lanza una exce
 fragmento, sin subir el resto; con `raise_on_error=False` sube todos los fragmentos de todos modos y
 devuelve `False` si alguno falló.
 
-### Reintentar un fragmento que agota el tiempo: `retry_attempts`
+### Reintentar una subida fallida: `retry_attempts`
 
-Mismo mecanismo que en las [localizaciones](locations.md#reintentar-un-fragmento-que-agota-el-tiempo-retry_attempts):
-un tiempo de espera a nivel de red en un fragmento demasiado grande o lento se reintenta
+Mismo mecanismo que en las [localizaciones](locations.es.md#reintentar-una-subida-fallida-retry_attempts):
+un fallo de red previo al envío de la petición (no se puede abrir la conexión) se reintenta
 automáticamente (tenacity, espera exponencial) mediante `retry_attempts`/`retry_min_wait`/`retry_max_wait`;
 nunca una respuesta de error HTTP, que es un fallo de validación que un reintento no arregla. Usa
 `retry_attempts=1` para desactivar los reintentos.

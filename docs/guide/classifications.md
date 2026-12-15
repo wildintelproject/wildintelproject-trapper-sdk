@@ -313,7 +313,7 @@ for r in results:
 
 With `split=True` the return value is a **list** of results (one per chunk), instead of a single one.
 
-### Retrying timed-out uploads
+### Retrying a failed upload
 
 If the connection to the server cannot be made, the upload fails with a network-level error rather than a
 normal error response. `retry_attempts`/`retry_min_wait`/`retry_max_wait` retry that

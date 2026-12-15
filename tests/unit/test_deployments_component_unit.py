@@ -455,12 +455,12 @@ class TestImportDeploymentsSplit:
 # ── import_deployments(retry_attempts=...) ────────────────────────────────────
 
 class TestImportDeploymentsRetry:
-    """Reintentos ante fallos de red (timeout/conexión) al subir un chunk.
+    """Reintentos de la importación (``retry_attempts``).
 
-    Reintenta con tenacity solo ante errores de transporte (httpx.TransportError,
-    p. ej. un timeout del servidor cuando el chunk sigue siendo demasiado grande) —
-    nunca ante respuestas HTTP de error (esas son fallos de validación que un
-    reintento no puede arreglar).
+    Por defecto solo se reintenta un fallo previo al envío (``httpx.ConnectError``, ``ConnectTimeout``,
+    ``PoolTimeout``): tras un timeout de lectura el servidor puede haber procesado ya el chunk. Con
+    ``retry_ambiguous=True`` se reintenta cualquier ``httpx.TransportError``. Nunca ante respuestas HTTP de
+    error (son fallos de validación que un reintento no puede arreglar).
     """
 
     @pytest.fixture
