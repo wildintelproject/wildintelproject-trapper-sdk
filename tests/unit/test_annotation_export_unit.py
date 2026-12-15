@@ -1,0 +1,204 @@
+"""Export the classifications of a project as JSONL or CSV. No server needed."""
+import csv
+import json
+from unittest.mock import MagicMock
+
+import httpx
+import pytest
+
+from trapper_client import TrapperClient, err
+from trapper_client.annotation_export import AnnotationExport, export_annotations
+from trapper_client.schemas import AIClassification, Classification
+
+RESOURCE = {"pk": 5, "name": "cam01_0004", "resource_type": "I", "mime": "image/jpeg", "deployment": 3,
+            "deployment_id": "cam01-2024a", "date_recorded": "2024-03-19T13:30:31+01:00",
+            "url": "/storage/resource/media/5/pfile/", "url_original": "/storage/resource/media/5/file/"}
+
+
+def _classification(pk, observations, resource_pk=None):
+    return Classification.model_validate({
+        "pk": pk, "resource": {**RESOURCE, "pk": resource_pk or pk}, "collection": 1, "updated_at": "2026-12-08T22:57:39Z",
+        "approved": True, "approved_by_name": "ana", "approved_at": "2026-12-09T10:00:00Z", "project": 1,
+        "is_setup": False, "classified": True, "classified_ai": True, "bboxes": True,
+        "dynamic_attrs": observations})
+
+
+def _obs(pk, species="Lynx pardinus", count="2", observation_type="animal", **extra):
+    return {"pk": pk, "observation_type": observation_type, "species": species, "count": count, "sex": "male",
+            "age": "adult", "behaviour": "undefined", "individual_id": None, "bbox": [0.1, 0.2, 0.3, 0.4],
+            "observation_level": "group", "first_frame_index": 0, "distance": None, **extra}
+
+
+def _ai(pk, final, provider=1, run="run-a", confidence=0.93):
+    return AIClassification.model_validate({
+        "pk": pk, "final_classification": final, "resource": {"pk": final}, "ai_provider": provider,
+        "ai_provider_name": f"model {provider}", "ai_run": run, "project": 1, "approved": False,
+        "dynamic_attrs": [{"pk": 70 + pk, "observation_type": "animal", "species": "Lynx pardinus", "count": "1",
+                           "bbox": [0.1, 0.1, 0.3, 0.3], "confidence": confidence,
+                           "predictions": [{"observation": 70 + pk, "attribute_type": "species", "value": "Lynx pardinus", "label": "",
+                                            "confidence": confidence, "tier": "direct", "is_winner": True,
+                                            "stage_order": 0}]}]})
+
+
+def _client(results, ais=(), flavor="ninja"):
+    client = MagicMock()
+    client.api_flavor = flavor
+    client.classification_results.where.return_value = iter(results)
+    client.ai_classifications.where.side_effect = lambda **kw: iter(ais)
+    return client
+
+
+def _read(path):
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_jsonl_has_one_record_per_classification_with_its_observations_nested(tmp_path):
+    client = _client([_classification(1, [_obs(10), _obs(11, "Sus scrofa", count="1")]), _classification(2, [])])
+
+    done = export_annotations(client, tmp_path / "a.jsonl", project=1)
+
+    first, second = _read(tmp_path / "a.jsonl")
+    assert first["classification"] == 1 and first["resource"] == 1 and first["approved_by"] == "ana"
+    assert first["updated_at"].startswith("2026-12-08") and first["approved_at"].startswith("2026-12-09")
+    assert [o["species"] for o in first["observations"]] == ["Lynx pardinus", "Sus scrofa"]
+    assert first["observations"][0]["count"] == 2 and first["observations"][0]["bbox"] == [0.1, 0.2, 0.3, 0.4]
+    assert second["observations"] == [] and "predictions" not in first
+    assert done == AnnotationExport(tmp_path / "a.jsonl", "jsonl", 2, 2)
+    client.classification_results.where.assert_called_once_with(project=1)
+
+
+def test_csv_has_one_row_per_observation_and_a_blank_is_one_row(tmp_path):
+    client = _client([_classification(1, [_obs(10), _obs(11, "Sus scrofa")]), _classification(2, [])])
+
+    done = export_annotations(client, tmp_path / "a.csv", project=1)
+
+    with open(tmp_path / "a.csv", encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert [(r["classification"], r["observation"], r["species"]) for r in rows] == [
+        ("1", "10", "Lynx pardinus"), ("1", "11", "Sus scrofa"), ("2", "", "")]
+    assert rows[0]["bbox"] == "[0.1, 0.2, 0.3, 0.4]" and rows[0]["approved"] == "True"
+    assert "predictions" not in rows[0] and "resource_name" not in rows[0]
+    assert done.classifications == 2 and done.rows == 3
+
+
+def test_the_resource_is_added_on_request_in_both_formats(tmp_path):
+    client = _client([_classification(1, [_obs(10)])])
+    export_annotations(client, tmp_path / "a.jsonl", project=1, include_resource=True)
+    assert _read(tmp_path / "a.jsonl")[0]["resource"] == {
+        "pk": 1, "name": "cam01_0004", "resource_type": "I", "mime": "image/jpeg",
+        "date_recorded": "2024-03-19T13:30:31+01:00", "deployment": 3, "deployment_id": "cam01-2024a",
+        "url": "/storage/resource/media/5/pfile/"}
+
+    client = _client([_classification(1, [_obs(10)])])
+    export_annotations(client, tmp_path / "a.csv", project=1, include_resource=True)
+    with open(tmp_path / "a.csv", encoding="utf-8", newline="") as f:
+        row = next(csv.DictReader(f))
+    assert (row["resource"], row["resource_name"], row["resource_deployment_id"]) == ("1", "cam01_0004", "cam01-2024a")
+
+
+def test_the_predictions_of_each_resource_are_joined_with_one_read_of_the_ai_classifications(tmp_path):
+    ais = [_ai(54, final=1), _ai(55, final=1, provider=2, run="run-b", confidence=0.4), _ai(56, final=9)]
+    client = _client([_classification(1, [_obs(10)]), _classification(2, [_obs(11)])], ais)
+
+    export_annotations(client, tmp_path / "a.jsonl", project=1, include_predictions=True)
+
+    first, second = _read(tmp_path / "a.jsonl")
+    assert [p["ai_classification"] for p in first["predictions"]] == [54, 55]
+    assert first["predictions"][1]["ai_provider_name"] == "model 2" and first["predictions"][1]["ai_run"] == "run-b"
+    guess = first["predictions"][0]["observations"][0]
+    assert guess["confidence"] == 0.93 and guess["bbox"] == [0.1, 0.1, 0.3, 0.3]
+    assert guess["candidates"][0]["value"] == "Lynx pardinus" and guess["candidates"][0]["is_winner"] is True
+    assert second["predictions"] == []
+    client.ai_classifications.where.assert_called_once_with(project=1)
+
+
+def test_a_model_or_a_run_can_be_chosen_for_the_predictions(tmp_path):
+    client = _client([_classification(1, [])], [_ai(54, final=1)])
+
+    export_annotations(client, tmp_path / "a.jsonl", project=1, include_predictions=True, ai_provider=3, ai_run="r")
+
+    client.ai_classifications.where.assert_called_once_with(project=1, ai_provider=3, ai_run="r")
+    with pytest.raises(ValueError, match="include_predictions"):
+        export_annotations(client, tmp_path / "b.jsonl", project=1, ai_run="r")
+
+
+def test_in_csv_the_predictions_are_a_json_text(tmp_path):
+    client = _client([_classification(1, [_obs(10)])], [_ai(54, final=1)])
+
+    export_annotations(client, tmp_path / "a.csv", project=1, include_predictions=True)
+
+    with open(tmp_path / "a.csv", encoding="utf-8", newline="") as f:
+        row = next(csv.DictReader(f))
+    assert json.loads(row["predictions"])[0]["ai_classification"] == 54
+
+
+def test_filters_go_to_where_and_the_format_comes_from_the_suffix_or_the_argument(tmp_path):
+    client = _client([])
+    export_annotations(client, tmp_path / "a.csv", project=1, approved=True, deployment=4)
+    client.classification_results.where.assert_called_once_with(project=1, approved=True, deployment=4)
+    assert (tmp_path / "a.csv").read_text().startswith("classification,project,approved")  # the header, no rows
+
+    done = export_annotations(_client([]), tmp_path / "data.txt", project=1, format="CSV")
+    assert done.format == "csv"
+    with pytest.raises(ValueError, match="format"):
+        export_annotations(_client([]), tmp_path / "data.txt", project=1)
+    with pytest.raises(ValueError, match="format"):
+        export_annotations(_client([]), tmp_path / "a.jsonl", project=1, format="xml")
+
+
+def test_a_failure_leaves_nothing_and_the_progress_ends_not_ok(tmp_path):
+    def broken():
+        yield _classification(1, [_obs(10)])
+        raise httpx.ReadError("cut")
+
+    client = _client([])
+    client.classification_results.where.return_value = broken()
+    events = []
+
+    with pytest.raises(httpx.ReadError):
+        export_annotations(client, tmp_path / "a.jsonl", project=1,
+                           progress_callback=lambda e, d: events.append((e, dict(d))))
+
+    assert list(tmp_path.iterdir()) == []
+    assert [e for e, _ in events] == ["start", "advance", "finish"] and events[-1][1]["ok"] is False
+    assert events[0][1]["task"] == "export" and events[0][1]["unit"] == "classifications"
+
+
+def test_a_file_already_there_is_kept_when_the_export_fails(tmp_path):
+    (tmp_path / "a.jsonl").write_text("old\n")
+    client = _client([])
+    client.classification_results.where.side_effect = httpx.ReadError("cut")
+
+    with pytest.raises(httpx.ReadError):
+        export_annotations(client, tmp_path / "a.jsonl", project=1)
+
+    assert (tmp_path / "a.jsonl").read_text() == "old\n" and [p.name for p in tmp_path.iterdir()] == ["a.jsonl"]
+
+
+def test_progress_is_told_once_per_classification(tmp_path):
+    events = []
+    export_annotations(_client([_classification(1, [_obs(10)]), _classification(2, [])]), tmp_path / "a.csv",
+                       project=1, progress_callback=lambda e, d: events.append((e, d["done"])))
+    assert events == [("start", 0), ("advance", 1), ("advance", 2), ("finish", 2)]
+
+
+def test_trapper_v1_is_refused_before_anything_is_read(tmp_path):
+    client = _client([], flavor="legacy")
+    with pytest.raises(err.UnsupportedVersionError):
+        export_annotations(client, tmp_path / "a.jsonl", project=1)
+    client.classification_results.where.assert_not_called()
+
+
+def test_the_component_method_reads_every_page_through_the_client(tmp_path):
+    def handler(request):
+        page = int(request.url.params.get("page", 1))
+        body = {"pagination": {"page": page, "pages": 2, "page_size": 1, "total": 2},
+                "results": [_classification(page, [_obs(10 + page)]).model_dump(mode="json", by_alias=False)]}
+        return httpx.Response(200, json=body)
+
+    client = TrapperClient(base_url="https://trapper.test", access_token="T", trapper_version="v2")
+    client._client = httpx.Client(transport=httpx.MockTransport(handler))
+
+    done = client.classification_results.export_annotations(1, tmp_path / "a.jsonl", approved=True)
+
+    assert done.classifications == 2 and [r["classification"] for r in _read(tmp_path / "a.jsonl")] == [1, 2]

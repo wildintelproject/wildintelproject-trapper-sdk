@@ -10,12 +10,13 @@ import json
 import logging
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Union
+from typing import Any, Callable, Dict, List, Mapping, Union
 
 from tenacity import Retrying
 
 from trapper_client import err
 from trapper_client.api_query import APIQuery, LazyRows
+from trapper_client.annotation_export import AnnotationExport, export_annotations
 from trapper_client.components._annotations import AnnotationsMixin
 from trapper_client.components._classification_filters import ClassificationFiltersMixin, RequireProjectMixin, check_page
 from trapper_client.components.base import TrapperComponent, csv_row, is_ninja, versioned
@@ -242,6 +243,55 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
             overwrite_endpoint=self._resolve_export_endpoint(project_id),
             **kwargs,
         )
+
+    @takes_pk(project_id=ClassificationProject)
+    def export_annotations(
+            self,
+            project_id: int | ClassificationProject,
+            file: str | Path,
+            *,
+            format: str | None = None,
+            include_predictions: bool = False,
+            include_resource: bool = False,
+            ai_provider: int | None = None,
+            ai_run: str | None = None,
+            progress_callback: Callable[[str, Mapping[str, Any]], None] | None = None,
+            **filters: Any,
+    ) -> AnnotationExport:
+        """Write the classifications of a project as JSONL or CSV, with the predictions and the resource if wanted.
+
+        JSONL has one record per classification, with its observations nested. CSV has one row per observation (a
+        classification without any is one row with the observation columns empty). It is streamed: a project of tens
+        of thousands of classifications does not sit in memory. See :mod:`trapper_client.annotation_export` for the
+        fields and the column names. **Trapper v2 only.**
+
+        Args:
+            project_id: Classification project primary key.
+            file: Where to write. ``format`` is taken from its suffix (``.jsonl`` or ``.csv``) unless given.
+            format: ``"jsonl"`` or ``"csv"``.
+            include_predictions: Add what the AI models said about each resource.
+            include_resource: Add the resource (name, date, deployment, ...) and not only its primary key.
+            ai_provider: With ``include_predictions``, only the predictions of this model.
+            ai_run: With ``include_predictions``, only the predictions of this run.
+            progress_callback: Told once per classification (``task="export"``).
+            **filters: Filters of :meth:`where`, e.g. ``approved=True``.
+
+        Returns:
+            An :class:`~trapper_client.annotation_export.AnnotationExport` with the path and the counts.
+
+        Raises:
+            UnsupportedVersionError: On Trapper v1.
+            ValueError: An unknown ``format``, or ``ai_provider`` / ``ai_run`` without ``include_predictions``.
+
+        Example::
+
+            client.classification_results.export_annotations(
+                "annotations.jsonl", project_id=1, approved=True, include_predictions=True, include_resource=True)
+        """
+        return export_annotations(
+            self.client, file, project_id, format=format, include_predictions=include_predictions,
+            include_resource=include_resource, ai_provider=ai_provider, ai_run=ai_run,
+            progress_callback=progress_callback, **filters)
 
     @takes_pk(project_id=ClassificationProject)
     def import_classifications(

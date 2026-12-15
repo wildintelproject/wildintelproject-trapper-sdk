@@ -255,6 +255,48 @@ Campo adicional en los endpoints de exportación:
 |---|---|---|---|
 | `camtrapdp` | booleano | `True` | `True` = filas en el estándar CamtrapDP, `False` = formato interno de Trapper |
 
+## Anotaciones en JSONL o CSV (solo Trapper v2)
+
+`export_annotations()` escribe las clasificaciones de un proyecto en un formato sencillo, para analizarlas o
+compartirlas. JSONL tiene **un registro por clasificación** con sus observaciones anidadas; CSV tiene **una fila por
+observación** (una clasificación sin ninguna, un blanco, es una fila con las columnas de la observación vacías). El
+formato sale del sufijo del fichero.
+
+```python
+done = client.classification_results.export_annotations(
+    project_id=7, file="annotations.jsonl",
+    approved=True,               # los filtros de where()
+    include_resource=True,       # nombre, fecha, despliegue ... y no solo el pk
+    include_predictions=True,    # lo que dijeron los modelos de IA de cada recurso
+)
+print(done)   # AnnotationExport(path=..., format='jsonl', classifications=1250, rows=1250)
+```
+
+Se escribe en streaming: el fichero va saliendo a medida que llegan las páginas, en `<file>.part`, y se mueve a su
+sitio cuando está entero. Lo único que se guarda en memoria, con `include_predictions=True`, es un índice compacto de
+las clasificaciones de IA, leído una vez y no fila a fila. `ai_provider=` y `ai_run=` eligen un solo modelo para las
+predicciones.
+
+Un registro JSONL:
+
+```json
+{"classification": 12, "project": 7, "approved": true, "approved_by": "ana", "approved_at": "2026-12-09T10:00:00+00:00",
+ "updated_at": "...", "resource": 5,
+ "observations": [{"observation": 31, "observation_type": "animal", "species": "Lynx pardinus", "count": 1,
+                   "sex": "male", "age": "adult", "behaviour": "undefined", "individual_id": null,
+                   "bbox": [0.1, 0.2, 0.3, 0.4], "observation_level": "group", "first_frame_index": 0, "distance": null}],
+ "predictions": [{"ai_classification": 54, "ai_provider": 1, "ai_provider_name": "...", "ai_run": "...",
+                  "observations": [{"observation": 28, "species": "Lynx pardinus", "confidence": 0.93,
+                                    "candidates": [{"value": "Lynx pardinus", "confidence": 0.93, "is_winner": true}]}]}]}
+```
+
+Con `include_resource=True`, `resource` es un objeto: `pk`, `name`, `resource_type`, `mime`, `date_recorded`,
+`deployment` (su pk), `deployment_id` (su id legible) y `url`. En CSV son las columnas `resource_*`, y `predictions`
+es una columna con un texto JSON (como `bbox`). Los nombres son los propios de Trapper, no los de Camtrap DP: para
+filas Camtrap DP usa `export_project_results()`, más arriba.
+
+Envía un evento de `progress_callback` por clasificación (`task="export"`, `unit="classifications"`).
+
 ## Importar observaciones desde un CSV
 
 A diferencia de la importación de localizaciones y despliegues (que simula un formulario HTML), este es un

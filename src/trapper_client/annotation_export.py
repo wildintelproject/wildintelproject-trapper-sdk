@@ -1,0 +1,261 @@
+# SPDX-FileCopyrightText: 2026 WildINTEL Project <https://wildintel.eu/>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Project: https://github.com/wildintelproject/wildintelproject-trapper-sdk
+"""Write the annotations of a classification project as JSONL or CSV (**Trapper v2 only**).
+
+One record per **classification** (the result of one resource) in JSONL, with its observations nested. One row per
+**observation** in CSV, with the columns of the record repeated; a classification without observations (a blank) is
+one row with the observation columns empty. Optionally the resource (name, date, deployment) and the predictions of
+the AI models are added.
+
+The classifications are read page by page and written as they come, so a project of tens of thousands does not sit in
+memory. The only thing kept is, with ``include_predictions=True``, a compact index of the AI classifications by
+resource: it is one read of ``ai_classifications`` for the whole export, not one request per row.
+
+The fields are Trapper's own names. A JSONL record is::
+
+    {"classification": 12, "project": 1, "approved": true, "approved_by": "ana", "approved_at": "...",
+     "updated_at": "...", "resource": 5 | {...},
+     "observations": [{"observation": 31, "observation_type": "animal", "species": "Lynx pardinus", "count": 1,
+                       "sex": "unknown", "age": "adult", "behaviour": "undefined", "individual_id": null,
+                       "bbox": [x, y, w, h], "observation_level": "group", "first_frame_index": 0, "distance": null}],
+     "predictions": [{"ai_classification": 54, "ai_provider": 1, "ai_provider_name": "...", "ai_run": "...",
+                      "observations": [{"observation": 28, ..., "confidence": 0.93,
+                                        "candidates": [{"value": "Lynx pardinus", "confidence": 0.93, ...}]}]}]}
+
+``resource`` is the primary key, or with ``include_resource=True`` an object with ``pk``, ``name``, ``resource_type``,
+``mime``, ``date_recorded``, ``deployment`` (its pk), ``deployment_id`` (its readable id) and ``url``.
+``predictions`` is there only with ``include_predictions=True``.
+
+In CSV the columns are the ones of the record, then those of the observation: ``classification, project, approved,
+approved_by, approved_at, updated_at, resource``, the ``resource_*`` columns (``include_resource``), ``observation,
+observation_type, species, count, sex, age, behaviour, individual_id, bbox, observation_level, first_frame_index,
+distance`` and, with ``include_predictions``, ``predictions`` as a JSON text. ``bbox`` is a JSON text too.
+"""
+from __future__ import annotations
+
+import csv
+import json
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any, Callable, Dict, Iterator, List, Mapping
+
+from trapper_client.progress import Progress
+
+__all__ = ["AnnotationExport", "export_annotations"]
+
+_RECORD_COLUMNS = ["classification", "project", "approved", "approved_by", "approved_at", "updated_at", "resource"]
+_RESOURCE_COLUMNS = ["name", "resource_type", "mime", "date_recorded", "deployment", "deployment_id", "url"]
+_OBSERVATION_COLUMNS = ["observation", "observation_type", "species", "count", "sex", "age", "behaviour",
+                        "individual_id", "bbox", "observation_level", "first_frame_index", "distance"]
+_CANDIDATE_FIELDS = ["attribute_type", "value", "label", "confidence", "tier", "is_winner"]
+_FORMATS = ("jsonl", "csv")
+
+
+@dataclass(frozen=True)
+class AnnotationExport:
+    """What :func:`export_annotations` wrote.
+
+    Attributes:
+        path: The file.
+        format: ``"jsonl"`` or ``"csv"``.
+        classifications: How many classifications (records of the JSONL).
+        rows: How many lines were written: the same as ``classifications`` in JSONL, one per observation in CSV.
+    """
+
+    path: Path
+    format: str
+    classifications: int
+    rows: int
+
+
+def _plain(value: Any) -> Any:
+    """A value of an observation as plain data: a ``{"value": x}`` wrapper (``DynamicAttrValue``) gives ``x``."""
+    if hasattr(value, "model_dump"):
+        value = value.model_dump(mode="json")
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, Mapping) and set(value) == {"value"}:
+        return value["value"]
+    return value
+
+
+def _fields(item: Any) -> Dict[str, Any]:
+    """The fields of an observation, a model or a dict, as a dict of plain data (the extras of a model included)."""
+    raw = item.model_dump(mode="json") if hasattr(item, "model_dump") else dict(item)
+    return {key: _plain(value) for key, value in raw.items()}
+
+
+def _count(value: Any) -> Any:
+    """The count as a number when it is one (Trapper sends it as text)."""
+    try:
+        return int(str(value))
+    except (TypeError, ValueError):
+        return value
+
+
+def _observation(item: Any) -> Dict[str, Any]:
+    data = _fields(item)
+    row = {"observation": data.get("pk", data.get("id"))}
+    for name in _OBSERVATION_COLUMNS[1:]:
+        row[name] = data.get(name)
+    row["count"] = _count(row["count"])
+    return row
+
+
+def _candidates(data: Mapping[str, Any]) -> List[Dict[str, Any]]:
+    return [{name: _plain(c.get(name)) for name in _CANDIDATE_FIELDS} for c in data.get("predictions") or []]
+
+
+def _prediction(ai: Any) -> Dict[str, Any]:
+    """One AI classification, compact: who made it and what each of its observations says."""
+    observations = []
+    for item in ai.dynamic_attrs or []:
+        data = _fields(item)
+        row = _observation(item)
+        row["confidence"] = data.get("confidence")
+        row["candidates"] = _candidates(data)
+        observations.append(row)
+    return {"ai_classification": ai.pk, "ai_provider": ai.ai_provider, "ai_provider_name": ai.ai_provider_name,
+            "ai_run": ai.ai_run, "observations": observations}
+
+
+def _resource(resource: Any) -> Dict[str, Any]:
+    data = _fields(resource)
+    return {"pk": data.get("pk", data.get("id")), **{name: data.get(name) for name in _RESOURCE_COLUMNS}}
+
+
+def _record(classification: Any, include_resource: bool, predictions: Mapping[Any, list] | None) -> Dict[str, Any]:
+    resource = classification.resource
+    record: Dict[str, Any] = {
+        "classification": classification.pk, "project": classification.project,
+        "approved": classification.approved, "approved_by": classification.approved_by_name,
+        "approved_at": _plain(getattr(classification, "approved_at", None)),
+        "updated_at": _plain(classification.updated_at),
+        "resource": _resource(resource) if include_resource else resource.pk,
+        "observations": [_observation(item) for item in classification.dynamic_attrs or []],
+    }
+    if predictions is not None:
+        record["predictions"] = predictions.get(classification.pk, [])
+    return record
+
+
+def _csv_rows(record: Mapping[str, Any]) -> Iterator[Dict[str, Any]]:
+    """The rows of a record: one per observation, or one with the observation empty (a blank)."""
+    base = {name: record[name] for name in _RECORD_COLUMNS if name != "resource"}
+    resource = record["resource"]
+    if isinstance(resource, Mapping):
+        base["resource"] = resource["pk"]
+        base.update({f"resource_{name}": resource[name] for name in _RESOURCE_COLUMNS})
+    else:
+        base["resource"] = resource
+    if "predictions" in record:
+        base["predictions"] = json.dumps(record["predictions"], ensure_ascii=False)
+    for observation in record["observations"] or [{}]:
+        row = {**base, **observation}
+        if isinstance(row.get("bbox"), list):
+            row["bbox"] = json.dumps(row["bbox"])
+        yield row
+
+
+def _csv_header(include_resource: bool, include_predictions: bool) -> List[str]:
+    columns = list(_RECORD_COLUMNS)
+    if include_resource:
+        columns += [f"resource_{name}" for name in _RESOURCE_COLUMNS]
+    columns += _OBSERVATION_COLUMNS
+    return columns + (["predictions"] if include_predictions else [])
+
+
+def _format_of(file: Path, format: str | None) -> str:
+    chosen = (format or file.suffix.lstrip(".")).lower()
+    if chosen not in _FORMATS:
+        raise ValueError(f"format must be one of {_FORMATS}; {format!r} given and the suffix of {file.name!r} says "
+                         f"nothing: pass format=")
+    return chosen
+
+
+def _index_predictions(client: Any, project: int, ai_provider: int | None, ai_run: str | None) -> Dict[Any, list]:
+    """The AI classifications of the project, compact, by the classification (resource) they predict."""
+    filters = {k: v for k, v in (("ai_provider", ai_provider), ("ai_run", ai_run)) if v is not None}
+    index: Dict[Any, list] = defaultdict(list)
+    for ai in client.ai_classifications.where(project=project, **filters):
+        if ai.final_classification is not None:
+            index[ai.final_classification].append(_prediction(ai))
+    return index
+
+
+def export_annotations(
+    client: Any,
+    file: str | Path,
+    project: int,
+    *,
+    format: str | None = None,
+    include_predictions: bool = False,
+    include_resource: bool = False,
+    ai_provider: int | None = None,
+    ai_run: str | None = None,
+    progress_callback: Callable[[str, Mapping[str, Any]], None] | None = None,
+    **filters: Any,
+) -> AnnotationExport:
+    """Write the classifications of a project as JSONL (one record each) or CSV (one row per observation).
+
+    Args:
+        client: The client.
+        file: Where to write. It is written to ``<file>.part`` and moved into place when whole, so a failure leaves
+            nothing at ``file``.
+        project: The classification project.
+        format: ``"jsonl"`` or ``"csv"``. By default, the suffix of ``file``.
+        include_predictions: Add what the AI models said about each resource (see the module's description).
+        include_resource: Add the resource (name, date, deployment, ...) instead of its primary key only.
+        ai_provider: With ``include_predictions``, only the predictions of this model.
+        ai_run: With ``include_predictions``, only the predictions of this run.
+        progress_callback: Told, once per classification written, ``task="export"``, ``unit="classifications"``.
+        **filters: Filters of ``classification_results.where()``, e.g. ``approved=True`` or ``deployment=4``.
+
+    Returns:
+        An :class:`AnnotationExport`.
+
+    Raises:
+        UnsupportedVersionError: On Trapper v1.
+        ValueError: ``format`` is neither ``jsonl`` nor ``csv`` (and the suffix does not say), or ``ai_provider`` /
+            ``ai_run`` without ``include_predictions``.
+    """
+    from trapper_client.components._annotations import require_new_api
+
+    require_new_api(client, "export_annotations")
+    target = Path(file)
+    chosen = _format_of(target, format)
+    if (ai_provider is not None or ai_run is not None) and not include_predictions:
+        raise ValueError("ai_provider and ai_run only choose which predictions to add: pass include_predictions=True")
+    predictions = _index_predictions(client, project, ai_provider, ai_run) if include_predictions else None
+    progress = Progress(progress_callback, "export", unit="classifications")
+    part = target.with_name(target.name + ".part")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    classifications = rows = 0
+    progress.start()
+    try:
+        with open(part, "w", encoding="utf-8", newline="") as out:
+            writer = None
+            if chosen == "csv":
+                writer = csv.DictWriter(out, _csv_header(include_resource, include_predictions), extrasaction="ignore")
+                writer.writeheader()
+            for classification in client.classification_results.where(project=project, **filters):
+                record = _record(classification, include_resource, predictions)
+                if writer is None:
+                    out.write(json.dumps(record, ensure_ascii=False) + "\n")
+                    rows += 1
+                else:
+                    for row in _csv_rows(record):
+                        writer.writerow(row)
+                        rows += 1
+                classifications += 1
+                progress.advance(1)
+        part.replace(target)
+    except BaseException:
+        part.unlink(missing_ok=True)
+        progress.finish(ok=False)
+        raise
+    progress.finish(ok=True)
+    return AnnotationExport(target, chosen, classifications, rows)
