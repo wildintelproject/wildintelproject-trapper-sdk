@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, TextIO
 
+from trapper_client._redact import redact_text
+
 __all__ = ["DEFAULT_MANIFEST", "DownloadManifest", "DownloadReport", "safe_filename"]
 
 logger = logging.getLogger(__name__)
@@ -108,18 +110,24 @@ class DownloadManifest:
             return
         header: Dict[str, Any] | None = None
         entries: Dict[str, Dict[str, Any]] = {}
-        with open(self.path, encoding="utf-8") as lines:
-            for line in lines:
-                try:
-                    row = json.loads(line)
-                except ValueError:  # a line that was being written when the run was cut
-                    continue
-                if not isinstance(row, dict):
-                    continue
-                if "manifest" in row:
-                    header = row
-                elif isinstance(row.get("id"), str) and row.get("state") in ("pending", "done", "failed"):
-                    entries[row["id"]] = row
+        try:
+            with open(self.path, encoding="utf-8") as lines:
+                for line in lines:
+                    try:
+                        row = json.loads(line)
+                    except ValueError:  # a line that was being written when the run was cut
+                        continue
+                    if not isinstance(row, dict):
+                        continue
+                    if "manifest" in row:
+                        header = row
+                    elif isinstance(row.get("id"), str) and row.get("state") in ("pending", "done", "failed"):
+                        entries[row["id"]] = row
+        except UnicodeDecodeError:
+            pass  # not text: it is not a manifest
+        if header is None and self.path.stat().st_size:
+            # a file that is there and is not a manifest of this SDK is not replaced: it is somebody's
+            raise ValueError(f"{self.path} is not a download manifest: use another path for it")
         if header is None or header.get("manifest") != self.VERSION or header.get("server") != self.server:
             logger.warning("%s is a manifest of another server or version: it is not used", self.path)
             self.discarded = True
@@ -152,9 +160,28 @@ class DownloadManifest:
         except OSError:
             return False
 
+    def claimed_by_other(self, key: str, target: Path) -> bool:
+        """Whether another resource has completed its download to the path of ``target``: that file is not this one's."""
+        path = self.relative(target)
+        return any(other != key and entry["state"] == "done" and entry.get("path") == path
+                   for other, entry in self.entries.items())
+
+    def collides(self, target: Path) -> bool:
+        """Whether the manifest is the file ``target`` is, or the ``.part`` file it is written through."""
+        mine = os.path.abspath(self.path)
+        return mine in (os.path.abspath(target), os.path.abspath(target) + ".part")
+
     def start(self, key: str, target: Path) -> None:
-        """Note that the file is about to be downloaded: if the run is cut now, it is ``pending``."""
-        self._set(key, {"state": "pending", "path": self.relative(target), "size": None, "error": None})
+        """Note that the file is about to be downloaded: if the run is cut now, it is ``pending``.
+
+        What another resource had completed in the same path is not whole any more once this one is written over it,
+        so it goes back to ``pending``.
+        """
+        path = self.relative(target)
+        for other, entry in list(self.entries.items()):
+            if other != key and entry["state"] == "done" and entry.get("path") == path:
+                self._set(other, {"state": "pending", "path": path, "size": None, "error": None})
+        self._set(key, {"state": "pending", "path": path, "size": None, "error": None})
 
     def done(self, key: str, target: Path) -> None:
         """Note that the file was written, with its size."""
@@ -162,7 +189,8 @@ class DownloadManifest:
 
     def failed(self, key: str, target: Path, error: BaseException | str) -> None:
         """Note that the file could not be downloaded."""
-        self._set(key, {"state": "failed", "path": self.relative(target), "size": None, "error": str(error)})
+        self._set(key, {"state": "failed", "path": self.relative(target), "size": None,
+                          "error": redact_text(str(error))})  # a redirect or a signed link can carry a token
 
     def counts(self) -> Dict[str, int]:
         """How many files are ``pending``, ``done`` and ``failed``."""

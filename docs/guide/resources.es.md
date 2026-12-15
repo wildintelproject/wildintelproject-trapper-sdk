@@ -136,7 +136,12 @@ print(report)        # 40 downloaded, 0 already there, 0 failed, in downloads/do
   original y la vista previa son distintos) y ruta desde la carpeta del manifiesto, así que un manifiesto puede servir
   a varias carpetas sin confundir un fichero de una con el de otra, y mover una carpeta con su manifiesto conserva el
   registro. Con `on_error="raise"` el fichero que detuvo la ejecución queda como `failed` (con varios workers, los que
-  seguían en marcha en ese momento quedan `pending`).
+  seguían en marcha en ese momento quedan `pending`). Se rechazan dos cosas: una ruta de manifiesto que es donde se
+  descargaría un fichero (`ValueError`, antes de ese fichero) y un fichero que no es un manifiesto (nunca se
+  reemplaza). El texto del error se guarda con el token de un enlace firmado enmascarado. Un fichero que tiene los
+  bytes de otro resource (dos resources con el mismo nombre, en una lista que ya no es la misma) no se toma por el de
+  este: se descarga encima y el otro vuelve a `pending`. Usa un manifiesto para una ejecución a la vez: dos
+  ejecuciones simultáneas que lo comparten pueden pisarse el registro (una detrás de otra no hay problema).
   `client.deployments.download_resources(12, "out/", manifest=True)`, y lo mismo con una colección.
 - **Un fallo no detiene el resto** (`on_error="continue"`): queda en `report.failed` (`{pk del resource: mensaje}`).
   `on_error="raise"` se detiene en el primero. Cada fichero se reintenta como en `download()` (`retry_attempts`, ...).

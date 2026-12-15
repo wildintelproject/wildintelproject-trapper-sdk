@@ -299,3 +299,77 @@ def test_a_manifest_of_another_server_is_replaced_even_when_no_file_is_downloade
     assert report.manifest == path and "another server" in caplog.text
     assert lines(path) == [{"manifest": 2, "server": SERVER}]        # the record of the other server is gone
     assert resources.calls == []
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+@pytest.mark.parametrize("suffix", ["", ".part"])
+def test_a_manifest_that_is_the_path_of_a_download_is_refused_and_the_file_is_not_touched(resources, tmp_path, workers, suffix):
+    where = tmp_path / f"photo.jpg{suffix}"
+    resources.body = lambda pk: "the image"
+
+    with pytest.raises(ValueError, match="use another path"):
+        resources.download_many([res(1, "photo")], tmp_path, manifest=where, max_workers=workers)
+
+    assert resources.calls == [] and not where.exists()
+
+
+def test_a_file_that_is_not_a_manifest_is_never_replaced_by_one(resources, tmp_path):
+    where = tmp_path / "somebody.jpg"
+    where.write_bytes(b"\xff\xd8\xff\xe0 image")
+    text = tmp_path / "notes.txt"
+    text.write_text("my notes\n")
+
+    for path in (where, text):
+        with pytest.raises(ValueError, match="is not a download manifest"):
+            resources.download_many([res(1)], tmp_path / "out", manifest=path)
+
+    assert where.read_bytes() == b"\xff\xd8\xff\xe0 image" and text.read_text() == "my notes\n"
+    assert resources.calls == []
+
+
+def test_an_empty_file_can_be_the_manifest(resources, tmp_path):
+    (tmp_path / DEFAULT_MANIFEST).write_text("")
+
+    resources.download_many([res(1)], tmp_path, manifest=True)
+
+    assert lines(tmp_path / DEFAULT_MANIFEST)[0] == {"manifest": 2, "server": SERVER}
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+def test_the_error_text_is_stored_without_the_token_of_a_signed_link(resources, tmp_path, workers):
+    from trapper_client import err
+
+    resources.fail = {1: err.UnauthorizedError("resource 1: redirected to https://cdn.test/x?token=SECRET123&a=1: not valid")}
+
+    resources.download_many([res(1)], tmp_path, manifest=True, max_workers=workers)
+
+    text = (tmp_path / DEFAULT_MANIFEST).read_text(encoding="utf-8")
+    assert "SECRET123" not in text and "cdn.test" in text and "token=***" in text
+
+
+def test_a_file_that_holds_the_bytes_of_another_resource_is_not_adopted_by_a_resource_of_the_same_name(resources, tmp_path):
+    resources.download_many([res(1, "photo"), res(2, "photo")], tmp_path, manifest=True)
+    assert sorted(p.name for p in tmp_path.glob("photo*")) == ["photo-2.jpg", "photo.jpg"]
+    resources.calls.clear()
+
+    report = resources.download_many([res(2, "photo")], tmp_path, manifest=True)
+
+    # photo.jpg is resource 1's: resource 2, alone now, is downloaded over it and the manifest says so
+    assert resources.calls == [2] and report.skipped == []
+    assert (tmp_path / "photo.jpg").read_text() == "file 2"
+    entries = DownloadManifest(tmp_path / DEFAULT_MANIFEST, SERVER).entries
+    assert entries["original:2@photo.jpg"]["state"] == "done"
+    assert entries["original:1@photo.jpg"]["state"] == "pending"        # no longer whole: it will be downloaded again
+    resources.calls.clear()
+
+    resources.download_many([res(1, "photo")], tmp_path, manifest=True)
+
+    assert resources.calls == [1] and (tmp_path / "photo.jpg").read_text() == "file 1"
+
+
+def test_a_file_from_before_the_manifest_is_still_adopted_when_no_other_resource_has_it(resources, tmp_path):
+    (tmp_path / "photo.jpg").write_text("file 7")
+
+    report = resources.download_many([res(7, "photo")], tmp_path, manifest=True)
+
+    assert resources.calls == [] and [p.name for p in report.skipped] == ["photo.jpg"]

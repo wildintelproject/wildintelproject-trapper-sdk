@@ -677,7 +677,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
                 the run is noted as failed; with several workers, the ones still running when it stopped stay
                 pending). The list of resources is still the one you give: a repeated run reads it again. The entries
                 are by resource, kind and path from the folder of the manifest, so one manifest can serve several
-                folders. A manifest of another server is discarded.
+                folders. A manifest of another server is discarded. Use one manifest for one run at a time.
             max_workers: How many files are downloaded at once (``1``, the default, one after another). The
                 names are chosen, and ``skip_existing`` checked, before any download starts, and
                 ``progress_callback`` is called from the calling thread, so it needs no locking. With more than
@@ -689,8 +689,9 @@ class ResourcesComponent(TrapperComponent[Resource]):
             A :class:`DownloadReport`.
 
         Raises:
-            ValueError: ``kind`` or ``on_error`` is not valid, ``max_workers`` is below 1, ``manifest`` is a folder
-                (or an empty text), or the credentials are missing (v1 needs ``user_name``/``user_password``).
+            ValueError: ``kind`` or ``on_error`` is not valid, ``max_workers`` is below 1, ``manifest`` is a folder,
+                an empty text, a file that is not a manifest, or the path of a file that is going to be downloaded,
+                or the credentials are missing (v1 needs ``user_name``/``user_password``).
         """
         if kind not in self.media_fields:
             raise ValueError(f"kind must be one of {', '.join(self.media_fields)}, not {kind!r}")
@@ -724,11 +725,18 @@ class ResourcesComponent(TrapperComponent[Resource]):
                     known = record.verified(record.key(kind, resource.pk, target), target)
                     if known is not None:
                         return known
+                    if record.claimed_by_other(record.key(kind, resource.pk, target), target):
+                        return False  # it holds the bytes of another resource: this one is downloaded over it
                     if target.exists():  # a file from before the manifest: trusted by its name, and noted
                         record.done(record.key(kind, resource.pk, target), target)
                         return True
                     return False
                 return target.exists()
+
+            def check_manifest_path(target: Path) -> None:
+                if record is not None and record.collides(target):
+                    raise ValueError(f"manifest {record.path} is where the file {target.name} is downloaded: "
+                                     "use another path for it")
 
             def notify(event: str, resource: Resource, index: int, **extra: Any) -> None:
                 if progress_callback:
@@ -754,6 +762,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
             if max_workers == 1:
                 for index, resource in enumerate(resources, start=1):
                     target = folder / self._file_name(resource, kind, used)
+                    check_manifest_path(target)
                     if skip(resource, target):
                         report.skipped.append(target)
                         notify("skipped", resource, index, path=target)
@@ -777,6 +786,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
                 """The resources to fetch; one already there is reported as skipped as it is passed over."""
                 for index, resource in enumerate(resources, start=1):
                     target = folder / self._file_name(resource, kind, used)
+                    check_manifest_path(target)
                     if skip(resource, target):
                         report.skipped.append(target)
                         notify("skipped", resource, index, path=target)

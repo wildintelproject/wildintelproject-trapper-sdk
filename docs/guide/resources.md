@@ -136,7 +136,12 @@ print(report)        # 40 downloaded, 0 already there, 0 failed, in downloads/do
   again. An entry is by resource, kind (the original and the preview are separate) and path from the folder of the manifest, so
   one manifest can serve several folders without taking a file of one for a file of the other, and moving a folder
   with its manifest keeps the record. With `on_error="raise"` the file that stopped the run is noted as `failed`
-  (with several workers, the ones still running at that moment stay `pending`).
+  (with several workers, the ones still running at that moment stay `pending`). Two things are refused: a manifest
+  path that is where a file would be downloaded (`ValueError`, before that file), and a file that is not a manifest
+  (it is never replaced). The error text is stored with the token of a signed link masked. A file that holds the
+  bytes of another resource (two resources with the same name, in a list that is not the same any more) is not taken
+  for this one's: it is downloaded over it, and the other one goes back to `pending`. Use one manifest for one run at
+  a time: two runs at once that share it can overwrite each other's record (one after the other is fine).
   `client.deployments.download_resources(12, "out/", manifest=True)` and the same for a collection.
 - **A failure does not stop the rest** (`on_error="continue"`): it goes in `report.failed` (`{resource pk: message}`).
   `on_error="raise"` stops at the first one. Each file is retried like `download()` does (`retry_attempts`, ...).
