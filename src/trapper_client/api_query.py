@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Callable, Iterator, Generic, Sequence, TypeVar
 from pydantic import BaseModel, TypeAdapter
 
 from trapper_client import err
+from trapper_client._redact import redact_text
 
 if TYPE_CHECKING:
     from trapper_client.api_client_base import APIClientBase
@@ -182,7 +183,7 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
 
                 endpoint_resolved = self._resolve(page_query)
 
-                logger.debug(f"Loading page {requested} from {endpoint_resolved}")
+                logger.debug(f"Loading page {requested} from {redact_text(endpoint_resolved)}")
                 try:
                     response = self._request(endpoint_resolved, page_query)
                 except Exception as exc:

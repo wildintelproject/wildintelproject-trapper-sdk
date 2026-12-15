@@ -17,10 +17,12 @@ import httpx
 import attr
 from typing_extensions import Literal
 from trapper_client import _codecs, _html_errors, _web_session, err
+from trapper_client._redact import protect_httpx_logs, redact_query, redact_text
 from trapper_client.api_query import MAX_PAGE_SIZE
 import logging
 
 logger = logging.getLogger(__name__)
+protect_httpx_logs()
 
 #: Accepted values for ``trapper_version``: ``"v1"``; and ``"v2"``, the new API of Trapper 2 (``/api/v2/...``, Django
 #: Ninja), also spelled ``"ninja"``. The 2.0.0a2 image (Django REST Framework) was an intermediate version that was
@@ -710,8 +712,8 @@ class APIClientBase:
         """
         url, headers, auth = self._target(endpoint)
 
-        self.logger.debug(f"POST(multipart) {url}")
-        self.logger.debug(f"Query: {query}")
+        self.logger.debug(f"POST(multipart) {redact_text(url)}")
+        self.logger.debug(f"Query: {redact_query(query)}")
 
         response = self._client.request(
             method="POST",
@@ -981,8 +983,8 @@ class APIClientBase:
         """
         url, headers, auth = self._target(endpoint)
 
-        self.logger.debug(f"{method} {url}")
-        self.logger.debug(f"Query: {query}")
+        self.logger.debug(f"{method} {redact_text(url)}")
+        self.logger.debug(f"Query: {redact_query(query)}")
         self.logger.debug(f"Body keys: {sorted(body) if isinstance(body, dict) else type(body).__name__}")
 
         return self._client.request(
@@ -1096,13 +1098,13 @@ class APIClientBase:
             Dictionary with parsed CSV rows under ``results``.
         """
         csv_text = self._extract_csv_text(response)
-        self.logger.debug(f"Extracted CSV text (first 500 chars): {csv_text[:500]}")
+        self.logger.debug(f"Extracted CSV text (first 500 chars): {redact_text(csv_text[:500])}")
 
         reader = csv.DictReader(io.StringIO(csv_text, newline=""))
         rows = list(reader)
 
         if rows:
-            self.logger.debug(f"CSV response parsed into {len(rows)} rows. Sample row: {rows[0]}")
+            self.logger.debug(f"CSV response parsed into {len(rows)} rows. Sample row: {redact_text(rows[0])}")
 
         return {
             "pagination": {
@@ -1171,7 +1173,7 @@ class APIClientBase:
             short = short if len(short) <= limit else short[:limit] + "..."
         try:
             request = response.request
-            short += f" ({request.method} {request.url})"
+            short += f" ({request.method} {redact_text(request.url)})"
         except RuntimeError:
             pass
         return short
