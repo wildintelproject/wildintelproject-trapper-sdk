@@ -31,9 +31,34 @@ _PARAM = re.compile(
 )
 
 
+#: ``'name': 'value'`` or ``"name": ["a", "b"]``: a dict or JSON written as text (a log line, an error message).
+_PAIR = re.compile(
+    r"(?P<key>(?P<q>['\"])(?:" + "|".join(sorted(map(re.escape, SENSITIVE_PARAMS), key=len, reverse=True))
+    + r")(?P=q)\s*:\s*)(?P<value>\[[^\]]*\]|'[^']*'|\"[^\"]*\"|[^\s,}\]]+)",
+    re.I,
+)
+
+
 def redact_text(text: Any) -> str:
-    """The text with the value of every sensitive ``name=value`` pair masked (a URL, a query string, a CSV row)."""
-    return _PARAM.sub(lambda m: f"{m['lead']}{m['name']}={MASK}", str(text))
+    """The text with the value of every sensitive pair masked: ``name=value`` (a URL, a query string, a CSV row)
+    and ``'name': 'value'`` (a dict or JSON written as text)."""
+    text = _PARAM.sub(lambda m: f"{m['lead']}{m['name']}={MASK}", str(text))
+    return _PAIR.sub(lambda m: f"{m['key']}{m['q']}{MASK}{m['q']}", text)
+
+
+def redact_json(value: Any) -> Any:
+    """A copy of parsed JSON with the value of every sensitive key masked and the secrets in its strings hidden."""
+    if isinstance(value, dict):
+        out = {k: MASK if str(k).lower() in SENSITIVE_PARAMS else redact_json(v) for k, v in value.items()}
+        # an error item about a secret parameter (``{"field": "rt", "message": ...}``): its message may quote the value
+        if str(value.get("field", "")).lower() in SENSITIVE_PARAMS and "message" in out:
+            out["message"] = MASK
+        return out
+    if isinstance(value, list):
+        return [redact_json(v) for v in value]
+    if isinstance(value, str):
+        return redact_text(value)
+    return value
 
 
 def redact_query(query: Mapping[str, Any] | None) -> Dict[str, Any] | None:

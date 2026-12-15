@@ -15,6 +15,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Trapper `2700bed` (new API): package options, task progress, AI run deployment
+- `DataPackage.options` holds the settings a package was built with (the server dropped its `format` and `file_type` keys); `format` and `file_type` are read from it (#307).
+- `TaskStatus.PROGRESS`: a task that reports how far it is has its counts so far in `result`; `tasks.where(name=...)` filters by task (#307).
+- `AIRun.deployment` and `deployment_id`, and the `deployment` filter of `ai_runs` (#307).
+- `TRAPPER_API_IMPROVEMENTS.md` records the change of 15 Dec 2026, with notes in #9 and #86.
+
+### Secrets, uploads and imports
+- **Fix:** the DEBUG logs, the error messages and the `httpx` logger no longer carry download tokens (`?rt=`, `token`, `X-Amz-Signature`, ...): the value of sensitive parameters is masked in URLs, queries, CSV samples, error answers (JSON problems included) and HTML error snippets. The `detail` and `errors` of an error are masked too (#309, #318).
+- **Fix:** a TUS upload resumes only from a URL that is on the configured server under `uploader/tus/`, so a doctored `.tusmeta.json` cannot make the SDK send the token elsewhere; the HTTP uploader of v1 records the server in its state and does not reuse chunks sent to another one (#311).
+- **Fix:** a TUS upload resumes on a server mounted under a path prefix (`https://host/trapper`): the prefix is not added twice (#313).
+- **Fix:** the imports of classifications, locations and deployments retry by default only when the request was never sent (`ConnectError`, `ConnectTimeout`, `PoolTimeout`); after a read timeout or a reset connection the server may have imported the chunk, and there is no idempotency key. `retry_ambiguous=True` retries those too (#315).
+- **Fix:** the overlap check of `validate_deployments_csv` compares each deployment with every earlier one still running, not only with the previous row, and names them all (#317).
+
 ### Trapper `0fa1787` (new API): tasks, AI providers, the import and the package
 - **`client.tasks`** (`GET /api/v2/tasks/`): lists and reads the background tasks, and `client.tasks.wait(task)` polls one until it ends. It takes the id, a `Task`, or the answer of an import, a package or a collection's process, and raises `err.TaskFailedError` (new) if it ended as `FAILURE`, `REVOKED` or `EXPIRED`.
 - **`client.ai_providers`** (`GET /api/v2/ai-providers/`): the AI models whose results the account may record, the `ai_provider` of `ai_classifications.annotate()`.
