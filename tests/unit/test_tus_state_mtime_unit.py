@@ -26,3 +26,15 @@ def test_a_stored_url_of_another_server_is_not_resumed(tmp_path):
                 "http://x/other/u", "//evil.test/uploader/tus/u", 7, None):
         uploader._save_state(path, "r", 10, url)
         assert uploader._load_state(path, "r", 10) is None, url
+
+
+def test_a_server_under_a_prefix_keeps_its_prefix_once(tmp_path):
+    path = tmp_path / "f"
+    path.write_bytes(b"a" * 10)
+    uploader = TusUploader(client=MagicMock(base_url="https://host/trapper"))
+    want = "https://host/trapper/uploader/tus/abc"
+    for location in ("/trapper/uploader/tus/abc", "/uploader/tus/abc", "abc", want, "http://inner:1080/uploader/tus/abc"):
+        assert uploader._resolve_location(location) == want, location
+    uploader._save_state(path, "r", 10, want)
+    assert uploader._load_state(path, "r", 10) == want
+    assert uploader._resolve_location("//evil.test/x") .startswith("https://host/trapper/")
