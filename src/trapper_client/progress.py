@@ -9,8 +9,8 @@ Every such operation takes ``progress_callback=callback`` where ``callback(event
 =========== ==============================================================================================
 event       ``data``
 =========== ==============================================================================================
-``start``   ``task`` (``"download"``, ``"upload"``, ``"import"``), ``total`` (``None`` if not known),
-            ``unit`` (``"files"``, ``"bytes"``, ``"chunks"``)
+``start``   ``task`` (``"download"``, ``"upload"``, ``"import"``, ``"export"``), ``total`` (``None`` if not known),
+            ``unit`` (``"files"``, ``"bytes"``, ``"chunks"``, ``"classifications"``)
 ``advance`` ``task``, ``n`` (what was done now), ``done`` (all so far), ``total``, ``unit`` and what the
             operation says about it (a download: ``status``, ``path``, ``resource``, ``error``)
 ``finish``  ``task``, ``ok`` (``False`` if something failed or the operation stopped), ``done``, ``total``,
@@ -52,9 +52,9 @@ class Progress:
 
     Args:
         callback: The ``progress_callback`` of the operation (or ``None``).
-        task: ``"download"``, ``"upload"`` or ``"import"``.
+        task: ``"download"``, ``"upload"``, ``"import"`` or ``"export"``.
         total: How much there is to do, if known.
-        unit: What is counted: ``"files"``, ``"bytes"``, ``"chunks"``.
+        unit: What is counted: ``"files"``, ``"bytes"``, ``"chunks"``, ``"classifications"``.
         done: What was done before this run (a resumed upload).
     """
 

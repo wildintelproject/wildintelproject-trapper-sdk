@@ -6,4 +6,6 @@
 
 ::: trapper_client.status.FeatureStatus
 
+::: trapper_client.annotation_export.AnnotationExport
+
 ::: trapper_client.uploader.UploaderProtocol

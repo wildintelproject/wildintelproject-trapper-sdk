@@ -6,7 +6,7 @@ este orden: un `start`, cualquier número de `advance` y un `finish`.
 
 | Evento | `data` |
 |---|---|
-| `start` | `task` (`"download"`, `"upload"`, `"import"`), `total` (`None` si no se sabe), `unit` (`"files"`, `"bytes"`, `"chunks"`), `done` |
+| `start` | `task` (`"download"`, `"upload"`, `"import"`, `"export"`), `total` (`None` si no se sabe), `unit` (`"files"`, `"bytes"`, `"chunks"`, `"classifications"`), `done` |
 | `advance` | `task`, `n` (lo hecho ahora), `done` (todo hasta ahora), `total`, `unit`, y lo que diga la operación (una descarga: `status`, `path`, `resource` o `media_id`, `error`) |
 | `finish` | `task`, `ok` (`False` si algo falló o la operación se detuvo), `done`, `total`, `unit` |
 
@@ -19,6 +19,7 @@ este orden: un `start`, cualquier número de `advance` y un `finish`.
 | `resources.download()`, `classification_package.download_package()` / `download_project_package()`, `classification_media.download_media_file()`, `classification_results.download_frames()`, `client.download_to()` | `download` | `bytes` | el `Content-Length`, `None` si el servidor no lo envía |
 | `HTTPUploader` (v1), `TusUploader` (v2) | `upload` | `bytes` | el tamaño del fichero |
 | `import_locations()`, `import_deployments()`, `import_classifications()` | `import` | `chunks` | 1, o los trozos con `split=True` |
+| `classification_results.export_annotations()` | `export` | `classifications` | `None`: las páginas llegan sobre la marcha |
 
 Una subida que se reanuda empieza con `done` en lo que ya se había enviado. Una descarga que se reintenta (una conexión
 cortada, un `502`/`503`/`504`) vuelve a enviar sus eventos desde `0`: el intento que falló termina con `finish` y

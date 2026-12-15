@@ -54,12 +54,22 @@ class UserObservationAttr(BaseModel):
     confidence: Optional[float] = None
     pk: Optional[int] = None
     attrs: Dict[str, Any] = Field(default_factory=dict)  # the classificator's custom attributes
+    attr_confidence: Optional[Dict[str, Any]] = None  # new API: the confidence of the model in each custom attribute
+    #: New API: how the observation is counted (``"group"``, ...), the first frame of a video it is in, and the distance.
+    observation_level: Optional[str] = None
+    first_frame_index: Optional[int] = None
+    distance: Optional[float] = None
     #: New API only: where the observation comes from (see :class:`~trapper_client.schemas.Prediction`).
     derived_from: Optional[int] = None
     ai_run: Optional[str] = None
     ai_provider: Optional[int] = None
     ai_provider_name: Optional[str] = None
     predictions: List[Prediction] = Field(default_factory=list)
+
+    @field_validator("observation_level", "first_frame_index", "distance", "attr_confidence", mode="before")
+    @classmethod
+    def _blank_is_none(cls, v):
+        return None if v == "" else v
 
     @model_validator(mode="before")
     @classmethod
@@ -85,7 +95,8 @@ class UserObservationAttr(BaseModel):
             except (TypeError, ValueError):
                 pass
         for name, value in data.items():
-            if isinstance(value, dict) and "value" in value:
+            # ``attrs`` and ``attr_confidence`` are keyed by the name of a custom attribute, which may be "value"
+            if name not in ("attrs", "attr_confidence") and isinstance(value, dict) and "value" in value:
                 data[name] = value["value"]
         if isinstance(data.get("count"), int) and not isinstance(data.get("count"), bool):
             data["count"] = str(data["count"])
