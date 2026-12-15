@@ -734,6 +734,174 @@
   
   
     <li class="md-nav__item">
+      <a href="../guide/dataframes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data frames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/progress/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Progress
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Comprobar el servidor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking a CSV
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Evaluating an AI model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/tasks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Background tasks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../guide/deployments/" class="md-nav__link">
         
   
@@ -2190,6 +2358,90 @@
   
   
     <li class="md-nav__item">
+      <a href="../api/components/ai_runs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI Runs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/components/ai_providers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI Providers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/components/tasks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tasks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../api/components/users/" class="md-nav__link">
         
   
@@ -2286,6 +2538,62 @@
     
   
     Common
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/schemas/annotations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Anotaciones
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/schemas/provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance
   
 
     
@@ -2890,20 +3198,19 @@
   <code>media_classification/api/classifications/import/</code> para volver a aplicar datos de clasificación de
   expertos o de IA (especie, recuento, aprobación, ...) a observaciones existentes, emparejadas por su
   <code>_id</code> interno.</li>
-<li><strong>Importación de localizaciones y despliegues: una solución documentada:</strong> la API REST es de solo
-  lectura para estos dos recursos, así que <code>client.locations.import_locations()</code> y
-  <code>client.deployments.import_deployments()</code> simulan los formularios de importación de la interfaz web
-  (en Trapper v2, la acción de importación del admin de Django) con autenticación por cookie/sesión en
-  lugar del token de la API. Esto <strong>no</strong> es un contrato estable de la API: consulta la guía de cada
-  componente antes de depender de ello.</li>
+<li><strong>Localizaciones y despliegues:</strong> en Trapper v2 se crean, modifican, borran e importan por la API con el
+  token. La API de v1 es de solo lectura para ellos, así que allí <code>import_locations()</code> e <code>import_deployments()</code>
+  simulan los formularios de importación de la web con una sesión: una solución documentada, <strong>no</strong> un contrato
+  estable de la API.</li>
 <li><strong>Subidas por fragmentos para CSV grandes:</strong> los tres métodos de importación aceptan
   <code>split</code>/<code>delay</code>/<code>chunk_size</code> para dividir un CSV grande en varios fragmentos autocontenidos (cada
   uno repite la fila de cabecera), subidos de uno en uno con una pausa entre ellos. Es una solución
   para servidores que rechazan o agotan el tiempo con subidas de un único fichero muy grande.</li>
 <li><strong>Reintento automático ante fallos de red:</strong> <code>retry_attempts</code>/<code>retry_min_wait</code>/<code>retry_max_wait</code>
   reintentan la subida de un fragmento o fichero (con <a href="https://github.com/jd/tenacity">tenacity</a> y
-  espera exponencial) cuando la petición falla por tiempo agotado o error de conexión, el fallo
-  esperable cuando un fragmento sigue siendo demasiado grande o lento para el servidor. Las
+  espera exponencial) cuando no se puede abrir la conexión. Un tiempo de lectura agotado o una conexión cortada
+  <em>no</em> se reintenta por defecto: el servidor puede haber procesado el fragmento y las importaciones no
+  llevan clave de idempotencia (<code>retry_ambiguous=True</code> reintenta también esos casos). Las
   respuestas de error HTTP (fallos de validación) nunca se reintentan, porque un reintento no puede
   arreglarlas.</li>
 <li><strong>Subida de paquetes:</strong> <code>client.get_uploader()</code> devuelve el cargador adecuado a la versión del
@@ -2926,8 +3233,8 @@
 <h2 id="gestion-de-errores">Gestión de errores</h2>
 <ul>
 <li><strong>Tipos de excepción asignados:</strong> <code>err.NotFoundError</code>, <code>err.BadRequestError</code>,
-  <code>err.UnauthorizedError</code>, <code>err.ForbiddenError</code>, <code>err.ConflictError</code>, <code>err.UnprocessableEntityError</code>
-  y los genéricos <code>err.ServerError</code>/<code>err.APIError</code>, elegidos según el código de estado de la
+  <code>err.UnauthorizedError</code>, <code>err.ForbiddenError</code>, <code>err.ConflictError</code>, <code>err.UnprocessableEntityError</code>,
+  <code>err.TooManyRequestsError</code> y los genéricos <code>err.ServerError</code>/<code>err.APIError</code>, elegidos según el código de estado de la
   respuesta.</li>
 <li><strong>Detalles reales del error del servidor, no solo un código de estado:</strong> cuando el servidor incluye
   errores de validación estructurados (errores de formularios de Django, un informe de validación de

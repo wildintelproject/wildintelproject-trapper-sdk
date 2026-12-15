@@ -858,6 +858,174 @@
   
   
     <li class="md-nav__item">
+      <a href="../dataframes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data frames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../progress/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Progress
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking the server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking a CSV
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Evaluating an AI model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tasks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Background tasks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../deployments/" class="md-nav__link">
         
   
@@ -2199,6 +2367,90 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/components/ai_runs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI Runs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/components/ai_providers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI Providers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/components/tasks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tasks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/components/users/" class="md-nav__link">
         
   
@@ -2295,6 +2547,62 @@
     
   
     Common
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/schemas/annotations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Annotations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/schemas/provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance
   
 
     
@@ -2899,7 +3207,10 @@ on v2), a route that exists only in v2: <code>404</code> on both is v1, <code>20
 <p>On the new API:</p>
 <ul>
 <li>Every list, export and detail goes through its routes. A list is ordered by <code>id</code> (<code>sort_by=id</code>) unless you pass <code>sort_by</code>:
-  its pages never repeat or skip rows. The exports (locations, deployments, media, results, AI results) are CSV files read in one
+  its pages never repeat or skip rows. To read a whole list in that order (<code>where()</code>, <code>get_all()</code>, <code>export()</code>), the SDK
+  asks with <code>after=&lt;id&gt;</code> instead of page numbers (Trapper <code>f2f6b02a</code> or later; earlier ones, and the lists without it, are
+  read by pages): rows added or deleted meanwhile do not shift the rest, and <code>get_all()</code> counts the rows it read instead of
+  giving the server's cached <code>count</code>. The exports (locations, deployments, media, results, AI results) are CSV files read in one
   request.</li>
 <li><strong><code>id</code> and <code>pk</code>:</strong> the new API names the primary key <code>id</code>. The SDK gives <code>pk</code> in every row (nested objects too) and accepts
   the filters of v1 (<code>pk</code>, <code>owner</code>, <code>approved</code>, <code>classified</code>, <code>ftype</code>...) and sends them with the new names, so the same code works on both.</li>
@@ -2944,7 +3255,12 @@ on v2), a route that exists only in v2: <code>404</code> on both is v1, <code>20
 <tr>
 <td><code>locations.import_locations</code>, <code>deployments.import_deployments</code></td>
 <td>✔ (web import form)</td>
-<td>✔ (Django admin import action; needs a staff account, runs asynchronously)</td>
+<td>✔ (<code>api/v2/…/import/</code> with the token, runs asynchronously)</td>
+</tr>
+<tr>
+<td><code>locations</code> and <code>deployments</code>: <code>create</code>, <code>update</code>, <code>delete</code>; <code>deployments.shift_timestamps</code></td>
+<td>✘</td>
+<td>✔</td>
 </tr>
 <tr>
 <td><code>classification_results.import_classifications(overwrite_attrs=True)</code></td>

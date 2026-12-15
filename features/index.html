@@ -732,6 +732,174 @@
   
   
     <li class="md-nav__item">
+      <a href="../guide/dataframes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data frames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/progress/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Progress
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking the server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking a CSV
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Evaluating an AI model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guide/tasks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Background tasks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../guide/deployments/" class="md-nav__link">
         
   
@@ -2188,6 +2356,90 @@
   
   
     <li class="md-nav__item">
+      <a href="../api/components/ai_runs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI Runs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/components/ai_providers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI Providers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/components/tasks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tasks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../api/components/users/" class="md-nav__link">
         
   
@@ -2284,6 +2536,62 @@
     
   
     Common
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/schemas/annotations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Annotations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/schemas/provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance
   
 
     
@@ -2880,20 +3188,18 @@
   <code>client.classification_results.import_classifications()</code> posts a CSV to
   <code>media_classification/api/classifications/import/</code> to re-apply expert/AI classification data
   (species, count, approval, ...) to existing observations, matched by their internal <code>_id</code>.</li>
-<li><strong>Locations/deployments import — a documented workaround</strong> — the REST API is read-only for these
-  two resources, so <code>client.locations.import_locations()</code>/<code>client.deployments.import_deployments()</code>
-  simulate the classic web UI's own import forms via cookie/session authentication instead of the
-  API's token auth. This is explicitly <strong>not</strong> a stable API contract — see each component's guide
-  for the caveats before relying on it.</li>
+<li><strong>Locations and deployments</strong> — on Trapper v2 they are created, changed, deleted and imported through the
+  API with the token. The API of v1 is read-only for them, so <code>import_locations()</code>/<code>import_deployments()</code> simulate
+  the web UI's import forms with a session login there: a documented workaround, <strong>not</strong> a stable API contract.</li>
 <li><strong>Chunked uploads for large CSVs</strong> — all three import methods accept <code>split</code>/<code>delay</code>/<code>chunk_size</code>
   to break a large CSV into several smaller, self-contained chunks (each repeating the header row),
   uploaded one at a time with a delay in between — a workaround for servers that reject or time out
   on very large single-file uploads.</li>
 <li><strong>Automatic retry on network-level failures</strong> — <code>retry_attempts</code>/<code>retry_min_wait</code>/<code>retry_max_wait</code>
   retry a chunk/file upload (via <a href="https://github.com/jd/tenacity">tenacity</a>, exponential backoff)
-  when the request fails with a timeout or connection error — the failure mode expected when a
-  chunk is still too large or slow for the server. HTTP error responses (validation failures) are
-  never retried, since a retry can't fix those.</li>
+  when the connection cannot be made. A read timeout or a reset connection is <em>not</em> retried by default: the
+  server may have processed the chunk, and the imports have no idempotency key (<code>retry_ambiguous=True</code> retries
+  those too). HTTP error responses (validation failures) are never retried, since a retry can't fix those.</li>
 </ul>
 <hr />
 <h2 id="authentication">Authentication</h2>
@@ -2910,7 +3216,7 @@
 <h2 id="error-handling">Error handling</h2>
 <ul>
 <li><strong>Mapped exception types</strong> — <code>err.NotFoundError</code>, <code>err.BadRequestError</code>, <code>err.UnauthorizedError</code>,
-  <code>err.ForbiddenError</code>, <code>err.ConflictError</code>, <code>err.UnprocessableEntityError</code>, and a generic
+  <code>err.ForbiddenError</code>, <code>err.ConflictError</code>, <code>err.UnprocessableEntityError</code>, <code>err.TooManyRequestsError</code>, and a generic
   <code>err.ServerError</code>/<code>err.APIError</code>, chosen from the response status code.</li>
 <li><strong>Real server error details, not just a status code</strong> — where the server embeds structured
   validation errors (Django form errors, a <a href="https://framework.frictionlessdata.io/">frictionless</a>

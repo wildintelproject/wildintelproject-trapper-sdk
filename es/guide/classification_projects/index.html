@@ -739,6 +739,174 @@
   
   
     <li class="md-nav__item">
+      <a href="../dataframes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data frames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../progress/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Progress
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Comprobar el servidor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking a CSV
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Evaluating an AI model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tasks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Background tasks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../deployments/" class="md-nav__link">
         
   
@@ -2240,6 +2408,90 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/components/ai_runs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI Runs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/components/ai_providers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI Providers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/components/tasks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tasks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/components/users/" class="md-nav__link">
         
   
@@ -2336,6 +2588,62 @@
     
   
     Common
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/schemas/annotations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Anotaciones
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/schemas/provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance
   
 
     
@@ -2952,8 +3260,8 @@ de una o más colecciones se clasifican con un clasificador.</p>
 <p><strong>Endpoints:</strong></p>
 <ul>
 <li><code>GET /media_classification/api/projects</code> (listado + detalle)</li>
-<li><code>GET /media_classification/api/project/{project_pk}/collections</code> (colecciones vinculadas a un proyecto)</li>
-<li><code>GET /media_classification/api/collection/{collection_pk}/resources/</code> (recursos clasificados dentro de un vínculo proyecto-colección)</li>
+<li><code>GET /media_classification/api/project/{project_id}/collections</code> (colecciones vinculadas a un proyecto)</li>
+<li><code>GET /media_classification/api/collection/{collection_id}/resources/</code> (recursos clasificados dentro de un vínculo proyecto-colección)</li>
 </ul>
 <h2 id="filtros">Filtros</h2>
 <table>
@@ -2996,20 +3304,20 @@ de una o más colecciones se clasifican con un clasificador.</p>
 <p>Consulta <a href="../../usage/">Uso</a> para <code>get()</code>, <code>get_all()</code> y <code>find()</code>: es la misma interfaz que en todos los componentes.</p>
 <h2 id="colecciones-vinculadas-a-un-proyecto">Colecciones vinculadas a un proyecto</h2>
 <p>La misma familia de métodos que en <a href="../research_projects/#colecciones-vinculadas-a-un-proyecto">Proyectos de investigación</a>,
-limitada a <code>/media_classification/api/project/{project_pk}/collections</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">page</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_projects</span><span class="o">.</span><span class="n">get_project_collections</span><span class="p">(</span><span class="n">project_pk</span><span class="o">=</span><span class="mi">60</span><span class="p">)</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_projects</span><span class="o">.</span><span class="n">where_project_collections</span><span class="p">(</span><span class="n">project_pk</span><span class="o">=</span><span class="mi">60</span><span class="p">):</span>
+limitada a <code>/media_classification/api/project/{project_id}/collections</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">page</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_projects</span><span class="o">.</span><span class="n">get_project_collections</span><span class="p">(</span><span class="n">project_id</span><span class="o">=</span><span class="mi">60</span><span class="p">)</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_projects</span><span class="o">.</span><span class="n">where_project_collections</span><span class="p">(</span><span class="n">project_id</span><span class="o">=</span><span class="mi">60</span><span class="p">):</span>
 <a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">col</span><span class="p">)</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">result</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_projects</span><span class="o">.</span><span class="n">get_all_project_collections</span><span class="p">(</span><span class="n">project_pk</span><span class="o">=</span><span class="mi">60</span><span class="p">)</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">result</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_projects</span><span class="o">.</span><span class="n">get_all_project_collections</span><span class="p">(</span><span class="n">project_id</span><span class="o">=</span><span class="mi">60</span><span class="p">)</span>
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">col</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_projects</span><span class="o">.</span><span class="n">find_project_collection</span><span class="p">(</span><span class="n">project_pk</span><span class="o">=</span><span class="mi">60</span><span class="p">,</span> <span class="n">pk</span><span class="o">=</span><span class="mi">35</span><span class="p">)</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">col</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_projects</span><span class="o">.</span><span class="n">find_project_collection</span><span class="p">(</span><span class="n">project_id</span><span class="o">=</span><span class="mi">60</span><span class="p">,</span> <span class="n">pk</span><span class="o">=</span><span class="mi">35</span><span class="p">)</span>
 <a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="n">link_pk</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_projects</span><span class="o">.</span><span class="n">find_collection_in_project</span><span class="p">(</span>
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>    <span class="n">project_pk</span><span class="o">=</span><span class="mi">60</span><span class="p">,</span> <span class="n">collection_pk</span><span class="o">=</span><span class="mi">47</span><span class="p">,</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="n">link_id</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_projects</span><span class="o">.</span><span class="n">find_collection_in_project</span><span class="p">(</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>    <span class="n">project_id</span><span class="o">=</span><span class="mi">60</span><span class="p">,</span> <span class="n">collection_id</span><span class="o">=</span><span class="mi">47</span><span class="p">,</span>
 <a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="p">)</span>
 </code></pre></div>
 <div class="admonition warning">
-<p class="admonition-title">Aquí <code>pk</code>/<code>collection_pk</code> es la pk del <em>vínculo</em>, no la de la colección de almacenamiento</p>
+<p class="admonition-title">Aquí <code>pk</code>/<code>collection_id</code> es la pk del <em>vínculo</em>, no la de la colección de almacenamiento</p>
 <p>La clave foránea <code>Classification.collection</code> del servidor apunta a <code>ClassificationProjectCollection</code>
 (la fila que vincula un proyecto con una colección), no a la <code>Collection</code> de almacenamiento. Esa
 fila de vínculo tiene su propia pk, y es la que esperan todos los métodos siguientes: pasar en su
@@ -3017,7 +3325,7 @@ lugar la pk de la colección dará un 404 o no devolverá nada, sin avisar.</p>
 <p><strong>Cómo obtener la pk correcta:</strong></p>
 <ul>
 <li>Si solo conoces el <strong>proyecto</strong> y la <strong>pk de la colección de almacenamiento</strong>, resuélvela con
-  <code>find_collection_in_project(project_pk, collection_pk)</code> (arriba): recorre los vínculos del
+  <code>find_collection_in_project(project_id, collection_id)</code> (arriba): recorre los vínculos del
   proyecto y devuelve la pk del vínculo correspondiente, o <code>None</code> si esa colección no está
   vinculada al proyecto.</li>
 <li>Si ya estás iterando <code>get_project_collections()</code>/<code>where_project_collections()</code>, el <code>.pk</code> de cada
@@ -3028,28 +3336,40 @@ lugar la pk de la colección dará un 404 o no devolverá nada, sin avisar.</p>
 <a href="../user_classifications/"><code>user_classifications</code></a>, <a href="../classifications_map/"><code>classifications_map</code></a>
 y <a href="../sequences/"><code>sequences</code></a>. La única excepción es
 <a href="../classification_media/#medios-limitados-a-una-coleccion-dentro-del-proyecto"><code>classification_media</code></a>,
-cuyo <code>collection_pk</code> <em>sí</em> es la pk real de la colección de almacenamiento: resuelve internamente
+cuyo <code>collection_id</code> <em>sí</em> es la pk real de la colección de almacenamiento: resuelve internamente
 la pk del vínculo por ti.</p>
 </div>
 <h2 id="recursos-clasificados-dentro-de-un-vinculo-proyecto-coleccion">Recursos clasificados dentro de un vínculo proyecto-colección</h2>
 <p>Son los datos que hay detrás del explorador de recursos de la interfaz de clasificación: recursos
 clasificados (con información de secuencia y de aprobación) dentro de un vínculo proyecto-colección.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">page</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_projects</span><span class="o">.</span><span class="n">get_collection_resources</span><span class="p">(</span><span class="n">collection_pk</span><span class="o">=</span><span class="mi">35</span><span class="p">)</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">for</span> <span class="n">res</span> <span class="ow">in</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_projects</span><span class="o">.</span><span class="n">where_collection_resources</span><span class="p">(</span><span class="n">collection_pk</span><span class="o">=</span><span class="mi">35</span><span class="p">):</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">page</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_projects</span><span class="o">.</span><span class="n">get_collection_resources</span><span class="p">(</span><span class="n">collection_id</span><span class="o">=</span><span class="mi">35</span><span class="p">)</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">for</span> <span class="n">res</span> <span class="ow">in</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_projects</span><span class="o">.</span><span class="n">where_collection_resources</span><span class="p">(</span><span class="n">collection_id</span><span class="o">=</span><span class="mi">35</span><span class="p">):</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">res</span><span class="p">)</span>
-<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="n">result</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_projects</span><span class="o">.</span><span class="n">get_all_collection_resources</span><span class="p">(</span><span class="n">collection_pk</span><span class="o">=</span><span class="mi">35</span><span class="p">)</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="n">result</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_projects</span><span class="o">.</span><span class="n">get_all_collection_resources</span><span class="p">(</span><span class="n">collection_id</span><span class="o">=</span><span class="mi">35</span><span class="p">)</span>
 </code></pre></div>
 <h3 id="navegacion-anteriorsiguiente-alrededor-de-un-recurso">Navegación anterior/siguiente alrededor de un recurso</h3>
 <p>El servidor admite también un modo de paginación por ventana, no basado en páginas (el mismo que usa la
 interfaz de clasificación para la navegación «anterior/siguiente»), que devuelve hasta <code>size</code> recursos a
 cada lado de un recurso dado, ordenados por <code>date_recorded</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">page</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_projects</span><span class="o">.</span><span class="n">get_collection_resources_around</span><span class="p">(</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="n">collection_pk</span><span class="o">=</span><span class="mi">35</span><span class="p">,</span> <span class="n">resource_pk</span><span class="o">=</span><span class="mi">4831</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="n">collection_id</span><span class="o">=</span><span class="mi">35</span><span class="p">,</span> <span class="n">resource_id</span><span class="o">=</span><span class="mi">4831</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="p">)</span>
 <a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="nb">print</span><span class="p">(</span><span class="n">page</span><span class="o">.</span><span class="n">pagination</span><span class="o">.</span><span class="n">total</span><span class="p">,</span> <span class="n">page</span><span class="o">.</span><span class="n">pagination</span><span class="o">.</span><span class="n">filtered</span><span class="p">)</span>  <span class="c1"># aquí no existen .count/.pages</span>
 <a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="k">for</span> <span class="n">res</span> <span class="ow">in</span> <span class="n">page</span><span class="o">.</span><span class="n">results</span><span class="p">:</span>
 <a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">res</span><span class="o">.</span><span class="n">pk</span><span class="p">,</span> <span class="n">res</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
 </code></pre></div>
+<div class="admonition note">
+<p class="admonition-title">En Trapper v2</p>
+<p>La API nueva no tiene ruta para estos recursos, así que el SDK los compone con las clasificaciones y las
+secuencias de la colección. Las filas tienen los mismos campos, con estas diferencias:</p>
+<ul>
+<li><code>where_collection_resources()</code> lee la colección entera al pedir la primera fila: da los filtros del servidor en
+  la llamada (<code>.where()</code> y <code>.order_by()</code> no la acotan después; <code>filter_fn</code> sí).</li>
+<li><code>get_collection_resources_around()</code> también lee la colección entera y recorta la ventana en el cliente.</li>
+<li><code>classification_data.url</code> es <code>None</code>.</li>
+<li>Un vínculo que no existe no da filas, en lugar de <code>NotFoundError</code>.</li>
+</ul>
+</div>
 <h2 id="crear-un-proyecto-de-clasificacion-trapper-v1">Crear un proyecto de clasificación (Trapper v1)</h2>
 <p>La API REST es de solo lectura para los proyectos de clasificación, así que <code>create()</code>,
 <code>add_collections()</code> y <code>remove_collection()</code> lo resuelven simulando los formularios web clásicos de

@@ -739,6 +739,174 @@
   
   
     <li class="md-nav__item">
+      <a href="../dataframes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data frames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../progress/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Progress
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Comprobar el servidor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking a CSV
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Evaluating an AI model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tasks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Background tasks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../deployments/" class="md-nav__link">
         
   
@@ -1057,6 +1225,17 @@
     <span class="md-ellipsis">
       
         Construir y descargar un paquete
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#la-api-nueva-lo-construye-una-tarea" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        La API nueva: lo construye una tarea
       
     </span>
   </a>
@@ -2151,6 +2330,90 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/components/ai_runs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI Runs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/components/ai_providers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI Providers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/components/tasks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tasks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/components/users/" class="md-nav__link">
         
   
@@ -2247,6 +2510,62 @@
     
   
     Common
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/schemas/annotations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Anotaciones
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/schemas/provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance
   
 
     
@@ -2734,6 +3053,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#la-api-nueva-lo-construye-una-tarea" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        La API nueva: lo construye una tarea
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#parametros" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2771,7 +3101,7 @@
 </div>
 <p><code>client.classification_package</code> — el <strong>paquete de datos Camtrap DP</strong> de un proyecto de clasificación: un zip con
 <code>datapackage.json</code> y las tablas <code>deployments</code>, <code>media</code> y <code>observations</code> (más <code>events</code> con <code>include_events=True</code>).</p>
-<p><strong>Endpoint:</strong> <code>GET /media_classification/api/package/{project_pk}/</code>. Trapper construye el paquete en la petición
+<p><strong>Endpoint:</strong> <code>GET /media_classification/api/package/{project_id}/</code>. Trapper construye el paquete en la petición
 (segundos en un proyecto pequeño), o lo toma de su caché (uno por cada conjunto de parámetros; <code>clear_cache=True</code> lo
 reconstruye), y responde <code>{"data": {"message", "errors", "package"}}</code>. <code>package</code> es la URL de descarga: lleva su
 propio token (<code>?rt=...</code>), funciona sin el token de la API y sigue valiendo hasta que se reconstruye el paquete.</p>
@@ -2780,13 +3110,40 @@ propio token (<code>?rt=...</code>), funciona sin el token de la API y sigue val
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">ruta</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_package</span><span class="o">.</span><span class="n">download_project_package</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span> <span class="s2">&quot;doñana.zip&quot;</span><span class="p">,</span> <span class="n">clear_cache</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1"># O en dos</span>
-<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">response</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_package</span><span class="o">.</span><span class="n">get_project_package</span><span class="p">(</span><span class="n">project_pk</span><span class="o">=</span><span class="mi">7</span><span class="p">,</span> <span class="n">approved_only</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">response</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_package</span><span class="o">.</span><span class="n">get_project_package</span><span class="p">(</span><span class="n">project_id</span><span class="o">=</span><span class="mi">7</span><span class="p">,</span> <span class="n">approved_only</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="nb">print</span><span class="p">(</span><span class="n">response</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">message</span><span class="p">)</span>
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="n">ruta</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_package</span><span class="o">.</span><span class="n">download_package</span><span class="p">(</span><span class="n">response</span><span class="p">,</span> <span class="s2">&quot;paquetes/&quot;</span><span class="p">)</span>   <span class="c1"># paquetes/&lt;id&gt;.zip</span>
 </code></pre></div>
 <p><code>download_package()</code> acepta la respuesta o su URL, descarga el zip a <code>&lt;fichero&gt;.part</code> y lo mueve a su sitio, y
-reintenta los fallos de red. También hay un script listo para usar:
+reintenta los fallos de red. Un paquete es grande: <code>progress_callback=tqdm_progress()</code> dibuja una barra en bytes (véase
+<a href="../progress/">progreso</a>). También hay un script listo para usar:
 <a href="https://github.com/wildintelproject/wildintelproject-trapper-sdk/blob/development/examples/download_camtrapdp_for_classification_project.py"><code>examples/download_camtrapdp_for_classification_project.py</code></a>.</p>
+<h2 id="la-api-nueva-lo-construye-una-tarea">La API nueva: lo construye una tarea</h2>
+<p>Desde Trapper <code>0fa1787</code> la API nueva pide el paquete con <code>POST /api/v2/classification-projects/{project_id}/packages/</code>
+(las opciones van en un cuerpo JSON) y lo construye <strong>en segundo plano</strong>: responde <code>200</code> con el paquete cuando la cuenta
+ya construyó uno con las mismas opciones, o <code>202</code> con una tarea. El SDK lo oculta por defecto: <code>get_project_package()</code>
+espera a la tarea y responde con la misma forma, con <code>data.package</code> la dirección de descarga, así que el código de
+arriba es el mismo en las dos versiones.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">response</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_package</span><span class="o">.</span><span class="n">get_project_package</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span> <span class="n">export_format</span><span class="o">=</span><span class="s2">&quot;trapper&quot;</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">900</span><span class="p">)</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">response</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">package</span><span class="p">,</span> <span class="n">response</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">package_id</span>          <span class="c1"># la dirección, y la clave primaria del paquete</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="n">response</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_package</span><span class="o">.</span><span class="n">get_project_package</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span> <span class="n">wait</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>    <span class="c1"># sin esperar</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="n">task</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">tasks</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">response</span><span class="p">)</span>                                              <span class="c1"># después</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="nb">print</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">result</span><span class="p">[</span><span class="s2">&quot;download_url&quot;</span><span class="p">])</span>
+</code></pre></div>
+<p>Las opciones son las de la tabla de abajo con los mismos nombres (<code>export_format</code> y <code>export_filetype</code> viajan como
+<code>format</code> y <code>file_type</code>); <code>keywords</code>, <code>licenses</code> y <code>private_species</code> son listas de verdad aquí. <code>get_released</code> ya no
+existe: las publicaciones están en el listado.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">for</span> <span class="n">package</span> <span class="ow">in</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_package</span><span class="o">.</span><span class="n">list_packages</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span> <span class="n">is_released</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>    <span class="c1"># una consulta perezosa de DataPackage</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">package</span><span class="o">.</span><span class="n">pk</span><span class="p">,</span> <span class="n">package</span><span class="o">.</span><span class="n">created_at</span><span class="p">,</span> <span class="n">package</span><span class="o">.</span><span class="n">format</span><span class="p">,</span> <span class="n">package</span><span class="o">.</span><span class="n">owner_name</span><span class="p">)</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="n">package</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_package</span><span class="o">.</span><span class="n">get_package</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="n">path</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_package</span><span class="o">.</span><span class="n">download_package</span><span class="p">(</span><span class="n">package</span><span class="p">,</span> <span class="s2">&quot;packages/&quot;</span><span class="p">)</span>
+</code></pre></div>
+<p><code>list_packages()</code> da los paquetes que la cuenta construyó y todos los publicados (<code>is_mine</code> filtra los propios). Leer la
+lista no construye nada. <code>clear_cache=True</code> sustituye el paquete que la cuenta construyó con las mismas opciones, así
+que uno que habías listado puede dejar de existir. Una construcción que falla (un proyecto sin nada que exportar) lanza
+<code>err.TaskFailedError</code>.</p>
 <h2 id="parametros">Parámetros</h2>
 <p>Trapper ignora sin error cualquier otro parámetro; el SDK emite un <code>UnknownFilterWarning</code>.</p>
 <table>
@@ -2815,7 +3172,7 @@ reintenta los fallos de red. También hay un script listo para usar:
 <td><code>get_released</code></td>
 <td>bool</td>
 <td><code>False</code></td>
-<td>Devolver la última publicación</td>
+<td>Solo v1: devolver la última publicación (en la API nueva, <code>list_packages(is_released=True)</code>)</td>
 </tr>
 <tr>
 <td><code>export_format</code></td>
@@ -2886,9 +3243,9 @@ reintenta los fallos de red. También hay un script listo para usar:
 </tbody>
 </table>
 <div class="admonition warning">
-<p class="admonition-title"><code>keywords</code>, <code>licenses</code> y <code>private_species</code> no se pueden enviar</p>
+<p class="admonition-title"><code>keywords</code>, <code>licenses</code> y <code>private_species</code> no se pueden enviar (v1 y v2)</p>
 <p>Trapper los tipa como listas pero lee un único texto por parámetro, y siempre falla con ellos (<code>400</code>). El SDK
-lanza un <code>ValueError</code> en su lugar. El paquete toma las palabras clave del proyecto de investigación y licencias
+lanza un <code>ValueError</code> en su lugar. La API nueva los toma como listas. El paquete toma las palabras clave del proyecto de investigación y licencias
 <code>private</code>.</p>
 </div>
 <div class="admonition warning">
@@ -2904,13 +3261,13 @@ El error del SDK lo dice.</p>
 <p>En v1 los contribuidores del paquete son los administradores del proyecto de clasificación: un proyecto sin
 rol de administrador falla con <code>[] should be non-empty at property 'contributors'</code> (el error del SDK lo dice).</p>
 </div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">response</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_package</span><span class="o">.</span><span class="n">get_project_package</span><span class="p">(</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>    <span class="n">project_pk</span><span class="o">=</span><span class="mi">7</span><span class="p">,</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>    <span class="n">clear_cache</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>    <span class="n">approved_only</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>    <span class="n">filter_deployments</span><span class="o">=</span><span class="s2">&quot;don&quot;</span><span class="p">,</span>          <span class="c1"># deploymentID que contienen &quot;don&quot;</span>
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>    <span class="n">title</span><span class="o">=</span><span class="s2">&quot;Cámaras trampa de Doñana 2026&quot;</span><span class="p">,</span>
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">response</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">classification_package</span><span class="o">.</span><span class="n">get_project_package</span><span class="p">(</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="n">project_id</span><span class="o">=</span><span class="mi">7</span><span class="p">,</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>    <span class="n">clear_cache</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>    <span class="n">approved_only</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>    <span class="n">filter_deployments</span><span class="o">=</span><span class="s2">&quot;don&quot;</span><span class="p">,</span>          <span class="c1"># deploymentID que contienen &quot;don&quot;</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>    <span class="n">title</span><span class="o">=</span><span class="s2">&quot;Cámaras trampa de Doñana 2026&quot;</span><span class="p">,</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="p">)</span>
 </code></pre></div>
 
 

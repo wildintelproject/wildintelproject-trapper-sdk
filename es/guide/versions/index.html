@@ -860,6 +860,174 @@
   
   
     <li class="md-nav__item">
+      <a href="../dataframes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data frames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../progress/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Progress
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../status/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Comprobar el servidor
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking a CSV
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Evaluating an AI model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tasks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Background tasks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../deployments/" class="md-nav__link">
         
   
@@ -2201,6 +2369,90 @@
   
   
     <li class="md-nav__item">
+      <a href="../../api/components/ai_runs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI Runs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/components/ai_providers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    AI Providers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/components/tasks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tasks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../api/components/users/" class="md-nav__link">
         
   
@@ -2297,6 +2549,62 @@
     
   
     Common
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/schemas/annotations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Anotaciones
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/schemas/provenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provenance
   
 
     
@@ -2901,7 +3209,10 @@ saltarte la sonda pasa <code>trapper_version="v1"</code> o <code>"v2"</code> (<c
 <p>En la API nueva:</p>
 <ul>
 <li>Toda lista, exportación y detalle va por sus rutas. Una lista se ordena por <code>id</code> (<code>sort_by=id</code>) salvo que pases <code>sort_by</code>: sus páginas
-  no repiten ni se saltan filas. Las exportaciones (localizaciones, despliegues, medios, resultados, resultados de IA) son ficheros CSV
+  no repiten ni se saltan filas. Para leer una lista entera en ese orden (<code>where()</code>, <code>get_all()</code>, <code>export()</code>), el SDK pide
+  con <code>after=&lt;id&gt;</code> en vez de con números de página (Trapper <code>f2f6b02a</code> o posterior; las anteriores, y las listas que no lo
+  admiten, se leen por páginas): las filas que se añaden o borran entretanto no desplazan las demás, y <code>get_all()</code> cuenta las
+  filas que ha leído en vez de dar el <code>count</code> en caché del servidor. Las exportaciones (localizaciones, despliegues, medios, resultados, resultados de IA) son ficheros CSV
   que se leen en una sola petición.</li>
 <li><strong><code>id</code> y <code>pk</code>:</strong> la API nueva llama <code>id</code> a la clave primaria. El SDK da <code>pk</code> en cada fila (también en los objetos anidados) y acepta los
   filtros de v1 (<code>pk</code>, <code>owner</code>, <code>approved</code>, <code>classified</code>, <code>ftype</code>...) enviándolos con los nombres nuevos, así que el mismo código vale en las dos.</li>
@@ -2946,7 +3257,12 @@ saltarte la sonda pasa <code>trapper_version="v1"</code> o <code>"v2"</code> (<c
 <tr>
 <td><code>locations.import_locations</code>, <code>deployments.import_deployments</code></td>
 <td>✔ (formulario web de importación)</td>
-<td>✔ (acción de importación del admin de Django; necesita cuenta staff, corre de forma asíncrona)</td>
+<td>✔ (<code>api/v2/…/import/</code> con el token, asíncrona)</td>
+</tr>
+<tr>
+<td><code>locations</code> y <code>deployments</code>: <code>create</code>, <code>update</code>, <code>delete</code>; <code>deployments.shift_timestamps</code></td>
+<td>✘</td>
+<td>✔</td>
 </tr>
 <tr>
 <td><code>classification_results.import_classifications(overwrite_attrs=True)</code></td>
