@@ -19,13 +19,18 @@ class ResourceUser(EmbeddedResource):
 
 
 def _confidence(value: Any) -> Optional[str]:
-    """A confidence as v1 writes it: a fraction with two decimals (``"0.93"``)."""
+    """A confidence as a fraction, with two decimals at least (``"0.93"``) and the ones it has beyond them.
+
+    v1 sends two decimals, so nothing changes there; v2 sends a percentage (``49.6``) that must not be rounded to
+    ``"0.50"``, or a threshold of 0.5 would keep a box that is below it.
+    """
     if value is None or value == "":
         return None
     try:
-        return f"{float(value):.2f}"
+        text = f"{float(value):.6f}".rstrip("0")
     except (TypeError, ValueError):
         return str(value)
+    return text + "0" * (2 - len(text.split(".")[1])) if "." in text and len(text.split(".")[1]) < 2 else text
 
 
 class UserObservationAttr(BaseModel):

@@ -51,7 +51,9 @@ def has_boxes(client, project) -> bool:
 def test_the_boxes_of_the_models_become_a_dataset_with_its_images(client, project, has_boxes, tmp_path, format):
     done = client.classification_results.export_dataset(project, tmp_path, format=format, source="ai")
 
-    assert done.ok and done.images > 0 and done.boxes > 0 and done.classes
+    assert done.ok and done.images > 0 and done.boxes > 0
+    if format != "megadetector":  # it numbers only the species, and a project of people or vehicles has none
+        assert done.classes
     images = [p for p in (tmp_path / "images").rglob("*") if p.is_file()]
     assert len(images) == done.images and all(p.stat().st_size > 0 for p in images)
     if format == "coco":

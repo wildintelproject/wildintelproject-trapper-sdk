@@ -812,6 +812,15 @@ def test_the_confidence_of_a_model_that_has_it_inside_the_species_is_the_one_tha
     assert sorted(d["conf"] for d in detections) == [0.41, 0.9]                         # and not 1.0 for what has a value
 
 
+def test_a_confidence_just_below_the_threshold_is_not_rounded_up_to_it(tmp_path):
+    ais = [_ai_nested(54, 1, [("Lynx pardinus", [0.1, 0.1, 0.2, 0.2], 49.6), ("Lynx pardinus", [0.5, 0.5, 0.2, 0.2], 50.4)])]
+
+    result = export_dataset(Client(ais=ais), tmp_path, 1, source="ai", min_confidence=0.5)
+
+    assert result.boxes == 1 and result.skipped["low_confidence"] == 1                  # 49.6 % is below 0.5
+    assert _json(tmp_path / "annotations" / "instances_train.json")["annotations"][0]["score"] == 0.504
+
+
 def test_an_image_that_could_not_be_removed_stays_on_the_list_for_the_next_export(tmp_path):
     export_dataset(Client(_two()), tmp_path, 1, format="yolo")
     real_unlink = Path.unlink
