@@ -359,14 +359,21 @@ and what no longer belongs to the dataset is removed, so a validation image is n
 that the SDK did not write is never touched, and the list can only make it remove what is inside the folder and has the
 shape of what it writes (`images/`, `labels/`, `annotations/` and the files at the top; never a path with `..`). It
 cannot tell an image that the SDK wrote from a file of yours with the same shape in those folders, so do not keep your
-own files in `images/<split>/` of a dataset folder. What is under a folder that is a link to another place is neither
-removed nor moved, and an image whose path is a link goes to the file it points to. Nothing is written outside the
-folder: a file, or a folder for the images or the labels, that is a link leading out of it is a `ValueError` before
-anything is downloaded (a link to another place of the folder is written through). A download that fails does not stop the
+own files in `images/<split>/` of a dataset folder. A download that fails does not stop the
 rest: the image is left out and is in `done.failed` (`{resource pk: error}`, without any token). `download_images=False`
-writes only the annotations; COCO then needs the images to be in place, to read their size. An image with no box is left
-out unless `include_empty=True`; for a human source, an image with no box is one that nobody drew a box on, which is not the
-same as an image with nothing in it. A video or a sound is not an image, and is counted in `done.skipped`.
+downloads nothing: COCO then needs the images to be in place, to read their size, and those of an earlier export are
+still moved or removed when the selection changes. An image with no box is left out unless `include_empty=True`; for a
+human source, an image with no box is one that nobody drew a box on, which is not the same as an image with nothing in
+it. A video or a sound is not an image, and is counted in `done.skipped`.
+
+**What the folder must be.**
+
+- **No links** in `images`, `labels`, `annotations`, the files at the top or anything under them: it is a `ValueError`
+  before anything is downloaded or written. The folder itself may be a link, to keep the dataset on another disk.
+- **One server.** `.trapper-dataset.json` notes which one, and a folder with the dataset of another is a `ValueError`.
+- **One export at a time.** Two in the same folder at once are not supported.
+- **It is changed in place.** An export that fails or is cut leaves the folder half changed: run it again, or export to a
+  new folder if the previous dataset has to stay as it was until the new one is ready.
 
 The classifications and the boxes are read first and kept in memory (they are small); the images are not. It sends a
 `progress_callback` event per image (`task="export"`, `unit="images"`).

@@ -361,15 +361,22 @@ otra vez) y lo que ya no pertenece al dataset se borra, así que una imagen de v
 fichero que el SDK no escribió no se toca nunca, y la lista solo puede hacer que borre lo que está dentro de la carpeta y
 tiene la forma de lo que escribe (`images/`, `labels/`, `annotations/` y los ficheros de arriba; nunca una ruta con `..`).
 No distingue una imagen que escribió el SDK de un fichero tuyo con la misma forma en esas carpetas, así que no guardes
-ficheros tuyos en `images/<split>/` de una carpeta de dataset. Lo que está bajo una carpeta que es un enlace a otro
-sitio no se borra ni se mueve, y una imagen cuya ruta es un enlace va al fichero al que apunta. No se escribe fuera de
-la carpeta: un fichero, o una carpeta de las imágenes o de las etiquetas, que sea un enlace que sale de ella es un
-`ValueError` antes de descargar nada (un enlace a otro sitio de la carpeta sí se escribe a través). Una descarga que falla no detiene el
-resto: la imagen se deja fuera y queda en `done.failed` (`{pk del resource: error}`, sin ningún token).
-`download_images=False` escribe solo las anotaciones; COCO necesita entonces las imágenes en su sitio, para leer su
-tamaño. Una imagen sin cajas se deja fuera salvo con `include_empty=True`; con una fuente humana, una imagen sin cajas
-es una en la que nadie dibujó una caja, que no es lo mismo que una imagen sin nada. Un vídeo o un sonido no es una
-imagen y se cuenta en `done.skipped`.
+ficheros tuyos en `images/<split>/` de una carpeta de dataset. Una descarga que falla no detiene el resto: la imagen se
+deja fuera y queda en `done.failed` (`{pk del resource: error}`, sin ningún token). `download_images=False` no descarga
+nada: COCO necesita entonces las imágenes en su sitio, para leer su tamaño, y las de un export anterior se siguen
+moviendo o borrando cuando cambia la selección. Una imagen sin cajas se deja fuera salvo con `include_empty=True`; con
+una fuente humana, una imagen sin cajas es una en la que nadie dibujó una caja, que no es lo mismo que una imagen sin
+nada. Un vídeo o un sonido no es una imagen y se cuenta en `done.skipped`.
+
+**Cómo tiene que ser la carpeta.**
+
+- **Sin enlaces** en `images`, `labels`, `annotations`, los ficheros de arriba ni nada de lo que haya debajo: es un
+  `ValueError` antes de descargar o escribir nada. La carpeta en sí puede ser un enlace, para tener el dataset en otro
+  disco.
+- **Un solo servidor.** `.trapper-dataset.json` anota cuál, y una carpeta con el dataset de otro es un `ValueError`.
+- **Un export cada vez.** Dos a la vez en la misma carpeta no están soportados.
+- **Se modifica en el sitio.** Un export que falla o se corta deja la carpeta a medias: ejecútalo otra vez, o exporta a
+  una carpeta nueva si el dataset anterior tiene que seguir como estaba hasta que el nuevo esté listo.
 
 Las clasificaciones y las cajas se leen primero y se guardan en memoria (son pequeñas); las imágenes no. Envía un
 evento de `progress_callback` por imagen (`task="export"`, `unit="images"`).

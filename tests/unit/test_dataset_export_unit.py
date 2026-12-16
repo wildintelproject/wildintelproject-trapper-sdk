@@ -53,6 +53,7 @@ class Client:
 
     def __init__(self, results=(), ais=(), flavor="ninja", fail=()):
         self.api_flavor = flavor
+        self.base_url = "https://trapper.test"
         self.classification_results = MagicMock()
         self.classification_results.where.side_effect = lambda **kw: iter(results)
         self.ai_classifications = MagicMock()
@@ -478,19 +479,6 @@ def test_exporting_again_keeps_the_permissions_of_a_file_that_was_made_private(t
     assert (tmp_path / "data.yaml").stat().st_mode & 0o777 == 0o600
 
 
-def test_a_file_that_is_a_link_to_another_place_of_the_folder_is_written_through_and_stays_a_link(tmp_path):
-    folder = tmp_path / "dataset"
-    real = folder / "elsewhere" / "classes.txt"
-    real.parent.mkdir(parents=True)
-    real.write_text("old")
-    (folder / "classes.txt").symlink_to(real)
-
-    export_dataset(Client(_two()), folder, 1, format="yolo")
-
-    assert (folder / "classes.txt").is_symlink() and real.read_text() == "Lynx pardinus\nOryctolagus cuniculus\nhuman\n"
-    assert not [p for p in real.parent.iterdir() if p.name.endswith(".part")]       # nothing is left beside the target
-
-
 # ── nothing is written outside the folder ────────────────────────────────────────────────────────────────────────
 
 def _folder_and_outside(tmp_path):
@@ -510,7 +498,7 @@ def test_a_file_or_folder_of_the_export_that_is_a_link_out_of_the_folder_is_refu
     (folder / name).symlink_to(victim)
     client = Client(_two())
 
-    with pytest.raises(ValueError, match="leads outside the dataset folder"):
+    with pytest.raises(ValueError, match="is a link"):
         export_dataset(client, folder, 1, format=fmt)
 
     assert (victim.read_text() == "IMPORTANT") if victim.is_file() else list(victim.iterdir()) == []
@@ -523,7 +511,7 @@ def test_a_folder_that_the_images_or_the_labels_go_in_and_is_a_link_out_of_the_f
     (folder / name).symlink_to(outside)
     client = Client(_two())
 
-    with pytest.raises(ValueError, match="leads outside the dataset folder"):
+    with pytest.raises(ValueError, match="is a link"):
         export_dataset(client, folder, 1, format="yolo")
 
     assert list(outside.iterdir()) == [] and client.downloads == []
@@ -534,7 +522,7 @@ def test_a_split_folder_that_is_a_link_out_of_the_folder_is_refused(tmp_path):
     (folder / "images").mkdir()
     (folder / "images" / "train").symlink_to(outside)
 
-    with pytest.raises(ValueError, match="leads outside the dataset folder"):
+    with pytest.raises(ValueError, match="is a link"):
         export_dataset(Client(_two()), folder, 1, format="yolo")
 
     assert list(outside.iterdir()) == []
@@ -547,7 +535,7 @@ def test_a_label_file_that_is_a_link_out_of_the_folder_is_refused_and_the_file_i
     (folder / "labels" / "train").mkdir(parents=True)
     (folder / "labels" / "train" / "cam01_0001-1.txt").symlink_to(victim)
 
-    with pytest.raises(ValueError, match="leads outside the dataset folder"):
+    with pytest.raises(ValueError, match="is a link"):
         export_dataset(Client(_two()), folder, 1, format="yolo")
 
     assert victim.read_text() == "IMPORTANT"
@@ -656,31 +644,13 @@ def test_a_link_out_of_the_folder_in_the_place_of_one_file_is_refused_before_any
     victim = _link_to_a_file_outside(folder, outside, relative)
     client = Client(_two())
 
-    with pytest.raises(ValueError, match="leads outside the dataset folder"):
+    with pytest.raises(ValueError, match="is a link"):
         export_dataset(client, folder, 1, format=fmt)
 
     assert client.downloads == []                                   # not one image was downloaded...
     assert not (folder / ".trapper-dataset.json").exists()          # ...and the list of files was not written
     assert victim.read_text() == "IMPORTANT"
     assert sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file() or p.is_symlink()) == [relative]
-
-
-@pytest.mark.parametrize("fmt", ["yolo", "coco", "megadetector"])
-def test_every_file_that_the_export_writes_was_looked_at_before_the_first_download(tmp_path, monkeypatch, fmt):
-    from trapper_client import dataset_export
-
-    looked_at, before_download = [], []
-    real_within = dataset_export._within
-    monkeypatch.setattr(dataset_export, "_within", lambda folder, path: (looked_at.append(Path(path)), real_within(folder, path))[1])
-    client = Client(_many(10))
-    first = client.resources.download.side_effect
-    client.resources.download.side_effect = lambda *a, **k: (before_download or before_download.extend(looked_at), first(*a, **k))[1]
-
-    kwargs = {} if fmt == "megadetector" else {"val_fraction": 0.3}
-    export_dataset(client, tmp_path, 1, format=fmt, **kwargs)
-
-    written = {p for p in tmp_path.rglob("*") if p.is_file()} - {tmp_path / ".trapper-dataset.json"}
-    assert written and written <= set(before_download), sorted(p.relative_to(tmp_path).as_posix() for p in written - set(before_download))
 
 
 @pytest.mark.parametrize("planted", ["images/../notes.txt", "labels/../notes.txt", "images/train/../../notes.txt",
@@ -711,81 +681,79 @@ def test_the_paths_that_the_export_itself_writes_are_of_its_shape(tmp_path):
         assert listed and all(_is_ours(path) for path in listed), [p for p in listed if not _is_ours(p)]
 
 
-# ── links inside the folder ──────────────────────────────────────────────────────────────────────────────────────
+# ── no link in the folder ────────────────────────────────────────────────────────────────────────────────────────
 
-def test_a_stale_entry_under_a_folder_that_is_a_link_to_another_folder_removes_nothing_of_that_folder(tmp_path):
-    (tmp_path / "thesis").mkdir()
-    (tmp_path / "thesis" / "old.jpg").write_text("mine")
-    (tmp_path / "images").mkdir()
-    (tmp_path / "images" / "train").symlink_to(tmp_path / "thesis")          # images/train/old.jpg is thesis/old.jpg
-    (tmp_path / ".trapper-dataset.json").write_text(json.dumps({"version": 1, "files": ["images/train/old.jpg"]}))
-
-    export_dataset(Client(_two()), tmp_path, 1, format="yolo", val_fraction=0.5)
-
-    assert (tmp_path / "thesis" / "old.jpg").read_text() == "mine"
-
-
-def test_a_stale_entry_that_is_a_link_to_a_file_of_the_folder_removes_the_link_and_not_the_file(tmp_path):
+@pytest.mark.parametrize("fmt, link, target", [
+    ("yolo", "images/val", "images/train"),                        # the two splits would be one folder
+    ("yolo", "labels/val", "labels/train"),
+    ("yolo", "classes.txt", "data.yaml"),                          # one output would write over the other
+    ("yolo", "images/train/cam01_0001-1.jpg", "notes.txt"),        # two images, or an image and a file of the user, as one
+    ("yolo", "images/val/cam01_0001-1.jpg", "images/train/x.jpg"),
+    ("coco", "annotations", "stash"),
+    ("megadetector", "images/cam01_0001-1.jpg", "stash/not-there.jpg"),
+    ("megadetector", "labels/train/old.txt", "notes.txt"),         # of another format: the cleanup goes there
+    ("coco", ".trapper-dataset.json", "notes.txt"),
+])
+def test_a_link_inside_the_folder_is_refused_before_anything_is_downloaded_or_written(tmp_path, fmt, link, target):
     (tmp_path / "notes.txt").write_text("my notes")
-    (tmp_path / "images" / "train").mkdir(parents=True)
-    (tmp_path / "images" / "train" / "old.jpg").symlink_to(tmp_path / "notes.txt")
-    (tmp_path / ".trapper-dataset.json").write_text(json.dumps({"version": 1, "files": ["images/train/old.jpg"]}))
+    path, real = tmp_path / link, tmp_path / target
+    for place in (path.parent, real.parent):
+        place.mkdir(parents=True, exist_ok=True)
+    path.symlink_to(real)
+    before = sorted(tmp_path.rglob("*"))
+    client = Client(_two())
+
+    with pytest.raises(ValueError, match="is a link"):
+        export_dataset(client, tmp_path, 1, format=fmt)
+
+    assert client.downloads == [] and sorted(tmp_path.rglob("*")) == before
+    assert (tmp_path / "notes.txt").read_text() == "my notes"
+
+
+def test_a_link_that_is_not_of_the_export_is_left_alone(tmp_path):
+    (tmp_path / "notes.txt").write_text("my notes")
+    (tmp_path / "mine").symlink_to(tmp_path / "notes.txt")
+
+    assert export_dataset(Client(_two()), tmp_path, 1, format="yolo").images == 2
+
+
+# ── a folder is of one server ────────────────────────────────────────────────────────────────────────────────────
+
+def test_a_folder_with_the_dataset_of_another_server_is_refused_and_left_as_it_was(tmp_path):
+    export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+    before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    other = Client(_two())
+    other.base_url = "https://other.test"
+
+    with pytest.raises(ValueError, match="of another server"):
+        export_dataset(other, tmp_path, 1, format="megadetector")
+
+    assert other.downloads == [] and {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
+
+
+def test_the_same_server_written_with_a_slash_at_the_end_is_the_same_one(tmp_path):
+    export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+    client = Client(_two())
+    client.base_url = "https://trapper.test/"
+
+    assert export_dataset(client, tmp_path, 1, format="yolo").images == 2 and client.downloads == []
+
+
+def test_an_empty_index_of_coco_is_on_the_list_before_it_is_written(tmp_path):
+    real = dataset_export._write_text
+
+    def cut(path, text):
+        real(path, text)
+        if Path(path).name == "instances_train.json":
+            raise KeyboardInterrupt
+
+    with mock.patch.object(dataset_export, "_split_of", lambda *a: "val"), mock.patch.object(dataset_export, "_write_text", cut):
+        with pytest.raises(KeyboardInterrupt):
+            export_dataset(Client(_two(), fail=(1, 2)), tmp_path, 1, format="coco", val_fraction=0.5)
 
     export_dataset(Client(_two()), tmp_path, 1, format="yolo")
 
-    assert (tmp_path / "notes.txt").read_text() == "my notes" and not (tmp_path / "images" / "train" / "old.jpg").is_symlink()
-
-
-def test_an_image_of_an_earlier_export_is_not_moved_from_under_a_folder_that_is_a_link_to_another_folder(tmp_path):
-    (tmp_path / "thesis").mkdir()
-    (tmp_path / "thesis" / "cam01_0001-1.jpg").write_bytes(b"mine")        # a file of the user, with the name of an image
-    (tmp_path / "images").mkdir()
-    (tmp_path / "images" / "val").symlink_to(tmp_path / "thesis")
-    (tmp_path / ".trapper-dataset.json").write_text(
-        json.dumps({"version": 1, "files": ["images/val/cam01_0001-1.jpg"]}))
-
-    export_dataset(Client(_two()), tmp_path, 1, format="yolo")                # no split: every image goes to train
-
-    assert (tmp_path / "thesis" / "cam01_0001-1.jpg").read_bytes() == b"mine"                # it was not taken
-    assert (tmp_path / "images" / "train" / "cam01_0001-1.jpg").read_bytes() == jpeg()      # its own was downloaded
-
-
-def test_plain_is_a_path_of_the_shape_where_no_folder_of_it_is_a_link(tmp_path):
-    from trapper_client.dataset_export import _plain
-
-    (tmp_path / "other").mkdir()
-    (tmp_path / "images").mkdir()
-    (tmp_path / "images" / "train").symlink_to(tmp_path / "other")
-    (tmp_path / "images" / "val").mkdir()
-
-    assert _plain(tmp_path, "images/val/a.jpg") == tmp_path / "images" / "val" / "a.jpg"
-    assert _plain(tmp_path, "classes.txt") == tmp_path / "classes.txt"
-    assert _plain(tmp_path, "images/train/a.jpg") is None                      # train is another folder
-    assert _plain(tmp_path, "notes.txt") is None and _plain(tmp_path, "images/../notes.txt") is None
-
-
-class _SavingClient(Client):
-    """A client whose download is the real ``save_stream``: it replaces what is at the path, as the real one does."""
-
-    def _download(self, pk, target, kind="original"):
-        from trapper_client._stream import save_stream
-
-        self.downloads.append(pk)
-        transport = httpx.MockTransport(lambda request: httpx.Response(200, content=jpeg()))
-        with httpx.Client(transport=transport).stream("GET", "https://trapper.test/f") as response:
-            return save_stream(response, target)
-
-
-def test_an_image_whose_path_is_a_link_to_another_place_of_the_folder_goes_to_that_place_and_the_link_stays(tmp_path):
-    (tmp_path / "images" / "train").mkdir(parents=True)
-    (tmp_path / "stash").mkdir()
-    link = tmp_path / "images" / "train" / "cam01_0001-1.jpg"
-    link.symlink_to(tmp_path / "stash" / "x.jpg")                               # it points to a file that is not there yet
-
-    result = export_dataset(_SavingClient(_two()), tmp_path, 1, format="yolo")
-
-    assert result.images == 2 and link.is_symlink() and (tmp_path / "stash" / "x.jpg").read_bytes() == jpeg()
-    assert (tmp_path / "images" / "train" / "cam01_0002-2.jpg").read_bytes() == jpeg()
+    assert not (tmp_path / "annotations").exists()
 
 
 # ── what the review of the pull request found ────────────────────────────────────────────────────────────────────
@@ -854,10 +822,10 @@ def test_megadetector_gives_the_ids_of_the_species_that_the_file_has_and_nothing
 def test_a_run_that_is_cut_after_the_labels_leaves_them_on_the_list_and_the_next_export_removes_them(tmp_path):
     real = dataset_export._write_text
 
-    def cut(path, text, folder):
+    def cut(path, text):
         if Path(path).name == "data.yaml":
             raise OSError("disk full")
-        return real(path, text, folder)
+        return real(path, text)
 
     with mock.patch.object(dataset_export, "_write_text", cut):
         with pytest.raises(OSError):
@@ -867,33 +835,3 @@ def test_a_run_that_is_cut_after_the_labels_leaves_them_on_the_list_and_the_next
     export_dataset(Client(_two()), tmp_path, 1, format="megadetector")                  # another format: yolo is not wanted
 
     assert not (tmp_path / "labels").exists() and not (tmp_path / "classes.txt").exists()
-
-
-def test_a_relative_link_of_an_earlier_export_is_not_moved_to_another_depth_and_the_image_is_downloaded(tmp_path):
-    (tmp_path / "stash").mkdir()
-    (tmp_path / "stash" / "x.jpg").write_bytes(jpeg())
-    (tmp_path / "images" / "train").mkdir(parents=True)
-    (tmp_path / "images" / "train" / "cam01_0001-1.jpg").symlink_to("../../stash/x.jpg")   # inside the folder, from there
-    (tmp_path / ".trapper-dataset.json").write_text(
-        json.dumps({"version": 1, "files": ["images/train/cam01_0001-1.jpg"]}))
-
-    result = export_dataset(Client(_two()), tmp_path, 1, format="megadetector")        # the images go to images/
-
-    moved = tmp_path / "images" / "cam01_0001-1.jpg"
-    assert result.failed == {} and moved.is_file() and not moved.is_symlink() and moved.read_bytes() == jpeg()
-    assert (tmp_path / "stash" / "x.jpg").read_bytes() == jpeg()
-
-
-def test_the_file_that_a_current_image_is_a_link_to_is_not_removed_as_stale(tmp_path):
-    export_dataset(Client(_two()), tmp_path, 1, format="yolo")
-    train = tmp_path / "images" / "train" / "cam01_0001-1.jpg"
-    (tmp_path / "images" / "val").mkdir()
-    val = tmp_path / "images" / "val" / "cam01_0001-1.jpg"
-    val.symlink_to(train)                                                               # the image of val is the one of train
-
-    with mock.patch.object(dataset_export, "_split_of", lambda pk, fraction, seed: "val" if pk == 1 else "train"):
-        export_dataset(Client(_two()), tmp_path, 1, format="yolo", val_fraction=0.9)
-
-    assert val.is_symlink() and val.exists() and train.exists()                         # the link still leads to a file
-    listed = json.loads((tmp_path / ".trapper-dataset.json").read_text())["files"]
-    assert "images/train/cam01_0001-1.jpg" in listed                                    # kept, to be removed when it is free

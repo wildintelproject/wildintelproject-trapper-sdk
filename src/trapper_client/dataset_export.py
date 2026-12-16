@@ -30,19 +30,22 @@ The classifications and the boxes are read first (they are small and are kept in
 downloaded, a few at a time. A file that is there already is not downloaded again, so an interrupted export is continued
 by running it again.
 
-The folder keeps ``.trapper-dataset.json``, the list of the files that the SDK wrote in it. When the folder is used again
-with other parameters (another ``seed``, another format, another ``classes``) the image that changes split is moved, not
-downloaded again, and what no longer belongs to the dataset is removed, so a validation image is never left in
-``train`` too. A file that the SDK did not write, and so is not in that list, is never touched. The list is a file on
-the disk and is not trusted blindly: it can only remove what is inside the folder and of the shape of what the SDK
-writes (``images/``, ``labels/``, ``annotations/`` and the files at the top; a path with ``.``, ``..`` or an empty
-segment is never of that shape). It cannot tell an image that the SDK wrote from a file of yours that has the same
-shape in those folders, so a list that was put there can remove a photo of yours that is in ``images/<split>/``. What
-is under a folder that is a link to another place is neither removed nor moved (it would be another file than the one
-the list names), and an image whose own path is a link goes to the file it points to, and the link stays.
-Nothing is written outside the folder: a link that leads out of it (a file, or a folder that the images or the labels
-go in) is a ``ValueError`` before anything is downloaded or written, while a link to another place of the folder is
-written through.
+The folder keeps ``.trapper-dataset.json``, the server it is from and the list of the files that the SDK wrote in it. When
+the folder is used again with other parameters (another ``seed``, another format, another ``classes``) the image that
+changes split is moved, not downloaded again, and what no longer belongs to the dataset is removed, so a validation image
+is never left in ``train`` too. A file that the SDK did not write, and so is not in that list, is never removed. The list
+is a file on the disk and is not trusted blindly: it can only remove what is inside the folder and of the shape of what the
+SDK writes (``images/``, ``labels/``, ``annotations/`` and the files at the top; a path with ``.``, ``..`` or an empty
+segment is never of that shape). It cannot tell an image that the SDK wrote from a file of yours that has the same shape in
+those folders, so a list that was put there can remove a photo of yours that is in ``images/<split>/``.
+
+**No links.** The folder may itself be a link, but there can be none in the places the export uses (``images``,
+``labels``, ``annotations``, the files at the top and all that is under them): it is a ``ValueError`` before anything is
+downloaded or written. A link would make two names of the dataset one file or one folder. A folder that holds the dataset
+of another server is refused too: the images have the same names there and they are not the same images.
+
+An export changes the folder in place. Two at the same time in one folder are not supported, and one that fails or is cut
+leaves the folder half changed (run it again, or export to a new folder if the previous dataset has to stay as it was).
 """
 from __future__ import annotations
 
@@ -294,11 +297,11 @@ def _image_size(path: Path) -> Tuple[int, int] | None:
 STATE = ".trapper-dataset.json"
 
 
-#: What each format writes at the top of the folder (besides ``images``): the places to look at before it writes.
-_OUTPUTS = {"yolo": ("labels", "classes.txt", "data.yaml"), "coco": ("annotations",), "megadetector": ("megadetector.json",)}
-
 #: The files at the top of a dataset folder that the SDK writes.
 _TOP_FILES = frozenset({"classes.txt", "data.yaml", "megadetector.json"})
+
+#: Everything that an export of any format may write, move or remove: there can be no link there.
+_PLACES = (STATE, "images", "labels", "annotations", *sorted(_TOP_FILES))
 
 
 def _is_ours(relative: str) -> bool:
@@ -321,17 +324,29 @@ def _is_ours(relative: str) -> bool:
     return False
 
 
-def _within(folder: Path, path: Path) -> Path:
-    """``path`` once its links are followed, which must be inside the dataset folder: it is where the SDK writes.
+def _refuse_links(folder: Path) -> None:
+    """Raise ``ValueError`` if there is a link in any of the places of the folder that an export uses (:data:`_PLACES`).
 
-    A link inside the folder to another place inside it is fine. One that leads out of it (a file, or a folder that the
-    labels or the images go in) would make the export write over something that is not the dataset's.
+    A link would let the export write out of the folder, or make two names of the dataset one file or one folder (the
+    ``val`` images that are the ``train`` ones). The folder itself may be a link. A path that is not where its name says
+    counts too (a Windows junction is not a link for :func:`os.path.islink`).
     """
-    root, real = Path(os.path.realpath(folder)), Path(os.path.realpath(path))
-    if real != root and root not in real.parents:
-        raise ValueError(f"{path} leads outside the dataset folder {folder} (it is a link, or it is in one): "
-                         "nothing is written there. Use the real folder as the directory, or remove the link")
-    return real
+    root = os.path.realpath(folder)
+
+    def look(path: Path) -> None:
+        expected = os.path.join(root, os.path.relpath(path, folder))
+        if os.path.islink(path) or os.path.normcase(os.path.realpath(path)) != os.path.normcase(expected):
+            raise ValueError(f"{path} is a link, and there can be none in a dataset folder: nothing was written. "
+                             "Remove it, or export to another folder")
+
+    for place in _PLACES:
+        path = folder / place
+        if not os.path.lexists(path):
+            continue
+        look(path)
+        for base, folders, files in os.walk(path):   # top down: a linked folder is refused before it is entered
+            for name in [*folders, *files]:
+                look(Path(base) / name)
 
 
 def _inside(folder: Path, relative: Any) -> Path | None:
@@ -345,55 +360,37 @@ def _inside(folder: Path, relative: Any) -> Path | None:
         return None
 
 
-def _load_state(folder: Path) -> set[str]:
-    """The files that an earlier export wrote in the folder, as paths from it (empty if there is no list)."""
+def _load_state(folder: Path) -> Tuple[set[str], str | None]:
+    """The files that an earlier export wrote in the folder, as paths from it, and the server it was from."""
     try:
         data = json.loads((folder / STATE).read_text(encoding="utf-8"))
+        server = data.get("server")
         # The list is a file on the disk: what it names is only trusted if it is inside the folder and of the shape of
         # what the SDK writes, so a list that was put there cannot make the export remove anything else.
-        return {r for r in data["files"] if _inside(folder, r) is not None and _is_ours(r)}
-    except (OSError, ValueError, KeyError, TypeError):
-        return set()
+        files = {r for r in data["files"] if _inside(folder, r) is not None and _is_ours(r)}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return set(), None
+    return files, server if isinstance(server, str) else None
 
 
-def _save_state(folder: Path, owned: set[str]) -> None:
-    _write_text(folder / STATE, json.dumps({"version": 1, "files": sorted(owned)}, indent=1), folder)
+def _save_state(folder: Path, owned: set[str], server: str) -> None:
+    _write_text(folder / STATE, json.dumps({"version": 1, "server": server, "files": sorted(owned)}, indent=1))
 
 
 def _relative(folder: Path, path: Path) -> str:
     return path.relative_to(folder).as_posix()
 
 
-def _plain(folder: Path, relative: Any) -> Path | None:
-    """``folder / relative`` if it is inside the folder, of the shape of what the SDK writes, and really there.
-
-    "Really there" means that no folder of the path is a link to another place: ``images/train`` that is a link to
-    ``thesis`` would make ``images/train/old.jpg`` the file ``thesis/old.jpg``, which is not the one the list names, and
-    which the export must neither remove nor move. The file itself may be a link (it is the link that is the file).
-    """
-    path = _inside(folder, relative)
-    if path is None or not _is_ours(relative):
-        return None
-    if Path(os.path.realpath(path.parent)) != Path(os.path.realpath(folder)) / Path(relative).parent:
-        return None
-    return path
-
-
-def _remove(folder: Path, stale: set[str], backing: Set[Path] = frozenset()) -> Set[str]:
+def _remove(folder: Path, stale: set[str]) -> Set[str]:
     """Remove the files of an earlier export that are not in this one, and the folders that are left empty.
 
-    Returns the paths that were **not** removed and must stay on the list, so that the next export tries again: the ones
-    that could not be (no permission) and the ones that a current image is a link to (``backing``, real paths), which
-    would be left dangling.
+    Returns the paths that could **not** be removed (no permission) and must stay on the list, so that the next export
+    tries again.
     """
     kept: Set[str] = set()
-    root = Path(os.path.realpath(folder))
     for relative in sorted(stale):
-        path = _plain(folder, relative)    # whatever the caller passes, only what is its own and where it says
-        if path is None or path.is_dir():
-            continue
-        if root / relative in backing:
-            kept.add(relative)
+        path = _inside(folder, relative)    # whatever the caller passes, only what is its own
+        if path is None or not _is_ours(relative) or path.is_dir():
             continue
         try:
             path.unlink(missing_ok=True)
@@ -419,27 +416,24 @@ def _as_list(value: Any) -> List[Any] | None:
         return None
 
 
-def _write_text(path: Path, text: str, folder: Path) -> None:
-    """Write a file whole or not at all, as ``export_annotations`` does, and always inside the dataset folder.
+def _write_text(path: Path, text: str) -> None:
+    """Write a file whole or not at all, as ``export_annotations`` does (:func:`_refuse_links` saw that it is no link).
 
-    A link is written through if it leads to another place of the folder (the staging file and the replacement are beside
-    the file it points to, and the link stays a link); one that leads out of the folder is an error (:func:`_within`). A
-    file that is there keeps its permission bits: a private ``data.yaml`` is not made wider by exporting again.
+    A file that is there keeps its permission bits: a private ``data.yaml`` is not made wider by exporting again.
     """
-    target = _within(folder, path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    part = target.with_name(f".{uuid.uuid4().hex}.part")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(f".{uuid.uuid4().hex}.part")
     created = False
     try:
         # "x", with the mode of the destination if it is there: the text is never in a file that others could read
-        descriptor = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, _mode_of(target))
+        descriptor = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, _mode_of(path))
         created = True
         with os.fdopen(descriptor, "w", encoding="utf-8") as out:
             out.write(text)
-        mode = _existing_mode(target)   # one look: the umask may have narrowed the one it was created with
+        mode = _existing_mode(path)   # one look: the umask may have narrowed the one it was created with
         if mode is not None:
             part.chmod(mode)
-        part.replace(target)
+        part.replace(path)
     except BaseException:
         if created:   # a staging file that this call did not create is not its to remove
             part.unlink(missing_ok=True)
@@ -462,9 +456,9 @@ def _yolo(folder: Path, images: List[_Image], classes: Dict[str, int]) -> List[P
         for box in image.boxes:
             x, y, w, h = box.bbox
             lines.append(f"{classes[box.name]} {x + w / 2:.6f} {y + h / 2:.6f} {w:.6f} {h:.6f}")
-        _write_text(_label_path(folder, image), "".join(line + "\n" for line in lines), folder)
+        _write_text(_label_path(folder, image), "".join(line + "\n" for line in lines))
     names = sorted(classes, key=classes.get)
-    _write_text(folder / "classes.txt", "".join(f"{name}\n" for name in names), folder)
+    _write_text(folder / "classes.txt", "".join(f"{name}\n" for name in names))
     splits = {image.split for image in images}
     lines = [f"path: {json.dumps(folder.resolve().as_posix())}", "train: images/train"]
     if "val" in splits:
@@ -473,7 +467,7 @@ def _yolo(folder: Path, images: List[_Image], classes: Dict[str, int]) -> List[P
         lines.append("# no val: export with val_fraction to hold out a share of the images for validation")
     lines.append("names:")
     lines += [f"  {classes[name]}: {json.dumps(name, ensure_ascii=False)}" for name in names]
-    _write_text(folder / "data.yaml", "\n".join(lines) + "\n", folder)
+    _write_text(folder / "data.yaml", "\n".join(lines) + "\n")
     return [folder / "classes.txt", folder / "data.yaml"]
 
 
@@ -497,7 +491,7 @@ def _coco(folder: Path, images: List[_Image], classes: Dict[str, int], source: s
         path = _annotation_path(folder, split)
         _write_text(path, json.dumps({"info": {"description": f"Trapper, {source} classifications"},
                                       "images": out_images, "annotations": annotations, "categories": categories},
-                                     ensure_ascii=False), folder)
+                                     ensure_ascii=False))
         files.append(path)
     return files
 
@@ -530,7 +524,7 @@ def _megadetector(folder: Path, images: List[_Image], classes: Dict[str, int]) -
                 "classification_categories": {str(classes[name]): name for name in sorted(species, key=classes.get)},
                 "images": out}
     path = folder / "megadetector.json"
-    _write_text(path, json.dumps(document, ensure_ascii=False), folder)
+    _write_text(path, json.dumps(document, ensure_ascii=False))
     return [path]
 
 
@@ -573,8 +567,9 @@ def export_dataset(
         val_fraction: The share of the images (``0`` to ``1``) to hold out as ``val``; it is decided by the resource
             and ``seed``, so it is the same in every run. Not for MegaDetector, which has one file.
         seed: To vary which images are held out.
-        download_images: ``False`` writes only the annotations (the images that are in place already are used to read
-            their size, which COCO needs). The files that are there are never downloaded again.
+        download_images: ``False`` downloads nothing (the images that are in place already are used to read their size,
+            which COCO needs). Those of an earlier export are still moved when their split changes, and removed when they
+            no longer belong. The files that are there are never downloaded again.
         max_workers: How many images are downloaded at once.
         progress_callback: Told once per image (``task="export"``, ``unit="images"``).
         **filters: Filters of the list that is read, e.g. ``deployment=3`` or, with ``source="ai"``, ``ai_provider=1``
@@ -586,8 +581,8 @@ def export_dataset(
     Raises:
         UnsupportedVersionError: On Trapper v1.
         ValueError: A wrong ``format``, ``source``, ``val_fraction``, ``min_confidence``, ``classes`` (a text instead
-            of a list of names) or ``max_workers``, ``val_fraction`` with MegaDetector, or COCO where the size of an
-            image cannot be known.
+            of a list of names) or ``max_workers``, ``val_fraction`` with MegaDetector, a link in the folder, a folder
+            with the dataset of another server, or COCO where the size of an image cannot be known.
 
     Example::
 
@@ -643,19 +638,13 @@ def export_dataset(
         folder.mkdir(parents=True, exist_ok=True)
         where = (lambda image: folder / "images" / image.file_name) if format == "megadetector" else (
             lambda image: folder / "images" / image.split / image.file_name)
-        # Before anything is downloaded or written: nowhere that this export writes leads out of the folder. Each file is
-        # looked at, and not only its folder: a link in the place of one image, one label or one annotation file counts
-        for place in (STATE, "images", *_OUTPUTS[format]):
-            _within(folder, folder / place)
-        for image in selected:
-            _within(folder, where(image))
-            if format == "yolo":
-                _within(folder, _label_path(folder, image))
-        if format == "coco":
-            for split in {image.split for image in selected} or {"train"}:
-                _within(folder, _annotation_path(folder, split))
-
-        previous = _load_state(folder)
+        # Before anything is downloaded or written
+        _refuse_links(folder)
+        server = str(client.base_url).rstrip("/")
+        previous, recorded = _load_state(folder)
+        if recorded is not None and recorded != server:
+            raise ValueError(f"{folder} holds the dataset of another server ({redact_text(recorded)}): nothing was "
+                             "written. Export to another folder")
         earlier = {Path(r).name: r for r in previous if r.startswith("images/")}
         wanted = {_relative(folder, where(image)) for image in selected}
         if format == "yolo":
@@ -664,16 +653,14 @@ def export_dataset(
             wanted |= {_relative(folder, _annotation_path(folder, s)) for s in {i.split for i in selected} or {"train"}}
         else:
             wanted.add("megadetector.json")
-        _save_state(folder, previous | wanted)      # if this is cut, everything it may have written is on the list
+        _save_state(folder, previous | wanted, server)      # if this is cut, everything it may have written is on the list
 
         def fetch(image: _Image) -> None:
-            # A link to another place of the folder is written through, as the other files are: the image goes to the
-            # file it points to and the link stays (a download replaces what is at its path, which would be the link)
-            target = _within(folder, where(image))
+            target = where(image)
             if not target.exists():       # it may be there from an earlier export, in the other split: move it
-                old = _plain(folder, earlier.get(image.file_name))
-                # a link is not moved: a relative one would point to another place from the folder it is moved to
-                if old is not None and old != target and old.is_file() and not old.is_symlink():
+                relative = earlier.get(image.file_name)
+                old = None if relative is None else folder / relative
+                if old is not None and old != target and old.is_file():
                     target.parent.mkdir(parents=True, exist_ok=True)
                     old.replace(target)
             if target.exists() and target.stat().st_size > 0:
@@ -687,6 +674,9 @@ def export_dataset(
                 logger.warning("image of resource %s was not downloaded: %s", image.pk, failed[image.pk])
             progress.advance(1, status="failed" if error is not None else "done", resource=image.pk)
         selected = [i for i in selected if i.pk not in failed]
+        if format == "coco" and not selected:   # it writes an empty index of train, whatever split the images were of
+            wanted.add(_relative(folder, _annotation_path(folder, "train")))
+            _save_state(folder, previous | wanted, server)
         for image in selected:
             size = _image_size(where(image))
             image.width, image.height = size if size else (None, None)
@@ -710,8 +700,7 @@ def export_dataset(
             file_ids = {name: index for index, name in enumerate(species)}
             files = _megadetector(folder, selected, file_ids)
         owned = {_relative(folder, p) for p in [*files, *labels] + [where(i) for i in selected] if p.exists()}
-        backing = {Path(os.path.realpath(where(i))) for i in selected}
-        _save_state(folder, owned | _remove(folder, previous - owned, backing))
+        _save_state(folder, owned | _remove(folder, previous - owned), server)
     except BaseException:
         progress.finish(ok=False)
         raise
