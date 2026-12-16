@@ -23,7 +23,9 @@ with its own shape (checked on Trapper v1 and v2):
 | Needs a project | for `deployment` and `collection` | yes, in the URL | yes |
 
 So **to know what each image shows, use the results table**; the list tells you which resources are classified and
-approved, and nothing more. Its `dynamic_attrs` carry only `observation_type`, `species` and `count`.
+approved, and nothing more. On v1 its `dynamic_attrs` carry only `observation_type`, `species` and `count`; on v2 each
+observation has the fields of the results table (`bbox`, `confidence`, `sex`, ... checked on a live server), which is
+what `export_dataset()` reads.
 
 ### What each thing is
 
@@ -304,6 +306,81 @@ puts a `'` before such a cell, so the spreadsheet shows it. Pass `spreadsheet_sa
 (for a program that reads the CSV); JSONL is never changed.
 
 It sends a `progress_callback` event per classification (`task="export"`, `unit="classifications"`).
+
+## A dataset to train a model (Trapper v2 only)
+
+`export_dataset()` downloads the images of a project and writes their boxes in the layout that a training tool
+expects: **YOLO**, **COCO** or **MegaDetector**.
+
+```python
+done = client.classification_results.export_dataset(
+    project_id=7, directory="dataset/",
+    format="yolo",               # "coco" (the default), "yolo" or "megadetector"
+    source="human",              # the final classifications; "ai" for the boxes of the models
+    val_fraction=0.2,            # hold out a fifth of the images as validation
+)
+print(done)   # DatasetExport(images=840, boxes=1213, classes={'Lynx pardinus': 0, ...}, splits={'train': 672, 'val': 168})
+```
+
+| Format | What is written |
+|---|---|
+| `yolo` | `images/<split>/`, `labels/<split>/<image>.txt` (`class cx cy w h`, normalised), `classes.txt` and `data.yaml` (with a `val` only if there is a validation split: pass `val_fraction`) |
+| `coco` | `images/<split>/` and `annotations/instances_<split>.json` (boxes in pixels `[x, y, w, h]`, categories from 1) |
+| `megadetector` | `images/` and `megadetector.json` (`detection_categories`, `classification_categories`, boxes normalised `[x, y, w, h]`) |
+
+**Where the boxes come from.** A box is the `bbox` of an observation, `[x, y, w, h]` normalised to 0-1 from the top left
+corner. `source="human"` reads the final classifications (`approved=True` by default; `None` takes all of them);
+`source="ai"` reads the AI classifications and keeps their `confidence` (`score` in COCO, `conf` in MegaDetector), and
+`min_confidence=` drops the weak ones. The two are not mixed. An observation with no box is not a detection and is left
+out, and a box that falls outside the image is clipped to it; one with no area is dropped. With `source="ai"`, pass
+`ai_provider=` or `ai_run=` to choose one model: an image with the classifications of several would get the boxes of all.
+
+**The classes.** The class of a box is the species (its latin name) of an animal, or the type of the observation
+(`human`, `vehicle`) of any other. The ids follow the order of `classes=[...]` if you give it (a box of another class is
+left out), else the alphabetical order of the names found, so the same project gives the same ids. They are in
+`done.classes`, `classes.txt`, `data.yaml` and the categories of the JSON, with the ids that are in the files: from 0 in
+YOLO, from 1 in COCO. In MegaDetector the file has two kinds of category: the detections (`animal` 1, `person` 2,
+`vehicle` 3, which are the ones of the format and are not in `done.classes`) and the classification of the species of an
+animal, which are the ones in `done.classes`, from 0, so a project with no species has none.
+
+**The split.** `val_fraction=0.2` holds out about a fifth of the images. Which ones depends on the resource and on
+`seed=`, so it is the same in every run and a resource never changes side. MegaDetector has one file and cannot hold out a
+split.
+
+**The MegaDetector file** declares `format_version` `"1.4"` and has the `max_detection_conf` of each image, which the
+current documentation of the format (1.6) no longer lists. It is valid as the version it says it is, and the detections
+are in the order of the observations (not sorted by confidence). If a tool needs a newer version, change that line.
+
+**The images.** The originals are downloaded `max_workers=4` at a time and a file that is there already is not
+downloaded again, so an interrupted export is continued by running it again. The folder keeps
+`.trapper-dataset.json`, the list of the files the SDK wrote in it: if you export to the same folder with other
+parameters (another `seed`, another format, other `classes`), an image that changes split is moved (not downloaded again)
+and what no longer belongs to the dataset is removed, so a validation image is never left in `train` as well. A file
+that the SDK did not write is never touched (an image that was in its place already is used as it is, and never moved or
+removed), and the list can only make it remove what is inside the folder and has the
+shape of what it writes (`images/`, `labels/`, `annotations/` and the files at the top; never a path with `..`). It
+cannot tell an image that the SDK wrote from a file of yours with the same shape in those folders, so do not keep your
+own files in `images/<split>/` of a dataset folder. A download that fails does not stop the
+rest: the image is left out and is in `done.failed` (`{resource pk: error}`, without any token). `download_images=False`
+downloads nothing: COCO then needs the images to be in place, to read their size, and those of an earlier export are
+still moved or removed when the selection changes. An image with no box is left out unless `include_empty=True`; for a
+human source, an image with no box is one that nobody drew a box on, which is not the same as an image with nothing in
+it. A video or a sound is not an image, and is counted in `done.skipped`.
+
+**What the folder must be.**
+
+- **No links** in `images`, `labels`, `annotations`, the files at the top or anything under them: it is a `ValueError`
+  before anything is downloaded or written. The folder itself may be a link, to keep the dataset on another disk.
+- **Its own names.** `classes.txt`, `data.yaml`, `megadetector.json`, `annotations/instances_<split>.json` and the
+  labels of the images are written over whatever is at those paths, and a later export may remove them. Do not keep your
+  own files under those names.
+- **One server.** `.trapper-dataset.json` notes which one, and a folder with the dataset of another is a `ValueError`.
+- **One export at a time.** Two in the same folder at once are not supported.
+- **It is changed in place.** An export that fails or is cut leaves the folder half changed: run it again, or export to a
+  new folder if the previous dataset has to stay as it was until the new one is ready.
+
+The classifications and the boxes are read first and kept in memory (they are small); the images are not. It sends a
+`progress_callback` event per image (`task="export"`, `unit="images"`).
 
 ## Importing observations from a CSV
 

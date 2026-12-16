@@ -88,6 +88,11 @@ def save_stream(response: httpx.Response, target: Path, progress_callback: Progr
     The file appears under its name only when it is whole. If anything fails (the connection, the disk, a callback that
     raises) the ``.part`` file is removed and the error goes on. The folder of ``target`` is created.
 
+    A ``.part`` that is there (a leftover of a cut run, or somebody's link) is removed before the file is created with
+    ``"x"``, so it is never written through. Two downloads to the **same** ``target`` at the same time are not supported:
+    they share the ``.part`` name, and one can remove the file that the other has open (the batch downloads give each
+    resource its own name, so they never do it).
+
     With ``progress_callback`` it sends the standard events (see :mod:`trapper_client.progress`): ``start``, one
     ``advance`` per chunk and ``finish`` (``ok=False`` if it failed), as ``task="download"`` and ``unit="bytes"``.
     ``total`` is the ``Content-Length`` (``None`` if the server does not send it). The bytes counted are those that came
@@ -99,11 +104,16 @@ def save_stream(response: httpx.Response, target: Path, progress_callback: Progr
     target.parent.mkdir(parents=True, exist_ok=True)
     part = target.with_name(target.name + ".part")
     progress = Progress(progress_callback, "download", total=_content_length(response), unit="bytes")
+    created = False
     try:
         progress.start()
         counted = 0
         on_the_wire: bool | None = None  # does the response count what came over the wire? decided at the first chunk
-        with part.open("wb") as handle:
+        # A ``.part`` that is there is a leftover (or somebody's link): it is removed, not written through, and the file
+        # is created with "x", which does not follow a link that is put in its place in the meantime.
+        part.unlink(missing_ok=True)
+        with part.open("xb") as handle:
+            created = True   # only now it is a file of this call: if "x" failed, it is somebody else's
             for chunk in response.iter_bytes():
                 handle.write(chunk)
                 came = getattr(response, "num_bytes_downloaded", None)
@@ -117,7 +127,8 @@ def save_stream(response: httpx.Response, target: Path, progress_callback: Progr
                     progress.advance(step)
         part.replace(target)
     except BaseException:
-        part.unlink(missing_ok=True)
+        if created:  # a staging file that this call did not create (another download of the same file) is not its to remove
+            part.unlink(missing_ok=True)
         progress.finish(ok=False)
         raise
     progress.finish(ok=True)

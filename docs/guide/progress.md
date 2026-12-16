@@ -20,6 +20,7 @@ order: one `start`, any number of `advance`, one `finish`.
 | `HTTPUploader` (v1), `TusUploader` (v2) | `upload` | `bytes` | the size of the file |
 | `import_locations()`, `import_deployments()`, `import_classifications()` | `import` | `chunks` | 1, or the chunks with `split=True` |
 | `classification_results.export_annotations()` | `export` | `classifications` | `None`: the pages come as it goes |
+| `classification_results.export_dataset()` | `export` | `images` | the images to download |
 
 An upload that resumes starts with `done` at what was already sent. A download that is retried (a cut connection, a
 `502`/`503`/`504`) starts its events again from `0`: the attempt that failed ends with `finish` and `ok=False`, so a bar

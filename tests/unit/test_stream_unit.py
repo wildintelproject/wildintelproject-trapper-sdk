@@ -53,6 +53,64 @@ def test_the_file_is_written_whole_and_no_part_is_left(tmp_path):
     assert [p.name for p in target.parent.iterdir()] == ["out.bin"]
 
 
+def test_a_part_file_that_is_a_link_is_not_written_through(tmp_path):
+    outside = tmp_path / "outside.txt"
+    outside.write_text("do not touch")
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / "file.bin.part").symlink_to(outside)         # somebody left a link where the staging file goes
+    client = _client(lambda request: _ok())
+
+    target = _saved(client, tmp_path / "out", "file.bin")
+
+    assert outside.read_text() == "do not touch"                       # the file it pointed to was not written
+    assert target.read_bytes() == BODY and [p.name for p in target.parent.iterdir()] == ["file.bin"]
+
+
+def test_a_download_that_cannot_create_its_part_file_does_not_remove_the_one_of_another_download(tmp_path, monkeypatch):
+    import pathlib
+
+    original = pathlib.Path.unlink
+    other = tmp_path / "file.bin.part"
+    done = []
+
+    def unlink(self, *args, **kwargs):
+        original(self, *args, **kwargs)
+        if self == other and not done:      # once: the first time is this one clearing the way
+            done.append(True)
+            other.write_bytes(b"the other download, still going")    # the other creates its file just after
+
+    monkeypatch.setattr(pathlib.Path, "unlink", unlink)
+    client = _client(lambda request: _ok())
+
+    with pytest.raises(FileExistsError):
+        _saved(client, tmp_path, "file.bin")
+
+    assert other.read_bytes() == b"the other download, still going" and not (tmp_path / "file.bin").exists()
+
+
+def test_a_download_that_fails_before_it_created_its_part_file_leaves_the_one_that_is_there(tmp_path):
+    (tmp_path / "file.bin.part").write_bytes(b"not mine")
+    client = _client(lambda request: _ok())
+
+    def callback(event, data):
+        if event == "start":
+            raise RuntimeError("the callback failed")
+
+    with pytest.raises(RuntimeError):
+        _saved(client, tmp_path, "file.bin", callback=callback)
+
+    assert (tmp_path / "file.bin.part").read_bytes() == b"not mine"
+
+
+def test_a_part_file_that_a_cut_run_left_is_replaced_not_continued(tmp_path):
+    (tmp_path / "file.bin.part").write_bytes(b"x" * 500_000)         # longer than what comes now
+    client = _client(lambda request: _ok())
+
+    target = _saved(client, tmp_path, "file.bin")
+
+    assert target.read_bytes() == BODY
+
+
 def test_the_progress_counts_the_bytes_that_came_with_the_content_length_as_total(tmp_path):
     events = []
     client = _client(lambda request: _ok())

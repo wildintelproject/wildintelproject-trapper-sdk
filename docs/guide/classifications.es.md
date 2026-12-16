@@ -23,7 +23,9 @@ cada una con su propia forma (comprobado en Trapper v1 y v2):
 | Necesita proyecto | para `deployment` y `collection` | sí, en la URL | sí |
 
 Así que **para saber qué muestra cada imagen, usa la tabla de resultados**; la lista dice qué resources están
-clasificados y aprobados, y nada más. Sus `dynamic_attrs` solo llevan `observation_type`, `species` y `count`.
+clasificados y aprobados, y nada más. En v1 sus `dynamic_attrs` solo llevan `observation_type`, `species` y `count`; en v2
+cada observación tiene los campos de la tabla de resultados (`bbox`, `confidence`, `sex`, ... comprobado en un servidor
+real), que es lo que lee `export_dataset()`.
 
 ### Qué es cada cosa
 
@@ -306,6 +308,82 @@ nombre). Por defecto el CSV pone un `'` delante de esa celda, para que la hoja l
 `spreadsheet_safe=False` para escribir el texto tal cual (para un programa que lee el CSV); JSONL nunca se cambia.
 
 Envía un evento de `progress_callback` por clasificación (`task="export"`, `unit="classifications"`).
+
+## Un dataset para entrenar un modelo (solo Trapper v2)
+
+`export_dataset()` descarga las imágenes de un proyecto y escribe sus cajas con la estructura que espera una herramienta
+de entrenamiento: **YOLO**, **COCO** o **MegaDetector**.
+
+```python
+done = client.classification_results.export_dataset(
+    project_id=7, directory="dataset/",
+    format="yolo",               # "coco" (por defecto), "yolo" o "megadetector"
+    source="human",              # las clasificaciones finales; "ai" para las cajas de los modelos
+    val_fraction=0.2,            # aparta una quinta parte de las imágenes para validación
+)
+print(done)   # DatasetExport(images=840, boxes=1213, classes={'Lynx pardinus': 0, ...}, splits={'train': 672, 'val': 168})
+```
+
+| Formato | Qué se escribe |
+|---|---|
+| `yolo` | `images/<split>/`, `labels/<split>/<imagen>.txt` (`clase cx cy w h`, normalizado), `classes.txt` y `data.yaml` (con `val` solo si hay partición de validación: pasa `val_fraction`) |
+| `coco` | `images/<split>/` y `annotations/instances_<split>.json` (cajas en píxeles `[x, y, w, h]`, categorías desde 1) |
+| `megadetector` | `images/` y `megadetector.json` (`detection_categories`, `classification_categories`, cajas normalizadas `[x, y, w, h]`) |
+
+**De dónde salen las cajas.** Una caja es el `bbox` de una observación, `[x, y, w, h]` normalizado de 0 a 1 desde la
+esquina superior izquierda. `source="human"` lee las clasificaciones finales (`approved=True` por defecto; `None` las
+toma todas); `source="ai"` lee las clasificaciones de IA y guarda su `confidence` (`score` en COCO, `conf` en
+MegaDetector), y `min_confidence=` descarta las débiles. No se mezclan. Una observación sin caja no es una detección y se
+deja fuera, una caja que se sale de la imagen se recorta a ella, y una sin área se descarta. Con `source="ai"`, pasa
+`ai_provider=` o `ai_run=` para elegir un modelo: una imagen con las clasificaciones de varios recibiría las cajas de todos.
+
+**Las clases.** La clase de una caja es la especie (su nombre latino) de un animal, o el tipo de la observación
+(`human`, `vehicle`) en las demás. Los ids siguen el orden de `classes=[...]` si lo das (una caja de otra clase se deja
+fuera), y si no el orden alfabético de los nombres encontrados, así que el mismo proyecto da los mismos ids. Están en
+`done.classes`, `classes.txt`, `data.yaml` y las categorías del JSON, con los ids que hay en los ficheros: desde 0 en
+YOLO, desde 1 en COCO. En MegaDetector el fichero tiene dos clases de categoría: las detecciones (`animal` 1, `person` 2,
+`vehicle` 3, que son las del formato y no están en `done.classes`) y la clasificación de la especie de un animal, que son
+las de `done.classes`, desde 0, así que un proyecto sin especies no tiene ninguna.
+
+**La partición.** `val_fraction=0.2` aparta cerca de una quinta parte de las imágenes. Cuáles depende del resource y de
+`seed=`, así que es igual en cada ejecución y un resource nunca cambia de lado. MegaDetector tiene un solo fichero y no
+puede apartar una partición.
+
+**El fichero de MegaDetector** declara `format_version` `"1.4"` y lleva el `max_detection_conf` de cada imagen, que la
+documentación actual del formato (1.6) ya no lista. Es válido como la versión que dice ser, y las detecciones van en el
+orden de las observaciones (no por confianza). Si una herramienta necesita una versión más nueva, cambia esa línea.
+
+**Las imágenes.** Los originales se descargan de `max_workers=4` en `max_workers=4` y un fichero que ya está no se baja
+otra vez, así que una exportación interrumpida se continúa ejecutándola de nuevo. La carpeta guarda
+`.trapper-dataset.json`, la lista de los ficheros que el SDK escribió en ella: si exportas a la misma carpeta con otros
+parámetros (otro `seed`, otro formato, otras `classes`), una imagen que cambia de partición se mueve (no se descarga
+otra vez) y lo que ya no pertenece al dataset se borra, así que una imagen de validación no queda también en `train`. Un
+fichero que el SDK no escribió no se toca nunca (una imagen que ya estaba en su sitio se usa tal cual, y nunca se mueve ni
+se borra), y la lista solo puede hacer que borre lo que está dentro de la carpeta y
+tiene la forma de lo que escribe (`images/`, `labels/`, `annotations/` y los ficheros de arriba; nunca una ruta con `..`).
+No distingue una imagen que escribió el SDK de un fichero tuyo con la misma forma en esas carpetas, así que no guardes
+ficheros tuyos en `images/<split>/` de una carpeta de dataset. Una descarga que falla no detiene el resto: la imagen se
+deja fuera y queda en `done.failed` (`{pk del resource: error}`, sin ningún token). `download_images=False` no descarga
+nada: COCO necesita entonces las imágenes en su sitio, para leer su tamaño, y las de un export anterior se siguen
+moviendo o borrando cuando cambia la selección. Una imagen sin cajas se deja fuera salvo con `include_empty=True`; con
+una fuente humana, una imagen sin cajas es una en la que nadie dibujó una caja, que no es lo mismo que una imagen sin
+nada. Un vídeo o un sonido no es una imagen y se cuenta en `done.skipped`.
+
+**Cómo tiene que ser la carpeta.**
+
+- **Sin enlaces** en `images`, `labels`, `annotations`, los ficheros de arriba ni nada de lo que haya debajo: es un
+  `ValueError` antes de descargar o escribir nada. La carpeta en sí puede ser un enlace, para tener el dataset en otro
+  disco.
+- **Nombres propios.** `classes.txt`, `data.yaml`, `megadetector.json`, `annotations/instances_<split>.json` y las
+  etiquetas de las imágenes se escriben encima de lo que haya en esas rutas, y un export posterior puede borrarlos. No
+  guardes ficheros tuyos con esos nombres.
+- **Un solo servidor.** `.trapper-dataset.json` anota cuál, y una carpeta con el dataset de otro es un `ValueError`.
+- **Un export cada vez.** Dos a la vez en la misma carpeta no están soportados.
+- **Se modifica en el sitio.** Un export que falla o se corta deja la carpeta a medias: ejecútalo otra vez, o exporta a
+  una carpeta nueva si el dataset anterior tiene que seguir como estaba hasta que el nuevo esté listo.
+
+Las clasificaciones y las cajas se leen primero y se guardan en memoria (son pequeñas); las imágenes no. Envía un
+evento de `progress_callback` por imagen (`task="export"`, `unit="images"`).
 
 ## Importar observaciones desde un CSV
 

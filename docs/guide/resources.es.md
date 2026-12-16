@@ -90,7 +90,8 @@ for res in client.resources.where_by_collection(5):
 ```
 
 - El fichero se escribe a disco por partes, en un `.part` temporal que se mueve a su sitio cuando está completo, así
-  que un fallo nunca deja un fichero a medias.
+  que un fallo nunca deja un fichero a medias. No descargues dos ficheros **a la misma ruta a la vez**: compartirían el
+  `.part` y uno podría borrar el del otro (las descargas por lotes dan a cada resource su propio nombre).
 - Los fallos de red y las respuestas `502`/`503`/`504` se reintentan con espera exponencial (tenacity):
   `retry_attempts` (3, contando el primer intento; `1` lo desactiva), `retry_min_wait` y `retry_max_wait`. Una
   descarga cortada empieza otra vez desde el principio. Un `404` y cualquier otra respuesta no se reintentan.
