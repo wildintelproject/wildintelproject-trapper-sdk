@@ -374,6 +374,9 @@ nada. Un vídeo o un sonido no es una imagen y se cuenta en `done.skipped`.
 - **Sin enlaces** en `images`, `labels`, `annotations`, los ficheros de arriba ni nada de lo que haya debajo: es un
   `ValueError` antes de descargar o escribir nada. La carpeta en sí puede ser un enlace, para tener el dataset en otro
   disco.
+- **Nombres propios.** `classes.txt`, `data.yaml`, `megadetector.json`, `annotations/instances_<split>.json` y las
+  etiquetas de las imágenes se escriben encima de lo que haya en esas rutas, y un export posterior puede borrarlos. No
+  guardes ficheros tuyos con esos nombres.
 - **Un solo servidor.** `.trapper-dataset.json` anota cuál, y una carpeta con el dataset de otro es un `ValueError`.
 - **Un export cada vez.** Dos a la vez en la misma carpeta no están soportados.
 - **Se modifica en el sitio.** Un export que falla o se corta deja la carpeta a medias: ejecútalo otra vez, o exporta a

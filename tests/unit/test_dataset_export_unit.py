@@ -875,3 +875,33 @@ def test_a_confidence_is_not_rounded_at_the_sixth_decimal():
     from trapper_client.schemas.user_classifications import _confidence
 
     assert float(_confidence(49.99996 / 100)) < 0.5 and _confidence("0.93") == "0.93" and _confidence(14.3 / 100) == "0.143"
+
+
+@pytest.mark.parametrize("fmt", ["yolo", "megadetector"])
+def test_a_download_that_comes_empty_is_a_failure_and_leaves_no_file(tmp_path, fmt):
+    client = Client(_two())
+    real = client.resources.download.side_effect
+
+    def empty_for_the_first(pk, target, kind="original"):
+        real(pk, target, kind)
+        if pk == 1:
+            target.write_bytes(b"")
+
+    client.resources.download.side_effect = empty_for_the_first
+
+    result = export_dataset(client, tmp_path, 1, format=fmt)
+
+    assert not result.ok and list(result.failed) == [1] and "empty" in result.failed[1] and result.images == 1
+    assert not list(tmp_path.rglob("cam01_0001-1.jpg"))
+
+
+@pytest.mark.parametrize("download_images", [True, False])
+def test_a_folder_where_an_image_goes_is_a_failure_of_that_image(tmp_path, download_images):
+    (tmp_path / "images" / "train" / "cam01_0001-1.jpg").mkdir(parents=True)
+    (tmp_path / "images" / "train" / "cam01_0001-1.jpg" / "mine.txt").write_text("mine")
+    client = Client(_two())
+
+    result = export_dataset(client, tmp_path, 1, format="yolo", download_images=download_images)
+
+    assert list(result.failed) == [1] and "is a folder" in result.failed[1] and 1 not in client.downloads
+    assert (tmp_path / "images" / "train" / "cam01_0001-1.jpg" / "mine.txt").read_text() == "mine"

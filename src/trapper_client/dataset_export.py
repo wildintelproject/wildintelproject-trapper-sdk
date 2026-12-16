@@ -40,6 +40,9 @@ SDK writes (``images/``, ``labels/``, ``annotations/`` and the files at the top;
 segment is never of that shape). It cannot tell an image that the SDK wrote from a file of yours that has the same shape in
 those folders, so a list that was put there can remove a photo of yours that is in ``images/<split>/``.
 
+**Its own names.** ``classes.txt``, ``data.yaml``, ``megadetector.json``, ``annotations/instances_<split>.json`` and the
+labels of the images are written by the export over whatever is at those paths, and are on its list from then on.
+
 **No links.** The folder may itself be a link, but there can be none in the places the export uses (``images``,
 ``labels``, ``annotations``, the files at the top and all that is under them): it is a ``ValueError`` before anything is
 downloaded or written. A link would make two names of the dataset one file or one folder. A folder that holds the dataset
@@ -375,8 +378,8 @@ def _server_of(url: str) -> str:
 
 
 def _is_there(path: Path) -> bool:
-    """Whether there is an image at ``path`` (an empty file is a download that was cut)."""
-    return path.exists() and path.stat().st_size > 0
+    """Whether there is an image at ``path``: a file (not a folder) with something in it."""
+    return path.is_file() and path.stat().st_size > 0
 
 
 def _load_state(folder: Path) -> Tuple[set[str], str | None]:
@@ -684,6 +687,8 @@ def export_dataset(
 
         def fetch(image: _Image) -> None:
             target = where(image)
+            if target.is_dir():   # a download to a folder would write a file inside it
+                raise OSError(f"{target} is a folder, where the image goes")
             if not target.exists():       # it may be there from an earlier export, in the other split: move it
                 relative = earlier.get(image.file_name)
                 old = None if relative is None else folder / relative
@@ -694,6 +699,9 @@ def export_dataset(
                 return
             if download_images:
                 client.resources.download(image.pk, target, kind="original")
+                if not _is_there(target):
+                    target.unlink(missing_ok=True)
+                    raise OSError(f"resource {image.pk}: the download is empty")
 
         for image, _, error in run_concurrently(selected, fetch, max_workers, thread_name_prefix="trapper-dataset"):
             if error is not None:

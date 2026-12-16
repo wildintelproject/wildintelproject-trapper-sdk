@@ -371,6 +371,9 @@ it. A video or a sound is not an image, and is counted in `done.skipped`.
 
 - **No links** in `images`, `labels`, `annotations`, the files at the top or anything under them: it is a `ValueError`
   before anything is downloaded or written. The folder itself may be a link, to keep the dataset on another disk.
+- **Its own names.** `classes.txt`, `data.yaml`, `megadetector.json`, `annotations/instances_<split>.json` and the
+  labels of the images are written over whatever is at those paths, and a later export may remove them. Do not keep your
+  own files under those names.
 - **One server.** `.trapper-dataset.json` notes which one, and a folder with the dataset of another is a `ValueError`.
 - **One export at a time.** Two in the same folder at once are not supported.
 - **It is changed in place.** An export that fails or is cut leaves the folder half changed: run it again, or export to a
