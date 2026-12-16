@@ -835,3 +835,43 @@ def test_a_run_that_is_cut_after_the_labels_leaves_them_on_the_list_and_the_next
     export_dataset(Client(_two()), tmp_path, 1, format="megadetector")                  # another format: yolo is not wanted
 
     assert not (tmp_path / "labels").exists() and not (tmp_path / "classes.txt").exists()
+
+
+@pytest.mark.parametrize("download_images", [True, False])
+def test_an_image_that_was_there_already_is_used_and_never_removed_or_moved(tmp_path, download_images):
+    mine = tmp_path / "images" / "train" / "cam01_0001-1.jpg"
+    mine.parent.mkdir(parents=True)
+    mine.write_bytes(jpeg() + b"mine")
+
+    first = export_dataset(Client(_two()), tmp_path, 1, format="yolo", download_images=download_images)
+    listed = json.loads((tmp_path / ".trapper-dataset.json").read_text())["files"]
+    with mock.patch.object(dataset_export, "_split_of", lambda *a: "val"):
+        export_dataset(Client(_two()), tmp_path, 1, format="yolo", val_fraction=0.5)     # it changes split
+    export_dataset(Client(_two()[1:]), tmp_path, 1, format="yolo")                       # and then it is left out
+
+    assert first.images >= 1 and "images/train/cam01_0001-1.jpg" not in listed
+    assert mine.read_bytes() == jpeg() + b"mine"
+
+
+def test_the_user_and_password_of_the_server_are_not_written_in_the_folder(tmp_path):
+    client = Client(_two())
+    client.base_url = "https://alice:secret@TRAPPER.test:443/?key=secret"
+
+    export_dataset(client, tmp_path, 1, format="yolo")
+
+    text = (tmp_path / ".trapper-dataset.json").read_text()
+    assert json.loads(text)["server"] == "https://trapper.test" and "secret" not in text and "alice" not in text
+    assert export_dataset(Client(_two()), tmp_path, 1, format="yolo").images == 2        # the same server
+
+
+@pytest.mark.parametrize("path", ["images/..\\notes.txt", "images/train/..\\..\\notes.txt", "labels/train\\..\\x.txt"])
+def test_a_path_with_a_backslash_is_never_of_the_shape(path):
+    from trapper_client.dataset_export import _is_ours
+
+    assert not _is_ours(path)
+
+
+def test_a_confidence_is_not_rounded_at_the_sixth_decimal():
+    from trapper_client.schemas.user_classifications import _confidence
+
+    assert float(_confidence(49.99996 / 100)) < 0.5 and _confidence("0.93") == "0.93" and _confidence(14.3 / 100) == "0.143"

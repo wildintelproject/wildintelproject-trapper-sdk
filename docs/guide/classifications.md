@@ -356,7 +356,8 @@ downloaded again, so an interrupted export is continued by running it again. The
 `.trapper-dataset.json`, the list of the files the SDK wrote in it: if you export to the same folder with other
 parameters (another `seed`, another format, other `classes`), an image that changes split is moved (not downloaded again)
 and what no longer belongs to the dataset is removed, so a validation image is never left in `train` as well. A file
-that the SDK did not write is never touched, and the list can only make it remove what is inside the folder and has the
+that the SDK did not write is never touched (an image that was in its place already is used as it is, and never moved or
+removed), and the list can only make it remove what is inside the folder and has the
 shape of what it writes (`images/`, `labels/`, `annotations/` and the files at the top; never a path with `..`). It
 cannot tell an image that the SDK wrote from a file of yours with the same shape in those folders, so do not keep your
 own files in `images/<split>/` of a dataset folder. A download that fails does not stop the

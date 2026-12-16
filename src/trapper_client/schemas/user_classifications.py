@@ -27,7 +27,7 @@ def _confidence(value: Any) -> Optional[str]:
     if value is None or value == "":
         return None
     try:
-        text = f"{float(value):.6f}".rstrip("0")
+        text = f"{float(value):.12f}".rstrip("0")
     except (TypeError, ValueError):
         return str(value)
     return text + "0" * (2 - len(text.split(".")[1])) if "." in text and len(text.split(".")[1]) < 2 else text

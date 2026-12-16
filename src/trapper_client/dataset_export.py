@@ -33,7 +33,8 @@ by running it again.
 The folder keeps ``.trapper-dataset.json``, the server it is from and the list of the files that the SDK wrote in it. When
 the folder is used again with other parameters (another ``seed``, another format, another ``classes``) the image that
 changes split is moved, not downloaded again, and what no longer belongs to the dataset is removed, so a validation image
-is never left in ``train`` too. A file that the SDK did not write, and so is not in that list, is never removed. The list
+is never left in ``train`` too. A file that the SDK did not write, and so is not in that list, is never removed; that
+includes an image that was in its place already, which is used as it is and never moved or removed. The list
 is a file on the disk and is not trusted blindly: it can only remove what is inside the folder and of the shape of what the
 SDK writes (``images/``, ``labels/``, ``annotations/`` and the files at the top; a path with ``.``, ``..`` or an empty
 segment is never of that shape). It cannot tell an image that the SDK wrote from a file of yours that has the same shape in
@@ -61,6 +62,8 @@ import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Sequence, Set, Tuple
+
+import httpx
 
 from trapper_client._redact import redact_text
 from trapper_client.annotation_export import _existing_mode, _fields, _mode_of, _observation
@@ -310,6 +313,8 @@ def _is_ours(relative: str) -> bool:
     The path has to be written the way the SDK writes it: segments with a name, and no ``.``, ``..`` or empty one, which
     would let ``images/../notes.txt`` pass for a file of ``images/`` while it is another one.
     """
+    if "\\" in relative:        # a separator on Windows: ``images/..\\notes.txt`` is not a file of ``images/``
+        return False
     parts = relative.split("/")
     if any(part in ("", ".", "..") for part in parts):
         return False
@@ -360,6 +365,20 @@ def _inside(folder: Path, relative: Any) -> Path | None:
         return None
 
 
+def _server_of(url: str) -> str:
+    """``url`` as the name of a server: without user, password, query or fragment, which are not to be written down."""
+    try:
+        clean = httpx.URL(url).copy_with(userinfo=b"", query=None, fragment=None)
+    except httpx.InvalidURL:
+        return ""
+    return str(clean).rstrip("/")
+
+
+def _is_there(path: Path) -> bool:
+    """Whether there is an image at ``path`` (an empty file is a download that was cut)."""
+    return path.exists() and path.stat().st_size > 0
+
+
 def _load_state(folder: Path) -> Tuple[set[str], str | None]:
     """The files that an earlier export wrote in the folder, as paths from it, and the server it was from."""
     try:
@@ -370,7 +389,7 @@ def _load_state(folder: Path) -> Tuple[set[str], str | None]:
         files = {r for r in data["files"] if _inside(folder, r) is not None and _is_ours(r)}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return set(), None
-    return files, server if isinstance(server, str) else None
+    return files, _server_of(server) if isinstance(server, str) else None
 
 
 def _save_state(folder: Path, owned: set[str], server: str) -> None:
@@ -640,13 +659,21 @@ def export_dataset(
             lambda image: folder / "images" / image.split / image.file_name)
         # Before anything is downloaded or written
         _refuse_links(folder)
-        server = str(client.base_url).rstrip("/")
+        server = _server_of(str(client.base_url))
         previous, recorded = _load_state(folder)
         if recorded is not None and recorded != server:
-            raise ValueError(f"{folder} holds the dataset of another server ({redact_text(recorded)}): nothing was "
+            raise ValueError(f"{folder} holds the dataset of another server ({recorded or 'unreadable'}): nothing was "
                              "written. Export to another folder")
         earlier = {Path(r).name: r for r in previous if r.startswith("images/")}
-        wanted = {_relative(folder, where(image)) for image in selected}
+        # The images that are the SDK's: the ones of an earlier export and the ones that it is going to download or move.
+        # One that is in its place and not on the list was put there by someone else: it is used and never listed
+        ours: Dict[int, str] = {}
+        for image in selected:
+            relative = _relative(folder, where(image))
+            if relative in previous or (not _is_there(where(image))
+                                        and (download_images or image.file_name in earlier)):
+                ours[image.pk] = relative
+        wanted = set(ours.values())
         if format == "yolo":
             wanted |= {_relative(folder, _label_path(folder, i)) for i in selected} | {"classes.txt", "data.yaml"}
         elif format == "coco":
@@ -663,7 +690,7 @@ def export_dataset(
                 if old is not None and old != target and old.is_file():
                     target.parent.mkdir(parents=True, exist_ok=True)
                     old.replace(target)
-            if target.exists() and target.stat().st_size > 0:
+            if _is_there(target):
                 return
             if download_images:
                 client.resources.download(image.pk, target, kind="original")
@@ -699,7 +726,8 @@ def export_dataset(
                                                for i in selected for b in i.boxes)]
             file_ids = {name: index for index, name in enumerate(species)}
             files = _megadetector(folder, selected, file_ids)
-        owned = {_relative(folder, p) for p in [*files, *labels] + [where(i) for i in selected] if p.exists()}
+        written = [*files, *labels] + [where(i) for i in selected if i.pk in ours]
+        owned = {_relative(folder, p) for p in written if p.exists()}
         _save_state(folder, owned | _remove(folder, previous - owned), server)
     except BaseException:
         progress.finish(ok=False)

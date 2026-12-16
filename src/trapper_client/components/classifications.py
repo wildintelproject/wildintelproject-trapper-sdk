@@ -338,7 +338,8 @@ class ClassificationsComponent(AnnotationsMixin, RequireProjectMixin, Classifica
             include_empty: Also write the images that have no box.
             val_fraction: The share of images held out as ``val`` (``0`` to ``1``), the same in every run.
             seed: To vary which ones.
-            download_images: ``False`` writes only the annotations.
+            download_images: ``False`` downloads nothing. The images of an earlier export in the folder are still moved
+                when their split changes, and removed when they no longer belong.
             max_workers: How many images are downloaded at once.
             progress_callback: Told once per image (``task="export"``, ``unit="images"``).
             **filters: Filters of the list that is read (``deployment=3``, ``ai_provider=1``...).
