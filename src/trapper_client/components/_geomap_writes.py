@@ -101,8 +101,12 @@ class GeomapWritesMixin:
         content_type: str,
         raise_on_error: bool,
         retrying: Retrying,
+        accepted: list | None = None,
     ) -> bool:
-        """POST one file to ``<endpoint>import/``; ``True`` when the server queued the import (``202``)."""
+        """POST one file to ``<endpoint>import/``; ``True`` when the server queued the import (``202``).
+
+        ``accepted``, if given, gets the response of an accepted import (it has the task id).
+        """
         # A multipart field is text: booleans as "true"/"false", and no field at all for None.
         form = {
             _WRITE_NAMES.get(k, k): str(v).lower() if isinstance(v, bool) else v
@@ -120,4 +124,7 @@ class GeomapWritesMixin:
                 )
 
             response = retrying(_do_request)
-        return 200 <= response.status_code < 300
+        ok = 200 <= response.status_code < 300
+        if ok and accepted is not None:
+            accepted.append(response)
+        return ok

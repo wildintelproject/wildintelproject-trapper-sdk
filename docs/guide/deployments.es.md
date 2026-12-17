@@ -245,6 +245,31 @@ client.deployments.wait_for_import(["DON01-2024A", "DON01-2024B"], timeout=60)  
 
 Pasa `raise_on_timeout=False` para recibir `False` en su lugar. Funciona igual en v1.
 
+### Método de captura (API nueva)
+
+El importador de Trapper ignora la columna `captureMethod`, así que todo despliegue importado queda como
+`activityDetection`, también el de una cámara en timelapse. `apply_capture_method=True` lo fija tras la importación:
+
+```python
+client.deployments.import_deployments(
+    file="deployments.csv",             # con una columna captureMethod: activityDetection o timeLapse
+    timezone="Europe/Madrid",
+    research_project=7,
+    apply_capture_method=True,
+)
+```
+
+La llamada espera entonces a la tarea de importación (`import_timeout`, 300 segundos) y cambia cada despliegue con
+`update()`. Una celda vacía no cambia nada.
+
+Trapper reconstruye el `deploymentID` como `<código>-<locationID>` en cada cambio de un despliegue. Por eso cada fila
+que necesite un cambio debe tener un `deploymentID` acabado en `-<locationID>` (`R0001-DONA_0001` en `DONA_0001`);
+si no, la llamada lanza `ValueError` antes de enviar nada. Ocurre lo mismo con cualquier `update()` de ese despliegue.
+
+Si falla algún cambio, los despliegues ya están importados:
+`err.CaptureMethodError` los tiene en `pending`; no los vuelvas a importar. En v1, y en v2 sin la API nueva, lanza
+`UnsupportedVersionError` antes de enviar nada.
+
 ### Actualizar despliegues
 
 En v2 `update()` cambia un despliegue. Para cambiar muchos a la vez, o en v1, que no tiene endpoint para editarlos, la importación actualiza los que ya existen cuando

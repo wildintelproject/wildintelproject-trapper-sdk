@@ -243,7 +243,7 @@ resource, follows the web URL the API gives):
 
 ### Issues on v1
 
-Every issue of this file, as it is on Trapper v1 (1.7.4): 79 open, 1 partly, 4 do not happen, 5 not checked. Each entry
+Every issue of this file, as it is on Trapper v1 (1.7.4): 80 open, 1 partly, 4 do not happen, 5 not checked. Each entry
 is complete on its own, with an example taken from a live server (the test instances with dataset 1; the token header is
 left out).
 
@@ -342,6 +342,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 88 | Remove the operations that do nothing | citizen_science | no | no | no |
 | 89 | Describe the error answers and the CSV answers in the API schema | cross-cutting | yes | no | no |
 | 94 | Apply `approved` to the resources of a project's collection | media_classification | yes | yes | no |
+| 97 | Read the capture method in the deployment import | geomap | yes | partly | no |
 
 #### 1. Add an endpoint to create research projects
 
@@ -2846,6 +2847,22 @@ GET /media_classification/api/collection/1/resources/?approved=False  → 200  c
 **In the SDK.** Nothing: `where_collection_resources(..., approved=True)` returns every resource on v1. Meanwhile:
 `filter_fn=lambda r: r.classification_data.is_approved`.
 
+#### 97. Read the capture method in the deployment import
+
+**Labels:** enhancement, api, geomap  
+**Fixed by the SDK:** no (it could do it partly, through the web form)  
+**On v1:** **Open** (by the source of the `latest` image, not run)
+
+**Problem (v1).** A deployment has a `capture_method` (`1` activity detection, `2` timelapse), but the deployment import
+does not read it from the CSV, so every imported deployment gets the default of the model, activity detection. The API
+is read-only for deployments (#8): the field can be changed only by the web form of each deployment
+(`geomap/deployment/update/<pk>/`) with a cookie session.
+
+**Proposal.** Read an optional `captureMethod` column (`activityDetection`, `timeLapse`) in the deployment import, and
+say which columns of the CSV were ignored.
+
+**In the SDK.** Nothing.
+
 
 ## Trapper v2 API (the new API, ninja: `refactor-api-ninja`, not released yet)
 
@@ -3041,7 +3058,7 @@ lists), `bboxes` is `has_bboxes`, `ftype` is `resource_type`, `ignore_DST` is `i
 say so. The SDK still gives `pk` and sends the old names of the filters, translated.
 
 
-Every issue of this file, as it is on the new API (`/api/v2/`): 17 open, 20 partly, 0 worse, 53 solved, 0 not checked,
+Every issue of this file, as it is on the new API (`/api/v2/`): 18 open, 20 partly, 0 worse, 53 solved, 0 not checked,
 4 dropped, 1 that does not happen here. The open and partly entries were rechecked on 8 Dec 2026 on an image built from `899aaecd` (the registry still
 had the one of 4 Dec), on a fresh test instance with the first dataset: **#8 is solved, #22 and #27 are partly**; the rest
 did not change. Each was run on its main point (not every example of the entry) but #73, #46 and #80, whose code the
@@ -3150,6 +3167,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 93 | Order every list by its creation date | cross-cutting | yes | partly | partly |
 | 95 | Give a project collection's resources with their sequence, and a `404` for a link that does not exist | media_classification | yes | partly | partly |
 | 96 | Give the predictions of a final classification too | media_classification | yes | partly | no |
+| 97 | Read the capture method in the deployment import | geomap | yes | yes | yes |
 
 #### 1. ~~Add an endpoint to create research projects~~ (dropped)
 
@@ -6891,6 +6909,42 @@ or say in the route's description which ids it takes.
 `source_classification` of a final one); its documentation says that a final one is a `404`.
 
 
+#### 97. Read the capture method in the deployment import
+
+**Labels:** enhancement, api, geomap  
+**Fixed by the SDK:** yes, with `apply_capture_method=True`  
+**On the new API:** **Open** (found on 17 Dec 2026, image of `ba78d5c`)
+
+**Problem (new API).** A deployment has a `capture_method` (`1` activity detection, `2` timelapse), but the deployment
+import does not read it from the CSV. A `captureMethod` column is ignored without a warning, and every imported
+deployment gets the default of the model, activity detection. The export of a classification project then gives
+`activityDetection` in the `captureMethod` of the media of a timelapse camera. In Camtrap DP `captureMethod` belongs to
+the media table, not to the deployments one, so the importer has no standard column for it.
+
+```text
+POST  /api/v2/deployments/import/   CSV with captureMethod=timeLapse  → 202, the deployment has capture_method 1
+PATCH /api/v2/deployments/<id>/     {"capture_method": 2}              → 200, capture_method 2 ("timelapse")
+```
+
+The importers of v1 and v2 do not read the column either (by their source, not run). There the field can be changed
+only by a page: the deployment form on v1, and by its source the Django admin on v2. On an update (`update=true`) the
+importer does not touch the stored value (by its source).
+
+**The workaround renames deployments.** Every `PATCH`, of any field, rebuilds `deployment_id` as
+`slugify(<deployment_code>-<location_id>)` (`geomap/services.py`), but the import keeps the `deploymentID` of the CSV
+as it is and takes the code from it. So a deployment imported as `tag-a` at the location `tag-loca` became
+`tag-a-tag-loca` after the `PATCH` of its `capture_method`; one whose ID ends with `-<locationID>` keeps it. The new ID
+no longer matches the files and tables that use the old one.
+
+**Proposal.** A `PATCH` that changes neither the code nor the location should leave `deployment_id` as it is. Read an
+optional `captureMethod` column (`activityDetection`, `timeLapse`) in the deployment import, or
+take it as an option of the import. In any case, say which columns of the CSV were ignored.
+
+**In the SDK.** On the new API, `deployments.import_deployments(..., apply_capture_method=True)` reads the
+`captureMethod` column, waits for the import task and sets it with `update()`, one request per deployment; if one fails,
+`err.CaptureMethodError` says which. It refuses, before sending anything, a row whose deployment the `PATCH` would
+rename. Off by default. On v1 and v2 it raises `UnsupportedVersionError`.
+
 ## Summary
 
 The columns **v1** and **v2 (ninja)** say whether that version has the problem: *yes*, *no*, *partly*, or *?* when it
@@ -6996,6 +7050,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 94 | Apply `approved` to the resources of a project's collection | media_classification | yes | no | yes | no |
 | 95 | Give a project collection's resources with their sequence, and a `404` for a link that does not exist | media_classification | no | yes | partly | partly |
 | 96 | Give the predictions of a final classification too | media_classification | no | yes | partly | no |
+| 97 | Read the capture method in the deployment import | geomap | yes | yes | yes | yes |
 
 ---
 
@@ -7130,9 +7185,10 @@ For each entry, what the SDK does about it today (the columns *SDK can* and *SDK
 | 94 | nothing yet: `filter_fn` does it |
 | 95 | the resources are built from the classifications and the sequences |
 | 96 | nothing: its documentation says which ids it takes |
+| 97 | `import_deployments(apply_capture_method=True)` sets it after the import |
 
-In numbers, of 95 entries: the SDK **can** make up for 46 fully and 44 partly (5 only Trapper can fix), and **does** it
-fully for 34 and partly for 37 (24 not done: 19 of them could be).
+In numbers, of 96 entries: the SDK **can** make up for 47 fully and 44 partly (5 only Trapper can fix), and **does** it
+fully for 34 and partly for 37 (25 not done: 20 of them could be).
 
 ---
 
