@@ -16,7 +16,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### Each download has its own staging file
-- Two downloads to the same destination no longer share `<file>.part`: each one writes to its own `.<random>.part`, so neither removes or publishes the other's half-written file; the last one to finish stays (#344).
+- Two downloads to the same destination no longer share `<file>.part`: each one writes to its own `.<random>.part`, so neither removes or publishes the other's half-written file; the last one to replace the file wins (#344).
 - A `.part` left by a killed process is no longer replaced by the next run: delete it by hand.
 - A download manifest may now be named `<file>.part`, since no download writes there.
 

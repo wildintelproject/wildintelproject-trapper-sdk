@@ -90,7 +90,7 @@ def save_stream(response: httpx.Response, target: Path, progress_callback: Progr
     raises) the staging file is removed and the error goes on. The folder of ``target`` is created.
 
     Each call has its own staging file, ``.<random>.part``, created with ``"x"``: two downloads to the same ``target``
-    do not share it (the last one to finish is the file that stays), and a file or a link that is there is never
+    do not share it (the last one to move its file into place is the one that stays), and a file or a link that is there is never
     written through or removed. A process that is killed leaves its staging file behind: nothing removes it.
 
     With ``progress_callback`` it sends the standard events (see :mod:`trapper_client.progress`): ``start``, one
