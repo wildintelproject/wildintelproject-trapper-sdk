@@ -273,7 +273,7 @@ done = client.classification_results.export_annotations(
 print(done)   # AnnotationExport(path=..., format='jsonl', classifications=1250, rows=1250)
 ```
 
-It is streamed: the file is written as the pages come, to `<file>.part`, and moved into place when whole. The only
+It is streamed: the file is written as the pages come, to a `.part` file beside it, and moved into place when whole. The only
 thing kept in memory, with `include_predictions=True`, is a compact index of the AI classifications, read once and
 not row by row. `ai_provider=` and `ai_run=` choose one model for the predictions.
 

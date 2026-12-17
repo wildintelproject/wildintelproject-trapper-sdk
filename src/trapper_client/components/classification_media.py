@@ -920,7 +920,7 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
 
     def _download_once(self, file_url: str, target: Path, add_suffix: bool = False,
                        progress_callback: Callable[[str, Mapping[str, Any]], None] | None = None) -> Path:
-        """One attempt at :meth:`download_media_file`: stream to ``<target>.part`` and move it into place.
+        """One attempt at :meth:`download_media_file`: stream to ``<target>`` through a ``.part`` file.
 
         With ``add_suffix`` the extension of the answer's content type is added to ``target``.
         """

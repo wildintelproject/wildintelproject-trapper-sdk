@@ -23,7 +23,7 @@ camera-trap data platform. Python 3.10+, `httpx`, `pydantic` v2 and `tenacity`.
    (`_redact.py`).
 2. **Retries.** A request that may have reached the server (a read timeout, a cut connection) is not retried when it
    changes data, such as the imports. Downloads and reads can be retried.
-3. **Files.** A download or an export is written to `<file>.part` and moved into place when whole, and a failure
+3. **Files.** A download or an export is written to a `.<random>.part` file beside the destination and moved into place when whole, and a failure
    leaves nothing behind.
 4. **Both API versions.** A change in a shared path is tested for v1 and v2.
 5. **A test that fails without the change.** Unit tests use `httpx.MockTransport` and need no network.

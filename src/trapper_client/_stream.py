@@ -5,12 +5,13 @@
 
 The components that download a file (a resource, a media file, a data package, the frames of a classification) open the
 stream themselves, because each one decides how it authenticates and what its errors say. What is the same for all of
-them is here: a file is written to ``<file>.part`` and moved into place only when it is whole, a failed or interrupted
-download leaves nothing behind, and ``progress_callback`` is told how many bytes came (``unit="bytes"``, the
+them is here: a file is written to a staging ``.part`` file beside it and moved into place only when it is whole, a
+failed or interrupted download removes it (only a killed process leaves it behind), and ``progress_callback`` is told how many bytes came (``unit="bytes"``, the
 ``Content-Length`` as ``total`` when the server sends one).
 """
 from __future__ import annotations
 
+import uuid
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
@@ -83,15 +84,14 @@ def _content_length(response: httpx.Response) -> int | None:
 
 
 def save_stream(response: httpx.Response, target: Path, progress_callback: ProgressCallback | None = None) -> Path:
-    """Write a streamed answer to ``target``, through ``<target>.part``.
+    """Write a streamed answer to ``target``, through a staging file beside it.
 
     The file appears under its name only when it is whole. If anything fails (the connection, the disk, a callback that
-    raises) the ``.part`` file is removed and the error goes on. The folder of ``target`` is created.
+    raises) the staging file is removed and the error goes on. The folder of ``target`` is created.
 
-    A ``.part`` that is there (a leftover of a cut run, or somebody's link) is removed before the file is created with
-    ``"x"``, so it is never written through. Two downloads to the **same** ``target`` at the same time are not supported:
-    they share the ``.part`` name, and one can remove the file that the other has open (the batch downloads give each
-    resource its own name, so they never do it).
+    Each call has its own staging file, ``.<random>.part``, created with ``"x"``: two downloads to the same ``target``
+    do not share it (the last one to finish is the file that stays), and a file or a link that is there is never
+    written through or removed. A process that is killed leaves its staging file behind: nothing removes it.
 
     With ``progress_callback`` it sends the standard events (see :mod:`trapper_client.progress`): ``start``, one
     ``advance`` per chunk and ``finish`` (``ok=False`` if it failed), as ``task="download"`` and ``unit="bytes"``.
@@ -102,16 +102,14 @@ def save_stream(response: httpx.Response, target: Path, progress_callback: Progr
         ``target``.
     """
     target.parent.mkdir(parents=True, exist_ok=True)
-    part = target.with_name(target.name + ".part")
+    # Its name does not come from the destination's, which may already be as long as a name can be.
+    part = target.with_name(f".{uuid.uuid4().hex}.part")
     progress = Progress(progress_callback, "download", total=_content_length(response), unit="bytes")
     created = False
     try:
         progress.start()
         counted = 0
         on_the_wire: bool | None = None  # does the response count what came over the wire? decided at the first chunk
-        # A ``.part`` that is there is a leftover (or somebody's link): it is removed, not written through, and the file
-        # is created with "x", which does not follow a link that is put in its place in the meantime.
-        part.unlink(missing_ok=True)
         with part.open("xb") as handle:
             created = True   # only now it is a file of this call: if "x" failed, it is somebody else's
             for chunk in response.iter_bytes():
@@ -127,7 +125,7 @@ def save_stream(response: httpx.Response, target: Path, progress_callback: Progr
                     progress.advance(step)
         part.replace(target)
     except BaseException:
-        if created:  # a staging file that this call did not create (another download of the same file) is not its to remove
+        if created:  # a staging file that this call did not create is not its to remove
             part.unlink(missing_ok=True)
         progress.finish(ok=False)
         raise

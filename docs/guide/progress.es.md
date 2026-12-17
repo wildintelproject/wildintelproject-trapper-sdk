@@ -40,7 +40,7 @@ client.resources.download(29, "images/", progress_callback=tqdm_progress())
 ```
 
 `download_to()` hace lo mismo con cualquier URL del servidor que ya tengas (el enlace de una fila de media, el
-`download_url` de un paquete). El fichero va a `<fichero>.part` y se mueve a su sitio solo cuando está entero; los fallos
+`download_url` de un paquete). El fichero va a un `.part` junto a él y se mueve a su sitio solo cuando está entero; los fallos
 de red y los `502`/`503`/`504` se reintentan. Los enlaces que da Trapper llevan su propio token, así que con ellos no se
 envía nada; `authenticate=True` envía tus credenciales a una ruta de la API, y solo a una URL de tu propio servidor:
 

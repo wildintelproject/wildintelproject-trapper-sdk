@@ -377,7 +377,7 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
     ) -> Path:
         """Save a package Trapper built (the ``package`` URL of :meth:`get_project_package`) to a zip.
 
-        The URL carries its own token, so no login is needed. It is streamed to ``<file>.part`` and moved into
+        The URL carries its own token, so no login is needed. It is streamed to a ``.part`` file beside it and moved into
         place; network failures and ``502``/``503``/``504`` answers are retried.
 
         Args:

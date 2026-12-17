@@ -1013,7 +1013,7 @@ class APIClientBase:
         """Save a file served by the Trapper server to disk, streaming it, with the byte count.
 
         It is what the downloads of the SDK (a resource, a media file, a data package) do, for a URL you already have:
-        the file is streamed to ``<file>.part`` and moved into place only when it is whole, so a failure leaves
+        the file is streamed to a ``.part`` file beside it and moved into place only when it is whole, so a failure leaves
         nothing at ``file``; network failures and ``502``/``503``/``504`` answers are retried with exponential backoff
         (tenacity); a ``404`` or any other answer is an error, since another attempt cannot fix it.
 

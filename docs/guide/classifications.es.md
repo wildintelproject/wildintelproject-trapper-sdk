@@ -274,7 +274,7 @@ done = client.classification_results.export_annotations(
 print(done)   # AnnotationExport(path=..., format='jsonl', classifications=1250, rows=1250)
 ```
 
-Se escribe en streaming: el fichero va saliendo a medida que llegan las páginas, en `<file>.part`, y se mueve a su
+Se escribe en streaming: el fichero va saliendo a medida que llegan las páginas, en un `.part` junto a él, y se mueve a su
 sitio cuando está entero. Lo único que se guarda en memoria, con `include_predictions=True`, es un índice compacto de
 las clasificaciones de IA, leído una vez y no fila a fila. `ai_provider=` y `ai_run=` eligen un solo modelo para las
 predicciones.
