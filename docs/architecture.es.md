@@ -4,7 +4,9 @@ Cómo está construido el SDK, en diagramas. Trapper tiene dos API: **v1** (Djan
 
 ## Componentes
 
-Tu script solo habla con `TrapperClient`. Cada uno de sus 19 componentes cubre un área de la API, y todos envían sus peticiones por la capa HTTP que el cliente hereda de `APIClientBase`.
+Tu script solo habla con `TrapperClient`. Cada uno de sus 22 componentes cubre un área de la API, y todos envían sus peticiones por la capa HTTP que el cliente hereda de `APIClientBase`.
+
+Algunos componentes u operaciones solo existen en una versión: ver [qué cambia](guide/versions.md).
 
 ```mermaid
 flowchart TB
@@ -12,7 +14,7 @@ flowchart TB
     subgraph sdk["wildintel-trapper-sdk"]
         direction TB
         facade["TrapperClient<br/>fachada"]
-        subgraph comps["19 componentes de dominio"]
+        subgraph comps["22 componentes de dominio"]
             direction LR
             subgraph geo["Geomap"]
                 c1["locations<br/>locations_geojson<br/>deployments<br/>maps"]
@@ -31,6 +33,9 @@ flowchart TB
             end
             subgraph acc["Cuentas"]
                 c6["users"]
+            end
+            subgraph ai["IA y tareas, solo v2"]
+                c7["ai_runs<br/>ai_providers<br/>tasks"]
             end
         end
         base["APIClientBase<br/>HTTP, autenticación, paginación, errores, detección de versión"]
@@ -89,9 +94,9 @@ sequenceDiagram
     Q-->>U: StopIteration
 ```
 
-### Descargas, formularios e importaciones
+### Descargas y formularios web
 
-Algunas operaciones no tienen ruta REST: usan las páginas web de Trapper. Necesitan `user_name` y `user_password`; un token no basta.
+Algunas operaciones no tienen ruta REST y usan las páginas web de Trapper. Descargar un fichero es una: v2 acepta ahí el token de acceso, mientras que v1 necesita `user_name` y `user_password`. En v1 las importaciones de localizaciones y despliegues, y crear un proyecto de clasificación o cambiar sus colecciones, también usan formularios web y los necesitan. En v2 las importaciones van por la API con el token.
 
 ```mermaid
 sequenceDiagram
@@ -100,11 +105,15 @@ sequenceDiagram
     participant T as Trapper (web)
 
     U->>C: client.resources.download(pk, "dir/")
-    C->>T: GET /account/login/
-    T-->>C: HTML + csrftoken
-    C->>T: POST /account/login/ (user_name, user_password, CSRF)
-    T-->>C: 302 + cookie sessionid
-    C->>T: GET /storage/resource/media/{pk}/file/
+    alt server_version == "v1"
+        C->>T: GET /account/login/
+        T-->>C: HTML + csrftoken
+        C->>T: POST /account/login/ (user_name, user_password, CSRF)
+        T-->>C: 302 + cookie sessionid
+        C->>T: GET /storage/resource/media/{pk}/file/
+    else server_version == "v2"
+        C->>T: GET /storage/resource/media/{pk}/file/ (token de acceso)
+    end
     T-->>C: bytes, escritos en .part y luego renombrados
 ```
 
@@ -154,13 +163,13 @@ sequenceDiagram
 
 ## Dominio
 
-Las entidades principales y cómo se relacionan, tal como las modela Trapper. Un proyecto de investigación se enlaza con colecciones, y un proyecto de clasificación clasifica esos enlaces. Una `Classification` es el resultado final de un recurso en un proyecto de clasificación; las personas y los modelos hacen sus propias clasificaciones de él. Las secuencias pertenecen a una colección de un proyecto de clasificación.
+Las entidades principales y cómo se relacionan, tal como las modela Trapper. Un proyecto de investigación se enlaza con colecciones, y un proyecto de clasificación clasifica esos enlaces. Una `Classification` es el resultado final de un recurso en un proyecto de clasificación; las personas y los modelos hacen sus propias clasificaciones de él. Las secuencias pertenecen a una colección de un proyecto de clasificación. En v2, cada ejecución de los modelos de IA queda registrada, y una clasificación de IA apunta a su ejecución y a su proveedor.
 
 ```mermaid
 erDiagram
     USER ||--o{ RESEARCH_PROJECT : "es dueño de"
     RESEARCH_PROJECT ||--o{ LOCATION : "posee"
-    RESEARCH_PROJECT ||--o{ DEPLOYMENT : "posee"
+    RESEARCH_PROJECT |o--o{ DEPLOYMENT : "posee"
     LOCATION ||--o{ DEPLOYMENT : "acoge"
     DEPLOYMENT |o--o{ RESOURCE : "registra"
     COLLECTION }o--o{ RESOURCE : "agrupa"
@@ -173,6 +182,9 @@ erDiagram
     RESOURCE ||--o{ CLASSIFICATION : "resultado final"
     CLASSIFICATION ||--o{ USER_CLASSIFICATION : "de personas"
     CLASSIFICATION ||--o{ AI_CLASSIFICATION : "de modelos"
+    CLASSIFICATION_PROJECT ||--o{ AI_RUN : "ejecuta"
+    AI_RUN |o--o{ AI_CLASSIFICATION : "produce"
+    AI_PROVIDER |o--o{ AI_CLASSIFICATION : "predice"
     SEQUENCE |o--o{ CLASSIFICATION : "ordena"
     USER ||--o{ USER_CLASSIFICATION : "hace"
     USER }o--o{ RESEARCH_PROJECT : "tiene un rol en"
@@ -195,7 +207,7 @@ flowchart TB
     subgraph model["Modelo Pydantic"]
         direction TB
         ren["renamed_keys (ninja_names)<br/>created_at → date_created ..."]
-        val["validadores previos a los campos<br/>_one_role: role → roles[]<br/>_read_trapper_attrs: desenvuelve observaciones<br/>_once_each: quita recursos repetidos"]
+        val["validadores solo de algunos modelos<br/>_one_role: role → roles[]<br/>_read_trapper_attrs: desenvuelve observaciones<br/>_once_each: quita recursos repetidos"]
         fields["validación de campos<br/>NullListsAreEmpty: null → []<br/>read_datetime: str → datetime"]
         extra["TrapperSchema: extra='allow'<br/>las claves desconocidas se conservan"]
         ren --> val --> fields --> extra
@@ -233,6 +245,8 @@ classDiagram
     NullListsAreEmpty <|-- User
     BaseModel <|-- Species
     BaseModel <|-- EmbeddedResource
+    EmbeddedResource <|-- ClassificationResource
+    EmbeddedResource <|-- ResourceAI
     EmbeddedResource <|-- ResourceUser
 
     class NullListsAreEmpty {
@@ -285,12 +299,12 @@ classDiagram
     }
     class ResourceUser {
         +int pk
-        +int deployment
+        +int|None deployment
         ninja_names
     }
 ```
 
-**Para auditorías:** tres modelos tienen `ninja_names` y no heredan de ninguna de las dos clases base: `ClassificationResource`, `ResourceAI` y `ResourceUser`. No tienen `extra="allow"` ni `null` → `[]`. Otros tres (`AIClassification`, `Classificator`, `UserClassification`) tienen `ninja_names` y solo heredan de `NullListsAreEmpty`.
+**Para auditorías:** tres modelos, `ClassificationResource`, `ResourceAI` y `ResourceUser`, heredan de `EmbeddedResource`, que tiene `ninja_names` pero no es ninguna de las dos clases base: no tienen `extra="allow"` ni `null` → `[]`. Otros tres (`AIClassification`, `Classificator`, `UserClassification`) tienen `ninja_names` y solo heredan de `NullListsAreEmpty`.
 
 ## Qué método usar
 
@@ -337,6 +351,8 @@ classDiagram
     APIError : +list errors
     APIError : +errors_for(field)
 
+    APIError <|-- TaskFailedError : falló una tarea de Trapper
+    APIError <|-- CaptureMethodError : importado, sin método de captura
     APIError <|-- BadRequestError : 400
     APIError <|-- UnauthorizedError : 401, o redirigido al login
     APIError <|-- ForbiddenError : 403
@@ -349,6 +365,7 @@ classDiagram
     APIError <|-- MultipleResultsError : sole() encontró varios
     APIError <|-- UnsupportedVersionError : no existe en esta versión
 
+    UserWarning <|-- AnnotationValueWarning : anotación guardada, valor señalado
     UserWarning <|-- UnknownFilterWarning : filtro que el servidor ignora
     UserWarning <|-- UnstableOrderWarning : paginación sin orden estable
     UserWarning <|-- SkippedAnnotationsWarning : recursos omitidos en una operación en lote

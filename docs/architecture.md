@@ -4,7 +4,9 @@ How the SDK is built, in diagrams. Trapper has two APIs: **v1** (Django REST Fra
 
 ## Components
 
-Your script only talks to `TrapperClient`. Each of its 19 components covers one area of the API, and all of them send their requests through the HTTP layer the client inherits from `APIClientBase`.
+Your script only talks to `TrapperClient`. Each of its 22 components covers one area of the API, and all of them send their requests through the HTTP layer the client inherits from `APIClientBase`.
+
+Some components or operations exist in one version only: see [what differs](guide/versions.md#what-differs).
 
 ```mermaid
 flowchart TB
@@ -12,7 +14,7 @@ flowchart TB
     subgraph sdk["wildintel-trapper-sdk"]
         direction TB
         facade["TrapperClient<br/>facade"]
-        subgraph comps["19 domain components"]
+        subgraph comps["22 domain components"]
             direction LR
             subgraph geo["Geomap"]
                 c1["locations<br/>locations_geojson<br/>deployments<br/>maps"]
@@ -31,6 +33,9 @@ flowchart TB
             end
             subgraph acc["Accounts"]
                 c6["users"]
+            end
+            subgraph ai["AI and tasks, v2 only"]
+                c7["ai_runs<br/>ai_providers<br/>tasks"]
             end
         end
         base["APIClientBase<br/>HTTP, authentication, paging, errors, version detection"]
@@ -89,9 +94,9 @@ sequenceDiagram
     Q-->>U: StopIteration
 ```
 
-### Downloads, forms and imports
+### Downloads and web forms
 
-Some operations have no REST route: they use the web pages of Trapper. They need `user_name` and `user_password`; a token is not enough.
+Some operations have no REST route and use the web pages of Trapper. Downloading a file is one: v2 accepts the access token there, while v1 needs `user_name` and `user_password`. On v1 the imports of locations and deployments, and creating a classification project or changing its collections, also use web forms and need them. On v2 the imports go through the API with the token.
 
 ```mermaid
 sequenceDiagram
@@ -100,11 +105,15 @@ sequenceDiagram
     participant T as Trapper (web)
 
     U->>C: client.resources.download(pk, "dir/")
-    C->>T: GET /account/login/
-    T-->>C: HTML + csrftoken
-    C->>T: POST /account/login/ (user_name, user_password, CSRF)
-    T-->>C: 302 + cookie sessionid
-    C->>T: GET /storage/resource/media/{pk}/file/
+    alt server_version == "v1"
+        C->>T: GET /account/login/
+        T-->>C: HTML + csrftoken
+        C->>T: POST /account/login/ (user_name, user_password, CSRF)
+        T-->>C: 302 + cookie sessionid
+        C->>T: GET /storage/resource/media/{pk}/file/
+    else server_version == "v2"
+        C->>T: GET /storage/resource/media/{pk}/file/ (access token)
+    end
     T-->>C: bytes, written to .part and then renamed
 ```
 
@@ -154,13 +163,13 @@ sequenceDiagram
 
 ## Domain
 
-The main entities and how they relate, as Trapper models them. A research project is linked to storage collections, and a classification project classifies those links. A `Classification` is the final result of one resource in one classification project; people and models make their own classifications of it. Sequences belong to a collection of a classification project.
+The main entities and how they relate, as Trapper models them. A research project is linked to storage collections, and a classification project classifies those links. A `Classification` is the final result of one resource in one classification project; people and models make their own classifications of it. Sequences belong to a collection of a classification project. On v2, each execution of AI models is recorded as a run, and an AI classification points to its run and its provider.
 
 ```mermaid
 erDiagram
     USER ||--o{ RESEARCH_PROJECT : "owns"
     RESEARCH_PROJECT ||--o{ LOCATION : "owns"
-    RESEARCH_PROJECT ||--o{ DEPLOYMENT : "owns"
+    RESEARCH_PROJECT |o--o{ DEPLOYMENT : "owns"
     LOCATION ||--o{ DEPLOYMENT : "hosts"
     DEPLOYMENT |o--o{ RESOURCE : "records"
     COLLECTION }o--o{ RESOURCE : "groups"
@@ -173,6 +182,9 @@ erDiagram
     RESOURCE ||--o{ CLASSIFICATION : "final result"
     CLASSIFICATION ||--o{ USER_CLASSIFICATION : "by people"
     CLASSIFICATION ||--o{ AI_CLASSIFICATION : "by models"
+    CLASSIFICATION_PROJECT ||--o{ AI_RUN : "runs"
+    AI_RUN |o--o{ AI_CLASSIFICATION : "produces"
+    AI_PROVIDER |o--o{ AI_CLASSIFICATION : "predicts"
     SEQUENCE |o--o{ CLASSIFICATION : "orders"
     USER ||--o{ USER_CLASSIFICATION : "makes"
     USER }o--o{ RESEARCH_PROJECT : "has a role in"
@@ -195,7 +207,7 @@ flowchart TB
     subgraph model["Pydantic model"]
         direction TB
         ren["renamed_keys (ninja_names)<br/>created_at → date_created ..."]
-        val["validators before the fields<br/>_one_role: role → roles[]<br/>_read_trapper_attrs: unwraps observations<br/>_once_each: drops repeated resources"]
+        val["validators of some models only<br/>_one_role: role → roles[]<br/>_read_trapper_attrs: unwraps observations<br/>_once_each: drops repeated resources"]
         fields["field validation<br/>NullListsAreEmpty: null → []<br/>read_datetime: str → datetime"]
         extra["TrapperSchema: extra='allow'<br/>unknown keys are kept"]
         ren --> val --> fields --> extra
@@ -233,6 +245,8 @@ classDiagram
     NullListsAreEmpty <|-- User
     BaseModel <|-- Species
     BaseModel <|-- EmbeddedResource
+    EmbeddedResource <|-- ClassificationResource
+    EmbeddedResource <|-- ResourceAI
     EmbeddedResource <|-- ResourceUser
 
     class NullListsAreEmpty {
@@ -285,12 +299,12 @@ classDiagram
     }
     class ResourceUser {
         +int pk
-        +int deployment
+        +int|None deployment
         ninja_names
     }
 ```
 
-**For audits:** three models have `ninja_names` and inherit neither base class: `ClassificationResource`, `ResourceAI` and `ResourceUser`. They get no `extra="allow"` and no `null` → `[]`. Three more (`AIClassification`, `Classificator`, `UserClassification`) have `ninja_names` and inherit only `NullListsAreEmpty`.
+**For audits:** three models, `ClassificationResource`, `ResourceAI` and `ResourceUser`, inherit `EmbeddedResource`, which has `ninja_names` but is neither of the two base classes: they get no `extra="allow"` and no `null` → `[]`. Three more (`AIClassification`, `Classificator`, `UserClassification`) have `ninja_names` and inherit only `NullListsAreEmpty`.
 
 ## Which method to use
 
@@ -337,6 +351,8 @@ classDiagram
     APIError : +list errors
     APIError : +errors_for(field)
 
+    APIError <|-- TaskFailedError : a task of Trapper failed
+    APIError <|-- CaptureMethodError : imported, capture method not set
     APIError <|-- BadRequestError : 400
     APIError <|-- UnauthorizedError : 401, or redirected to login
     APIError <|-- ForbiddenError : 403
@@ -349,6 +365,7 @@ classDiagram
     APIError <|-- MultipleResultsError : sole() found several
     APIError <|-- UnsupportedVersionError : not in this Trapper version
 
+    UserWarning <|-- AnnotationValueWarning : annotation saved, value flagged
     UserWarning <|-- UnknownFilterWarning : filter the server ignores
     UserWarning <|-- UnstableOrderWarning : paging without a stable order
     UserWarning <|-- SkippedAnnotationsWarning : resources left out of a bulk call
