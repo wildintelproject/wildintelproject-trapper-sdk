@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Capture method of imported deployments
+- `deployments.import_deployments(..., apply_capture_method=True)` (new API only) sets the capture method from the `captureMethod` column, which Trapper's importer ignores; `err.CaptureMethodError` says which deployments could not be changed (#97 of `TRAPPER_API_IMPROVEMENTS.md`).
+
 ### Trapper `2700bed` (new API): package options, task progress, AI run deployment
 - `DataPackage.options` holds the settings a package was built with (the server dropped its `format` and `file_type` keys); `format` and `file_type` are read from it (#307).
 - `TaskStatus.PROGRESS`: a task that reports how far it is has its counts so far in `result`; `tasks.where(name=...)` filters by task (#307).

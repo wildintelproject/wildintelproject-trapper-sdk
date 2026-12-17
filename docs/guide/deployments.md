@@ -242,6 +242,31 @@ client.deployments.wait_for_import(["DON01-2024A", "DON01-2024B"], timeout=60)  
 
 Pass `raise_on_timeout=False` to get `False` back instead. It works the same on v1.
 
+### Capture method (new API)
+
+Trapper's importer ignores the `captureMethod` column, so every imported deployment is `activityDetection`, also a
+timelapse camera. `apply_capture_method=True` sets it after the import:
+
+```python
+client.deployments.import_deployments(
+    file="deployments.csv",             # with a captureMethod column: activityDetection or timeLapse
+    timezone="Europe/Madrid",
+    research_project=7,
+    apply_capture_method=True,
+)
+```
+
+The call then waits for the import task (`import_timeout`, 300 seconds) and changes each deployment with `update()`.
+An empty cell changes nothing.
+
+Trapper rebuilds `deploymentID` as `<code>-<locationID>` on every change of a deployment. So each row that needs a
+change must have a `deploymentID` that ends with `-<locationID>` (`R0001-DONA_0001` at `DONA_0001`); otherwise the
+call raises `ValueError` before sending anything. The same happens with any `update()` of such a deployment.
+
+If an update fails, the deployments are imported already: `err.CaptureMethodError`
+has them in `pending`; do not import them again. On v1, and on v2 without the new API, it raises
+`UnsupportedVersionError` before sending anything.
+
 ### Updating deployments
 
 On v2 `update()` changes one deployment. To change many at once, or on v1, which has no endpoint to edit them, the import updates the ones that exist when it gets
