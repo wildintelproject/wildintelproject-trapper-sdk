@@ -47,7 +47,7 @@ The SDK sends each one the way Trapper reads it.
     it and there is no filter for the resources without a deployment. To silence the warning:
     `warnings.simplefilter("ignore", err.UnknownFilterWarning)`.
 
-## The six access patterns
+## Common query methods
 
 ```python
 # Lazy iteration with filters (all() is the same thing)

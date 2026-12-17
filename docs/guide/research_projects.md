@@ -21,7 +21,7 @@ project belongs to exactly one.
 | `search` | str | Text search in name, acronym, abstract, owner username |
 | `no-pagination` | any value | Disables pagination server-side |
 
-## The six access patterns
+## Common query methods
 
 ```python
 # One page

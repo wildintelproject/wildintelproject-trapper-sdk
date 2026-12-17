@@ -42,7 +42,7 @@ The resource, the observations (`dynamic_attrs`: `observation_type`, `species` a
 species is `None`) and whether it became the final classification (`approved`). v2 does not send `classification`
 or `created_at`, and adds `is_feedback`, `is_setup`, `bboxes` and `classification_project`.
 
-## The six access patterns
+## Common query methods
 
 This component has no special methods — it's exactly the generic interface described in
 [Usage](../usage.md):

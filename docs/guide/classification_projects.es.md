@@ -21,7 +21,7 @@ de una o más colecciones se clasifican con un clasificador.
 | `research_project` | PK | Filtra por la clave foránea del proyecto de investigación |
 | `search` | str | Busca en nombre, nombre de usuario del propietario y nombre del proyecto de investigación |
 
-## Los seis patrones de acceso
+## Métodos comunes de consulta
 
 ```python
 for proj in client.classification_projects.all():

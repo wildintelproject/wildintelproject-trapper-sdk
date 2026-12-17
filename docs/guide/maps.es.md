@@ -16,7 +16,7 @@
 
 Trapper ignora sin error cualquier otro filtro; el SDK emite un `UnknownFilterWarning`.
 
-## Los seis patrones de acceso
+## Métodos comunes de consulta
 
 Este componente no tiene métodos especiales: es exactamente la interfaz genérica descrita en
 [Uso](../usage.md):

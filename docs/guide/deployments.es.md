@@ -55,7 +55,7 @@ de los **despliegues**, no de las locations, y `location` no se puede combinar c
 location no tiene coordenadas legibles queda fuera, y un área incorrecta lanza `ValueError` antes de pedir
 despliegues.
 
-## Los seis patrones de acceso
+## Métodos comunes de consulta
 
 ```python
 # Una página

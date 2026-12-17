@@ -31,10 +31,10 @@ component in the SDK.
 
 ---
 
-## The six access patterns
+## Common query methods
 
-Every component exposes the same six methods. They differ only in *how much* data they fetch and
-*when*:
+Every component inherits the same query methods. The basic ones differ in *how much* data they fetch
+and *when*:
 
 | Method | Returns | Use it when... |
 |---|---|---|
@@ -44,6 +44,17 @@ Every component exposes the same six methods. They differ only in *how much* dat
 | `all(**filters)` | Same as `where()` — it's a plain alias | You just want to read "iterate over all of this resource" |
 | `find(pk)` | One typed model instance | You already know the primary key |
 | `export(file=..., **filters)` | `Path` to a CSV file, or `list[Model]` if `file=None` | You want a CSV dump, or plain model instances without pagination bookkeeping |
+
+The rest are shortcuts over `where()`, plus `find_many()` for several primary keys:
+
+| Method | Returns |
+|---|---|
+| `first(**filters)` / `sole(**filters)` | The first item / the only one |
+| `exists(**filters)` / `count(**filters)` | Whether there is any / how many there are |
+| `take(n, **filters)` / `chunk(size, **filters)` | A list of the first `n` / the items in lists of `size` |
+| `order_by(field)`, `latest()`, `oldest()` | A query in that order |
+| `pluck(field, **filters)` | The values of one field |
+| `find_many(pks)` | Several items by primary key (not every component can) |
 
 Every `**filters` keyword becomes a query-string parameter sent to the server — which ones are
 accepted depends on the component (see each component's page under **Component Guides** in the nav).
@@ -324,9 +335,9 @@ sequences, species, users, classification results and user and AI classification
 batches: v1 ignores the filter, so the list is read and filtered here, and on v2 an account that is not staff asks for
 one profile at a time. Since v1 ignores every filter of the users, `users.find_many()` refuses extra filters there.
 
-## Beyond the six patterns: component-specific methods
+## Beyond the common methods: component-specific methods
 
-Several components add their own methods on top of the six above, because their underlying
+Several components add their own methods on top of the ones above, because their underlying
 endpoint needs something the generic interface can't express — a resource nested under a parent
 (`client.classification_media.get_project_media(project_id=7)`), a write operation simulating the
 classic web UI (`client.locations.import_locations(...)`), or a non-paginated response shape

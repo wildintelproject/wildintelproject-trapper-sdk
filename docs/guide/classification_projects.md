@@ -21,7 +21,7 @@ or more collections get classified against a classificator.
 | `research_project` | PK | Filter by research project FK |
 | `search` | str | Searches across name, owner username, research project name |
 
-## The six access patterns
+## Common query methods
 
 ```python
 for proj in client.classification_projects.all():

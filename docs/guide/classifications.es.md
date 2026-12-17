@@ -139,7 +139,7 @@ Con `camtrapdp=False` el SDK lee las dos formas en `row.bboxes`, una lista de `B
     envía igualmente). Trapper también hace un filtro de cada atributo personalizado del clasificador del proyecto, que el
     SDK no puede conocer: el aviso lo dice, y `warnings.simplefilter("ignore", err.UnknownFilterWarning)` lo silencia.
 
-## Los seis patrones de acceso
+## Métodos comunes de consulta
 
 ```python
 page = client.classification_results.get(page=1, page_size=50, approved=True)

@@ -34,10 +34,10 @@ v2; consulta [Versiones de Trapper](guide/versions.md).
 
 ---
 
-## Los seis patrones de acceso
+## Métodos comunes de consulta
 
-Todos los componentes exponen los mismos seis métodos. Se diferencian solo en *cuántos* datos traen y
-*cuándo*:
+Todos los componentes heredan los mismos métodos de consulta. Los básicos se diferencian en *cuántos*
+datos traen y *cuándo*:
 
 | Método | Devuelve | Úsalo cuando... |
 |---|---|---|
@@ -47,6 +47,17 @@ Todos los componentes exponen los mismos seis métodos. Se diferencian solo en *
 | `all(**filters)` | Igual que `where()`: es un simple alias | Solo quieres leer «recorre todo este recurso» |
 | `find(pk)` | Una instancia de modelo tipada | Ya conoces la clave primaria |
 | `export(file=..., **filters)` | `Path` a un CSV, o `list[Model]` si `file=None` | Quieres volcar a CSV, o instancias de modelo sin gestionar paginación |
+
+El resto son atajos sobre `where()`, más `find_many()` para varias claves primarias:
+
+| Método | Devuelve |
+|---|---|
+| `first(**filters)` / `sole(**filters)` | El primer elemento / el único |
+| `exists(**filters)` / `count(**filters)` | Si hay alguno / cuántos hay |
+| `take(n, **filters)` / `chunk(size, **filters)` | Una lista con los `n` primeros / los elementos en listas de `size` |
+| `order_by(field)`, `latest()`, `oldest()` | Una consulta en ese orden |
+| `pluck(field, **filters)` | Los valores de un campo |
+| `find_many(pks)` | Varios elementos por clave primaria (no todos los componentes pueden) |
 
 Cada argumento `**filters` se convierte en un parámetro de la query string enviada al servidor; cuáles
 se aceptan depende del componente (consulta la página de cada componente en **Guías de componentes**).
@@ -330,9 +341,9 @@ usuarios son la excepción a las tandas: v1 ignora el filtro, así que se lee la
 una cuenta que no es de personal pide los perfiles de uno en uno. Como v1 ignora todos los filtros de usuarios, allí `users.find_many()`
 rechaza los filtros adicionales.
 
-## Más allá de los seis patrones: métodos propios de cada componente
+## Más allá de los métodos comunes: métodos propios de cada componente
 
-Varios componentes añaden sus propios métodos a los seis anteriores, porque su endpoint necesita algo
+Varios componentes añaden sus propios métodos a los anteriores, porque su endpoint necesita algo
 que la interfaz genérica no puede expresar: un recurso anidado bajo otro
 (`client.classification_media.get_project_media(project_id=7)`), una operación de escritura que
 simula la interfaz web clásica (`client.locations.import_locations(...)`) o una respuesta no paginada

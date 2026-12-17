@@ -52,7 +52,7 @@ client.collections.where(status="Bogus")                     # ValueError: use o
     `managers` and `members`. `locations_map` is ignored by v2, and `description`, `date_created` and `ordering` by
     both. To silence it: `warnings.simplefilter("ignore", err.UnknownFilterWarning)`.
 
-## The six access patterns
+## Common query methods
 
 ```python
 # Lazy iteration (all() is the same thing)

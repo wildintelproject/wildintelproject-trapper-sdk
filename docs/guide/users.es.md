@@ -16,7 +16,7 @@ usuarios; el SDK emite un `UnknownFilterWarning`. Filtra en el cliente:
 ana = next(client.users.where(filter_fn=lambda u: u.username == "ana"))
 ```
 
-## Los seis patrones de acceso
+## Métodos comunes de consulta
 
 Este componente no tiene métodos especiales ni filtros: es exactamente la interfaz
 genérica descrita en [Uso](../usage.md):

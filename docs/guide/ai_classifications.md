@@ -34,7 +34,7 @@ without an error, and returns every row: the SDK emits an `UnknownFilterWarning`
 
 v1 also applies one filter per custom attribute of the project's classificator, when `project` is given.
 
-## The six access patterns
+## Common query methods
 
 ```python
 page = client.ai_classifications.get(page=1, page_size=50, ai_provider=1)

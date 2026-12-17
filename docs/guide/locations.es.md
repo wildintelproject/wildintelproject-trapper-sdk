@@ -32,7 +32,7 @@ Para escribir, consulta [Crear, modificar y borrar](#crear-modificar-y-borrar-v2
     `county` y `city` solo en v1 (`locations_map` también solo en v1). `in_bbox` solo lo aplica v2; `radius` y
     `ordering` ninguna. Para silenciarlo: `warnings.simplefilter("ignore", err.UnknownFilterWarning)`.
 
-## Los seis patrones de acceso
+## Métodos comunes de consulta
 
 ```python
 # Una página

@@ -16,7 +16,7 @@ the SDK emits an `UnknownFilterWarning`. Filter on the client:
 ana = next(client.users.where(filter_fn=lambda u: u.username == "ana"))
 ```
 
-## The six access patterns
+## Common query methods
 
 This component has no special methods and no filters — it's exactly the generic
 interface described in [Usage](../usage.md):

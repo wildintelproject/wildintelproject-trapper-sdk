@@ -26,8 +26,8 @@ Cómo instalar el paquete con pip/uv, o preparar el repositorio para desarrollo.
 
 **[Uso](usage.md)**
 
-Los patrones de acceso comunes a todos los componentes (`get`, `get_all`/`all`, `where`, `find`,
-`export`) y la particularidad de las claves primarias en las tablas intermedias, útil conocer desde el
+Los métodos de consulta comunes a todos los componentes (`get`, `where`, `find`, `first`, `count`,
+`export` y otros) y la particularidad de las claves primarias en las tablas intermedias, útil conocer desde el
 principio.
 
 **Guías de componentes**

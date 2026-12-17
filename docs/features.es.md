@@ -8,9 +8,9 @@
 - **Compatible con Trapper v1 y v2:** la versión del servidor se detecta automáticamente y los
   componentes que solo existen en una de ellas lo indican y lanzan `UnsupportedVersionError` en la
   otra. Consulta [Versiones de Trapper](guide/versions.md).
-- **Seis patrones de acceso en cada componente:** `get()` para una página, `get_all()`/`all()` para
+- **Métodos comunes de consulta en cada componente:** `get()` para una página, `get_all()`/`all()` para
   unir todas las páginas en un único resultado, `where()` para paginación perezosa bajo demanda,
-  `find(pk)` para un único elemento y `export()` para volcar los resultados directamente a un CSV.
+  `find(pk)` para un único elemento y `export()` para volcar los resultados directamente a un CSV, además de atajos como `first()`, `count()` o `find_many()`.
   Consulta [Uso](usage.md).
 - **Paginación transparente:** `where()` pide las páginas mientras iteras; `get_all()` recorre todas
   las páginas y une los resultados, así que nunca tienes que escribir a mano un bucle por número de
@@ -101,6 +101,6 @@
   HTTP simuladas que ejercitan más parte del conjunto) y `e2e` (pruebas de humo contra una instancia
   real de Trapper, con activación explícita mediante `WILDINTEL_SMOKE_ENABLED=1`). Consulta
   [Pruebas](testing.md).
-- **Una clase base de pruebas compartida** (`ComponentUnitTestBase`) ejercita los seis patrones de
+- **Una clase base de pruebas compartida** (`ComponentUnitTestBase`) ejercita los métodos básicos de
   acceso de forma coherente en todos los componentes, de modo que un componente nuevo obtiene esa
   cobertura sin esfuerzo.

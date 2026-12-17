@@ -71,7 +71,7 @@ cd wildintelproject-trapper-sdk
 
 **Reading data**
 
-- **One component per resource** — each endpoint has its own class with the same six methods: `get` (one page), `get_all` (every page merged), `where` and `all` (lazy iteration), `find` (by primary key) and `export` (to CSV, or to a list of models)
+- **One component per resource** — each endpoint has its own class with the same query methods: `get` (one page), `get_all` (every page merged), `where` and `all` (lazy iteration), `find` and `find_many` (by primary key), `export` (to CSV, or to a list of models) and shortcuts such as `first`, `exists`, `count` or `latest`
 - **Transparent pagination and filtering** — `where()` fetches the pages as you iterate it; the filters of each endpoint are plain keyword arguments
 - **Fully typed** — Pydantic v2 models for every response, with full autocompletion in any IDE; endpoints that can answer in the CamtrapDP or in Trapper's own shape are resolved automatically
 

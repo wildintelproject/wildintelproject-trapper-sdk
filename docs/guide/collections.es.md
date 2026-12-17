@@ -52,7 +52,7 @@ client.collections.where(status="Bogus")                     # ValueError: use o
     `members`. `locations_map` lo ignora v2, y `description`, `date_created` y `ordering` las dos. Para silenciarlo:
     `warnings.simplefilter("ignore", err.UnknownFilterWarning)`.
 
-## Los seis patrones de acceso
+## Métodos comunes de consulta
 
 ```python
 # Iteración perezosa (all() es lo mismo)

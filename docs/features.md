@@ -5,9 +5,9 @@
 - **One component per resource** — each Trapper endpoint (locations, deployments, resources,
   collections, research projects, classification projects, classifications, AI classifications,
   ...) has its own class with a consistent interface.
-- **Six access patterns on every component** — `get()` for one page, `get_all()`/`all()` to merge
+- **Common query methods on every component** — `get()` for one page, `get_all()`/`all()` to merge
   every page into a single result, `where()` for lazy, on-demand pagination, `find(pk)` for a single
-  item, and `export()` to dump results straight to a CSV file. See [Usage](usage.md).
+  item, and `export()` to dump results straight to a CSV file, plus shortcuts such as `first()`, `count()` or `find_many()`. See [Usage](usage.md).
 - **Transparent pagination** — `where()` fetches pages as you iterate; `get_all()` walks every page
   for you and merges the results, so you never have to write a page-number loop by hand.
 - **Filtering via keyword arguments** — every component documents its own filter fields (date
@@ -83,5 +83,5 @@
 - **Three test layers** — `unit` (fully mocked, no network), `integration` (mocked HTTP responses
   exercising more of the stack), and `e2e` (smoke tests against a real Trapper instance, opt-in via
   `WILDINTEL_SMOKE_ENABLED=1`). See [Testing](testing.md).
-- **A shared base test class** (`ComponentUnitTestBase`) exercises the six access patterns
+- **A shared base test class** (`ComponentUnitTestBase`) exercises the basic access methods
   consistently across every component, so a new component gets that coverage for free.

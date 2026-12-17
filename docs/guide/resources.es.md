@@ -46,7 +46,7 @@ SDK envía cada una como Trapper la lee.
     listaba, hace que Trapper conteste **`500`** en v1 y v2, valga lo que valga: el SDK avisa y no hay filtro para
     los recursos sin despliegue. Para silenciar el aviso: `warnings.simplefilter("ignore", err.UnknownFilterWarning)`.
 
-## Los seis patrones de acceso
+## Métodos comunes de consulta
 
 ```python
 # Iteración perezosa con filtros (all() es lo mismo)

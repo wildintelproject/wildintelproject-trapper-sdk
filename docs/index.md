@@ -25,8 +25,8 @@ Installing the package with pip/uv, or setting up the repository for development
 
 **[Usage](usage.md)**
 
-The six access patterns shared by every component (`get`, `get_all`/`all`, `where`, `find`,
-`export`), and the intermediate-table pk gotcha worth knowing about up front.
+The query methods shared by every component (`get`, `where`, `find`, `first`, `count`,
+`export` and others), and the intermediate-table pk gotcha worth knowing about up front.
 
 **Component Guides**
 

@@ -34,7 +34,7 @@ filtro que no aplica y devuelve todas las filas: el SDK emite un `UnknownFilterW
 
 v1 aplica además un filtro por cada atributo propio del clasificador del proyecto, cuando se da `project`.
 
-## Los seis patrones de acceso
+## Métodos comunes de consulta
 
 ```python
 page = client.ai_classifications.get(page=1, page_size=50, ai_provider=1)

@@ -15,7 +15,7 @@ que un proyecto de clasificación clasifica).
 | `owner` | booleano | `true` = clasificadores del usuario |
 | `search` | cadena | Búsqueda por nombre o descripción |
 
-## Los seis patrones de acceso
+## Métodos comunes de consulta
 
 Este componente no tiene métodos especiales: es exactamente la interfaz genérica descrita en
 [Uso](../usage.md):

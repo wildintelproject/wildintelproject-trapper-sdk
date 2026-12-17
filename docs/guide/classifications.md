@@ -138,7 +138,7 @@ With `camtrapdp=False` the SDK reads both shapes into `row.bboxes`, a list of `B
     still sent). Trapper also makes a filter of each custom attribute of the project's classificator, which the SDK
     cannot know: the warning says so, and `warnings.simplefilter("ignore", err.UnknownFilterWarning)` silences it.
 
-## The six access patterns
+## Common query methods
 
 ```python
 page = client.classification_results.get(page=1, page_size=50, approved=True)

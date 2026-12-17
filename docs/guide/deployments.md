@@ -56,7 +56,7 @@ filters of the **deployments**, not of the locations, and `location` cannot be c
 whose location has no readable coordinates is left out, and a wrong area raises `ValueError` before any request for
 deployments.
 
-## The six access patterns
+## Common query methods
 
 ```python
 # One page

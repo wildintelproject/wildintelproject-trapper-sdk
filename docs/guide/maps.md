@@ -16,7 +16,7 @@
 
 Trapper ignores any other filter without an error; the SDK emits an `UnknownFilterWarning`.
 
-## The six access patterns
+## Common query methods
 
 This component has no special methods — it's exactly the generic interface described in
 [Usage](../usage.md):

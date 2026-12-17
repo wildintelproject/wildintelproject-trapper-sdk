@@ -21,7 +21,7 @@ de clasificación pertenece exactamente a uno.
 | `search` | str | Búsqueda de texto en nombre, acrónimo, resumen y nombre de usuario del propietario |
 | `no-pagination` | cualquier valor | Desactiva la paginación en el servidor |
 
-## Los seis patrones de acceso
+## Métodos comunes de consulta
 
 ```python
 # Una página

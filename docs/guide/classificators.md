@@ -15,7 +15,7 @@ classification project classifies against).
 | `owner` | boolean | `true` = classificators owned by the user |
 | `search` | string | Search by name or description |
 
-## The six access patterns
+## Common query methods
 
 This component has no special methods — it's exactly the generic interface described in
 [Usage](../usage.md):

@@ -42,7 +42,7 @@ El recurso, las observaciones (`dynamic_attrs`: `observation_type`, `species` y 
 ausente es `None`) y si se convirtió en la clasificación final (`approved`). v2 no envía `classification` ni
 `created_at`, y añade `is_feedback`, `is_setup`, `bboxes` y `classification_project`.
 
-## Los seis patrones de acceso
+## Métodos comunes de consulta
 
 Este componente no tiene métodos especiales: es exactamente la interfaz genérica descrita en
 [Uso](../usage.md):

@@ -32,7 +32,7 @@ To write, see [Creating, changing and deleting](#creating-changing-and-deleting-
     and `city` on v1 only (`locations_map` also on v1 only). `in_bbox` is applied by v2 only; `radius` and
     `ordering` by neither. To silence it: `warnings.simplefilter("ignore", err.UnknownFilterWarning)`.
 
-## The six access patterns
+## Common query methods
 
 ```python
 # One page
