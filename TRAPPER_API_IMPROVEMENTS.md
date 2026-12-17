@@ -42,8 +42,7 @@ it has no single prefix:
   classificators, importing locations and deployments) is done in the **web forms**.
 - **The citizen science app's API**, under `/api/` (`api/cs/`, `api/deployments/<slug>/`, `api/media-classifications/`,
   `api/teams/`, `api/accounts/`): the backend of the mobile and web app of citizen science (upload, classify, teams,
-  the user's account). The SDK does not cover it: its `project_deployments` uses `api/deployments/<slug>/` on v2 only
-  (on v1 it raises `UnsupportedVersionError`, although v1 1.7.4 serves the same routes).
+  the user's account). The SDK does not cover it.
 - **Authentication**: a DRF token (`Authorization: Token <key>`) or the web session; the web forms need the session
   (log in by **e-mail**), and some writes refuse the token (#12).
 - **Paging**: `{"pagination": {page, page_size, pages, count}, "results": [...]}`, 10 rows by default and `page_size`

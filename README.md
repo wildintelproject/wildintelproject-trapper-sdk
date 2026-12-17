@@ -17,7 +17,7 @@ interface for pagination, filtering and CSV export. It works with **Trapper v1 a
 server is detected on first use.
 
 Where Trapper's REST API is read-only, the SDK also **writes**: it imports locations, deployments and classifications, creates, changes and deletes locations and deployments (Trapper v2),
-creates research projects, classification projects (with their members) and classificators, and uploads data
+creates classification projects (with their members) on Trapper v1, and uploads data
 packages — resumable on Trapper v2. It is the layer that the other tools of the WildINTEL toolchain, such as
 [wildintel-uploader](https://github.com/wildintelproject/wildintel-uploader) and
 [wildintel-publisher](https://github.com/wildintelproject/wildintel-publisher), use to talk to a Trapper server.
@@ -54,7 +54,7 @@ print(page.pagination.count, "deployments found")
 client.classification_results.export_project_results(project_id=7, file="results.csv")
 ```
 
-The operations that Trapper only offers as web forms (imports, and the creation of projects and classificators)
+The operations that Trapper only offers as web forms (imports, and the creation of classification projects)
 log in with `user_name` and `user_password` — the account's *email* on servers that log in by email — instead of a
 token. See the [Usage guide](https://wildintelproject.github.io/wildintelproject-trapper-sdk/usage/) for the full
 set of access patterns, and the guide of each component for its filters and write operations.
@@ -78,7 +78,7 @@ cd wildintelproject-trapper-sdk
 **Writing where the REST API falls short**
 
 - Import **locations and deployments** from CSV, with `wait_for_import()` to wait for Trapper to process them, and **classifications** through Trapper's own endpoint, with the table checked locally first
-- **Create research projects, classification projects and classificators**, with the members and roles of the projects, and link the collections of a classification project — from validated input models and typed enumerations (Trapper v1)
+- **Create classification projects**, with their members and roles, and link their collections — from validated input models and typed enumerations (Trapper v1). Research projects and classificators are created in Trapper
 - Large CSVs can be **split** into chunks, and network failures are retried with exponential backoff
 
 **Uploading data**
