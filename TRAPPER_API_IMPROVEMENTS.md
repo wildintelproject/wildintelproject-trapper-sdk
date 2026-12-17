@@ -3167,7 +3167,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 93 | Order every list by its creation date | cross-cutting | yes | partly | partly |
 | 95 | Give a project collection's resources with their sequence, and a `404` for a link that does not exist | media_classification | yes | partly | partly |
 | 96 | Give the predictions of a final classification too | media_classification | yes | partly | no |
-| 97 | Read the capture method in the deployment import | geomap | yes | yes | yes |
+| 97 | Give the same deployment by the CSV import and by the API | geomap | yes | yes | yes |
 
 #### 1. ~~Add an endpoint to create research projects~~ (dropped)
 
@@ -6909,41 +6909,59 @@ or say in the route's description which ids it takes.
 `source_classification` of a final one); its documentation says that a final one is a `404`.
 
 
-#### 97. Read the capture method in the deployment import
+#### 97. Give the same deployment by the CSV import and by the API
 
 **Labels:** enhancement, api, geomap  
-**Fixed by the SDK:** yes, with `apply_capture_method=True`  
+**Fixed by the SDK:** partly (the capture method; the `deployment_id` is the server's)  
 **On the new API:** **Open** (found on 17 Dec 2026, image of `ba78d5c`)
 
-**Problem (new API).** A deployment has a `capture_method` (`1` activity detection, `2` timelapse), but the deployment
-import does not read it from the CSV. A `captureMethod` column is ignored without a warning, and every imported
+**Problem (new API).** The same data gives a different deployment by the CSV import and by `POST`, because each has its
+own rules.
+
+| For the code `cam01` at the location `donana` | CSV import | `POST` |
+|---|---|---|
+| Identifier sent | `deploymentID=cam01` | `deployment_code=cam01` (`deployment_id` is refused) |
+| `deployment_id` stored | `cam01` (the CSV one, slugified) | `cam01-donana` (`<code>-<location>`) |
+| `deployment_code` stored | `cam01` (taken from the ID) | `cam01` |
+| `capture_method=2` / `captureMethod=timeLapse` | ignored: `1`, activity detection | `2`, timelapse |
+
+**1. The identifier.** The importer stores the `deploymentID` of the CSV and takes the code from it, removing
+`-<locationID>` if it is there. `POST` builds the ID from the code and the location. Both agree only if the
+`deploymentID` of the CSV ends with `-<locationID>`.
+
+**2. A `PATCH` renames an imported deployment.** Every `PATCH`, of any field, rebuilds `deployment_id` as
+`slugify(<deployment_code>-<location_id>)` (`geomap/services.py`). A deployment imported as `cam01` at `donana` becomes
+`cam01-donana` when only its `comments` change. The new ID no longer matches the files and tables that use the old one.
+
+**3. The capture method.** The import does not read a `captureMethod` column, and does not warn: every imported
 deployment gets the default of the model, activity detection. The export of a classification project then gives
 `activityDetection` in the `captureMethod` of the media of a timelapse camera. In Camtrap DP `captureMethod` belongs to
 the media table, not to the deployments one, so the importer has no standard column for it.
 
 ```text
-POST  /api/v2/deployments/import/   CSV with captureMethod=timeLapse  → 202, the deployment has capture_method 1
-PATCH /api/v2/deployments/<id>/     {"capture_method": 2}              → 200, capture_method 2 ("timelapse")
+POST  /api/v2/deployments/          deployment_code=cam01                → 201, deployment_id cam01-donana
+POST  /api/v2/deployments/          deployment_id=cam01                  → 400 "Unknown or read-only field."
+POST  /api/v2/deployments/import/   deploymentID=cam01, captureMethod=timeLapse → 202, deployment_id cam01, capture_method 1
+PATCH /api/v2/deployments/<id>/     {"comments": "x"}                    → 200, deployment_id cam01-donana
 ```
 
-The importers of v1 and v2 do not read the column either (by their source, not run). There the field can be changed
+The importers of v1 and v2 do not read `captureMethod` either (by their source, not run). There the field can be changed
 only by a page: the deployment form on v1, and by its source the Django admin on v2. On an update (`update=true`) the
 importer does not touch the stored value (by its source).
 
-**The workaround renames deployments.** Every `PATCH`, of any field, rebuilds `deployment_id` as
-`slugify(<deployment_code>-<location_id>)` (`geomap/services.py`), but the import keeps the `deploymentID` of the CSV
-as it is and takes the code from it. So a deployment imported as `tag-a` at the location `tag-loca` became
-`tag-a-tag-loca` after the `PATCH` of its `capture_method`; one whose ID ends with `-<locationID>` keeps it. The new ID
-no longer matches the files and tables that use the old one.
+**Proposal.** One rule for every way of writing a deployment:
 
-**Proposal.** A `PATCH` that changes neither the code nor the location should leave `deployment_id` as it is. Read an
-optional `captureMethod` column (`activityDetection`, `timeLapse`) in the deployment import, or
-take it as an option of the import. In any case, say which columns of the CSV were ignored.
+1. `POST` takes an optional `deployment_id`, stored as the import stores it; without it, `<code>-<location>` as now.
+2. The import and `POST` take the `deployment_code` from the ID in the same way.
+3. A `PATCH` that changes neither the code nor the location leaves `deployment_id` as it is.
+4. The import reads an optional `captureMethod` column (`activityDetection`, `timeLapse`), or takes it as an option, and
+   says which columns of the CSV were ignored.
 
 **In the SDK.** On the new API, `deployments.import_deployments(..., apply_capture_method=True)` reads the
 `captureMethod` column, waits for the import task and sets it with `update()`, one request per deployment; if one fails,
 `err.CaptureMethodError` says which. It refuses, before sending anything, a row whose deployment the `PATCH` would
-rename. Off by default. On v1 and v2 it raises `UnsupportedVersionError`.
+rename. Off by default.
+Until then, a `deploymentID` of the form `<code>-<locationID>` gives the same ID by both ways. On v1 and v2 it raises `UnsupportedVersionError`.
 
 ## Summary
 
@@ -7050,7 +7068,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 94 | Apply `approved` to the resources of a project's collection | media_classification | yes | no | yes | no |
 | 95 | Give a project collection's resources with their sequence, and a `404` for a link that does not exist | media_classification | no | yes | partly | partly |
 | 96 | Give the predictions of a final classification too | media_classification | no | yes | partly | no |
-| 97 | Read the capture method in the deployment import | geomap | yes | yes | yes | yes |
+| 97 | Give the same deployment by the CSV import and by the API | geomap | yes | yes | yes | yes |
 
 ---
 
