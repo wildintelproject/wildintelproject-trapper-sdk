@@ -120,6 +120,7 @@ nav:
       - Maps: guide/maps.md
       - Sequences: guide/sequences.md
       - Users: guide/users.md
+      - Account: guide/account.md
   - Features: features.md
   - Testing: testing.md
   - API Reference:
@@ -153,6 +154,7 @@ nav:
           - AI Providers: api/components/ai_providers.md
           - Tasks: api/components/tasks.md
           - Users: api/components/users.md
+          - Account: api/components/account.md
       - Schemas:
           - Common: api/schemas/common.md
           - Annotations: api/schemas/annotations.md
@@ -171,6 +173,7 @@ nav:
           - Maps: api/schemas/maps.md
           - Sequences: api/schemas/sequences.md
           - Users: api/schemas/users.md
+          - Account: api/schemas/account.md
   - About: about.md
 
 plugins:
@@ -218,6 +221,7 @@ plugins:
             Maps: Mapas
             Sequences: Secuencias
             Users: Usuarios
+            Account: Cuenta
             Features: Características
             Testing: Pruebas
             API Reference: Referencia de la API

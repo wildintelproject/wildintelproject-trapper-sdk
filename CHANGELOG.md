@@ -15,6 +15,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### The account of the user
+- New `client.account` (Trapper v2 only): `get()` reads the profile of the account that logs in (a `UserProfile`, with the consents and the default citizen-science project), `update(...)` changes `username`, the names, `phone_number`, `institution`, `about_me` and the `avatar` (a path to upload, or `None` to remove it), `accept_terms()` accepts the GDPR notice and the terms of service, and `set_default_cs_project(slug)` sets or clears the default project (#352).
+- `terms()` and `gdpr_notice()` read the consent documents (a `Consent`), in a language if you give one.
+- On Trapper v1 every method raises `UnsupportedVersionError` before any request. Deleting the account is left to the web on purpose.
+
 ### One result for every batch download
 - `download_project_media_files()` and `download_collection_media_files()` return a `DownloadReport`, the same as `resources`, `deployments` and `collections`, and `DownloadedFiles` is gone (#303). `for path in files` and `len(files)` still go over and count the files written; `files.failed`, `.skipped`, `.ok` and `.archive` stay, and `.directory` and `.total` are new.
 - **Breaking:** the result is no longer a `list`. `isinstance(files, list)`, `files == [...]`, `files[0]` and `files + other` need `files.downloaded`.

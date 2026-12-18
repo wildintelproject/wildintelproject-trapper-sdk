@@ -30,6 +30,7 @@ from trapper_client.components.ai_providers import AIProvidersComponent
 from trapper_client.components.ai_runs import AIRunsComponent
 from trapper_client.components.tasks import TasksComponent
 from trapper_client.components.users import UsersComponent
+from trapper_client.components.account import AccountComponent
 from trapper_client.schemas import (
     Pagination,
     PaginatedResult,
@@ -74,6 +75,7 @@ __all__ = [
     "AIRunsComponent",
     "TasksComponent",
     "UsersComponent",
+    "AccountComponent",
     "Pagination",
     "PaginatedResult",
     "TrapperSchema",

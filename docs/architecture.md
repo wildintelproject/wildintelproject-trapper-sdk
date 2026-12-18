@@ -4,7 +4,7 @@ How the SDK is built, in diagrams. Trapper has two APIs: **v1** (Django REST Fra
 
 ## Components
 
-Your script only talks to `TrapperClient`. Each of its 19 components covers one area of the API, and all of them send their requests through the HTTP layer the client inherits from `APIClientBase`.
+Your script only talks to `TrapperClient`. Each of its 20 components covers one area of the API, and all of them send their requests through the HTTP layer the client inherits from `APIClientBase`.
 
 ```mermaid
 flowchart TB
@@ -12,7 +12,7 @@ flowchart TB
     subgraph sdk["wildintel-trapper-sdk"]
         direction TB
         facade["TrapperClient<br/>facade"]
-        subgraph comps["19 domain components"]
+        subgraph comps["20 domain components"]
             direction LR
             subgraph geo["Geomap"]
                 c1["locations<br/>locations_geojson<br/>deployments<br/>maps"]
@@ -31,6 +31,7 @@ flowchart TB
             end
             subgraph acc["Accounts"]
                 c6["users"]
+                c7["account"]
             end
         end
         base["APIClientBase<br/>HTTP, authentication, paging, errors, version detection"]

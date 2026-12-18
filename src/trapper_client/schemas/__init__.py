@@ -71,6 +71,7 @@ from .sequences import CSSequence, Sequence
 from .users import User
 from .ai_providers import AIProvider
 from .tasks import Task, TaskStatus
+from .account import Consent, UserProfile
 from .provenance import (
     AIRun,
     AIRunStatus,
@@ -93,6 +94,8 @@ from trapper_client._deprecated import deprecated_getattr
 __all__ = [
     "AIProvider",
     "Task",
+    "UserProfile",
+    "Consent",
     "TaskStatus",
     # provenance
     "AIRun",
