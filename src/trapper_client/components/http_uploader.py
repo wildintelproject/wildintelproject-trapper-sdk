@@ -19,7 +19,7 @@ from blake3 import blake3
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
 
 from trapper_client import err
-from trapper_client.api_client_base import APIClientBase
+from trapper_client.api_client_base import APIClientBase, VerifyingAsyncClient, ssl_verify
 from trapper_client.components._run_sync import run_sync
 from trapper_client.components.base import is_ninja
 from trapper_client.progress import Progress
@@ -367,10 +367,10 @@ class HTTPUploader:
         state = _UploadState(path=str(file_path) + ".uploadmeta.json")
 
         base_url = self.client.base_url.rstrip("/") + "/"
-        async with httpx.AsyncClient(
+        async with VerifyingAsyncClient(
             base_url=base_url,
             timeout=self.timeout,
-            verify=self.client.verify_ssl,
+            verify=ssl_verify(self.client.verify_ssl),
             transport=self.transport,
         ) as http:
             await self._login(http)

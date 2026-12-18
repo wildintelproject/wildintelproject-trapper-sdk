@@ -15,6 +15,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### A server with its own certificate
+- `verify_ssl` also takes the path of a CA certificate (PEM, `str` or `Path`), so a server with a self-signed certificate or one of your institution is trusted without turning the check off. `True` and `False` mean what they did. `None` is `True` and an `ssl.SSLContext` is used as it is. It reaches the clients of the API and of the web views and the two uploaders (#357).
+- A path that is not a file, or not a certificate, is a `ValueError` when the client is built.
+- A certificate that is not trusted raises `err.CertificateVerificationError`, which says to pass the CA (or `verify_ssl=False` for a test server), instead of the raw TLS error. It is an `OSError`, not an `APIError` (the server gave no answer), so `raise_on_error=False` does not hide it and the uploaders do not retry it.
+
 ### A Trapper 2 that does not serve the new API
 - With `trapper_version="auto"`, a v2 server that does not serve `api/v2/probe/auth/` is refused with `UnsupportedVersionError` that names the version it reports (`Version 2.0.0a4 of this server is not supported: ...`), or says that it could not be read. The message used to say that the server runs the 2.0.0a2 version, whatever it reported (#358).
 - A version that the server reports is stripped of its spaces, and taken as none if it is blank or has more than one word (a message cannot be broken into lines by it); if the server fails (`5xx`) when it is asked, that is not remembered, so the next call asks again.

@@ -32,7 +32,7 @@ import httpx
 from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 from trapper_client import err
-from trapper_client.api_client_base import APIClientBase
+from trapper_client.api_client_base import APIClientBase, VerifyingAsyncClient, ssl_verify
 from trapper_client.components._run_sync import run_sync
 from trapper_client.progress import Progress
 
@@ -291,9 +291,9 @@ class TusUploader:
             raise TusUploaderError(f"File not found: {file_path}")
         size = os.path.getsize(file_path)
 
-        async with httpx.AsyncClient(
+        async with VerifyingAsyncClient(
             headers=self._headers(), timeout=httpx.Timeout(300.0, connect=30.0),
-            verify=self.client.verify_ssl, transport=self.transport,
+            verify=ssl_verify(self.client.verify_ssl), transport=self.transport,
         ) as http:
             url = self._load_state(file_path, remote_path, size)
             try:

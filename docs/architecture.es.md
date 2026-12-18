@@ -343,6 +343,7 @@ classDiagram
     APIError <|-- NotFoundError : 404
     APIError <|-- ConflictError : 409
     APIError <|-- UnprocessableEntityError : 422
+    OSError <|-- CertificateVerificationError : certificado no confiable
     APIError <|-- TooManyRequestsError : 429
     APIError <|-- ServerError : 500, 502, 503, 504
     APIError <|-- TransientDownloadError : 502, 503, 504 en descargas (se reintenta)

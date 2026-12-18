@@ -19,3 +19,5 @@
 ::: trapper_client.err.UnprocessableEntityError
 
 ::: trapper_client.err.TooManyRequestsError
+
+::: trapper_client.err.CertificateVerificationError

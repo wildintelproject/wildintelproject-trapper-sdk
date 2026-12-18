@@ -132,7 +132,8 @@ class TrapperClient(APIClientBase):
         access_token: Authentication token (takes precedence over user/password).
         user_name: Username for basic authentication.
         user_password: Password for basic authentication.
-        verify_ssl: Whether to verify SSL certificates.
+        verify_ssl: ``True`` (default; ``None`` is the same), ``False`` (no check; a test server only), the path of a CA
+            certificate (PEM) to trust, for a self-signed certificate or one of your institution, or an ``ssl.SSLContext``.
         base_url: Base URL of the Trapper instance (required).
         timeout: HTTP request timeout in seconds.
 

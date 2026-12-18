@@ -75,6 +75,14 @@ class UnsupportedVersionError(APIError):
     pass
 
 
+class CertificateVerificationError(OSError):
+    """The certificate of the server is not trusted: pass the CA that signed it as ``verify_ssl="/path/ca.pem"``.
+
+    It is an ``OSError``, as ``ssl.SSLCertVerificationError`` is, and not an ``APIError``: the server gave no answer, so
+    ``raise_on_error=False`` does not hide it, and nothing retries it.
+    """
+
+
 class TaskFailedError(APIError):
     """A background task of Trapper ended without success (``FAILURE``, ``REVOKED`` or ``EXPIRED``), or an AI run
     ended as ``failed`` or ``canceled``.

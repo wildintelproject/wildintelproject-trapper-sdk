@@ -23,6 +23,23 @@ client = TrapperClient(
 )
 ```
 
+### A server with its own certificate
+
+A server whose certificate is self-signed, or signed by the CA of your institution, is not trusted by default. Give the
+CA certificate (a file in PEM format) as `verify_ssl`:
+
+```python
+client = TrapperClient(
+    base_url="https://your-trapper.example",
+    access_token="<token>",
+    verify_ssl="/etc/ssl/institution-ca.pem",   # or a Path
+)
+```
+
+`verify_ssl=True` (the default) uses the CA of the system and `verify_ssl=False` turns the check off, which is only for a
+test server. `verify_ssl=None` is `True`, and an `ssl.SSLContext` of your own is used as it is. A path that is not a file, or is not a certificate, raises `ValueError` when the client is built. When the
+certificate of a server is not trusted, `err.CertificateVerificationError` (an `OSError`, not an `APIError`: the server gave no answer) says so and what to pass; the uploaders raise it too.
+
 Every resource is available as an attribute of `client` — `client.locations`, `client.deployments`,
 `client.classification_results`, and so on (see the full list on the [Home](index.md#available-resources)
 page). All of them share the exact same interface described below, because they all inherit it from
