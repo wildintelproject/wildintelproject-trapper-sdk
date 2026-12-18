@@ -24,20 +24,24 @@ SENSITIVE_PARAMS = frozenset({
     "x-goog-signature", "x-goog-credential",
 })
 
+#: A quoted value, with the quotes it may hold escaped (``\\"``) or doubled, as in a CSV cell (``""``).
+_QUOTED = r"""'(?:\\.|''|[^'\\\n])*'|"(?:\\.|""|[^"\\\n])*\""""
+
+#: ``name=value``. Spaces around the ``=`` count only before a quoted value: without it the text may be a sentence.
 _PARAM = re.compile(
     r"(?P<lead>[?&;]|\b)(?P<name>" + "|".join(sorted(map(re.escape, SENSITIVE_PARAMS), key=len, reverse=True))
-    + r")=(?P<value>'[^'\n]*'|\"[^\"\n]*\"|[^&\s\"'#<>,;]+)",
+    + r")(?P<eq>=|\s*=\s*(?=['\"]))(?P<value>" + _QUOTED + r"|[^&\s\"'#<>,;]+)",
     re.I,
 )
 
-
 #: An ``Authorization`` header written as text: the credential after its scheme.
-_HEADER = re.compile(r"(?P<lead>\bauthorization\s*:\s*(?:token|bearer|basic)\s+)(?P<value>[^\s\"',;]+)", re.I)
+_HEADER = re.compile(
+    r"(?P<lead>\bauthorization\s*:\s*(?:token|bearer|basic|apikey)\s+)(?P<value>" + _QUOTED + r"|[^\s\"',;]+)", re.I)
 
 #: ``'name': 'value'`` or ``"name": ["a", "b"]``: a dict or JSON written as text (a log line, an error message).
 _PAIR = re.compile(
     r"(?P<key>(?P<q>['\"])(?:" + "|".join(sorted(map(re.escape, SENSITIVE_PARAMS), key=len, reverse=True))
-    + r")(?P=q)\s*:\s*)(?P<value>\[[^\]]*\]|'[^']*'|\"[^\"]*\"|[^\s,}\]]+)",
+    + r")(?P=q)\s*:\s*)(?P<value>\[[^\]]*\]|" + _QUOTED + r"|[^\s,}\]]+)",
     re.I,
 )
 
@@ -45,7 +49,7 @@ _PAIR = re.compile(
 def redact_text(text: Any) -> str:
     """The text with the value of every sensitive pair masked: ``name=value``, quoted or not (a URL, a query string,
     a CSV row), ``'name': 'value'`` (a dict or JSON written as text) and ``Authorization: Token value``."""
-    text = _PARAM.sub(lambda m: f"{m['lead']}{m['name']}={MASK}", str(text))
+    text = _PARAM.sub(lambda m: f"{m['lead']}{m['name']}{m['eq']}{MASK}", str(text))
     text = _HEADER.sub(lambda m: f"{m['lead']}{MASK}", text)
     return _PAIR.sub(lambda m: f"{m['key']}{m['q']}{MASK}{m['q']}", text)
 

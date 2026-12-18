@@ -1,6 +1,8 @@
 """Tokens never reach the logs or the error messages."""
 import logging
 
+import time
+
 import pytest
 
 import httpx
@@ -94,6 +96,13 @@ def test_an_old_style_json_error_that_echoes_a_token_does_not_carry_it(caplog):
     ("Authorization: Token abc123def", "Authorization: Token ***"),
     ("authorization: bearer abc.def-ghi, then", "authorization: bearer ***, then"),
     ("Authorization: Basic dXNlcjpwYXNz", "Authorization: Basic ***"),
+    ('Authorization: Bearer "abc def"', "Authorization: Bearer ***"),
+    ("Authorization: ApiKey abc123", "Authorization: ApiKey ***"),
+    (r'''password="ab\"cd" next''', "password=*** next"),
+    (r"password='it\'s secret' next", "password=*** next"),
+    ('password="ab""cd",x', "password=***,x"),
+    ("password = 'abc'", "password = ***"),
+    (r'''{"password": "ab\"cd", "user": "ana"}''', '''{"password": "***", "user": "ana"}'''),
 ])
 def test_quoted_values_and_authorization_headers_are_masked(text, expected):
     assert redact_text(text) == expected
@@ -104,3 +113,11 @@ def test_quoted_values_and_authorization_headers_are_masked(text, expected):
 ])
 def test_harmless_text_is_left_as_it_is(text):
     assert redact_text(text) == text
+
+
+def test_a_long_unclosed_quote_does_not_take_long():
+    started = time.monotonic()
+
+    redact_text("password='" + "a\\'" * 20_000 + "  token=\"" + '""' * 20_000)
+
+    assert time.monotonic() - started < 2
