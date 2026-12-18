@@ -47,6 +47,27 @@ Solo se listan las tareas de la propia cuenta; un superusuario lee las de otro u
     La importación de localizaciones y de despliegues, y la subida de un paquete, no son tareas de este recurso: espera
     a esas con `wait_for_import()` y con el uploader.
 
+## Ejecuciones de IA
+
+Una ejecución de IA no es una tarea: `client.ai_runs` las lee, y `client.ai_runs.wait(run)` espera a una, dada la
+ejecución o su `pk` (el `ai_run` de una clasificación).
+
+```python
+run = client.ai_runs.wait(run_id)          # cada 5 segundos, hasta una hora
+print(run.status, run.media_imported, run.media_failed)
+```
+
+| Terminó como | Resultado |
+|---|---|
+| `done` | Se devuelve el `AIRun`. |
+| `partial` | También se devuelve el `AIRun`: mira `media_failed` y `error`. |
+| `failed`, `canceled` | `err.TaskFailedError`, con la ejecución en `task`. Con `raise_on_failure=False` se devuelve. |
+| no acabó tras `timeout` | `TimeoutError`; con `raise_on_timeout=False` se devuelve el último estado. |
+
+Mientras se ejecuta, está en `submitted`, `running` o `importing`. Los estados están en
+`trapper_client.schemas.AIRunStatus`; `run.ended` dice si ha terminado, y `run.succeeded` si acabó como `done`. El SDK no lanza ni
+cancela ejecuciones.
+
 ## Proveedores de IA
 
 Los modelos cuyos resultados puede registrar la cuenta están en `client.ai_providers` (`GET /api/v2/ai-providers/`): el

@@ -9,6 +9,7 @@ import time
 from typing import Any
 
 from trapper_client import err
+from trapper_client._redact import redact_text
 from trapper_client.components.base import TrapperComponent
 from trapper_client.schemas import Task, TaskStatus
 
@@ -105,6 +106,6 @@ class TasksComponent(TrapperComponent[Task]):
             time.sleep(min(interval, max(deadline - time.monotonic(), 0)))
         if raise_on_failure and current.status != TaskStatus.SUCCESS:
             raise err.TaskFailedError(
-                f"task {task_id} ({current.name or 'no name'}) ended as {current.status}"
-                + (f": {current.error}" if current.error else ""), task=current)
+                f"task {task_id} ({redact_text(current.name or 'no name')}) ended as {current.status}"
+                + (f": {redact_text(current.error)}" if current.error else ""), task=current)
         return current

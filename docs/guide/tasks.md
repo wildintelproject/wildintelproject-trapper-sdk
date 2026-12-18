@@ -47,6 +47,27 @@ Only the account's own tasks are listed; a superuser reads another user's with `
     The import of locations and deployments, and the upload of a package, are not tasks of this resource: wait for those
     with `wait_for_import()` and the uploader.
 
+## AI runs
+
+An AI run is not a task: `client.ai_runs` reads them, and `client.ai_runs.wait(run)` waits for one, given the run or its
+`pk` (the `ai_run` of a classification).
+
+```python
+run = client.ai_runs.wait(run_id)          # every 5 seconds, for up to an hour
+print(run.status, run.media_imported, run.media_failed)
+```
+
+| It ended as | Result |
+|---|---|
+| `done` | The `AIRun` is returned. |
+| `partial` | The `AIRun` is returned too: look at `media_failed` and `error`. |
+| `failed`, `canceled` | `err.TaskFailedError`, with the run in its `task`. With `raise_on_failure=False` the run is returned. |
+| not over after `timeout` | `TimeoutError`; with `raise_on_timeout=False` the last state is returned. |
+
+While it runs, a run is `submitted`, `running` or `importing`. The states are in `trapper_client.schemas.AIRunStatus`;
+`run.ended` says whether a run is over, and `run.succeeded` whether it ended as `done`. The SDK does not
+start or cancel runs.
+
 ## AI providers
 
 The models whose results the account may record are in `client.ai_providers` (`GET /api/v2/ai-providers/`): the

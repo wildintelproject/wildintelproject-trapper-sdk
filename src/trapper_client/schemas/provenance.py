@@ -82,6 +82,22 @@ class AIRunStage(BaseModel):
     ai_provider_version: Optional[str] = None
 
 
+class AIRunStatus:
+    """The states of an AI run, as Trapper writes them."""
+
+    SUBMITTED = "submitted"
+    RUNNING = "running"
+    IMPORTING = "importing"
+    DONE = "done"
+    #: The run is over, but part of it failed (see ``media_failed`` and ``error``).
+    PARTIAL = "partial"
+    FAILED = "failed"
+    CANCELED = "canceled"
+
+    #: The states a run does not leave.
+    ENDED = frozenset({DONE, PARTIAL, FAILED, CANCELED})
+
+
 class AIRun(TrapperSchema):
     """One recorded execution of AI models on a project's media, or an import of earlier results.
 
@@ -122,3 +138,13 @@ class AIRun(TrapperSchema):
     media_failed: int = 0
     error: str = ""
     stages: List[AIRunStage] = Field(default_factory=list)
+
+    @property
+    def ended(self) -> bool:
+        """Whether the run is over, well or not."""
+        return self.status in AIRunStatus.ENDED
+
+    @property
+    def succeeded(self) -> bool:
+        """Whether the run ended as ``done``: a ``partial`` one did not."""
+        return self.status == AIRunStatus.DONE

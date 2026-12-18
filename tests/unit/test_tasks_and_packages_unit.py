@@ -123,6 +123,15 @@ def test_a_canceled_or_expired_task_is_not_a_success(status):
     assert client.tasks.wait(TID, interval=0, raise_on_failure=False).status == status
 
 
+def test_the_error_of_a_task_does_not_put_secrets_in_the_message():
+    client, _ = _client({("GET", f"/api/v2/tasks/{TID}/"): task("FAILURE", name="token=SECRET3", error="password=SECRET2 ?rt=SECRET1")})
+
+    with pytest.raises(err.TaskFailedError) as caught:
+        client.tasks.wait(TID, interval=0)
+
+    assert "SECRET" not in str(caught.value)
+
+
 def test_wait_times_out_or_returns_the_last_state():
     client, _ = _client({("GET", f"/api/v2/tasks/{TID}/"): task("STARTED")})
 
