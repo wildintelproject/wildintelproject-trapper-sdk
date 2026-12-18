@@ -34,7 +34,12 @@ The folder keeps ``.trapper-dataset.json``, the server it is from and the list o
 the folder is used again with other parameters (another ``seed``, another format, another ``classes``) the image that
 changes split is moved, not downloaded again, and what no longer belongs to the dataset is removed, so a validation image
 is never left in ``train`` too. A file that the SDK did not write, and so is not in that list, is never removed; that
-includes an image that was in its place already, which is used as it is and never moved or removed. The list
+includes an image that was in its place already, which is used as it is and never moved or removed: if the resource
+would now go to the other split, it stays in the one where that image is, and a warning says so (copying it would have it
+in ``train`` and in ``val``). An image is on the list only once it is in its place; while a run is in progress those are
+noted in ``.trapper-dataset.journal``, so a run that is cut does not lose them (one that is killed between the moment an
+image is in its place and the line that notes it leaves that image unlisted: it is then never moved or removed, and at
+worst downloaded once more). The journal is trusted as much as the list is. The list
 is a file on the disk and is not trusted blindly: it can only remove what is inside the folder and of the shape of what the
 SDK writes (``images/``, ``labels/``, ``annotations/`` and the files at the top; a path with ``.``, ``..`` or an empty
 segment is never of that shape). It cannot tell an image that the SDK wrote from a file of yours that has the same shape in
@@ -60,6 +65,7 @@ import mimetypes
 import numbers
 import os
 import struct
+import threading
 import uuid
 import zlib
 from dataclasses import dataclass, field
@@ -301,13 +307,15 @@ def _image_size(path: Path) -> Tuple[int, int] | None:
 
 
 STATE = ".trapper-dataset.json"
+#: The images that the run in progress has finished, one a line: what a run that is cut has not put in :data:`STATE`.
+JOURNAL = ".trapper-dataset.journal"
 
 
 #: The files at the top of a dataset folder that the SDK writes.
 _TOP_FILES = frozenset({"classes.txt", "data.yaml", "megadetector.json"})
 
 #: Everything that an export of any format may write, move or remove: there can be no link there.
-_PLACES = (STATE, "images", "labels", "annotations", *sorted(_TOP_FILES))
+_PLACES = (STATE, JOURNAL, "images", "labels", "annotations", *sorted(_TOP_FILES))
 
 
 def _is_ours(relative: str) -> bool:
@@ -389,10 +397,25 @@ def _load_state(folder: Path) -> Tuple[set[str], str | None]:
         server = data.get("server")
         # The list is a file on the disk: what it names is only trusted if it is inside the folder and of the shape of
         # what the SDK writes, so a list that was put there cannot make the export remove anything else.
-        files = {r for r in data["files"] if _inside(folder, r) is not None and _is_ours(r)}
+        files = {r for r in [*data["files"], *_load_journal(folder)] if _inside(folder, r) is not None and _is_ours(r)}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return set(), None
     return files, _server_of(server) if isinstance(server, str) else None
+
+
+def _load_journal(folder: Path) -> List[Any]:
+    """The lines of the journal of a run that was cut. One that was cut in the middle of its writing is left out."""
+    try:
+        lines = (folder / JOURNAL).read_text(encoding="utf-8").splitlines()
+    except (OSError, ValueError):
+        return []
+    done = []
+    for line in lines:
+        try:
+            done.append(json.loads(line))
+        except ValueError:
+            continue
+    return done
 
 
 def _save_state(folder: Path, owned: set[str], server: str) -> None:
@@ -550,6 +573,23 @@ def _megadetector(folder: Path, images: List[_Image], classes: Dict[str, int]) -
     return [path]
 
 
+def _keep_in_the_split_of_your_image(folder: Path, image: _Image, previous: set[str]) -> None:
+    """Leave the resource in the split where there is an image that the SDK did not write, instead of copying it.
+
+    Downloading it to the split that it is given would have the same image in ``train`` and in ``val``.
+    """
+    def yours(split: str) -> bool:
+        path = folder / "images" / split / image.file_name
+        return _relative(folder, path) not in previous and _is_there(path)
+
+    other = "val" if image.split == "train" else "train"
+    own = _relative(folder, folder / "images" / image.split / image.file_name) in previous
+    if yours(other) and not yours(image.split) and not own:
+        logger.warning("resource %s stays in %s, not in %s: images/%s/%s is an image that the SDK did not write",
+                       image.pk, other, image.split, other, image.file_name)
+        image.split = other
+
+
 def export_dataset(
     client: Any,
     directory: str | Path,
@@ -667,7 +707,11 @@ def export_dataset(
         if recorded is not None and recorded != server:
             raise ValueError(f"{folder} holds the dataset of another server ({recorded or 'unreadable'}): nothing was "
                              "written. Export to another folder")
-        earlier = {Path(r).name: r for r in previous if r.startswith("images/")}
+        if format != "megadetector" and val_fraction > 0:      # with no validation split, there is no other one to be in
+            for image in selected:
+                _keep_in_the_split_of_your_image(folder, image, previous)
+        # A list may name a place where there is nothing (a run that was cut while it moved an image)
+        earlier = {Path(r).name: r for r in sorted(previous) if r.startswith("images/") and _is_there(folder / r)}
         # The images that are the SDK's: the ones of an earlier export and the ones that it is going to download or move.
         # One that is in its place and not on the list was put there by someone else: it is used and never listed
         ours: Dict[int, str] = {}
@@ -683,7 +727,22 @@ def export_dataset(
             wanted |= {_relative(folder, _annotation_path(folder, s)) for s in {i.split for i in selected} or {"train"}}
         else:
             wanted.add("megadetector.json")
-        _save_state(folder, previous | wanted, server)      # if this is cut, everything it may have written is on the list
+        # If this is cut, what it may have written under the SDK's own names is on the list. An image is not until it is
+        # in its place (:data:`JOURNAL`): what is found there before that was not put by the SDK
+        claimed = previous | {r for r in wanted if not r.startswith("images/")}
+        _save_state(folder, claimed, server)
+        (folder / JOURNAL).unlink(missing_ok=True)      # what it had is on the list now
+        journal_lock = threading.Lock()
+
+        def finished(image: _Image) -> None:
+            relative = ours.get(image.pk)
+            if relative is None or relative in previous:
+                return
+            try:
+                with journal_lock, open(folder / JOURNAL, "a", encoding="utf-8") as journal:
+                    journal.write(json.dumps(relative) + "\n")
+            except OSError as exc:      # the image is in place: it is not a failed one, only one that is not noted
+                logger.warning("%s was not noted in %s: %s", relative, JOURNAL, exc)
 
         def fetch(image: _Image) -> None:
             target = where(image)
@@ -695,6 +754,7 @@ def export_dataset(
                 if old is not None and old != target and old.is_file():
                     target.parent.mkdir(parents=True, exist_ok=True)
                     old.replace(target)
+                    finished(image)
             if _is_there(target):
                 return
             if download_images:
@@ -702,6 +762,7 @@ def export_dataset(
                 if not _is_there(target):
                     target.unlink(missing_ok=True)
                     raise OSError(f"resource {image.pk}: the download is empty")
+                finished(image)
 
         for image, _, error in run_concurrently(selected, fetch, max_workers, thread_name_prefix="trapper-dataset"):
             if error is not None:
@@ -711,7 +772,7 @@ def export_dataset(
         selected = [i for i in selected if i.pk not in failed]
         if format == "coco" and not selected:   # it writes an empty index of train, whatever split the images were of
             wanted.add(_relative(folder, _annotation_path(folder, "train")))
-            _save_state(folder, previous | wanted, server)
+            _save_state(folder, claimed | {_relative(folder, _annotation_path(folder, "train"))}, server)
         for image in selected:
             size = _image_size(where(image))
             image.width, image.height = size if size else (None, None)
@@ -737,6 +798,7 @@ def export_dataset(
         written = [*files, *labels] + [where(i) for i in selected if i.pk in ours]
         owned = {_relative(folder, p) for p in written if p.exists()}
         _save_state(folder, owned | _remove(folder, previous - owned), server)
+        (folder / JOURNAL).unlink(missing_ok=True)
     except BaseException:
         progress.finish(ok=False)
         raise

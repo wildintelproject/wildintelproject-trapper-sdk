@@ -359,7 +359,9 @@ otra vez, así que una exportación interrumpida se continúa ejecutándola de n
 parámetros (otro `seed`, otro formato, otras `classes`), una imagen que cambia de partición se mueve (no se descarga
 otra vez) y lo que ya no pertenece al dataset se borra, así que una imagen de validación no queda también en `train`. Un
 fichero que el SDK no escribió no se toca nunca (una imagen que ya estaba en su sitio se usa tal cual, y nunca se mueve ni
-se borra), y la lista solo puede hacer que borre lo que está dentro de la carpeta y
+se borra: si su recurso pasara ahora a la otra partición, se queda en la de tu imagen, y un aviso lo dice). Una imagen
+solo entra en la lista cuando está en su sitio; durante una ejecución se anotan en `.trapper-dataset.journal`, así que una
+ejecución cortada no las pierde. La lista solo puede hacer que borre lo que está dentro de la carpeta y
 tiene la forma de lo que escribe (`images/`, `labels/`, `annotations/` y los ficheros de arriba; nunca una ruta con `..`).
 No distingue una imagen que escribió el SDK de un fichero tuyo con la misma forma en esas carpetas, así que no guardes
 ficheros tuyos en `images/<split>/` de una carpeta de dataset. Una descarga que falla no detiene el resto: la imagen se
