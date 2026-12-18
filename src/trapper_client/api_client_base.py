@@ -10,10 +10,11 @@ import csv
 import io
 import os
 import re
+import ssl
 import tempfile
 
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, Mapping
+from typing import Any, Callable, Dict, Iterator, Mapping, Union
 from urllib.parse import urlsplit
 import httpx
 import attr
@@ -26,7 +27,85 @@ from trapper_client.api_query import MAX_PAGE_SIZE
 import logging
 
 logger = logging.getLogger(__name__)
+
 protect_httpx_logs()
+
+#: What ``verify_ssl`` takes: ``True`` (the certificates of the system), ``False`` (no check), the path of a CA
+#: certificate, or an ``ssl.SSLContext`` you have made. ``None`` is ``True``.
+VerifySSL = Union[bool, str, os.PathLike, ssl.SSLContext, None]
+
+
+def ssl_verify(verify_ssl: VerifySSL) -> bool | ssl.SSLContext:
+    """What to pass to httpx as ``verify=`` for a ``verify_ssl`` of the client.
+
+    The path of a CA certificate becomes an ``ssl.SSLContext`` (httpx deprecates the path as ``verify=``), a new one each
+    time, so that two clients do not share it.
+
+    Raises:
+        ValueError: ``verify_ssl`` is not a boolean, a path or an ``ssl.SSLContext``; or the path is not an existing
+            file, or it holds no certificate.
+    """
+    if verify_ssl is None:
+        return True
+    if isinstance(verify_ssl, (bool, ssl.SSLContext)):
+        return verify_ssl
+    if not isinstance(verify_ssl, (str, os.PathLike)):
+        raise ValueError(
+            f"verify_ssl must be True, False, the path of a CA certificate or an ssl.SSLContext, not {verify_ssl!r}"
+        )
+    try:
+        path = Path(verify_ssl).expanduser()
+    except RuntimeError as exc:  # ``~`` of a user that has no home
+        raise ValueError(f"verify_ssl: cannot expand {str(verify_ssl)!r} ({exc})") from exc
+    if not path.is_file():
+        raise ValueError(f"verify_ssl: the CA certificate {str(path)!r} is not an existing file")
+    try:
+        return ssl.create_default_context(cafile=str(path))
+    except (ssl.SSLError, OSError) as exc:
+        raise ValueError(f"verify_ssl: {str(path)!r} is not a CA certificate in PEM format ({exc})") from exc
+
+
+def _untrusted_certificate(exc: httpx.ConnectError, host: str | None) -> err.CertificateVerificationError | None:
+    """The error to raise when the connection failed because the certificate is not trusted; ``None`` if it did not."""
+    seen: set[int] = set()
+    cause: BaseException | None = exc
+    while cause is not None and id(cause) not in seen and not isinstance(cause, ssl.SSLCertVerificationError):
+        seen.add(id(cause))
+        cause = cause.__cause__ or cause.__context__
+    if not isinstance(cause, ssl.SSLCertVerificationError):
+        return None
+    reason = getattr(cause, "verify_message", None) or str(cause)
+    return err.CertificateVerificationError(
+        f"The certificate of {host} is not trusted ({reason}). Pass the CA that signed it as "
+        'verify_ssl="/path/ca.pem", or verify_ssl=False for a test server (it turns the check off).'
+    )
+
+
+class _VerifyingClient(httpx.Client):
+    """An ``httpx.Client`` that says what to do when the certificate of the server is not trusted."""
+
+    def send(self, request, **kwargs):
+        try:
+            return super().send(request, **kwargs)
+        except httpx.ConnectError as exc:
+            refusal = _untrusted_certificate(exc, request.url.host)
+            if refusal is None:
+                raise
+            raise refusal from exc
+
+
+class VerifyingAsyncClient(httpx.AsyncClient):
+    """The same for the uploaders, which are asynchronous."""
+
+    async def send(self, request, **kwargs):
+        try:
+            return await super().send(request, **kwargs)
+        except httpx.ConnectError as exc:
+            refusal = _untrusted_certificate(exc, request.url.host)
+            if refusal is None:
+                raise
+            raise refusal from exc
+
 
 #: Accepted values for ``trapper_version``: ``"v1"``; and ``"v2"``, the new API of Trapper 2 (``/api/v2/...``, Django
 #: Ninja), also spelled ``"ninja"``. The 2.0.0a2 image (Django REST Framework) was an intermediate version that was
@@ -82,7 +161,10 @@ class APIClientBase:
         access_token: Authentication token used for API requests.
         user_name: Username for basic authentication.
         user_password: Password for basic authentication.
-        verify_ssl: Whether to verify SSL certificates.
+        verify_ssl: ``True`` to verify the server's certificate with the CA of the system (default; ``None`` is the
+            same), ``False`` not to verify it (a test server only), the path of a CA certificate file (PEM) to trust, for a
+            self-signed one or one of your institution, or an ``ssl.SSLContext`` of your own. Anything else, or a path that
+            is not a file, raises ``ValueError`` when the client is built.
         base_url: Base URL of the Trapper server (required).
         timeout: Request timeout in seconds.
         trapper_version: Trapper server version: ``"v1"``, ``"v2"`` (the new API; also ``"ninja"``) or ``"auto"``
@@ -94,7 +176,7 @@ class APIClientBase:
     access_token: str | None = attr.ib(repr=False, default=None)
     user_name: str | None = attr.ib(repr=False, default=None)
     user_password: str | None = attr.ib(repr=False, default=None)
-    verify_ssl: bool = attr.ib(repr=False, default=True)
+    verify_ssl: VerifySSL = attr.ib(repr=False, default=True)
     base_url: str | None = attr.ib(repr=False, default=None)  # required: checked after init
     logger = attr.ib(repr=False, default=logger)
     timeout: int = attr.ib(default=30)
@@ -114,7 +196,8 @@ class APIClientBase:
             ``None``.
 
         Raises:
-            ValueError: If ``base_url`` is missing, or neither token nor user/password are configured.
+            ValueError: If ``base_url`` is missing, neither token nor user/password are configured, or ``verify_ssl``
+                is a path that is not a CA certificate.
         """
         if not self.base_url:
             raise ValueError("base_url is required: the address of your Trapper server")
@@ -122,9 +205,10 @@ class APIClientBase:
             raise ValueError("Token or user/password must be provided for authentication")
         # Token-authenticated REST calls. It must never hold the web session's cookies: with a
         # ``sessionid`` cookie present DRF authenticates by session and demands a CSRF token.
-        self._client = httpx.Client(verify=self.verify_ssl, timeout=self.timeout)
+        verify = ssl_verify(self.verify_ssl)
+        self._client = _VerifyingClient(verify=verify, timeout=self.timeout)
         # Cookie-authenticated calls to the classic web views (imports of locations/deployments).
-        self._web_client = httpx.Client(verify=self.verify_ssl, timeout=self.timeout)
+        self._web_client = _VerifyingClient(verify=ssl_verify(self.verify_ssl), timeout=self.timeout)
         self._web_csrf_token: str | None = None
         self._web_lock = threading.RLock()  # one login at a time, whatever threads share this client
         self._web_epoch = 0  # how many logins this client has made: see _web_session.renew

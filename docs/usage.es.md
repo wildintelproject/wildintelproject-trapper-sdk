@@ -23,6 +23,23 @@ client = TrapperClient(
 )
 ```
 
+### Un servidor con su propio certificado
+
+Un servidor con un certificado autofirmado, o firmado por la CA de tu institución, no es de confianza por defecto. Pasa el
+certificado de la CA (un fichero en formato PEM) como `verify_ssl`:
+
+```python
+client = TrapperClient(
+    base_url="https://your-trapper.example",
+    access_token="<token>",
+    verify_ssl="/etc/ssl/institution-ca.pem",   # o un Path
+)
+```
+
+`verify_ssl=True` (el valor por defecto) usa la CA del sistema y `verify_ssl=False` desactiva la comprobación, solo para un
+servidor de pruebas. `verify_ssl=None` es `True`, y un `ssl.SSLContext` tuyo se usa tal cual. Una ruta que no es un fichero, o que no es un certificado, lanza `ValueError` al crear el cliente.
+Cuando el certificado de un servidor no es de confianza, `err.CertificateVerificationError` (un `OSError`, no un `APIError`: el servidor no respondió) lo dice y qué pasar; los uploaders también la lanzan.
+
 Cada recurso está disponible como atributo de `client`: `client.locations`, `client.deployments`,
 `client.classification_results`, etc. (la lista completa está en la página de [Inicio](index.md#recursos-disponibles)).
 Todos comparten exactamente la misma interfaz que se describe a continuación, porque la heredan de la

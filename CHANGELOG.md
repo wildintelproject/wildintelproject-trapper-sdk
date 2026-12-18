@@ -15,6 +15,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### A server with its own certificate
+- `verify_ssl` also takes the path of a CA certificate (PEM, `str` or `Path`), so a server with a self-signed certificate or one of your institution is trusted without turning the check off. `True` and `False` mean what they did. `None` is `True` and an `ssl.SSLContext` is used as it is. It reaches the clients of the API and of the web views and the two uploaders (#357).
+- A path that is not a file, or not a certificate, is a `ValueError` when the client is built.
+- A certificate that is not trusted raises `err.CertificateVerificationError`, which says to pass the CA (or `verify_ssl=False` for a test server), instead of the raw TLS error. It is an `OSError`, not an `APIError` (the server gave no answer), so `raise_on_error=False` does not hide it and the uploaders do not retry it.
+
 ### Waiting for an AI run
 - `client.ai_runs.wait(run)` (new API only) polls until the run ends; `failed` and `canceled` raise `err.TaskFailedError`, `partial` is returned (#349).
 - `schemas.AIRunStatus` has the states, and `AIRun.ended` and `succeeded` say how a run stands.
