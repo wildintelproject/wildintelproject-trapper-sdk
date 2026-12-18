@@ -8,7 +8,7 @@ import pytest
 import httpx
 
 from trapper_client import TrapperClient
-from trapper_client._redact import MASK, redact_query, redact_text
+from trapper_client._redact import MASK, redact_json, redact_query, redact_text
 
 SECRET = "s3cr3t-token"
 
@@ -121,3 +121,12 @@ def test_a_long_unclosed_quote_does_not_take_long():
     redact_text("password='" + "a\\'" * 20_000 + "  token=\"" + '""' * 20_000)
 
     assert time.monotonic() - started < 2
+
+
+@pytest.mark.parametrize("quote", ["'", '"'])
+def test_a_quoted_value_over_several_lines_is_masked_whole(quote):
+    value = f"{quote}first\nsecond{quote}"
+
+    masked = redact_json({"error": f"{{{quote}password{quote}: {value}}} and password={value}"})["error"]
+
+    assert "first" not in masked and "second" not in masked

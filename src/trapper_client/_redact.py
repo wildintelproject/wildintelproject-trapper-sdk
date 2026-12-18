@@ -25,7 +25,7 @@ SENSITIVE_PARAMS = frozenset({
 })
 
 #: A quoted value, with the quotes it may hold escaped (``\\"``) or doubled, as in a CSV cell (``""``).
-_QUOTED = r"""'(?:\\.|''|[^'\\\n])*'|"(?:\\.|""|[^"\\\n])*\""""
+_QUOTED = r"""'(?:\\[\s\S]|''|[^'\\])*'|"(?:\\[\s\S]|""|[^"\\])*\""""
 
 #: ``name=value``. Spaces around the ``=`` count only before a quoted value: without it the text may be a sentence.
 _PARAM = re.compile(
