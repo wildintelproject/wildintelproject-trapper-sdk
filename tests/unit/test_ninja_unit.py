@@ -45,11 +45,77 @@ class TestDetection:
         client = _client(_server(ninja=True))
         assert client.server_version == "v2" and client.api_flavor == "ninja"
 
-    def test_auto_refuses_the_intermediate_v2(self):
-        # the 2.0.0a2 image (DRF) was never released: it is not supported
-        client = _client(_server(ninja=False, release="2.0.0a"))
+    def test_auto_refuses_a_v2_that_does_not_serve_the_new_api_and_says_which_version(self):
+        client = _client(_server(ninja=False, release="2.0.0a4"))
         assert client.server_version == "v2"
-        with pytest.raises(err.UnsupportedVersionError, match="never released"):
+        with pytest.raises(err.UnsupportedVersionError, match=r"Version 2\.0\.0a4 of this server is not supported") as info:
+            client.api_flavor
+        assert "HTTP 404" in str(info.value) and "never released" not in str(info.value)
+
+    @pytest.mark.parametrize("release", [None, "", "   ", "\n", 2.0, True, ["2.0.0a4"]])
+    def test_the_refusal_does_not_invent_a_version_when_the_server_reports_none(self, release):
+        client = _client(_server(ninja=False, release=release))
+        assert client.server_version == "v2"
+        with pytest.raises(err.UnsupportedVersionError, match="whose version could not be read") as info:
+            client.api_flavor
+        assert "\n" not in str(info.value)
+
+    def test_the_version_of_the_refusal_is_stripped(self):
+        client = _client(_server(ninja=False, release="  2.0.0a4\n"))
+        with pytest.raises(err.UnsupportedVersionError, match=r"^Version 2\.0\.0a4 of this server is not"):
+            client.api_flavor
+
+    @pytest.mark.parametrize("status", [403, 301, 404])
+    def test_any_answer_but_200_or_401_to_the_probe_is_the_refusal(self, status):
+        def handler(request):
+            if "probe" in request.url.path:
+                return httpx.Response(status)
+            return httpx.Response(200, json={"version": "2.0.0a4"})
+        with pytest.raises(err.UnsupportedVersionError, match=f"HTTP {status}"):
+            _client(handler).api_flavor
+
+    def test_a_failing_version_route_is_not_remembered(self):
+        failing = [True]
+
+        def handler(request):
+            if request.url.path in ("/api/cs/version/", "/api/v2/cs/version/"):
+                return httpx.Response(500) if failing[0] else httpx.Response(200, json={"version": "2.0.0a4"})
+            if "probe" in request.url.path:
+                return httpx.Response(404)
+            return httpx.Response(200, json={})
+        client = _client(handler)
+        assert client.server_release is None
+        failing[0] = False
+        assert client.server_release == "2.0.0a4"
+
+    def test_a_missing_version_route_is_remembered(self):
+        calls: list = []
+
+        def handler(request):
+            calls.append(request.url.path)
+            return httpx.Response(404, text="<html>Not found</html>")
+        client = _client(handler)
+        assert client.server_release is None and client.server_release is None
+        assert calls == ["/api/cs/version/", "/api/v2/cs/version/"]
+
+    def test_the_refusal_makes_no_request_to_read_the_version_again(self):
+        calls: list = []
+
+        def handler(request):
+            calls.append(request.url.path)
+            if request.url.path.endswith("cs/version/"):
+                return httpx.Response(500)
+            return httpx.Response(404) if "probe" in request.url.path else httpx.Response(200, json={})
+        client = _client(handler)
+        assert client.server_version == "v2"
+        before = len(calls)
+        with pytest.raises(err.UnsupportedVersionError, match="whose version could not be read"):
+            client.api_flavor
+        assert [p for p in calls[before:] if p.endswith("cs/version/")] == []
+
+    def test_a_release_with_several_lines_is_not_taken(self):
+        client = _client(_server(ninja=False, release="2.0.0a4\nWARNING: x"))
+        with pytest.raises(err.UnsupportedVersionError, match="whose version could not be read"):
             client.api_flavor
 
     def test_drf_is_not_a_version_any_more(self):

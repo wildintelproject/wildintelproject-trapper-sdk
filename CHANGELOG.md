@@ -20,6 +20,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A path that is not a file, or not a certificate, is a `ValueError` when the client is built.
 - A certificate that is not trusted raises `err.CertificateVerificationError`, which says to pass the CA (or `verify_ssl=False` for a test server), instead of the raw TLS error. It is an `OSError`, not an `APIError` (the server gave no answer), so `raise_on_error=False` does not hide it and the uploaders do not retry it.
 
+### A Trapper 2 that does not serve the new API
+- With `trapper_version="auto"`, a v2 server that does not serve `api/v2/probe/auth/` is refused with `UnsupportedVersionError` that names the version it reports (`Version 2.0.0a4 of this server is not supported: ...`), or says that it could not be read. The message used to say that the server runs the 2.0.0a2 version, whatever it reported (#358).
+- A version that the server reports is stripped of its spaces, and taken as none if it is blank or has more than one word (a message cannot be broken into lines by it); if the server fails (`5xx`) when it is asked, that is not remembered, so the next call asks again.
+
 ### Waiting for an AI run
 - `client.ai_runs.wait(run)` (new API only) polls until the run ends; `failed` and `canceled` raise `err.TaskFailedError`, `partial` is returned (#349).
 - `schemas.AIRunStatus` has the states, and `AIRun.ended` and `succeeded` say how a run stands.

@@ -176,8 +176,8 @@ STACKS = {
         postgres_image="registry.gitlab.com/trapper-project/trapper-postgresql:latest",
         app_port=8010, nginx_port=8080, uploader_port=8088, rabbitmq_port=15672,
     ),
-    # Trapper 2: the new API (Django Ninja, ``/api/v2/``) of the branch refactor/api-ninja. The intermediate 2.0.0a2
-    # (DRF) was never released and the SDK does not support it, so it is not deployed any more.
+    # Trapper 2: the new API (Django Ninja, ``/api/v2/``) of the branch refactor/api-ninja. The old Trapper 2 (2.0.0a2,
+    # DRF) is not supported by the SDK, so it is not deployed any more.
     "v2": Stack(
         key="v2", version="v2", default_branch="refactor-api-ninja",
         nginx_image="registry.gitlab.com/trapper-project/trapper-nginx/no-ssl:video-streaming",

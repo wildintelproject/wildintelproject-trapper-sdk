@@ -87,7 +87,7 @@ frontend: those are other containers.
 | `v1` | `trapper:latest` (1.7.4) | `8080` | the old one (Django REST Framework) |
 | `v2` | `trapper:refactor-api-ninja` (2.0.0a4) | `8280` | the new one (`/api/v2/`, Django Ninja); `ninja` is another name of `v2` |
 
-The intermediate `2.0.0a2` (DRF) was never released and is not deployed.
+A Trapper 2 with the old routes (DRF, such as the `2.0.0a2` image) is not supported and is not deployed.
 
 <div class="termy">
 
