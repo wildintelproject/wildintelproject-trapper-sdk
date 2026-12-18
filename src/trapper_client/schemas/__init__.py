@@ -73,6 +73,7 @@ from .ai_providers import AIProvider
 from .tasks import Task, TaskStatus
 from .provenance import (
     AIRun,
+    AIRunStatus,
     AIRunStage,
     ClassificationPredictions,
     ClassificationRef,
@@ -95,6 +96,7 @@ __all__ = [
     "TaskStatus",
     # provenance
     "AIRun",
+    "AIRunStatus",
     "AIRunStage",
     "AnnotationWarning",
     "ClassificationPredictions",

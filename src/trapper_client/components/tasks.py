@@ -9,6 +9,7 @@ import time
 from typing import Any
 
 from trapper_client import err
+from trapper_client._redact import redact_text
 from trapper_client.components.base import TrapperComponent
 from trapper_client.schemas import Task, TaskStatus
 
@@ -74,7 +75,8 @@ class TasksComponent(TrapperComponent[Task]):
         Args:
             task: The task, or what started it: its id, a :class:`~trapper_client.schemas.Task`, the answer of an
                 import or of a package built with ``wait=False``, or a response (see :func:`task_id_of`).
-            timeout: Seconds to wait in total.
+            timeout: Seconds to keep polling. The last read is made when they are over, and a request that is under way
+                is not cut: it has the client's own timeout.
             interval: Seconds between polls.
             raise_on_failure: Raise :class:`~trapper_client.err.TaskFailedError` when it ends as ``FAILURE``,
                 ``REVOKED`` or ``EXPIRED``; with ``False`` the task is returned and its ``status`` says.
@@ -105,6 +107,6 @@ class TasksComponent(TrapperComponent[Task]):
             time.sleep(min(interval, max(deadline - time.monotonic(), 0)))
         if raise_on_failure and current.status != TaskStatus.SUCCESS:
             raise err.TaskFailedError(
-                f"task {task_id} ({current.name or 'no name'}) ended as {current.status}"
-                + (f": {current.error}" if current.error else ""), task=current)
+                f"task {task_id} ({redact_text(current.name or 'no name')}) ended as {current.status}"
+                + (f": {redact_text(current.error)}" if current.error else ""), task=current)
         return current

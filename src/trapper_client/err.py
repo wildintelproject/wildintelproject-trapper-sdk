@@ -76,10 +76,12 @@ class UnsupportedVersionError(APIError):
 
 
 class TaskFailedError(APIError):
-    """A background task of Trapper ended without success (``FAILURE``, ``REVOKED`` or ``EXPIRED``).
+    """A background task of Trapper ended without success (``FAILURE``, ``REVOKED`` or ``EXPIRED``), or an AI run
+    ended as ``failed`` or ``canceled``.
 
     Attributes:
-        task: The :class:`~trapper_client.schemas.Task`, with its ``status`` and its ``error``.
+        task: The :class:`~trapper_client.schemas.Task` (or the :class:`~trapper_client.schemas.AIRun`), with its
+            ``status`` and its ``error``.
     """
 
     def __init__(self, message: object = "", *, task: object = None, **fields: object) -> None:
