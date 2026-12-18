@@ -29,6 +29,9 @@ A task that reports how far it is has the state `PROGRESS` while it runs, with t
 
 `EXPIRED` is a task whose outcome is no longer kept: the outcome of a task is kept for a limited time.
 
+In both `wait()`, `timeout` is how long it keeps polling, not a hard limit: the state is read once more when the time is
+over, and a request under way is only cut by the client's own `timeout`.
+
 ## Listing and reading
 
 ```python

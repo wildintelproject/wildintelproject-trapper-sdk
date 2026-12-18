@@ -19,6 +19,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `client.ai_runs.wait(run)` (new API only) polls until the run ends; `failed` and `canceled` raise `err.TaskFailedError`, `partial` is returned (#349).
 - `schemas.AIRunStatus` has the states, and `AIRun.ended` and `succeeded` say how a run stands.
 - The message of `err.TaskFailedError` masks the secrets that the server's error text may carry, also for `tasks.wait()`.
+- Masking of secrets now covers quoted values (`password='…'`) and `Authorization: Token|Bearer|Basic` headers, everywhere the SDK masks text.
 
 ### Each download has its own staging file
 - Two downloads to the same destination no longer share `<file>.part`: each one writes to its own `.<random>.part`, so neither removes or publishes the other's half-written file; the last one to replace the file wins (#344).

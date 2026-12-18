@@ -75,7 +75,8 @@ class TasksComponent(TrapperComponent[Task]):
         Args:
             task: The task, or what started it: its id, a :class:`~trapper_client.schemas.Task`, the answer of an
                 import or of a package built with ``wait=False``, or a response (see :func:`task_id_of`).
-            timeout: Seconds to wait in total.
+            timeout: Seconds to keep polling. The last read is made when they are over, and a request that is under way
+                is not cut: it has the client's own timeout.
             interval: Seconds between polls.
             raise_on_failure: Raise :class:`~trapper_client.err.TaskFailedError` when it ends as ``FAILURE``,
                 ``REVOKED`` or ``EXPIRED``; with ``False`` the task is returned and its ``status`` says.

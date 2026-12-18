@@ -29,6 +29,9 @@ Una tarea que informa de su avance está en estado `PROGRESS` mientras corre, co
 
 `EXPIRED` es una tarea cuyo resultado ya no se conserva: el resultado de una tarea se guarda un tiempo limitado.
 
+En los dos `wait()`, `timeout` es cuánto tiempo sigue consultando, no un límite estricto: al agotarse se lee el estado una
+vez más, y una petición en curso solo la corta el `timeout` del propio cliente.
+
 ## Listar y leer
 
 ```python

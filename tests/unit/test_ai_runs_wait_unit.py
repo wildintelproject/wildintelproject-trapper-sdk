@@ -119,7 +119,7 @@ def test_what_each_status_says(status, ended, succeeded):
 
 
 def test_the_error_of_the_server_does_not_put_secrets_in_the_message():
-    client, _ = _client(run("failed", name="token=SECRET3", error="GET https://trapper.test/f?rt=SECRET1 password=SECRET2"))
+    client, _ = _client(run("failed", name="token=SECRET3", error="GET https://trapper.test/f?rt=SECRET1 password='SECRET2' Authorization: Token SECRET4"))
 
     with pytest.raises(err.TaskFailedError) as caught:
         client.ai_runs.wait(RUN, interval=0)

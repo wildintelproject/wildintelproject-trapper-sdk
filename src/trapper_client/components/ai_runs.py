@@ -42,7 +42,8 @@ class AIRunsComponent(TrapperComponent[AIRun]):
 
         Args:
             run: The run or its ``pk`` (the ``ai_run`` of a classification).
-            timeout: Seconds to wait in total.
+            timeout: Seconds to keep polling. The last read is made when they are over, and a request that is under way
+                is not cut: it has the client's own timeout.
             interval: Seconds between polls.
             raise_on_failure: Raise :class:`~trapper_client.err.TaskFailedError` when it ends as ``failed`` or
                 ``canceled``; with ``False`` the run is returned and its ``status`` says.

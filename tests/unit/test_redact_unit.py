@@ -85,3 +85,22 @@ def test_an_old_style_json_error_that_echoes_a_token_does_not_carry_it(caplog):
     with caplog.at_level(logging.DEBUG), pytest.raises(err.BadRequestError) as caught:
         _error_client({"rt": [f"Not a valid token {SECRET}"], "page": 1}).make_request("api/v2/x/", method="GET")
     assert SECRET not in caplog.text and SECRET not in str(caught.value) and SECRET not in repr(caught.value.args)
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("password='abc 123'", "password=***"),
+    ('token="abc&123" next', "token=*** next"),
+    ("password='' x", "password=*** x"),
+    ("Authorization: Token abc123def", "Authorization: Token ***"),
+    ("authorization: bearer abc.def-ghi, then", "authorization: bearer ***, then"),
+    ("Authorization: Basic dXNlcjpwYXNz", "Authorization: Basic ***"),
+])
+def test_quoted_values_and_authorization_headers_are_masked(text, expected):
+    assert redact_text(text) == expected
+
+
+@pytest.mark.parametrize("text", [
+    "monkey='banana'", "keywords=\"lynx\"", "the authorization of the token expired", "password='unclosed",
+])
+def test_harmless_text_is_left_as_it_is(text):
+    assert redact_text(text) == text
