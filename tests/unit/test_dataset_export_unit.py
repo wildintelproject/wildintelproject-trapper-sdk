@@ -905,3 +905,133 @@ def test_a_folder_where_an_image_goes_is_a_failure_of_that_image(tmp_path, downl
 
     assert list(result.failed) == [1] and "is a folder" in result.failed[1] and 1 not in client.downloads
     assert (tmp_path / "images" / "train" / "cam01_0001-1.jpg" / "mine.txt").read_text() == "mine"
+
+
+# ── a folder that is used again (#347) ───────────────────────────────────────────────────────────────────────────
+
+class _Killed(BaseException):
+    """The process is gone: nothing else of the export runs."""
+
+
+def _state(folder):
+    return set(json.loads((folder / ".trapper-dataset.json").read_text())["files"])
+
+
+_REPLACE = Path.replace
+
+
+def _cut_moving(source, target):
+    if source.suffix == ".jpg":
+        raise _Killed()
+    return _REPLACE(source, target)
+
+
+def _cut_downloading(folder, pk, **options):
+    """An export that is cut when it gets to the resource ``pk``."""
+    client = Client(_two())
+    real = client._download
+
+    def cut(resource, target, kind="original"):
+        if resource == pk:
+            raise _Killed()
+        return real(resource, target, kind)
+
+    client.resources.download.side_effect = cut
+    with pytest.raises(_Killed):
+        export_dataset(client, folder, 1, format="yolo", max_workers=1, **options)
+
+
+FIRST, SECOND = "images/train/cam01_0001-1.jpg", "images/train/cam01_0002-2.jpg"
+
+
+def test_an_image_that_was_downloaded_before_a_cut_is_still_the_sdks(tmp_path):
+    _cut_downloading(tmp_path, 2)
+    assert FIRST not in _state(tmp_path)                     # the list was not written again...
+    assert (tmp_path / ".trapper-dataset.journal").exists()  # ...the journal has it
+
+    export_dataset(Client(_two()[1:]), tmp_path, 1, format="yolo")
+
+    assert not (tmp_path / FIRST).exists() and not (tmp_path / ".trapper-dataset.journal").exists()
+
+
+def test_an_image_put_where_a_cut_run_was_going_to_download_is_not_the_sdks(tmp_path):
+    _cut_downloading(tmp_path, 2)
+    mine = tmp_path / SECOND
+    mine.write_bytes(jpeg() + b"mine")
+
+    export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+    export_dataset(Client(_two()[:1]), tmp_path, 1, format="yolo")
+
+    assert mine.read_bytes() == jpeg() + b"mine"
+
+
+def test_a_run_cut_before_moving_an_image_does_not_lose_where_it_is(tmp_path):
+    export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+    with mock.patch.object(Path, "replace", autospec=True, side_effect=_cut_moving), \
+            mock.patch.object(dataset_export, "_split_of", lambda *a: "val"), pytest.raises(_Killed):
+        export_dataset(Client(_two()), tmp_path, 1, format="yolo", val_fraction=0.5, max_workers=1)
+
+    again = Client(_two())
+    with mock.patch.object(dataset_export, "_split_of", lambda *a: "val"):
+        export_dataset(again, tmp_path, 1, format="yolo", val_fraction=0.5)
+
+    assert again.downloads == [] and not _names(tmp_path, "images/train")
+    assert len(_names(tmp_path, "images/val")) == 2
+
+
+@pytest.mark.parametrize("fmt", ["yolo", "coco"])
+def test_your_image_in_one_split_is_not_copied_to_the_other(tmp_path, caplog, fmt):
+    mine = tmp_path / FIRST
+    mine.parent.mkdir(parents=True)
+    mine.write_bytes(jpeg() + b"mine")
+    client = Client(_two())
+
+    with mock.patch.object(dataset_export, "_split_of", lambda *a: "val"):
+        result = export_dataset(client, tmp_path, 1, format=fmt, val_fraction=0.5)
+
+    assert client.downloads == [2] and mine.read_bytes() == jpeg() + b"mine"
+    assert not (tmp_path / "images/val/cam01_0001-1.jpg").exists() and result.splits == {"train": 1, "val": 1}
+    assert FIRST not in _state(tmp_path) and "did not write" in caplog.text
+    if fmt == "yolo":
+        assert (tmp_path / "labels/train/cam01_0001-1.txt").exists()
+
+
+def test_with_no_validation_split_an_image_of_yours_in_val_does_not_make_one(tmp_path):
+    mine = tmp_path / "images/val/cam01_0001-1.jpg"
+    mine.parent.mkdir(parents=True)
+    mine.write_bytes(jpeg() + b"mine")
+
+    export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+
+    assert "\nval:" not in (tmp_path / "data.yaml").read_text()
+
+
+def test_an_image_of_yours_wins_over_a_copy_of_the_sdk_in_the_other_split(tmp_path, caplog):
+    export_dataset(Client(_two()), tmp_path, 1, format="yolo", val_fraction=0.5)
+    mine = tmp_path / "images/val/cam01_0001-1.jpg"
+    mine.parent.mkdir(parents=True, exist_ok=True)
+    mine.write_bytes(jpeg() + b"mine")
+    assert (tmp_path / FIRST).exists()
+    client = Client(_two())
+
+    with mock.patch.object(dataset_export, "_split_of", lambda *a: "train"):
+        result = export_dataset(client, tmp_path, 1, format="yolo", val_fraction=0.5)
+
+    assert not (tmp_path / FIRST).exists() and mine.read_bytes() == jpeg() + b"mine"      # the SDK's copy is stale
+    assert client.downloads == [] and result.splits == {"train": 1, "val": 1} and "did not write" in caplog.text
+    assert "images/val/cam01_0001-1.jpg" not in _state(tmp_path)
+
+
+def test_a_journal_that_cannot_be_written_does_not_fail_an_image_that_is_in_place(tmp_path):
+    import builtins
+    real_open = builtins.open
+
+    def refuse(file, *args, **kwargs):
+        if str(file).endswith(".journal"):
+            raise OSError("read-only")
+        return real_open(file, *args, **kwargs)
+
+    with mock.patch.object(builtins, "open", refuse):
+        result = export_dataset(Client(_two()), tmp_path, 1, format="yolo")
+
+    assert result.ok and result.images == 2
