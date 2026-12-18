@@ -148,7 +148,7 @@ def test_the_zip_has_the_files_that_were_already_there(tmp_path):
     result = media._download_media_files(rows, tmp_path, parallel=True, compress=True,
                                          archive_file=tmp_path / "a.zip", skip_existing=True)
     assert sorted(zipfile.ZipFile(tmp_path / "a.zip").namelist()) == ["media_1", "media_2"]
-    assert result == [tmp_path / "media_2"] and not result.failed
+    assert result.downloaded == [tmp_path / "media_2"] and not result.failed
 
 
 # ── packages ──────────────────────────────────────────────────────────────────

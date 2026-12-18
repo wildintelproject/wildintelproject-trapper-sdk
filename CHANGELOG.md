@@ -15,6 +15,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### One result for every batch download
+- `download_project_media_files()` and `download_collection_media_files()` return a `DownloadReport`, the same as `resources`, `deployments` and `collections`, and `DownloadedFiles` is gone (#303). `for path in files` and `len(files)` still go over and count the files written; `files.failed`, `.skipped`, `.ok` and `.archive` stay, and `.directory` and `.total` are new.
+- **Breaking:** the result is no longer a `list`. `isinstance(files, list)`, `files == [...]`, `files[0]` and `files + other` need `files.downloaded`.
+- The report is always true in an `if`, even when nothing was written: ask `.ok`. It has no index.
+- `.failed` is `{media id: message}` for the media and `{resource pk: message}` for the rest, and the guides say so.
+
 ### A server with its own certificate
 - `verify_ssl` also takes the path of a CA certificate (PEM, `str` or `Path`), so a server with a self-signed certificate or one of your institution is trusted without turning the check off. `True` and `False` mean what they did. `None` is `True` and an `ssl.SSLContext` is used as it is. It reaches the clients of the API and of the web views and the two uploaders (#357).
 - A path that is not a file, or not a certificate, is a `ValueError` when the client is built.

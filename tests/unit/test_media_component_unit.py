@@ -583,12 +583,13 @@ class TestDownloadMediaFiles:
         assert call_kwargs["file_url"] == "http://x/1"
 
     def test_returns_list_of_paths(self, component, tmp_path):
-        """_download_media_files() devuelve lista de Path."""
+        """_download_media_files() devuelve un DownloadReport que se recorre como la lista de Path."""
         result = component._download_media_files(
             media_rows=[(1, "http://x/1"), (2, "http://x/2")],
             output_path=tmp_path,
         )
-        assert isinstance(result, list)
+        assert not isinstance(result, list) and isinstance(result.downloaded, list)
+        assert list(result) == result.downloaded
 
     def test_skips_failed_downloads(self, component, tmp_path):
         """_download_media_files() ignora los ficheros que fallan."""
@@ -615,7 +616,7 @@ class TestDownloadMediaFiles:
         archive = tmp_path / "archive.zip"
         component._compress_files = MagicMock(return_value=archive)
 
-        component._download_media_files(
+        result = component._download_media_files(
             media_rows=[(1, "http://x/1"), (2, "http://x/2")],
             output_path=tmp_path,
             compress=True,
@@ -623,6 +624,7 @@ class TestDownloadMediaFiles:
         )
 
         component._compress_files.assert_called_once()
+        assert result.archive == archive
 
     def test_parallel_downloads(self, component, tmp_path):
         """_download_media_files() ejecuta descargas en paralelo."""

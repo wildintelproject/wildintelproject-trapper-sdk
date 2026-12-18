@@ -8,7 +8,8 @@ from unittest.mock import MagicMock
 import pytest
 
 from trapper_client import err
-from trapper_client.components.classification_media import ClassificationMediaComponent, DownloadedFiles
+from trapper_client.components._downloads import DownloadReport
+from trapper_client.components.classification_media import ClassificationMediaComponent
 
 ROWS = [(1, "http://t/1?rt=a"), (2, "http://t/2"), (3, "http://t/3?rt=c")]
 
@@ -30,8 +31,9 @@ def comp_with(failing=(2,)):
 @pytest.mark.parametrize("parallel", [False, True])
 def test_a_failure_is_reported_and_the_rest_downloaded(tmp_path, parallel):
     result = comp_with()._download_media_files(ROWS, tmp_path, parallel=parallel)
-    assert isinstance(result, DownloadedFiles) and isinstance(result, list)
+    assert isinstance(result, DownloadReport) and not isinstance(result, list)
     assert sorted(p.name for p in result) == ["media_1", "media_3"]
+    assert sorted(p.name for p in result.downloaded) == ["media_1", "media_3"] and result.directory == tmp_path
     assert list(result.failed) == [2] and "404" in result.failed[2]
     assert not result.ok
 
@@ -78,7 +80,7 @@ def test_the_public_methods_pass_on_error_and_skip_existing(tmp_path):
     client = MagicMock()
     client.get_all.return_value = {"pagination": {"page": 1, "pages": 1}, "results": []}
     comp = ClassificationMediaComponent(client)
-    comp._download_media_files = MagicMock(return_value=DownloadedFiles())
+    comp._download_media_files = MagicMock(return_value=DownloadReport(directory=tmp_path))
     comp.download_project_media_files(7, output_dir=tmp_path, on_error="raise", skip_existing=True)
     assert comp._download_media_files.call_args.kwargs["on_error"] == "raise"
     assert comp._download_media_files.call_args.kwargs["skip_existing"] is True
@@ -118,3 +120,22 @@ def test_a_clean_run_finishes_ok_and_a_raise_finishes_not_ok(tmp_path):
         comp_with()._download_media_files(ROWS, tmp_path / "b", on_error="raise",
                                           progress_callback=lambda e, d: seen.append((e, dict(d))))
     assert seen[-1][0] == "finish" and seen[-1][1]["ok"] is False
+
+
+def test_the_report_is_always_true_and_has_no_index(tmp_path):
+    nothing = comp_with(failing=(1, 2, 3))._download_media_files(ROWS, tmp_path)
+    assert len(nothing) == 0 and bool(nothing) is True and not nothing.ok
+    with pytest.raises(TypeError):
+        nothing[0]
+
+
+def test_the_report_counts_and_goes_over_what_was_written(tmp_path):
+    result = comp_with()._download_media_files(ROWS, tmp_path)
+    assert len(result) == 2 and [p.name for p in result] == [p.name for p in result.downloaded]
+    assert result.total == 3 and result.directory == tmp_path and result.archive is None and result.manifest is None
+    assert result != [tmp_path / "media_1", tmp_path / "media_3"]  # it is not a list: compare .downloaded
+
+
+def test_it_is_the_same_type_as_the_downloads_of_resources():
+    from trapper_client.components import _downloads, resources
+    assert resources.DownloadReport is _downloads.DownloadReport

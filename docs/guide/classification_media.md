@@ -199,12 +199,12 @@ valid) is a `NotFoundError` and is not retried.
 
 ### What the downloads of a project or a collection return
 
-`download_project_media_files()` and `download_collection_media_files()` return the **list of the paths that were
-downloaded** (a `DownloadedFiles`, which is a `list`) and carry what happened to the rest:
+`download_project_media_files()` and `download_collection_media_files()` return a **report of the files** (a
+`DownloadReport`, the same as the other batch downloads): the paths that were downloaded, and what happened to the rest:
 
 ```python
 files = client.classification_media.download_project_media_files(7, "media/")
-print(len(files), "downloaded")
+print(len(files), "downloaded")      # len(files) and `for path in files` count and go over the new files
 print(files.failed)        # {7: 'download of http://.../media/7/file/: the server answered 404', ...}
 print(files.ok)            # False when something failed
 ```
@@ -215,8 +215,10 @@ print(files.ok)            # False when something failed
 - `skip_existing=True` leaves a file that is already in the folder, so an interrupted run is repeated with the same call;
   those are in `.skipped`. Files are named `media_<id>`, with no extension.
 
-!!! note "Not the same as the report of `resources`"
-    `DownloadedFiles` is a `list` of the paths (`len(files)` counts the new files, and `for path in files` goes over them),
-    and it has `.failed`, `.skipped`, `.archive` and `.ok`. The downloads of `resources`, `deployments` and `collections`
-    return a `DownloadReport`, which is not a list (`.downloaded`, `.skipped`, `.failed`, `.directory`, `.manifest`, `.total` and `.ok`;
-    see [Resources](resources.md)). The two keep their form for the code that already uses them.
+!!! note "The same report as `resources`"
+    The downloads of `classification_media`, `resources`, `deployments` and `collections` all return a `DownloadReport`
+    (`.downloaded`, `.skipped`, `.failed`, `.directory`, `.manifest`, `.archive`, `.total` and `.ok`; see
+    [Resources](resources.md)). It is not a `list`: iterate it (`for path in files`) or use `len(files)` for the files
+    written, and `files.downloaded` for the list. It is **always true** in an `if`, even when nothing was written (ask
+    `files.ok`), and it has no index (`files[0]` is a `TypeError`: use `files.downloaded[0]`). `.failed` is
+    `{media id: message}` here and `{resource pk: message}` in the others. `.archive` is the ZIP of `compress=True`.
