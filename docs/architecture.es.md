@@ -4,7 +4,7 @@ Cómo está construido el SDK, en diagramas. Trapper tiene dos API: **v1** (Djan
 
 ## Componentes
 
-Tu script solo habla con `TrapperClient`. Cada uno de sus 19 componentes cubre un área de la API, y todos envían sus peticiones por la capa HTTP que el cliente hereda de `APIClientBase`.
+Tu script solo habla con `TrapperClient`. Cada uno de sus 20 componentes cubre un área de la API, y todos envían sus peticiones por la capa HTTP que el cliente hereda de `APIClientBase`.
 
 ```mermaid
 flowchart TB
@@ -12,7 +12,7 @@ flowchart TB
     subgraph sdk["wildintel-trapper-sdk"]
         direction TB
         facade["TrapperClient<br/>fachada"]
-        subgraph comps["19 componentes de dominio"]
+        subgraph comps["20 componentes de dominio"]
             direction LR
             subgraph geo["Geomap"]
                 c1["locations<br/>locations_geojson<br/>deployments<br/>maps"]
@@ -31,6 +31,7 @@ flowchart TB
             end
             subgraph acc["Cuentas"]
                 c6["users"]
+                c7["account"]
             end
         end
         base["APIClientBase<br/>HTTP, autenticación, paginación, errores, detección de versión"]

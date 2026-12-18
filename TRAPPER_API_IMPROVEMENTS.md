@@ -2899,14 +2899,14 @@ New for clients: `sort_by`/`reverse` on every list (ties by `id`), `page_size` u
 
 | Path | Methods | SDK | Summary |
 |---|---|---|---|
-| `/api/v2/accounts/profile/` | GET, PATCH, DELETE |  | GET: Get my profile; PATCH: Update my profile; DELETE: Delete my account |
+| `/api/v2/accounts/profile/` | GET, PATCH, DELETE | account | GET: Get my profile; PATCH: Update my profile; DELETE: Delete my account |
 | `/api/v2/users/{id}/profile/` | GET | users | GET: Get another user's public profile |
-| `/api/v2/accounts/default-cs-project/` | PUT |  | PUT: Set my default citizen-science project |
+| `/api/v2/accounts/default-cs-project/` | PUT | account | PUT: Set my default citizen-science project |
 | `/api/v2/accounts/resend-activation/` | POST |  | POST: Send the activation link again |
 | `/api/v2/users/` | GET | users | GET: List users |
 | `/api/v2/probe/auth/` | GET | client (flavor check) | GET: Confirm that credentials are accepted |
-| `/api/v2/cs/gdpr/` | GET |  | GET: Get the GDPR consent document |
-| `/api/v2/cs/tos/` | GET |  | GET: Get the terms of service |
+| `/api/v2/cs/gdpr/` | GET | account | GET: Get the GDPR consent document |
+| `/api/v2/cs/tos/` | GET | account | GET: Get the terms of service |
 | `/api/v2/cs/settings/` | GET |  | GET: Get the site configuration |
 | `/api/v2/cs/version/` | GET | client (version check) | GET: Get the server version |
 | `/api/v2/cs/public-stats/` | GET |  | GET: Get the public statistics |

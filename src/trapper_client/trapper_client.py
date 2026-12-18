@@ -78,6 +78,7 @@ from trapper_client.components import (
     AIRunsComponent,
     TasksComponent,
     UsersComponent,
+    AccountComponent,
     CollectionsComponent,
     DeploymentsComponent,
     LocationsComponent,
@@ -123,6 +124,7 @@ class TrapperClient(APIClientBase):
     * :attr:`tasks` — :class:`~trapper_client.components.TasksComponent` (new API only)
     * :attr:`sequences` — :class:`~trapper_client.components.SequencesComponent`
     * :attr:`users` — :class:`~trapper_client.components.UsersComponent`
+    * :attr:`account` — :class:`~trapper_client.components.AccountComponent` (new API only)
 
     Also inherits all low-level helpers from :class:`~trapper_client.api_client_base.APIClientBase`
     (``get``, ``post``, ``patch``, ``put``, ``delete``, ``get_all``, ``export_all``, …) and
@@ -192,6 +194,7 @@ class TrapperClient(APIClientBase):
         self.ai_providers: AIProvidersComponent = AIProvidersComponent(self)
         self.tasks: TasksComponent = TasksComponent(self)
         self.users: UsersComponent = UsersComponent(self)
+        self.account: AccountComponent = AccountComponent(self)
 
     # ── Uploader ──────────────────────────────────────────────────────────────
 
