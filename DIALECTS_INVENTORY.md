@@ -33,7 +33,7 @@ not an exact budget. Other forms of the same check, **not** in the counts:
 - `server_version == "v1"` / `"v2"`, which looks at the release and not at the API (`api_client_base.py`, `locations.py`
   for `in_bbox`, `classifications.py` for the flat boxes of the import, `_classification_filters.py`): 5 sites, to be
   looked at one by one in step 3, since the adapter is chosen by `api_flavor`.
-- `known_filters` with a key per version (`{"legacy": ..., "ninja": ...}`) in `base.py`, `research_projects.py`,
+- `known_filters` with a key per version (`{"v1": ..., "ninja": ...}, not "legacy"`) in `base.py`, `research_projects.py`,
   `research_project_collections.py`, `classification_projects.py`, `resources.py`, `_classification_filters.py` and others
   (about 25 lines in 12 files): the filters that each dialect accepts. They go with the filter rules to the adapter (step 3).
 - `getattr(client, "api_flavor", None) == "ninja"` (it does not use `is_ninja`): `clear_cache` in `api_query.py:515` and
