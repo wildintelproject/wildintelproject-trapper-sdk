@@ -29,8 +29,11 @@ logger = logging.getLogger(__name__)
 protect_httpx_logs()
 
 #: Accepted values for ``trapper_version``: ``"v1"``; and ``"v2"``, the new API of Trapper 2 (``/api/v2/...``, Django
-#: Ninja), also spelled ``"ninja"``. The 2.0.0a2 image (Django REST Framework) was an intermediate version that was
-#: never released and is not supported.
+#: Ninja), also spelled ``"ninja"``. A server of Trapper 2 that does not serve that API (the old routes, with Django
+#: REST Framework) is not supported.
+#: A release is one word, so that what a server sends cannot break a message into lines.
+_RELEASE_WORD = re.compile(r"\S{1,64}")
+
 TRAPPER_VERSIONS = ("auto", "v1", "v2", "ninja")
 
 #: Route of the new API (``refactor-api-ninja``) that tests the credentials: ``200``/``401`` where the new API is
@@ -168,8 +171,9 @@ class APIClientBase:
     def server_release(self) -> str | None:
         """Exact release string reported by the server (e.g. ``"v1.7.4-2-g7540e9ed"``, ``"2.0.0a"``).
 
-        Read from ``api/cs/version/`` once and cached. ``None`` when the server does not
-        expose it (old v1 builds); :attr:`server_version` still works then.
+        Read from ``api/cs/version/`` once and cached, unless the server failed (``5xx``): then it is asked again
+        the next time. ``None`` when the server does not expose it (old v1 builds); :attr:`server_version` still
+        works then.
         """
         if not self._release_probed:
             self._read_release()
@@ -197,12 +201,12 @@ class APIClientBase:
         ``"legacy"`` is the routes of v1; ``"ninja"`` is the new ``/api/v2/...`` of Trapper 2, which is what ``"v2"`` means.
 
         ``trapper_version="v2"`` (or ``"ninja"``) forces the new one and ``"v1"`` the old one. With ``"auto"``, a v2
-        server must serve ``GET api/v2/probe/auth/`` (``200`` or ``401``); one that does not is the 2.0.0a2 image
-        (DRF), an intermediate version that was never released and is not supported: it raises
-        ``UnsupportedVersionError``. Detected once and cached.
+        server must serve ``GET api/v2/probe/auth/`` (``200`` or ``401``); one that does not is a version that is
+        not supported (the old routes of Trapper 2, with DRF): it raises ``UnsupportedVersionError``, naming the version
+        that the server reports. Detected once and cached.
 
         Raises:
-            err.UnsupportedVersionError: The server runs the intermediate 2.0.0a2 version (DRF) and ``trapper_version`` is ``"auto"``.
+            err.UnsupportedVersionError: The server does not serve the new API (the version it reports is not supported) and ``trapper_version`` is ``"auto"``.
             err.APIError: The probe of the new API answered a server error.
         """
         if self.trapper_version in ("ninja", "v2"):
@@ -218,10 +222,11 @@ class APIClientBase:
                     f"Could not detect the API of this server: GET {NINJA_PROBE_ENDPOINT} returned HTTP {r.status_code}."
                 )
             if r.status_code not in (200, 401):
+                reported = redact_text(self._server_release) if self._server_release else None  # read already: no request here
+                which = f"Version {reported} of this server" if reported else "This server, whose version could not be read,"
                 raise err.UnsupportedVersionError(
-                    "This server runs the intermediate 2.0.0a2 version of Trapper 2 (the old routes with Django REST "
-                    "Framework), which was never released and is not supported: the SDK works with Trapper v1 and "
-                    "with v2, the new API (/api/v2/)."
+                    f"{which} is not supported: it does not serve the new API of Trapper 2 (GET {NINJA_PROBE_ENDPOINT} "
+                    f"returned HTTP {r.status_code}). The SDK works with Trapper v1 and with the new API (/api/v2/)."
                 )
             self._detected_flavor = "ninja"
         return self._detected_flavor
@@ -235,22 +240,25 @@ class APIClientBase:
     def _read_release(self) -> str | None:
         """Fetch ``api/cs/version/``; return the release string, or ``None`` if unusable.
 
-        Only a ``200`` JSON object with a string ``version`` counts. A 404, an HTML page
-        (SPA fallback) or any other answer returns ``None`` so the caller can fall back.
+        Only a ``200`` JSON object with a ``version`` that is one word of at most 64 characters counts (it is stripped). A 404, an HTML
+        page (SPA fallback) or any other answer returns ``None`` so the caller can fall back. If the server
+        failed (``5xx``) the ``None`` is not remembered, so a later call asks again.
         Network errors still propagate: an unreachable server is not a version question.
         """
         release = None
+        failed = False
         for endpoint in (VERSION_ENDPOINT, NINJA_VERSION_ENDPOINT):
             r = self._send_request(endpoint, "GET", None, None)
+            failed = failed or r.status_code >= 500
             if r.status_code == 200:
                 try:
                     data = r.json()
                 except ValueError:
                     data = None
-                if isinstance(data, dict) and isinstance(data.get("version"), str):
-                    release = data["version"]
+                if isinstance(data, dict) and isinstance(data.get("version"), str) and _RELEASE_WORD.fullmatch(data["version"].strip()):
+                    release = data["version"].strip()
                     break
-        self._release_probed = True
+        self._release_probed = release is not None or not failed
         self._server_release = release
         return release
 

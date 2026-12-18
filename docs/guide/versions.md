@@ -2,8 +2,8 @@
 
 Trapper has two APIs and the SDK talks to both: **v1** (Django REST Framework, the routes of `/media_classification/api/...`)
 and **v2**, the new API written with Django Ninja (`/api/v2/...`, release `2.0.0a4`, not released yet). There is no
-compatibility between them, and none is intended. The `2.0.0a2` image, which still served the v1 routes with DRF, was an
-intermediate version that was never released: the SDK **does not support it** (see the end of this page).
+compatibility between them, and none is intended. A Trapper 2 that still serves the old routes with DRF (for example the
+`2.0.0a2` image) is not supported by the SDK (see the end of this page).
 
 ```python
 client = TrapperClient(access_token="...", base_url="https://trapper.example.org")
@@ -56,11 +56,12 @@ On the new API:
 | `classification_projects.create()`, `.add_collections()`, `.remove_collection()` | ✔ (web forms) | `UnsupportedVersionError` |
 | Everything else | ✔ | ✔ |
 
-## The intermediate `2.0.0a2` (not supported)
+## A Trapper 2 that does not serve the new API (not supported)
 
-A server that reports `2.0.0a2` (or any 2.x that does not serve `/api/v2/`) is the DRF version of Trapper 2 that was never released.
-With `trapper_version="auto"` the SDK raises `UnsupportedVersionError` the first time it needs the API, and there is no option to read it
-(`trapper_version="drf"` was removed).
+A server of Trapper 2 that does not serve `/api/v2/` (it answers anything but `200` or `401` to `api/v2/probe/auth/`, as `404` does; a `5xx` is an `APIError`)
+is a DRF version: the SDK does not support it, whatever release it reports. The number does not tell the servers apart; the route
+does. With `trapper_version="auto"` the SDK raises `UnsupportedVersionError` the first time it needs the API,
+and the message gives the version that the server reports. There is no option to read it (`trapper_version="drf"` was removed).
 
 ## Uploading
 

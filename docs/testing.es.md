@@ -90,7 +90,7 @@ ciencia ciudadana: son otros contenedores.
 | `v1` | `trapper:latest` (1.7.4) | `8080` | la antigua (Django REST Framework) |
 | `v2` | `trapper:refactor-api-ninja` (2.0.0a4) | `8280` | la nueva (`/api/v2/`, Django Ninja); `ninja` es otro nombre de `v2` |
 
-La `2.0.0a2` intermedia (DRF) nunca se liberó y no se despliega.
+Un Trapper 2 con las rutas antiguas (DRF, como la imagen `2.0.0a2`) no está soportado y no se despliega.
 
 <div class="termy">
 
