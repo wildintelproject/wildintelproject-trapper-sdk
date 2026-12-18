@@ -576,15 +576,15 @@ def _megadetector(folder: Path, images: List[_Image], classes: Dict[str, int]) -
 def _keep_in_the_split_of_your_image(folder: Path, image: _Image, previous: set[str]) -> None:
     """Leave the resource in the split where there is an image that the SDK did not write, instead of copying it.
 
-    Downloading it to the split that it is given would have the same image in ``train`` and in ``val``.
+    Downloading it to the split that it is given would have the same image in ``train`` and in ``val``. A copy that the
+    SDK itself had put in the split that it was given is then stale: the export removes it.
     """
     def yours(split: str) -> bool:
         path = folder / "images" / split / image.file_name
         return _relative(folder, path) not in previous and _is_there(path)
 
     other = "val" if image.split == "train" else "train"
-    own = _relative(folder, folder / "images" / image.split / image.file_name) in previous
-    if yours(other) and not yours(image.split) and not own:
+    if yours(other) and not yours(image.split):
         logger.warning("resource %s stays in %s, not in %s: images/%s/%s is an image that the SDK did not write",
                        image.pk, other, image.split, other, image.file_name)
         image.split = other

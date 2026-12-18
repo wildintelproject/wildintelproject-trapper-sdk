@@ -1006,18 +1006,20 @@ def test_with_no_validation_split_an_image_of_yours_in_val_does_not_make_one(tmp
     assert "\nval:" not in (tmp_path / "data.yaml").read_text()
 
 
-def test_an_image_of_yours_next_to_one_of_the_sdk_does_not_make_it_remove_its_own(tmp_path):
+def test_an_image_of_yours_wins_over_a_copy_of_the_sdk_in_the_other_split(tmp_path, caplog):
     export_dataset(Client(_two()), tmp_path, 1, format="yolo", val_fraction=0.5)
     mine = tmp_path / "images/val/cam01_0001-1.jpg"
     mine.parent.mkdir(parents=True, exist_ok=True)
     mine.write_bytes(jpeg() + b"mine")
-    ours = tmp_path / FIRST
-    assert ours.exists()
+    assert (tmp_path / FIRST).exists()
+    client = Client(_two())
 
     with mock.patch.object(dataset_export, "_split_of", lambda *a: "train"):
-        export_dataset(Client(_two()), tmp_path, 1, format="yolo", val_fraction=0.5)
+        result = export_dataset(client, tmp_path, 1, format="yolo", val_fraction=0.5)
 
-    assert ours.exists() and mine.read_bytes() == jpeg() + b"mine"
+    assert not (tmp_path / FIRST).exists() and mine.read_bytes() == jpeg() + b"mine"      # the SDK's copy is stale
+    assert client.downloads == [] and result.splits == {"train": 1, "val": 1} and "did not write" in caplog.text
+    assert "images/val/cam01_0001-1.jpg" not in _state(tmp_path)
 
 
 def test_a_journal_that_cannot_be_written_does_not_fail_an_image_that_is_in_place(tmp_path):
