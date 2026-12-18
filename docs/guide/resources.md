@@ -91,8 +91,9 @@ for res in client.resources.where_by_collection(5):
 ```
 
 - The file is streamed to disk, into a temporary `.part` file that is moved into place when it is complete, so a
-  failure never leaves a half-written file. Do not download two files **to the same path at the same time**: they would
-  share the `.part` file and one could remove the other's (the batch downloads give each resource its own name).
+  failure never leaves a half-written file. Each download has its own `.part` file (`.<random>.part`), so two downloads to
+  the same path do not disturb each other: the last one to replace the file wins. A process that is killed leaves its `.part`
+  behind, and you can delete it.
 - Network failures and `502`/`503`/`504` answers are retried with exponential backoff (tenacity): `retry_attempts`
   (3, the first try included; `1` disables it), `retry_min_wait` and `retry_max_wait`. A download that was cut is
   started again from the beginning. A `404` and any other answer are not retried.

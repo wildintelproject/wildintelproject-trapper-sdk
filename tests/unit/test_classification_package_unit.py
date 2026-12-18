@@ -228,7 +228,7 @@ class TestDownload:
         path = component.download_package(given, tmp_path / "p.zip")
         assert path.read_bytes() == b"PK\x03\x04zip"
         assert streaming._client.stream.call_args[0] == ("GET", URL)
-        assert not (tmp_path / "p.zip.part").exists()
+        assert not list(tmp_path.glob("*.part"))
 
     def test_a_directory_names_it_after_the_package(self, component, streaming, tmp_path):
         assert component.download_package(URL, tmp_path).name == "11.zip"

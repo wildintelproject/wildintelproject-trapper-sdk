@@ -243,7 +243,7 @@ class ResourcesComponent(TrapperComponent[Resource]):
 
     def _download_once(self, url: str, pk: int, kind: str, target: Path,
                        progress_callback: Callable[[str, Mapping[str, Any]], None] | None = None) -> Path:
-        """One attempt at :meth:`download`: stream to ``<target>.part`` and move it into place."""
+        """One attempt at :meth:`download`: stream to ``<target>`` through a ``.part`` file."""
         if is_ninja(self.client):
             headers, auth = self.client._auth()
             request = self.client._client.stream("GET", url, headers=headers, auth=auth)

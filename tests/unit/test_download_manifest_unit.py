@@ -302,15 +302,23 @@ def test_a_manifest_of_another_server_is_replaced_even_when_no_file_is_downloade
 
 
 @pytest.mark.parametrize("workers", [1, 3])
-@pytest.mark.parametrize("suffix", ["", ".part"])
-def test_a_manifest_that_is_the_path_of_a_download_is_refused_and_the_file_is_not_touched(resources, tmp_path, workers, suffix):
-    where = tmp_path / f"photo.jpg{suffix}"
+def test_a_manifest_that_is_the_path_of_a_download_is_refused_and_the_file_is_not_touched(resources, tmp_path, workers):
+    where = tmp_path / "photo.jpg"
     resources.body = lambda pk: "the image"
 
     with pytest.raises(ValueError, match="use another path"):
         resources.download_many([res(1, "photo")], tmp_path, manifest=where, max_workers=workers)
 
     assert resources.calls == [] and not where.exists()
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+def test_a_manifest_named_like_a_download_with_part_is_used(resources, tmp_path, workers):
+    where = tmp_path / "photo.jpg.part"
+
+    report = resources.download_many([res(1, "photo")], tmp_path, manifest=where, max_workers=workers)
+
+    assert report.ok and (tmp_path / "photo.jpg").is_file() and report.manifest == where
 
 
 def test_a_file_that_is_not_a_manifest_is_never_replaced_by_one(resources, tmp_path):
@@ -473,26 +481,25 @@ def test_a_manifest_in_a_folder_beside_the_downloads_is_fine(resources, tmp_path
 
 
 @pytest.mark.parametrize("workers", [1, 3])
-def test_a_manifest_that_is_a_link_to_a_download_or_its_part_file_is_refused(resources, tmp_path, workers):
+def test_a_manifest_that_is_a_link_to_a_download_is_refused(resources, tmp_path, workers):
     (tmp_path / "out").mkdir()
-    for name in ("photo.jpg", "photo.jpg.part"):                  # the links do not point at anything yet
-        link = tmp_path / f"link-{name}.jsonl"
-        link.symlink_to(tmp_path / "out" / name)
+    link = tmp_path / "link.jsonl"
+    link.symlink_to(tmp_path / "out" / "photo.jpg")               # the link does not point at anything yet
 
-        with pytest.raises(ValueError, match="use another path"):
-            resources.download_many([res(1, "photo")], tmp_path / "out", manifest=link, max_workers=workers)
+    with pytest.raises(ValueError, match="use another path"):
+        resources.download_many([res(1, "photo")], tmp_path / "out", manifest=link, max_workers=workers)
 
     assert resources.calls == [] and not (tmp_path / "out" / "photo.jpg").exists()
 
 
 @pytest.mark.parametrize("workers", [1, 3])
-def test_a_manifest_inside_the_part_file_of_a_download_is_refused(resources, tmp_path, workers):
-    where = tmp_path / "out" / "photo.jpg.part" / "run.jsonl"
+def test_a_manifest_inside_the_file_of_a_download_is_refused(resources, tmp_path, workers):
+    where = tmp_path / "out" / "photo.jpg" / "run.jsonl"
 
     with pytest.raises(ValueError, match="use another path"):
         resources.download_many([res(1, "photo")], tmp_path / "out", manifest=where, max_workers=workers)
 
-    assert resources.calls == [] and not (tmp_path / "out" / "photo.jpg.part").exists()
+    assert resources.calls == [] and not (tmp_path / "out" / "photo.jpg").exists()
 
 
 def test_a_folder_with_the_name_of_a_file_is_not_taken_for_the_file_in_any_run(resources, tmp_path):
@@ -508,14 +515,13 @@ def test_a_folder_with_the_name_of_a_file_is_not_taken_for_the_file_in_any_run(r
 
 
 @pytest.mark.parametrize("workers", [1, 3])
-@pytest.mark.parametrize("name", ["photo.jpg", "photo.jpg.part"])
-def test_a_manifest_that_is_a_hard_link_to_a_download_or_its_part_file_is_refused(resources, tmp_path, workers, name):
+def test_a_manifest_that_is_a_hard_link_to_a_download_is_refused(resources, tmp_path, workers):
     import os
 
     (tmp_path / "out").mkdir()
     where = tmp_path / "run.jsonl"
     where.write_text(json.dumps({"manifest": 2, "server": SERVER}) + "\n")
-    os.link(where, tmp_path / "out" / name)             # another name for the file of the manifest
+    os.link(where, tmp_path / "out" / "photo.jpg")      # another name for the file of the manifest
 
     with pytest.raises(ValueError, match="use another path"):
         resources.download_many([res(1, "photo")], tmp_path / "out", manifest=where, max_workers=workers)
@@ -558,21 +564,6 @@ def test_with_the_real_download_a_run_is_recorded_and_the_next_one_skips_it(tmp_
 
 
 @pytest.mark.parametrize("workers", [1, 3])
-def test_a_manifest_linked_to_the_part_file_of_a_download_that_is_a_link_is_refused(resources, tmp_path, workers):
-    out = tmp_path / "out"
-    out.mkdir()
-    where = tmp_path / "run.jsonl"
-    where.write_text(json.dumps({"manifest": 2, "server": SERVER}) + "\n")
-    (out / "photo.jpg").symlink_to(out / "other.jpg")         # the target is a link that goes nowhere...
-    (out / "photo.jpg.part").symlink_to(where)                # ...and the file it is written through is the manifest
-
-    with pytest.raises(ValueError, match="use another path"):
-        resources.download_many([res(1, "photo")], out, manifest=where, max_workers=workers)
-
-    assert resources.calls == [] and json.loads(where.read_text()) == {"manifest": 2, "server": SERVER}
-
-
-@pytest.mark.parametrize("workers", [1, 3])
 def test_a_manifest_that_was_refused_is_not_written_over_the_file_at_its_path(resources, tmp_path, workers):
     where = tmp_path / "photo.jpg"
     where.write_text("")                                      # an empty file: it would be taken for a manifest to replace
@@ -603,25 +594,6 @@ def test_without_a_manifest_a_folder_where_a_file_goes_fails_and_is_not_taken_fo
 
     assert not report.ok and report.skipped == [] and "is a folder" in report.failed[1]
     assert resources.calls == []
-
-
-@pytest.mark.parametrize("workers", [1, 3])
-def test_a_hard_link_to_the_manifest_as_the_part_file_of_a_target_that_is_a_link_is_refused(resources, tmp_path, workers):
-    import os
-
-    out = tmp_path / "out"
-    out.mkdir()
-    where = tmp_path / "run.jsonl"
-    where.write_text(json.dumps({"manifest": 2, "server": SERVER}) + "\n")
-    (out / "existing.jpg").write_bytes(b"EXISTING")
-    (out / "photo.jpg").symlink_to(out / "existing.jpg")      # the target is a link to a file that is there
-    os.link(where, out / "photo.jpg.part")                    # and the file it is written through is the manifest
-
-    with pytest.raises(ValueError, match="use another path"):
-        resources.download_many([res(1, "photo")], out, manifest=where, skip_existing=False, max_workers=workers)
-
-    assert resources.calls == [] and json.loads(where.read_text()) == {"manifest": 2, "server": SERVER}
-    assert (out / "existing.jpg").read_bytes() == b"EXISTING"
 
 
 @pytest.mark.parametrize("workers", [1, 3])

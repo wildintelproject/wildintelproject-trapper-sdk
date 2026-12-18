@@ -180,18 +180,14 @@ class DownloadManifest:
         return any(other != key for other in self._by_path.get(self.relative(target), ()))
 
     def collides(self, target: Path) -> bool:
-        """Whether the manifest is the file ``target`` is, the ``.part`` file it is written through, or inside either.
+        """Whether the manifest is the file ``target`` is, or is inside it.
 
         Inside it, the manifest would make ``target`` a folder, and the file could not be written there. The paths are
-        compared once the links are followed: a link to the ``.part`` file would share its file with the download.
-        The download writes to ``<target>.part`` with the name as it is given, so that is the staging file to look at,
-        and not only the one of the target once its link is followed (they differ if ``target`` is a link).
+        compared once the links are followed. The staging file of a download has a random name of its own, so the
+        manifest cannot be it.
         """
         mine, there = Path(os.path.realpath(self.path)), Path(os.path.realpath(target))
-        stagings = {target.with_name(target.name + ".part"), there.with_name(there.name + ".part")}
-        parts = [Path(os.path.realpath(p)) for p in stagings]
-        return (mine in (there, *parts) or there in mine.parents or any(p in mine.parents for p in parts)
-                or any(self._same_file(p) for p in (there, *stagings)))   # a hard link is another name for the same file
+        return mine == there or there in mine.parents or self._same_file(there)   # a hard link is another name for it
 
     def _same_file(self, other: Path) -> bool:
         try:

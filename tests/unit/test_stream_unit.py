@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import gzip
+import uuid
 from types import SimpleNamespace
 
 import httpx
@@ -53,42 +54,44 @@ def test_the_file_is_written_whole_and_no_part_is_left(tmp_path):
     assert [p.name for p in target.parent.iterdir()] == ["out.bin"]
 
 
-def test_a_part_file_that_is_a_link_is_not_written_through(tmp_path):
+def test_a_link_named_like_the_file_with_part_is_left_alone(tmp_path):
     outside = tmp_path / "outside.txt"
     outside.write_text("do not touch")
     (tmp_path / "out").mkdir()
-    (tmp_path / "out" / "file.bin.part").symlink_to(outside)         # somebody left a link where the staging file goes
+    (tmp_path / "out" / "file.bin.part").symlink_to(outside)         # somebody left a link with that name
     client = _client(lambda request: _ok())
 
     target = _saved(client, tmp_path / "out", "file.bin")
 
     assert outside.read_text() == "do not touch"                       # the file it pointed to was not written
-    assert target.read_bytes() == BODY and [p.name for p in target.parent.iterdir()] == ["file.bin"]
+    assert target.read_bytes() == BODY and (target.parent / "file.bin.part").is_symlink()
+    assert sorted(p.name for p in target.parent.iterdir()) == ["file.bin", "file.bin.part"]
 
 
-def test_a_download_that_cannot_create_its_part_file_does_not_remove_the_one_of_another_download(tmp_path, monkeypatch):
-    import pathlib
+@pytest.mark.parametrize("second_fails", [False, True])
+def test_two_downloads_to_the_same_file_do_not_share_their_part_file(tmp_path, second_fails):
+    other = bytes(reversed(range(256))) * 400
+    bodies = [_ok(), _ok(other, fail_after=2 if second_fails else None)]
+    client = _client(lambda request: bodies.pop(0))
+    seen = []
 
-    original = pathlib.Path.unlink
-    other = tmp_path / "file.bin.part"
-    done = []
+    def meanwhile(event, data):
+        if event == "advance" and not seen:          # the first one has its staging file open
+            seen.append(True)
+            if second_fails:
+                with pytest.raises(httpx.ReadError):
+                    _saved(client, tmp_path, "file.bin")
+            else:
+                _saved(client, tmp_path, "file.bin")
+                assert (tmp_path / "file.bin").read_bytes() == other
 
-    def unlink(self, *args, **kwargs):
-        original(self, *args, **kwargs)
-        if self == other and not done:      # once: the first time is this one clearing the way
-            done.append(True)
-            other.write_bytes(b"the other download, still going")    # the other creates its file just after
+    target = _saved(client, tmp_path, "file.bin", callback=meanwhile)
 
-    monkeypatch.setattr(pathlib.Path, "unlink", unlink)
-    client = _client(lambda request: _ok())
-
-    with pytest.raises(FileExistsError):
-        _saved(client, tmp_path, "file.bin")
-
-    assert other.read_bytes() == b"the other download, still going" and not (tmp_path / "file.bin").exists()
+    assert seen and target.read_bytes() == BODY       # the one that finished last, whole
+    assert [p.name for p in tmp_path.iterdir()] == ["file.bin"]
 
 
-def test_a_download_that_fails_before_it_created_its_part_file_leaves_the_one_that_is_there(tmp_path):
+def test_a_part_file_that_is_there_is_neither_continued_nor_removed(tmp_path):
     (tmp_path / "file.bin.part").write_bytes(b"not mine")
     client = _client(lambda request: _ok())
 
@@ -98,15 +101,32 @@ def test_a_download_that_fails_before_it_created_its_part_file_leaves_the_one_th
 
     with pytest.raises(RuntimeError):
         _saved(client, tmp_path, "file.bin", callback=callback)
+    target = _saved(client, tmp_path, "file.bin")
 
-    assert (tmp_path / "file.bin.part").read_bytes() == b"not mine"
+    assert target.read_bytes() == BODY and (tmp_path / "file.bin.part").read_bytes() == b"not mine"
 
 
-def test_a_part_file_that_a_cut_run_left_is_replaced_not_continued(tmp_path):
-    (tmp_path / "file.bin.part").write_bytes(b"x" * 500_000)         # longer than what comes now
+@pytest.mark.parametrize("kind", ["file", "link"])
+def test_a_staging_file_that_is_there_already_is_not_written_through_or_removed(tmp_path, monkeypatch, kind):
+    fixed = uuid.UUID(int=1)
+    monkeypatch.setattr("trapper_client._stream.uuid.uuid4", lambda: fixed)
+    outside = tmp_path / "outside.txt"
+    outside.write_text("do not touch")
+    there = tmp_path / f".{fixed.hex}.part"
+    there.symlink_to(outside) if kind == "link" else there.write_text("do not touch")
     client = _client(lambda request: _ok())
 
-    target = _saved(client, tmp_path, "file.bin")
+    with pytest.raises(FileExistsError):
+        _saved(client, tmp_path, "file.bin")
+
+    assert there.read_text() == "do not touch" and outside.read_text() == "do not touch"
+    assert not (tmp_path / "file.bin").exists()
+
+
+def test_a_file_whose_name_is_as_long_as_it_can_be_is_downloaded(tmp_path):
+    client = _client(lambda request: _ok())
+
+    target = _saved(client, tmp_path, "a" * 251 + ".bin")
 
     assert target.read_bytes() == BODY
 
