@@ -1,8 +1,8 @@
 # La cuenta del usuario
 
 !!! info "Compatibilidad con Trapper"
-    **v2 (API nueva)** ✔ · v1 no tiene esas rutas: todos los métodos lanzan `UnsupportedVersionError` antes de cualquier
-    petición. Ver [Versiones de Trapper](versions.md).
+    **v2 (API nueva)** ✔ · v1 no tiene esas rutas: todos los métodos lanzan `UnsupportedVersionError` antes de pedirlas (un cliente creado con
+    `trapper_version="v1"` no envía nada; uno que detecta la versión se la pregunta antes al servidor). Ver [Versiones de Trapper](versions.md).
 
 `client.account` es la cuenta con la que entra el cliente: su perfil, sus consentimientos y su proyecto de ciencia ciudadana
 por defecto. El perfil público de *cualquier* usuario es `client.users.find(pk)` ([Users](users.md)); esto son los datos de
@@ -42,7 +42,7 @@ client.account.update(avatar=None)                        # lo quita
 
 El correo, las fechas de los consentimientos, `default_cs_project` e `is_cs_only` no se cambian aquí. Un valor que Trapper
 rechaza es un `err.BadRequestError`, y `errors_for("phone_number")` dice qué le pasa a ese campo. `update()` sin nada que
-cambiar, o con un `avatar` que no es un fichero, es un `ValueError` antes de cualquier petición.
+cambiar, o con un `avatar` que no es un fichero, es un `ValueError` antes de cualquier petición, también en un cliente que detecta la versión.
 
 ## Aceptar los términos
 
@@ -56,7 +56,8 @@ if not client.account.get().consented:
     client.account.accept_terms()                # los dos; accept_terms(tos=False) acepta solo el aviso GDPR
 ```
 
-Un consentimiento se puede dar pero no retirar con la API. `terms()` y `gdpr_notice()` devuelven un `Consent`
+Un consentimiento se puede dar pero no retirar con la API, y lo que guarda Trapper es que se aceptó y cuándo, no qué texto
+se mostró: la `version` del documento que leíste es cosa tuya si la necesitas. `terms()` y `gdpr_notice()` devuelven un `Consent`
 (`content`, `version`, `updated_at`).
 
 ## El proyecto de ciencia ciudadana por defecto

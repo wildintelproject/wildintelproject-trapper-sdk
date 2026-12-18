@@ -93,12 +93,71 @@ def test_a_new_avatar_goes_as_a_form(tmp_path):
     assert b'name="avatar"; filename="me.png"' in body and b"image/png" in body and b"Do\xc3\xb1ana" in body
 
 
+def test_a_wrong_call_is_a_value_error_before_the_client_detects_the_version(tmp_path):
+    """A client that detects the version asks the server first: the checks of the call itself come before."""
+    seen: list = []
+    account = _client(_server(seen), flavor="auto").account
+    with pytest.raises(ValueError, match="nothing to change"):
+        account.update()
+    with pytest.raises(ValueError, match="is not the path of a file"):
+        account.update(avatar=tmp_path / "nope.png")
+    with pytest.raises(ValueError, match="is not the path of a file"):
+        account.update(avatar=7)
+    with pytest.raises(ValueError, match="gdpr, tos or both"):
+        account.accept_terms(gdpr=False, tos=False)
+    with pytest.raises(ValueError, match="slug of a project or None"):
+        account.set_default_cs_project("  ")
+    with pytest.raises(ValueError, match="language must be a code"):
+        account.terms("es\r\nX: 1")
+    assert seen == []
+
+
+def test_a_client_that_is_v1_for_sure_refuses_before_checking_the_arguments():
+    seen: list = []
+    with pytest.raises(err.UnsupportedVersionError):
+        _client(_server(seen), flavor="v1").account.update()
+    assert seen == []
+
+
+def test_a_valid_call_on_a_client_that_detects_asks_the_version_first_and_v1_ends_in_a_refusal():
+    seen: list = []
+
+    def server(version):
+        def handler(request):
+            seen.append(request.url.path)
+            if request.url.path.endswith("cs/version/"):
+                return httpx.Response(200, json={"version": version})
+            if request.url.path == "/api/v2/probe/auth/":
+                return httpx.Response(200)
+            return httpx.Response(200, json=PROFILE)
+        return handler
+
+    assert _client(server("2.0.0a4"), flavor="auto").account.get().username == "sdktest"
+    assert seen[0].endswith("cs/version/") and seen[-1] == "/api/v2/accounts/profile/"
+    seen.clear()
+    with pytest.raises(err.UnsupportedVersionError, match="account.get"):
+        _client(server("v1.7.4"), flavor="auto").account.get()
+    assert "/api/v2/accounts/profile/" not in seen
+
+
+def test_the_slug_that_trapper_answers_is_the_one_returned():
+    def handler(request):
+        return httpx.Response(200, json={"default_cs_project": "other"})
+    assert _client(handler).account.set_default_cs_project("mamiferos") == "other"
+
+
+def test_the_answer_of_the_default_project_without_the_field_is_the_slug_that_was_sent():
+    def handler(request):
+        return httpx.Response(200, json={})
+    assert _client(handler).account.set_default_cs_project("mamiferos") == "mamiferos"
+
+
 def test_nothing_to_change_and_a_missing_avatar_are_refused_before_any_request(tmp_path):
     seen: list = []
     account = _client(_server(seen)).account
     with pytest.raises(ValueError, match="nothing to change"):
         account.update()
-    with pytest.raises(ValueError, match="is not a file"):
+    with pytest.raises(ValueError, match="is not the path of a file"):
         account.update(avatar=tmp_path / "nope.png")
     assert seen == []
 

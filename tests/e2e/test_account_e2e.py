@@ -3,7 +3,8 @@ End-to-end tests for the account of the user (issue #352) against a Trapper v2 s
 
 Requires WILDINTEL_BASE_URL, WILDINTEL_ACCESS_TOKEN, WILDINTEL_SMOKE_ENABLED=1 and, for the tests that change the profile,
 WILDINTEL_ALLOW_WRITE=1. They put back what they change (the avatar is removed, and ``about_me`` and ``institution`` are
-restored). Trapper v1 has no such routes: they are skipped there.
+restored). Run them with an account of their own: they put back the values they read, which would undo a change that
+someone else makes to a shared account in the meantime. Trapper v1 has no such routes: they are skipped there.
 """
 from __future__ import annotations
 

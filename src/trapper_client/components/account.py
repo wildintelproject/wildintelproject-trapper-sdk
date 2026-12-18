@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import mimetypes
+import os
 import re
 from pathlib import Path
 from typing import Any, Dict
@@ -32,7 +33,9 @@ class AccountComponent:
     ``GET`` and ``PATCH`` ``/api/v2/accounts/profile/``, ``PUT /api/v2/accounts/default-cs-project/`` and the two consent
     documents (``/api/v2/cs/tos/`` and ``/api/v2/cs/gdpr/``). It is the account's own data: the public profile of any
     user is ``client.users.find(pk)``. Trapper v1 has no such routes, and every method raises ``UnsupportedVersionError``
-    there before any request.
+    there before any request to them (a client built with ``trapper_version="v1"`` sends nothing at all; one that detects
+    the version reads it from the server first). On a client that detects the version, a call with arguments that are
+    wrong in themselves is a ``ValueError`` before any request.
 
     The account is not deleted from here: ``DELETE accounts/profile/`` anonymises it for good, and it is left to the web.
 
@@ -48,6 +51,11 @@ class AccountComponent:
 
     def __init__(self, client: Any) -> None:
         self.client = client
+
+    def _v1_refused(self, method: str) -> None:
+        """Refuse a client that is v1 for sure (``trapper_version="v1"``) before anything else, without a request."""
+        if self.client.trapper_version == "v1":
+            require_new_api(self.client, method)
 
     def get(self, validate: bool = True) -> UserProfile | Dict[str, Any]:
         """Read the profile of the account.
@@ -94,11 +102,13 @@ class AccountComponent:
             The whole profile after the change.
 
         Raises:
-            ValueError: There is nothing to change, or ``avatar`` is a path that is not a file (before any request).
+            ValueError: There is nothing to change, or ``avatar`` is not the path of a file (before any request, also on a
+                client that detects the version; a client built with ``trapper_version="v1"`` raises
+                ``UnsupportedVersionError`` first).
             err.BadRequestError: Trapper refused a value (``errors_for(field)`` says which).
             err.UnsupportedVersionError: The server is not Trapper v2.
         """
-        require_new_api(self.client, "account.update")
+        self._v1_refused("account.update")
         fields = {
             key: value
             for key, value in (
@@ -109,6 +119,10 @@ class AccountComponent:
         }
         if avatar is _KEEP and not fields:
             raise ValueError("account.update(): there is nothing to change: pass a field or the avatar")
+        if avatar is not _KEEP and avatar is not None:
+            if not isinstance(avatar, (str, os.PathLike)) or not Path(avatar).is_file():
+                raise ValueError(f"account.update(): avatar {avatar!r} is not the path of a file")
+        require_new_api(self.client, "account.update")  # a client that detects the version asks the server here
         return self._patch(fields, avatar, validate)
 
     def accept_terms(self, *, gdpr: bool = True, tos: bool = True, validate: bool = True) -> UserProfile | Dict[str, Any]:
@@ -129,10 +143,11 @@ class AccountComponent:
             ValueError: Neither is asked for.
             err.UnsupportedVersionError: The server is not Trapper v2.
         """
-        require_new_api(self.client, "account.accept_terms")
+        self._v1_refused("account.accept_terms")
         fields = {key: True for key, wanted in (("gdpr", gdpr), ("tos", tos)) if wanted}
         if not fields:
             raise ValueError("account.accept_terms(): ask for gdpr, tos or both")
+        require_new_api(self.client, "account.accept_terms")
         return self._patch(fields, _KEEP, validate)
 
     def set_default_cs_project(self, project: Any) -> str | None:
@@ -151,12 +166,13 @@ class AccountComponent:
                 not exist.
             err.UnsupportedVersionError: The server is not Trapper v2.
         """
-        require_new_api(self.client, "account.set_default_cs_project")
+        self._v1_refused("account.set_default_cs_project")
         slug = getattr(project, "slug", project)
         if project is not None and (not isinstance(slug, str) or not slug.strip()):
             raise ValueError(f"account.set_default_cs_project(): the slug of a project or None, not {project!r}")
+        require_new_api(self.client, "account.set_default_cs_project")
         answer = self.client.put(DEFAULT_PROJECT_ENDPOINT, body={"default_cs_project": slug}).json()
-        return answer.get("default_cs_project") if isinstance(answer, dict) else None
+        return answer["default_cs_project"] if isinstance(answer, dict) and "default_cs_project" in answer else slug
 
     def terms(self, language: str | None = None, validate: bool = True) -> Consent | Dict[str, Any]:
         """The terms of service of the citizen-science application.
@@ -169,7 +185,7 @@ class AccountComponent:
         Raises:
             err.UnsupportedVersionError: The server is not Trapper v2.
         """
-        require_new_api(self.client, "account.terms")
+        self._v1_refused("account.terms")
         return self._consent(TOS_ENDPOINT, language, validate)
 
     def gdpr_notice(self, language: str | None = None, validate: bool = True) -> Consent | Dict[str, Any]:
@@ -178,7 +194,7 @@ class AccountComponent:
         Raises:
             err.UnsupportedVersionError: The server is not Trapper v2.
         """
-        require_new_api(self.client, "account.gdpr_notice")
+        self._v1_refused("account.gdpr_notice")
         return self._consent(GDPR_ENDPOINT, language, validate)
 
     # ── internals ─────────────────────────────────────────────────────────────
@@ -191,6 +207,7 @@ class AccountComponent:
     def _consent(self, endpoint: str, language: str | None, validate: bool) -> Consent | Dict[str, Any]:
         if language is not None and not _LANGUAGE.fullmatch(language):
             raise ValueError(f"account: language must be a code such as 'es' or 'pt-BR', not {language!r}")
+        require_new_api(self.client, "account.terms/gdpr_notice")  # after the checks above: a client that detects asks here
         headers = {"Accept-Language": language} if language else None
         data = self._send("GET", endpoint, headers=headers).json()
         return Consent.model_validate(data) if validate else data

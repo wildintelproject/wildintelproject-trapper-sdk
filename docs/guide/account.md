@@ -1,7 +1,7 @@
 # The account of the user
 
 !!! info "Trapper compatibility"
-    **v2 (new API)** ✔ · v1 has no such routes: every method raises `UnsupportedVersionError` before any request. See
+    **v2 (new API)** ✔ · v1 has no such routes: every method raises `UnsupportedVersionError` before it asks for them (a client built with `trapper_version="v1"` sends nothing; one that detects the version reads it from the server first). See
     [Trapper versions](versions.md).
 
 `client.account` is the account that the client logs in with: its profile, its consents and its default citizen-science
@@ -41,7 +41,7 @@ client.account.update(avatar=None)                        # removes it
 
 The e-mail address, the dates of the consents, `default_cs_project` and `is_cs_only` cannot be changed here. A value that
 Trapper refuses is an `err.BadRequestError`, and `errors_for("phone_number")` says what is wrong with that field.
-`update()` with nothing to change, or with an `avatar` that is not a file, is a `ValueError` before any request.
+`update()` with nothing to change, or with an `avatar` that is not a file, is a `ValueError` before any request, also on a client that detects the version.
 
 ## Accepting the terms
 
@@ -55,7 +55,8 @@ if not client.account.get().consented:
     client.account.accept_terms()                # both; accept_terms(tos=False) accepts only the GDPR notice
 ```
 
-A consent can be given but not withdrawn through the API. `terms()` and `gdpr_notice()` return a `Consent`
+A consent can be given but not withdrawn through the API, and what Trapper keeps is that it was accepted and when, not
+which text was shown: `version` of the document you read is yours to keep if you need it. `terms()` and `gdpr_notice()` return a `Consent`
 (`content`, `version`, `updated_at`).
 
 ## The default citizen-science project
