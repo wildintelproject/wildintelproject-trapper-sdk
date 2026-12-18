@@ -19,6 +19,7 @@ import pytest
 from tests.base_component_tests import assert_page_size_respected
 
 from trapper_client.api_query import APIQuery
+from trapper_client.components._downloads import DownloadReport
 from trapper_client.components.classification_media import ClassificationMediaComponent
 from trapper_client.schemas import Media, PaginatedResult
 
@@ -336,7 +337,7 @@ class TestDownloadMediaE2E:
 
     @pytest.mark.e2e
     def test_download_project_media_files_returns_list(self, component, tmp_path):
-        """download_project_media_files() devuelve lista de Path."""
+        """download_project_media_files() devuelve un DownloadReport."""
         pk = _project_id()
         if not pk:
             pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK to run this test")
@@ -345,7 +346,7 @@ class TestDownloadMediaE2E:
             int(pk), output_dir=tmp_path
         )
 
-        assert isinstance(result, list)
+        assert isinstance(result, DownloadReport)
 
     @pytest.mark.e2e
     def test_download_project_media_files_compress_creates_zip(self, component, tmp_path):
@@ -359,12 +360,12 @@ class TestDownloadMediaE2E:
         )
 
         zip_files = list(tmp_path.glob("*.zip"))
-        if result:
+        if result.downloaded or result.skipped:
             assert len(zip_files) == 1
 
     @pytest.mark.e2e
     def test_download_collection_media_files_returns_list(self, component, tmp_path):
-        """download_collection_media_files() devuelve lista de Path."""
+        """download_collection_media_files() devuelve un DownloadReport."""
         pk = _project_id()
         col_pk = _collection_id()
         if not pk or not col_pk:
@@ -377,7 +378,7 @@ class TestDownloadMediaE2E:
             int(pk), int(col_pk), output_dir=tmp_path
         )
 
-        assert isinstance(result, list)
+        assert isinstance(result, DownloadReport)
 
     @pytest.mark.e2e
     def test_download_collection_media_files_parallel(self, component, tmp_path):
@@ -394,4 +395,4 @@ class TestDownloadMediaE2E:
             int(pk), int(col_pk), output_dir=tmp_path, parallel=True, max_workers=2
         )
 
-        assert isinstance(result, list)
+        assert isinstance(result, DownloadReport)

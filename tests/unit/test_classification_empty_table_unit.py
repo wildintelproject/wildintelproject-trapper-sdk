@@ -75,10 +75,12 @@ def test_the_raw_export_of_an_empty_table_is_an_empty_file(tmp_path):
 @pytest.mark.parametrize("method", ["download_project_media_files"])
 def test_downloading_an_empty_table_downloads_nothing(method, tmp_path):
     comp, _ = make(ClassificationMediaComponent, EMPTY)
-    assert getattr(comp, method)(7, output_dir=tmp_path) == []
+    report = getattr(comp, method)(7, output_dir=tmp_path)
+    assert list(report) == [] and report.ok
 
 
 def test_downloading_an_empty_collection_downloads_nothing(tmp_path):
     comp, _ = make(ClassificationMediaComponent, EMPTY)
     comp._resolve_collection_id = lambda project_id, collection_id: collection_id
-    assert comp.download_collection_media_files(7, 3, output_dir=tmp_path) == []
+    report = comp.download_collection_media_files(7, 3, output_dir=tmp_path)
+    assert list(report) == [] and report.ok

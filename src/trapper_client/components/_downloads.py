@@ -11,7 +11,7 @@ import re
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, TextIO
+from typing import Any, Dict, Iterator, TextIO
 
 from trapper_client._redact import redact_text
 
@@ -25,14 +25,22 @@ DEFAULT_MANIFEST = ".trapper-download.jsonl"
 
 @dataclass
 class DownloadReport:
-    """What a :meth:`~trapper_client.components.resources.ResourcesComponent.download_many` run did, file by file.
+    """What a batch download did, file by file: the result of every download of the SDK that writes several files
+    (``resources``, ``deployments``, ``collections`` and ``classification_media``).
+
+    Iterating it goes over the paths written in this run (``for path in report``) and ``len(report)`` counts them.
+    It is **always true** in an ``if``, even when nothing was written: ask ``report.ok`` whether something failed. It has
+    no index (``report[0]``): use ``report.downloaded``.
 
     Attributes:
         downloaded: Paths written in this run.
         skipped: Paths that were already there (``skip_existing``).
-        failed: ``{resource pk: message}`` for the files that could not be downloaded.
+        failed: The files that could not be downloaded, once their retries ran out, as ``{id: message}``. The id is the pk
+            of the resource for ``resources``, ``deployments`` and ``collections``, and the id of the media row for
+            ``classification_media``.
         directory: Where the files went.
         manifest: The manifest of the run (``manifest=``), or ``None``.
+        archive: The ZIP made with ``compress=True`` (``classification_media``), or ``None``.
     """
 
     directory: Path
@@ -40,6 +48,19 @@ class DownloadReport:
     skipped: list[Path] = field(default_factory=list)
     failed: dict[int, str] = field(default_factory=dict)
     manifest: Path | None = None
+    archive: Path | None = None
+
+    def __iter__(self) -> Iterator[Path]:
+        """Go over the paths written in this run (``downloaded``)."""
+        return iter(self.downloaded)
+
+    def __len__(self) -> int:
+        """How many files were written in this run (``len(report.downloaded)``)."""
+        return len(self.downloaded)
+
+    def __bool__(self) -> bool:
+        """Always ``True``, so that ``if report:`` does not mean "something was written": use :attr:`ok`."""
+        return True
 
     @property
     def total(self) -> int:

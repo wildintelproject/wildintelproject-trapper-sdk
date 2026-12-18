@@ -200,12 +200,12 @@ ya no vale) es un `NotFoundError` y no se reintenta.
 
 ### Qué devuelven las descargas de un proyecto o de una colección
 
-`download_project_media_files()` y `download_collection_media_files()` devuelven la **lista de rutas que se
-descargaron** (un `DownloadedFiles`, que es una `list`) y llevan lo que pasó con el resto:
+`download_project_media_files()` y `download_collection_media_files()` devuelven un **informe de los ficheros**
+(un `DownloadReport`, el mismo que el de las otras descargas en lote): las rutas que se descargaron, y lo que pasó con el resto:
 
 ```python
 files = client.classification_media.download_project_media_files(7, "media/")
-print(len(files), "descargados")
+print(len(files), "descargados")      # len(files) y `for path in files` cuentan y recorren los ficheros nuevos
 print(files.failed)        # {7: 'download of http://.../media/7/file/: the server answered 404', ...}
 print(files.ok)            # False si algo falló
 ```
@@ -216,8 +216,10 @@ print(files.ok)            # False si algo falló
 - `skip_existing=True` deja un fichero que ya está en la carpeta, así que una ejecución interrumpida se repite con la
   misma llamada; esos están en `.skipped`. Los ficheros se llaman `media_<id>`, sin extensión.
 
-!!! note "No es el informe de `resources`"
-    `DownloadedFiles` es una `list` de rutas (`len(files)` cuenta los ficheros nuevos y `for path in files` los recorre), y
-    tiene `.failed`, `.skipped`, `.archive` y `.ok`. Las descargas de `resources`, `deployments` y `collections` devuelven
-    un `DownloadReport`, que no es una lista (`.downloaded`, `.skipped`, `.failed`, `.directory`, `.manifest`, `.total` y `.ok`; ver
-    [Resources](resources.md)). Los dos mantienen su forma para el código que ya los usa.
+!!! note "El mismo informe que `resources`"
+    Las descargas de `classification_media`, `resources`, `deployments` y `collections` devuelven todas un `DownloadReport`
+    (`.downloaded`, `.skipped`, `.failed`, `.directory`, `.manifest`, `.archive`, `.total` y `.ok`; ver
+    [Resources](resources.md)). No es una `list`: recórrelo (`for path in files`) o usa `len(files)` para los ficheros
+    escritos, y `files.downloaded` para la lista. **Siempre es verdadero** en un `if`, aunque no se haya escrito nada
+    (pregunta a `files.ok`), y no tiene índice (`files[0]` es un `TypeError`: usa `files.downloaded[0]`). `.failed` es
+    `{id de media: mensaje}` aquí y `{pk del resource: mensaje}` en las otras. `.archive` es el ZIP de `compress=True`.

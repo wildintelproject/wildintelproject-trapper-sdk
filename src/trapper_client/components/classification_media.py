@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from trapper_client import err
 from trapper_client.api_query import APIQuery, LazyRows
 from trapper_client.components._concurrency import run_concurrently
+from trapper_client.components._downloads import DownloadReport
 from trapper_client.progress import Progress
 from trapper_client.components._classification_filters import check_page as _check_page, ClassificationFiltersMixin, true_false
 from trapper_client.components.base import TrapperComponent, csv_row, is_ninja
@@ -30,35 +31,6 @@ from trapper_client._pk import takes_pk
 from trapper_client.schemas import ClassificationProject, Collection
 
 logger = logging.getLogger(__name__)
-
-
-class DownloadedFiles(list):
-    """The paths of the files that were downloaded (it is a ``list``), and what happened to the rest.
-
-    Attributes:
-        failed: ``{media id: message}`` of the files that could not be downloaded, once their retries ran out.
-        skipped: Paths that were already there (``skip_existing=True``).
-        archive: Path of the ZIP made with ``compress=True``; ``None`` if none was made.
-    """
-
-    def __init__(self, downloaded=(), failed=None, skipped=None, archive=None):
-        """Create the result of a download.
-
-        Args:
-            downloaded: Paths of the files saved.
-            failed: Reason of each failure, by media pk.
-            skipped: Paths of the files that were already there.
-            archive: Path of the ZIP, if one was made.
-        """
-        super().__init__(downloaded)
-        self.failed: Dict[int, str] = dict(failed or {})
-        self.skipped: List[Path] = list(skipped or [])
-        self.archive: Path | None = archive
-
-    @property
-    def ok(self) -> bool:
-        """``True`` when nothing failed."""
-        return not self.failed
 
 
 class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[Media]):
@@ -124,7 +96,8 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
             project_id=7, collection_id=5, file="/tmp/collection_media.csv"
         )
 
-        # Download all media files from a project
+        # Download all media files from a project: a DownloadReport (``for path in files``,
+        # ``files.downloaded``, ``files.failed`` and ``files.ok``)
         files = client.classification_media.download_project_media_files(
             project_id=7, output_dir="/tmp/media"
         )
@@ -368,7 +341,7 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
         on_error: str = "continue",
         skip_existing: bool = False,
         progress_callback: Callable[[str, Dict[str, Any]], None] | None = None,
-    ) -> "DownloadedFiles":
+    ) -> DownloadReport:
         """Download a list of media files, with optional parallelism and compression.
 
         Args:
@@ -390,8 +363,8 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
                 (task ``"download"``, in ``"files"``; the total is the files still to download).
 
         Returns:
-            A :class:`DownloadedFiles` (a list of the downloaded paths, with ``.failed``, ``.skipped`` and
-            ``.archive``).
+            A :class:`~trapper_client.components._downloads.DownloadReport` (``.downloaded``, ``.skipped``,
+            ``.failed`` by media id, ``.archive``, ``.directory`` and ``.ok``).
         """
         output_path.mkdir(parents=True, exist_ok=True)
         if on_error not in ("continue", "raise"):
@@ -460,7 +433,7 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
         if compress and (downloaded or skipped):  # the archive has what was there already too
             archive = self._compress_files(skipped + downloaded, archive_file=archive_file)
 
-        return DownloadedFiles(downloaded, failed, skipped, archive)
+        return DownloadReport(directory=output_path, downloaded=downloaded, skipped=skipped, failed=failed, archive=archive)
 
     # ── project media ─────────────────────────────────────────────────────────
 
@@ -617,7 +590,7 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
         skip_existing: bool = False,
         progress_callback: Callable[[str, Dict[str, Any]], None] | None = None,
         **kwargs: Any,
-    ) -> "DownloadedFiles":
+    ) -> DownloadReport:
         """Download all media files for one classification project.
 
         Args:
@@ -640,8 +613,9 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
             **kwargs: Extra query parameters merged into ``query``.
 
         Returns:
-            A :class:`DownloadedFiles`: the list of the downloaded paths, with ``.failed`` (``{media id: message}``),
-            ``.skipped`` and ``.ok``.
+            A :class:`~trapper_client.components._downloads.DownloadReport`: ``.downloaded`` (the paths), ``.failed``
+            (``{media id: message}``), ``.skipped``, ``.archive``, ``.directory`` and ``.ok``. It is always true in an
+            ``if``: ask ``.ok``.
         """
         q = self._merge_query(query, kwargs)
         if is_ninja(self.client):
@@ -804,7 +778,7 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
         skip_existing: bool = False,
         progress_callback: Callable[[str, Dict[str, Any]], None] | None = None,
         **kwargs: Any,
-    ) -> "DownloadedFiles":
+    ) -> DownloadReport:
         """Download all media files for one collection within a project.
 
         Args:
@@ -828,8 +802,9 @@ class ClassificationMediaComponent(ClassificationFiltersMixin, TrapperComponent[
             **kwargs: Extra query parameters merged into ``query``.
 
         Returns:
-            A :class:`DownloadedFiles`: the list of the downloaded paths, with ``.failed`` (``{media id: message}``),
-            ``.skipped`` and ``.ok``.
+            A :class:`~trapper_client.components._downloads.DownloadReport`: ``.downloaded`` (the paths), ``.failed``
+            (``{media id: message}``), ``.skipped``, ``.archive``, ``.directory`` and ``.ok``. It is always true in an
+            ``if``: ask ``.ok``.
         """
         q = self._merge_query(query, kwargs)
         if is_ninja(self.client):

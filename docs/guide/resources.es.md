@@ -155,9 +155,11 @@ print(report)        # 40 downloaded, 0 already there, 0 failed, in downloads/do
   desde tu hilo, y un iterador perezoso (o `filter_fn`) solo se lee un poco por delante. Con más de un worker las
   listas del informe salen en el orden en que terminaron las descargas. Empieza con pocos: todos atacan al mismo
   servidor de Trapper.
-- **El informe** (`DownloadReport`): `downloaded`, `skipped` (listas de rutas), `failed`, `manifest`, `ok` y `total`. No es una lista: para
-  recorrer los ficheros escritos usa `report.downloaded`. Las descargas de `classification_media` devuelven otro tipo (un
-  `DownloadedFiles`, que *sí* es una lista de rutas, ver [Classification media](classification_media.md)).
+- **El informe** (`DownloadReport`, el mismo tipo que devuelven las descargas de
+  [Classification media](classification_media.md)): `downloaded`, `skipped` (listas de rutas), `failed`, `directory`, `manifest`,
+  `archive`, `ok` y `total`. No es una lista, pero `for path in report` recorre los ficheros escritos y `len(report)` los cuenta.
+  Es siempre verdadero en un `if`, aunque no se haya escrito nada (pregunta a `report.ok`), y no tiene índice: usa
+  `report.downloaded[0]`.
 - **Nombres.** `<name><extensión>`, la extensión sale del `mime` del resource; se añade `-<pk>` cuando dos resources
   comparten nombre; el nombre se limpia de los caracteres que un sistema de ficheros rechaza. `kind="thumbnail"` o
   `"preview"` guarda `<name>-thumbnail.jpg`, junto a los originales. La carpeta de una colección es plana: la lista de
