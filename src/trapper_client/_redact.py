@@ -36,7 +36,7 @@ _PARAM = re.compile(
 
 #: An ``Authorization`` header written as text: the credential after its scheme.
 _HEADER = re.compile(
-    r"(?P<lead>\bauthorization\s*:\s*(?:token|bearer|basic|apikey)\s+)(?P<value>" + _QUOTED + r"|[^\s\"',;]+)", re.I)
+    r"(?P<lead>\bauthorization\s*:\s*['\"]?(?:token|bearer|basic|apikey)\s+)(?P<value>" + _QUOTED + r"|[^\s\"',;]+)", re.I)
 
 #: ``'name': 'value'`` or ``"name": ["a", "b"]``: a dict or JSON written as text (a log line, an error message).
 _PAIR = re.compile(

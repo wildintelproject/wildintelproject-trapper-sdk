@@ -98,6 +98,7 @@ def test_an_old_style_json_error_that_echoes_a_token_does_not_carry_it(caplog):
     ("Authorization: Basic dXNlcjpwYXNz", "Authorization: Basic ***"),
     ('Authorization: Bearer "abc def"', "Authorization: Bearer ***"),
     ("Authorization: ApiKey abc123", "Authorization: ApiKey ***"),
+    ('Authorization: "Bearer abc123"', 'Authorization: "Bearer ***"'),
     (r'''password="ab\"cd" next''', "password=*** next"),
     (r"password='it\'s secret' next", "password=*** next"),
     ('password="ab""cd",x', "password=***,x"),
