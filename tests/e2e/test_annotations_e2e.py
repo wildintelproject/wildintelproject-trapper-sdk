@@ -50,20 +50,23 @@ def target(client, project):
 def test_annotate_approve_give_feedback_and_delete(client, project, target):
     final, species = target
     results = client.classification_results
+    # a row without a box is a group-level annotation: a set of objects refuses a resource that has one
     observation = {"observation_type": "animal", "species": species, "count": 2}
 
     annotation = results.annotate(final, [observation])
     assert annotation.final_classification == final
     me = annotation.owner
 
-    results.approve(final, me)
-    assert results.find(final).approved
+    try:
+        results.approve(final, me)
+        assert results.find(final).approved
 
-    feedback = results.give_feedback(final, [{**observation, "count": 3}])
-    assert feedback.final_classification == final
-    assert results.give_feedback_many(project, [final], observation) is None
-
-    results.delete_user_annotation(final, me)
+        feedback = results.give_feedback(final, [{**observation, "count": 3}])
+        assert feedback.final_classification == final
+        with pytest.raises(err.BadRequestError, match="group-level"):
+            results.give_feedback_many(project, [final], observation)
+    finally:
+        results.delete_user_annotation(final, me)
     assert not results.find(final).approved
 
 
@@ -73,16 +76,26 @@ def test_a_set_and_its_skipped_resources(client, project, target):
     results = client.classification_results
     observation = {"observation_type": "animal", "species": species, "count": 1}
 
-    with pytest.warns(err.SkippedAnnotationsWarning):
-        assert [s.reason for s in results.annotate_many(project, [final, 999999], observation).skipped] == ["not_found"]
-    classificator = client.classificators.find(client.classification_projects.find(project).classificator)
-    if getattr(classificator, "group_level_annotations", False):
-        assert results.set_group_annotations(final, [observation]) == 1
-        assert results.set_group_annotations(final, []) == 0
-    else:
-        with pytest.raises(err.BadRequestError, match="not enabled"):
-            results.set_group_annotations(final, [observation])
-    assert results.delete_annotations(project, [final]).deleted == [final]
+    results.delete_annotations(project, [final])    # nothing of an earlier test
+    try:
+        # the resource has no objects: a set of objects has nothing to write on, and Trapper refuses it
+        with pytest.raises(err.BadRequestError, match="Groups tab"):
+            results.annotate_many(project, [final, 999999], observation)
+        classificator = client.classificators.find(client.classification_projects.find(project).classificator)
+        if getattr(classificator, "group_level_annotations", False):
+            assert results.set_group_annotations(final, [observation]) == 1
+            assert results.set_group_annotations(final, []) == 0
+            with pytest.warns(err.SkippedAnnotationsWarning):
+                done = results.set_group_annotations_many(project, [final, 999999], [observation])
+            assert (done.created, [s.reason for s in done.skipped]) == (1, ["not_found"])
+            assert results.set_group_annotations_many(project, [final], []).skipped == []
+            with pytest.warns(err.SkippedAnnotationsWarning):    # it has none left to clear
+                assert [s.reason for s in results.set_group_annotations_many(project, [final], []).skipped] == ["no_groups"]
+        else:
+            with pytest.raises(err.BadRequestError, match="not enabled"):
+                results.set_group_annotations(final, [observation])
+    finally:
+        results.delete_annotations(project, [final])
 
 
 @pytest.mark.e2e

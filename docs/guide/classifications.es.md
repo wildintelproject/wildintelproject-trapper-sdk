@@ -188,7 +188,7 @@ client.ai_classifications.annotate(                                     # la ano
 | Método | Qué hace |
 |---|---|
 | `annotate`, `annotate_many` | Crea o sustituye tu anotación de un recurso, o aplica una a un conjunto |
-| `set_group_annotations` | Sustituye tus recuentos que no van ligados a un objeto |
+| `set_group_annotations`, `set_group_annotations_many` | Sustituye tus recuentos que no van ligados a un objeto, en un recurso o en un conjunto (hasta 10 000) |
 | `approve` | Convierte la anotación de un usuario en el resultado (de un recurso en un recurso) |
 | `give_feedback`, `give_feedback_many` | Comenta, con observaciones, recursos aprobados |
 | `delete_annotations`, `delete_user_annotation` | Borra las tuyas, o la de un usuario (administradores) |
@@ -201,7 +201,7 @@ Ten en cuenta:
 - **Una especie fuera del clasificador se guarda.** Trapper acepta cualquier especie que tenga; si el clasificador no
   la ofrece, llega un `err.AnnotationValueWarning`. Los atributos que el clasificador no registra, y las anotaciones de
   grupo que no activa, son un `err.BadRequestError`. Para rechazarla antes de guardar, pasa `check_species=True` a
-  `annotate()`, `annotate_many()`, `give_feedback()`, `give_feedback_many()`, `set_group_annotations()` o
+  `annotate()`, `annotate_many()`, `give_feedback()`, `give_feedback_many()`, `set_group_annotations()`, `set_group_annotations_many()` o
   `ai_classifications.annotate()`: un `ValueError` nombra las especies que el clasificador del proyecto no lista. Lee el
   proyecto y su clasificador una vez y los guarda 5 minutos; un clasificador vacío ofrece todas las especies. Trapper
   acepta también los **ancestros** de una especie listada (un género de una de ellas), que el SDK no puede saber, así que

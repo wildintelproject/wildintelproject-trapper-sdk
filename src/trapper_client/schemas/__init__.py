@@ -86,6 +86,7 @@ from .annotations import (
     AnnotationWarning,
     BulkAnnotationResult,
     BulkDeleteResult,
+    GroupAnnotationsSetResult,
     Observation,
     SkippedAnnotation,
 )
@@ -110,6 +111,7 @@ __all__ = [
     # annotations
     "BulkAnnotationResult",
     "BulkDeleteResult",
+    "GroupAnnotationsSetResult",
     "Observation",
     "SkippedAnnotation",
     # base

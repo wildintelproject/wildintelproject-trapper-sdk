@@ -24,6 +24,7 @@ from trapper_client.schemas import (
     ClassificationPredictions,
     ClassificationProject,
     ClassificationRef,
+    GroupAnnotationsSetResult,
     Observation,
     User,
     UserClassification,
@@ -151,10 +152,16 @@ def check_species_of(client: Any, project_id: int, rows: List[Dict[str, Any]]) -
         )
 
 
+#: The most resources Trapper takes in one call on a set.
+MAX_SET_SIZE = 10_000
+
+
 def _pks(values: Iterable[int | Classification]) -> List[int]:
     pks = [as_pk(value, Classification, "classification_pks") for value in values]
     if not pks or None in pks:
         raise ValueError("classification_pks needs at least one classification, and no None")
+    if len(pks) > MAX_SET_SIZE:
+        raise ValueError(f"classification_pks has {len(pks)} classifications; Trapper takes at most {MAX_SET_SIZE:,} in a call")
     return pks
 
 
@@ -240,8 +247,11 @@ class AnnotationsMixin:
     ) -> BulkAnnotationResult:
         """Apply one annotation to a set of resources of a project (**Trapper v2 only**).
 
-        The values of ``observation`` are written onto every object each resource already has. With
-        ``check_species=True`` a species that the classificator does not list is refused before anything is sent.
+        The values of ``observation`` are written onto every object each resource already has; a resource without
+        objects is left alone (``skipped``, reason ``no_objects``), and one with group-level annotations is refused
+        (use :meth:`set_group_annotations_many`), and ``400`` when none of them has objects. At most 10,000 resources
+        (more is a ``ValueError``). With ``check_species=True`` a species that
+        the classificator does not list is refused before anything is sent.
 
         **Trapper answers with success even when it leaves resources alone**: they are in ``skipped``, and a
         :class:`~trapper_client.err.SkippedAnnotationsWarning` is emitted.
@@ -358,11 +368,16 @@ class AnnotationsMixin:
         is_setup: bool | None = None,
         is_gold_standard: bool | None = None,
         check_species: bool = False,
-    ) -> None:
+    ) -> BulkAnnotationResult:
         """Give the same feedback on a set of **approved** resources (**Trapper v2 only**).
 
-        Trapper refuses the whole set if one of them is not approved. With ``check_species=True`` a species that the
-        classificator does not list is refused before anything is sent.
+        Trapper refuses the whole set if one of them is not approved, or has group-level annotations. At most 10,000
+        resources. A resource without objects is left alone
+        (``skipped``, reason ``no_objects``; a :class:`~trapper_client.err.SkippedAnnotationsWarning` is emitted).
+        With ``check_species=True`` a species that the classificator does not list is refused before anything is sent.
+
+        Returns:
+            The result, with the skipped resources.
 
         Raises:
             UnsupportedVersionError: On Trapper v1.
@@ -376,7 +391,11 @@ class AnnotationsMixin:
         if check_species and "dynamic" in body:
             check_species_of(self.client, project_id, body["dynamic"])
         response = self.client.post(_PROJECT.format(pk=project_id) + "feedback/", body=body)
-        warn_values(response.json() if response.content else None)
+        answer = response.json() if response.content else {}
+        warn_values(answer)
+        result = BulkAnnotationResult.model_validate(answer)
+        _warn_skipped("giving feedback", result.skipped)
+        return result
 
     def predictions(self, classification_id: int | UserClassification | AIClassification | ClassificationRef) -> ClassificationPredictions:
         """Who made each observation of a classification, and the models' predictions (**Trapper v2 only**).
@@ -504,3 +523,40 @@ class AnnotationsMixin:
         answer = response.json()
         warn_values(answer)
         return answer["created"]
+
+    @takes_pk(project_id=ClassificationProject)
+    def set_group_annotations_many(
+        self,
+        project_id: int | ClassificationProject,
+        classification_pks: Iterable[int | Classification],
+        observations: Observations,
+        check_species: bool = False,
+    ) -> GroupAnnotationsSetResult:
+        """Replace your group-level annotations of a set of resources with the same ones (**Trapper v2 only**).
+
+        The set version of :meth:`set_group_annotations`; at most 10,000 resources. An empty list clears them, and only
+        where you have some. With ``check_species=True`` a species that the classificator does not list is refused
+        before anything is sent. Trapper refuses (``400``) a set holding a resource with objects, and a project whose
+        classificator does not enable group-level annotations.
+
+        **Trapper answers with success even when it leaves resources alone** (``not_found``, ``approved``,
+        ``no_groups``): they are in ``skipped``, and a :class:`~trapper_client.err.SkippedAnnotationsWarning` is emitted.
+
+        Returns:
+            The rows written over all the resources, and the skipped ones.
+
+        Raises:
+            UnsupportedVersionError: On Trapper v1.
+            ValueError: No classifications, or an observation is not valid.
+            APIError: Trapper refuses it.
+        """
+        require_new_api(self.client, "set_group_annotations_many")
+        body = {"classifications": _pks(classification_pks), "dynamic": observation_rows(observations)}
+        if check_species:
+            check_species_of(self.client, project_id, body["dynamic"])
+        response = self.client.put(_PROJECT.format(pk=project_id) + "group-annotations/", body=body)
+        answer = response.json()
+        warn_values(answer)
+        result = GroupAnnotationsSetResult.model_validate(answer)
+        _warn_skipped("replacing group-level annotations", result.skipped)
+        return result

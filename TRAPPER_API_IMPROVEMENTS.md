@@ -2997,6 +2997,18 @@ New for clients: `sort_by`/`reverse` on every list (ties by `id`), `page_size` u
 
 ### Issues on the new API
 
+**Change of 21 Dec 2026 (`67a39d9f` to `eb2e8d53`).** Built locally from `eb2e8d53`; the whole e2e suite of the SDK passes on it, with the annotation
+tests rewritten (446 passed in the first run, the four that failed were those of the annotations). Annotations now have two levels: an **object** (a row
+that has a box) and a **group-level** annotation (a row without a box, counted as a group). A set of resources holds one level or the other: the
+set route for objects (`POST classification-projects/{id}/annotations/`, `.../feedback/`) leaves a resource without objects alone (`skipped`, reason
+`no_objects`; a `400` when none has objects) and refuses one with group-level annotations; the new `PUT classification-projects/{id}/group-annotations/`
+replaces the group-level annotations of a set (`created`, `skipped` with `not_found`, `approved` or `no_groups`) and refuses one with objects. The
+feedback of a set answers `skipped` too (it only had `warnings`). A set is limited to 10,000 resources. A row without a box that one sends to
+annotate a resource is a group-level annotation, so the e2e test that annotated one resource and then gave feedback on a set now gets a `400`. The
+user cannot send the box of an object (`frames` is for models only: `400 dynamic.0.frames: Unknown or read-only field`), so a person's annotation
+can only change the objects a model found. The `400` of a set without objects reads "classifications of the selected resources has objects: annotate
+them in the Groups tab" (the start, "None of", is missing from the message).
+
 **Change of 15 Dec 2026 (`0fa1787` to `2700bed`).** Built locally from `2700bed`; the whole e2e suite of the SDK passes on it (426 passed,
 none failed). A task that reports how far it is has the state `PROGRESS`, with the counts so far in `result`, and `tasks/` filters by `name`. An
 AI run names the deployment it covers (`deployment`, `deployment_id`) and `ai-runs/` filters by `deployment`. In a deployment of a citizen-science
