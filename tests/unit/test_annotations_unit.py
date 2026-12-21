@@ -108,6 +108,14 @@ def test_group_annotations_of_a_set():
                      {"classifications": [8, 9], "dynamic": [FOX, FOX]})]
 
 
+def test_a_set_has_at_most_10000_resources():
+    client, sent = _client()
+
+    with pytest.raises(ValueError, match="10,000"):
+        client.classification_results.annotate_many(1, range(10_001), FOX)
+    assert sent == []
+
+
 def test_group_annotations_of_a_set_need_resources():
     client, sent = _client()
 

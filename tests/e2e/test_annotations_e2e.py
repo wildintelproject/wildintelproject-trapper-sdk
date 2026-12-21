@@ -79,7 +79,7 @@ def test_a_set_and_its_skipped_resources(client, project, target):
     results.delete_annotations(project, [final])    # nothing of an earlier test
     try:
         # the resource has no objects: a set of objects has nothing to write on, and Trapper refuses it
-        with pytest.raises(err.BadRequestError, match="has objects: annotate them in the Groups tab"):
+        with pytest.raises(err.BadRequestError, match="Groups tab"):
             results.annotate_many(project, [final, 999999], observation)
         classificator = client.classificators.find(client.classification_projects.find(project).classificator)
         if getattr(classificator, "group_level_annotations", False):

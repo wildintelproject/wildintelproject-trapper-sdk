@@ -19,12 +19,12 @@ from trapper_client.components.base import is_ninja
 from trapper_client.schemas import (
     AIClassification,
     BulkAnnotationResult,
-    GroupAnnotationsSetResult,
     BulkDeleteResult,
     Classification,
     ClassificationPredictions,
     ClassificationProject,
     ClassificationRef,
+    GroupAnnotationsSetResult,
     Observation,
     User,
     UserClassification,
@@ -152,10 +152,16 @@ def check_species_of(client: Any, project_id: int, rows: List[Dict[str, Any]]) -
         )
 
 
+#: The most resources Trapper takes in one call on a set.
+MAX_SET_SIZE = 10_000
+
+
 def _pks(values: Iterable[int | Classification]) -> List[int]:
     pks = [as_pk(value, Classification, "classification_pks") for value in values]
     if not pks or None in pks:
         raise ValueError("classification_pks needs at least one classification, and no None")
+    if len(pks) > MAX_SET_SIZE:
+        raise ValueError(f"classification_pks has {len(pks)} classifications; Trapper takes at most {MAX_SET_SIZE:,} in a call")
     return pks
 
 
@@ -243,7 +249,8 @@ class AnnotationsMixin:
 
         The values of ``observation`` are written onto every object each resource already has; a resource without
         objects is left alone (``skipped``, reason ``no_objects``), and one with group-level annotations is refused
-        (use :meth:`set_group_annotations_many`). At most 10,000 resources. With ``check_species=True`` a species that
+        (use :meth:`set_group_annotations_many`), and ``400`` when none of them has objects. At most 10,000 resources
+        (more is a ``ValueError``). With ``check_species=True`` a species that
         the classificator does not list is refused before anything is sent.
 
         **Trapper answers with success even when it leaves resources alone**: they are in ``skipped``, and a
@@ -364,7 +371,8 @@ class AnnotationsMixin:
     ) -> BulkAnnotationResult:
         """Give the same feedback on a set of **approved** resources (**Trapper v2 only**).
 
-        Trapper refuses the whole set if one of them is not approved. A resource without objects is left alone
+        Trapper refuses the whole set if one of them is not approved, or has group-level annotations. At most 10,000
+        resources. A resource without objects is left alone
         (``skipped``, reason ``no_objects``; a :class:`~trapper_client.err.SkippedAnnotationsWarning` is emitted).
         With ``check_species=True`` a species that the classificator does not list is refused before anything is sent.
 
@@ -527,7 +535,8 @@ class AnnotationsMixin:
         """Replace your group-level annotations of a set of resources with the same ones (**Trapper v2 only**).
 
         The set version of :meth:`set_group_annotations`; at most 10,000 resources. An empty list clears them, and only
-        where you have some. Trapper refuses (``400``) a set holding a resource with objects, and a project whose
+        where you have some. With ``check_species=True`` a species that the classificator does not list is refused
+        before anything is sent. Trapper refuses (``400``) a set holding a resource with objects, and a project whose
         classificator does not enable group-level annotations.
 
         **Trapper answers with success even when it leaves resources alone** (``not_found``, ``approved``,
