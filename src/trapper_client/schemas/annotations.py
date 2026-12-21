@@ -67,7 +67,12 @@ class Observation(BaseModel):
 
 
 class SkippedAnnotation(BaseModel):
-    """A resource that a call on a set left alone, and why (``not_found`` or ``approved``)."""
+    """A resource that a call on a set left alone, and why.
+
+    ``reason`` is ``not_found`` (not a resource of the project you may annotate), ``approved`` (its approved result is a
+    person's classification and your role is not error-proof), ``no_objects`` (an observation was sent and the resource
+    has no objects) or ``no_groups`` (an empty list of group-level annotations was sent and the resource has none).
+    """
 
     id: int
     reason: str
@@ -85,6 +90,12 @@ class BulkAnnotationResult(BaseModel):
 
     skipped: List[SkippedAnnotation] = Field(default_factory=list)
     warnings: List[AnnotationWarning] = Field(default_factory=list)
+
+
+class GroupAnnotationsSetResult(BulkAnnotationResult):
+    """The answer of replacing the group-level annotations of a set of resources."""
+
+    created: int = 0
 
 
 class BulkDeleteResult(BaseModel):

@@ -188,7 +188,7 @@ client.ai_classifications.annotate(                                     # a mode
 | Method | What it does |
 |---|---|
 | `annotate`, `annotate_many` | Create or replace your annotation of one resource, or one annotation for a set |
-| `set_group_annotations` | Replace your counts that are not tied to one object |
+| `set_group_annotations`, `set_group_annotations_many` | Replace your counts that are not tied to one object, on one resource or on a set (up to 10,000) |
 | `approve` | Make one user's annotation the result (one resource at a time) |
 | `give_feedback`, `give_feedback_many` | Comment, with observations, on approved resources |
 | `delete_annotations`, `delete_user_annotation` | Delete yours, or one user's (admins) |
@@ -201,7 +201,7 @@ Take into account:
 - **A species off the classificator is saved.** Trapper accepts any species it has; one that the classificator does not
   offer comes back as an `err.AnnotationValueWarning`. Attributes the classificator does not record, and group
   annotations it does not enable, are an `err.BadRequestError`. To refuse it before saving, pass `check_species=True` to
-  `annotate()`, `annotate_many()`, `give_feedback()`, `give_feedback_many()`, `set_group_annotations()` or
+  `annotate()`, `annotate_many()`, `give_feedback()`, `give_feedback_many()`, `set_group_annotations()`, `set_group_annotations_many()` or
   `ai_classifications.annotate()`: a `ValueError` names the species that the project's classificator does not list. It
   reads the project and its classificator once and keeps them for 5 minutes; an empty classificator offers every species.
   Trapper also takes the **ancestors** of a listed species (a genus of one of them), which the SDK cannot tell, so this

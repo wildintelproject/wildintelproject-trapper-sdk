@@ -85,6 +85,7 @@ from .provenance import (
 from .annotations import (
     AnnotationWarning,
     BulkAnnotationResult,
+    GroupAnnotationsSetResult,
     BulkDeleteResult,
     Observation,
     SkippedAnnotation,
@@ -109,6 +110,7 @@ __all__ = [
     "PredictionCandidate",
     # annotations
     "BulkAnnotationResult",
+    "GroupAnnotationsSetResult",
     "BulkDeleteResult",
     "Observation",
     "SkippedAnnotation",

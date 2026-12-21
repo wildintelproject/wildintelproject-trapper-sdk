@@ -86,6 +86,36 @@ def test_a_set_reports_what_trapper_skipped():
                      {"classifications": [15, 22], "dynamic": [FOX]})]
 
 
+def test_feedback_on_a_set_reports_what_trapper_skipped():
+    client, sent = _client({"skipped": [{"id": 23, "reason": "no_objects"}], "warnings": []}, 201)
+
+    with pytest.warns(err.SkippedAnnotationsWarning, match=r"23 \(no_objects\)"):
+        result = client.classification_results.give_feedback_many(1, [23, 24], FOX)
+
+    assert [(s.id, s.reason) for s in result.skipped] == [(23, "no_objects")]
+    assert sent == [("POST", "/api/v2/classification-projects/1/feedback/",
+                     {"classifications": [23, 24], "dynamic": [FOX]})]
+
+
+def test_group_annotations_of_a_set():
+    client, sent = _client({"created": 4, "skipped": [{"id": 9, "reason": "no_groups"}], "warnings": []})
+
+    with pytest.warns(err.SkippedAnnotationsWarning, match=r"9 \(no_groups\)"):
+        result = client.classification_results.set_group_annotations_many(1, [8, 9], [FOX, FOX])
+
+    assert (result.created, [(s.id, s.reason) for s in result.skipped]) == (4, [(9, "no_groups")])
+    assert sent == [("PUT", "/api/v2/classification-projects/1/group-annotations/",
+                     {"classifications": [8, 9], "dynamic": [FOX, FOX]})]
+
+
+def test_group_annotations_of_a_set_need_resources():
+    client, sent = _client()
+
+    with pytest.raises(ValueError):
+        client.classification_results.set_group_annotations_many(1, [], [FOX])
+    assert sent == []
+
+
 def test_delete_a_set_sends_a_body():
     client, sent = _client({"deleted": [15], "skipped": []})
 
@@ -138,6 +168,7 @@ def test_a_refusal_raises():
     lambda c: c.classification_results.give_feedback(23, [FOX]),
     lambda c: c.classification_results.give_feedback_many(1, [23], FOX),
     lambda c: c.classification_results.set_group_annotations(23, []),
+    lambda c: c.classification_results.set_group_annotations_many(1, [23], []),
     lambda c: c.ai_classifications.annotate(23, 1, [FOX]),
 ])
 def test_v1_has_no_route_for_them(call):

@@ -15,6 +15,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Ninja `eb2e8d53`: sets of annotations
+- New `classification_results.set_group_annotations_many(project, classification_pks, observations)` replaces your group-level annotations of a set of resources (Trapper v2 only; up to 10,000). It returns a `GroupAnnotationsSetResult` (`created`, `skipped`, `warnings`) and emits a `SkippedAnnotationsWarning` for the resources it leaves alone (#364).
+- `give_feedback_many()` returns a `BulkAnnotationResult` (it returned `None`): Trapper now lists in `skipped` the resources without objects, and the SDK warns about them. **Breaking** only for code that compared the result with `None`.
+- `annotate_many()` no longer creates an object where a resource has none: such a resource is skipped with the reason `no_objects` (`SkippedAnnotation.reason` also has `no_groups`).
+
 ### The account of the user
 - New `client.account` (Trapper v2 only): `get()` reads the profile of the account that logs in (a `UserProfile`, with the consents and the default citizen-science project), `update(...)` changes `username`, the names, `phone_number`, `institution`, `about_me` and the `avatar` (a path to upload, or `None` to remove it), `accept_terms()` accepts the GDPR notice and the terms of service, and `set_default_cs_project(slug)` sets or clears the default project (#352).
 - `terms()` and `gdpr_notice()` read the consent documents (a `Consent`), in a language if you give one.
