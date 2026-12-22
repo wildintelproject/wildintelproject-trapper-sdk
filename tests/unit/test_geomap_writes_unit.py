@@ -100,6 +100,46 @@ def test_import_deployments_posts_to_the_api_with_the_token(client, tmp_path):
     client.session_post_multipart.assert_not_called()
 
 
+def test_an_import_warns_of_the_columns_trapper_does_not_read(client, tmp_path):
+    _answer(client, "post_multipart", 202, {"task_id": "t", "ignored_columns": ["extraCol", "notes"]})
+    table = tmp_path / "d.csv"
+    table.write_text("deploymentID\n")
+
+    with pytest.warns(err.IgnoredColumnsWarning, match="extraCol, notes") as caught:
+        assert DeploymentsComponent(client).import_deployments(table, "Europe/Madrid", 1)
+    assert caught[0].filename == __file__
+
+
+def test_a_location_import_warns_of_the_columns_trapper_does_not_read(client, tmp_path):
+    _answer(client, "post_multipart", 202, {"task_id": "t", "ignored_columns": ["extra"]})
+    table = tmp_path / "l.csv"
+    table.write_text("name\n")
+
+    with pytest.warns(err.IgnoredColumnsWarning, match="extra"):
+        assert LocationsComponent(client).import_locations(table, 1, "Europe/Madrid")
+
+
+def test_an_import_without_ignored_columns_is_silent(client, tmp_path, recwarn):
+    _answer(client, "post_multipart", 202, {"task_id": "t", "ignored_columns": []})
+    table = tmp_path / "d.csv"
+    table.write_text("deploymentID\n")
+
+    assert DeploymentsComponent(client).import_deployments(table, "Europe/Madrid", 1)
+    assert not [w for w in recwarn.list if issubclass(w.category, (err.IgnoredColumnsWarning, DeprecationWarning))]
+
+
+def test_apply_capture_method_is_deprecated_and_ignored(client, tmp_path):
+    _answer(client, "post_multipart", 202, {"task_id": "t"})
+    table = tmp_path / "d.csv"
+    table.write_text("deploymentID,captureMethod\n")
+
+    with pytest.warns(DeprecationWarning, match="captureMethod") as caught:
+        assert DeploymentsComponent(client).import_deployments(table, "Europe/Madrid", 1, apply_capture_method=True)
+    assert caught[0].filename == __file__
+    client.tasks.wait.assert_not_called()
+    client.make_request.assert_not_called()
+
+
 def test_import_gpx_is_named_so_that_the_server_reads_it_as_gpx(client, tmp_path):
     _answer(client, "post_multipart", 202)
     points = tmp_path / "points.xml"

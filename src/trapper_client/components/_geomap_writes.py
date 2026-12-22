@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import warnings
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -101,11 +102,10 @@ class GeomapWritesMixin:
         content_type: str,
         raise_on_error: bool,
         retrying: Retrying,
-        accepted: list | None = None,
     ) -> bool:
         """POST one file to ``<endpoint>import/``; ``True`` when the server queued the import (``202``).
 
-        ``accepted``, if given, gets the response of an accepted import (it has the task id).
+        Warns (:class:`~trapper_client.err.IgnoredColumnsWarning`) of the columns the server does not read.
         """
         # A multipart field is text: booleans as "true"/"false", and no field at all for None.
         form = {
@@ -125,6 +125,19 @@ class GeomapWritesMixin:
 
             response = retrying(_do_request)
         ok = 200 <= response.status_code < 300
-        if ok and accepted is not None:
-            accepted.append(response)
+        if ok:
+            self._warn_ignored_columns(response)
         return ok
+
+    @staticmethod
+    def _warn_ignored_columns(response: Any) -> None:
+        """Warn about the columns of the file that Trapper's import does not read (``ignored_columns`` of the answer)."""
+        try:
+            ignored = response.json().get("ignored_columns")
+        except (ValueError, AttributeError):
+            return
+        if isinstance(ignored, str):
+            ignored = [ignored]
+        if ignored and isinstance(ignored, list):
+            warnings.warn(f"Trapper does not read these columns of the file: {', '.join(map(str, ignored))}",
+                          err.IgnoredColumnsWarning, stacklevel=err.user_stacklevel())

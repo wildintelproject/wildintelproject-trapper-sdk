@@ -104,26 +104,6 @@ class TaskFailedError(APIError):
         self.task = task
 
 
-class CaptureMethodError(APIError):
-    """Deployments were imported, but the capture method of some could not be set afterwards.
-
-    Attributes:
-        pending: ``{deploymentID: captureMethod}`` of those, as the CSV has them. Do not import them again:
-            set them with ``deployments.update(pk, capture_method=...)``.
-    """
-
-    def __init__(self, message: object = "", *, pending: dict | None = None, **fields: object) -> None:
-        """Create the error.
-
-        Args:
-            message: The text of the error.
-            pending: The deployments that keep the wrong capture method.
-            **fields: As :class:`APIError`.
-        """
-        super().__init__(message, **fields)
-        self.pending = pending or {}
-
-
 class UnknownFilterWarning(UserWarning):
     """A filter was sent that the server does not apply: Trapper ignores it silently and returns everything.
 
@@ -259,6 +239,10 @@ class UnstableOrderWarning(UserWarning):
 
 class SkippedAnnotationsWarning(UserWarning):
     """A call on a set of resources left some alone: Trapper answers it with success all the same."""
+
+
+class IgnoredColumnsWarning(UserWarning):
+    """An import of locations or deployments went through, but Trapper does not read some columns of the file."""
 
 
 class AnnotationValueWarning(UserWarning):

@@ -72,12 +72,11 @@ class LocationsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[Loca
     _V2_FILTERS = frozenset({
         "pk", "name", "description", "owner", "owners", "research_project", "deployments", "search",
         "location_id", "is_public", "ignore_DST", "coordinate_uncertainty", "date_created", "managers",
-        "research_projects_member",
         "in_bbox",  # v2 only: v1's list ignores it
     })
-    # v1 has the map and the address fields, and no in_bbox on the list; the new API (v2) is not checked here
+    # v1 has the map, the address fields and research_projects_member (the new API dropped it), and no in_bbox on the list; the new API (v2) is not checked here
     known_filters = {
-        "v1": (_V2_FILTERS - {"in_bbox"}) | {"locations_map", "country", "state", "county", "city"},
+        "v1": (_V2_FILTERS - {"in_bbox"}) | {"locations_map", "country", "state", "county", "city", "research_projects_member"},
     }
     export_endpoint = versioned("/geomap/api/locations/export/", ninja="api/v2/locations/export/")
     export_is_file_on_ninja = True

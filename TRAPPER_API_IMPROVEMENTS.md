@@ -2997,6 +2997,14 @@ New for clients: `sort_by`/`reverse` on every list (ties by `id`), `page_size` u
 
 ### Issues on the new API
 
+**Change of 22 Dec 2026 (`eb2e8d53` to `1b98443e`).** Built locally from `1b98443e`; the whole e2e suite of the SDK passes on it (446 passed, none
+failed). `Location.research_projects_member` is gone (the response field and the filter). The location and deployment imports answer `202` with `ignored_columns`
+(the columns of the file that are not read; the `message` names them too), and the deployment import reads `captureMethod` (`activityDetection`, `timeLapse`; an
+empty cell keeps the stored value with `update`), so the SDK no longer sets it afterwards (checked: a row with `timeLapse` is stored as `2`). `deployment_id` is set
+once: it is kept by every edit, unless the request sends it (`null` builds it again from the code and the location identifier) or, on a citizen-science project,
+changes the code or the location; a duplicate is a `400` keyed `deployment_id` (it was `deployment_code`). `count_new` above `count` is refused. The rest was not
+run again on this image.
+
 **Change of 21 Dec 2026 (`67a39d9f` to `eb2e8d53`).** Built locally from `eb2e8d53`; the whole e2e suite of the SDK passes on it, with the annotation
 tests rewritten (446 passed in the first run, the four that failed were those of the annotations). Annotations now have two levels: an **object** (a row
 that has a box) and a **group-level** annotation (a row without a box, counted as a group). A set of resources holds one level or the other: the

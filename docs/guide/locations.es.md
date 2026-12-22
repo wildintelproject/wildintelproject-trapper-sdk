@@ -28,7 +28,7 @@ Para escribir, consulta [Crear, modificar y borrar](#crear-modificar-y-borrar-v2
     error** y la lista vuelve sin filtrar. El SDK conoce los filtros de cada versión de Trapper y, si pasas
     otro, emite un `UnknownFilterWarning` que lo nombra (la petición se envía igualmente). Además de los de la
     tabla, la lista aplica `pk`, `location_id`, `is_public`, `ignore_DST`, `coordinate_uncertainty`,
-    `date_created`, `managers` y `research_projects_member` en las dos versiones, y `country`, `state`,
+    `date_created`, `managers` en las dos versiones, `research_projects_member` solo en v1 (la API nueva lo quitó), y `country`, `state`,
     `county` y `city` solo en v1 (`locations_map` también solo en v1). `in_bbox` solo lo aplica v2; `radius` y
     `ordering` ninguna. Para silenciarlo: `warnings.simplefilter("ignore", err.UnknownFilterWarning)`.
 

@@ -354,4 +354,5 @@ classDiagram
     UserWarning <|-- UnknownFilterWarning : filter the server ignores
     UserWarning <|-- UnstableOrderWarning : paging without a stable order
     UserWarning <|-- SkippedAnnotationsWarning : resources left out of a bulk call
+    UserWarning <|-- IgnoredColumnsWarning : columns of an import file that Trapper does not read
 ```
