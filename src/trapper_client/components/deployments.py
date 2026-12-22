@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import math
+import warnings
 import time
 from contextlib import ExitStack
 from datetime import date, datetime, timedelta
@@ -16,7 +17,6 @@ from tenacity import Retrying
 
 from trapper_client import err
 from trapper_client.components._annotations import require_new_api
-from trapper_client.components._capture_method import apply_capture_methods, read_capture_methods
 from trapper_client.components._concurrency import run_concurrently
 from trapper_client.components._geomap_writes import GeomapWritesMixin
 from trapper_client.import_preview import ImportPreview, preview_deployments_table
@@ -300,8 +300,10 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
     def update(self, pk: int | Deployment, validate: bool = True, **fields: Any) -> Deployment:
         """Change the given fields of a deployment (**new API only**).
 
-        Trapper rebuilds ``deployment_id`` as ``<deployment_code>-<location_id>`` on every change, so one that was
-        imported with an ID of another form is renamed, whatever the field.
+        ``deployment_id`` is kept, whatever the field, unless the change sends ``deployment_id`` itself (``None`` builds
+        it again as ``<deployment_code>-<location_id>``), or, on a citizen-science project, a new ``deployment_code``
+        or location changes what it is built from. One that another deployment of the research project has is a
+        ``400`` keyed ``deployment_id``.
 
         Args:
             pk: Deployment, as its pk or the object.
@@ -574,15 +576,10 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
                 anything if it has an error (a date that cannot be read, an end before the start, a repeated
                 ``deploymentID``...). Overlapping deployments at one location are only a warning and do not stop it.
                 It cannot know the project's locations; to check those too, call that function with ``locations=``.
-            apply_capture_method: **New API only.** Trapper's importer ignores the ``captureMethod`` column, so
-                every imported deployment is ``activityDetection``. With ``True``, the call waits for the import task
-                and then sets the capture method of the deployments from that column (``activityDetection`` or
-                ``timeLapse``; an empty cell leaves it as it is) with :meth:`update`, one request each. Such an update
-                renames a deployment whose ``deploymentID`` does not end with ``-<locationID>``, so a table where that
-                would happen is refused. With
-                ``split=True`` it does so after each chunk. With ``raise_on_error=False``, a failure of the task or of
-                an update, or a timeout, gives ``False``.
-            import_timeout: Seconds to wait for each import task with ``apply_capture_method=True``. Ignored otherwise.
+            apply_capture_method: **Deprecated, and ignored.** Trapper reads the ``captureMethod`` column itself since the
+                image of ``55f0eca3`` (``activityDetection`` or ``timeLapse``; an empty cell keeps the stored value with
+                ``update``), so the SDK sets nothing. Passing ``True`` emits a ``DeprecationWarning``.
+            import_timeout: Deprecated, and ignored with ``apply_capture_method``.
 
         Returns:
             ``True`` on success (the server responds with a redirect, as the
@@ -593,14 +590,7 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
 
         Raises:
             err.APIError: If the import fails and ``raise_on_error=True``.
-            err.UnsupportedVersionError: ``apply_capture_method=True`` on Trapper v1 or on v2 without the new API.
-            err.TaskFailedError: With ``apply_capture_method=True``, the import task failed.
-            TimeoutError: With ``apply_capture_method=True``, the task had not ended after ``import_timeout``
-                seconds. The import may still finish; the capture methods are not set.
-            err.CaptureMethodError: The deployments were imported, but some capture methods could not be set;
-                ``pending`` says which.
-            ValueError: With ``apply_capture_method=True``, the CSV has no ``captureMethod`` column, a value
-                that is neither of the two, or a row whose deployment would be renamed (nothing is sent). With ``check_table=True``, the CSV has an error. If session credentials are not configured (see
+            ValueError: With ``check_table=True``, the CSV has an error. If session credentials are not configured (see
                 :meth:`~trapper_client.api_client_base.APIClientBase.session_login`).
 
         Example::
@@ -624,8 +614,8 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
         if check_table:
             validate_deployments_csv(file, create_locations=create_locations, update=update).raise_if_invalid()
         if apply_capture_method:
-            require_new_api(self.client, "import_deployments(apply_capture_method=True)")
-            read_capture_methods(file, update)  # a bad value is refused before anything is sent
+            warnings.warn("apply_capture_method is ignored: Trapper reads the captureMethod column itself now",
+                          DeprecationWarning, stacklevel=err.user_stacklevel())
 
         data: Dict[str, Any] = {
             "timezone": timezone,
@@ -639,15 +629,13 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
 
         retrying = retrying_for_chunk_upload(retry_attempts, retry_min_wait, retry_max_wait, retry_ambiguous)
 
-        capture_timeout = import_timeout if apply_capture_method else None
-
         progress = Progress(progress_callback, "import", 1, "chunks")
         if not split:
             progress.start()
             ok = False
             try:
                 ok = self._import_deployments_once(
-                    data, csv_file=Path(file), raise_on_error=raise_on_error, retrying=retrying, capture_timeout=capture_timeout,
+                    data, csv_file=Path(file), raise_on_error=raise_on_error, retrying=retrying,
                 )
                 progress.advance(1, ok=ok)
                 return ok
@@ -661,7 +649,7 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
             all_ok = True
             for i, chunk_path in enumerate(chunk_paths):
                 ok = self._import_deployments_once(
-                    data, csv_file=chunk_path, raise_on_error=raise_on_error, retrying=retrying, capture_timeout=capture_timeout,
+                    data, csv_file=chunk_path, raise_on_error=raise_on_error, retrying=retrying,
                 )
                 all_ok = all_ok and ok
                 progress.advance(1, chunk=i, ok=ok)
@@ -680,27 +668,10 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
         csv_file: Path,
         raise_on_error: bool,
         retrying: Retrying,
-        capture_timeout: float | None = None,
     ) -> bool:
-        """Perform one import request for a single CSV file.
-
-        With ``capture_timeout``, then wait for the import and set the capture methods of the file.
-        """
+        """Perform one import request for a single CSV file."""
         if is_ninja(self.client):
-            if capture_timeout is None:
-                return self._api_import(data, csv_file, csv_file.name, "text/csv", raise_on_error, retrying)
-            rows = read_capture_methods(csv_file, bool(data["update"]))
-            accepted: list = []
-            if not self._api_import(data, csv_file, csv_file.name, "text/csv", raise_on_error, retrying, accepted):
-                return False
-            try:
-                apply_capture_methods(
-                    self, accepted[0], rows, int(data["research_project"]), capture_timeout)
-            except (err.APIError, TimeoutError):
-                if raise_on_error:
-                    raise
-                return False
-            return True
+            return self._api_import(data, csv_file, csv_file.name, "text/csv", raise_on_error, retrying)
 
         with ExitStack() as stack:
             fh = stack.enter_context(csv_file.open("rb"))

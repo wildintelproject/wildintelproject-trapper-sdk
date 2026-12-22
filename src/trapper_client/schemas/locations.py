@@ -61,7 +61,7 @@ class Location(TrapperSchema):
     owner_name: str | None = None  # new API only: ``owner`` is the pk there
     owner_profile: str | None = None
     managers: list[int] = Field(default_factory=list)  # new API only
-    research_projects_member: list[int] = Field(default_factory=list)  # new API only
+    research_projects_member: list[int] = Field(default_factory=list)  # v1 and old v2 only: the new API dropped it
     coordinate_uncertainty: float | None = None  # new API only
 
     city: str | None = None

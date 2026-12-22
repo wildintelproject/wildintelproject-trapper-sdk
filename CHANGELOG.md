@@ -15,6 +15,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Ninja `1b98443e`: imports and locations
+- The import of locations and of deployments reports the columns of the file that Trapper does not read: an `err.IgnoredColumnsWarning` names them (#366).
+- **Breaking:** `import_deployments(apply_capture_method=True)` is ignored (with a `DeprecationWarning`): Trapper reads the `captureMethod` column itself now, so the SDK no longer waits for the task and updates each deployment. `err.CaptureMethodError` is gone, and `import_timeout` has no effect.
+- `research_projects_member`, the filter of locations and the field of a location, is gone from the new API; it stays on v1 only.
+- `deployments.update()` keeps `deployment_id` unless it is sent (`None` builds it again); the docstring said it was rebuilt on every change.
+
 ### Ninja `eb2e8d53`: sets of annotations
 - New `classification_results.set_group_annotations_many(project, classification_pks, observations)` replaces your group-level annotations of a set of resources (Trapper v2 only; up to 10,000). It returns a `GroupAnnotationsSetResult` (`created`, `skipped`, `warnings`) and emits a `SkippedAnnotationsWarning` for the resources it leaves alone (#364).
 - `give_feedback_many()` returns a `BulkAnnotationResult` (it returned `None`): Trapper now lists in `skipped` the resources without objects, and the SDK warns about them. **Breaking** for code that compared the result with `None` (or tested it for truth: the result is always true).

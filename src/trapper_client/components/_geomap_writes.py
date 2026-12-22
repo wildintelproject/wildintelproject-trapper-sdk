@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import warnings
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -125,6 +126,19 @@ class GeomapWritesMixin:
 
             response = retrying(_do_request)
         ok = 200 <= response.status_code < 300
+        if ok:
+            self._warn_ignored_columns(response)
         if ok and accepted is not None:
             accepted.append(response)
         return ok
+
+    @staticmethod
+    def _warn_ignored_columns(response: Any) -> None:
+        """Warn about the columns of the file that Trapper's import does not read (``ignored_columns`` of the answer)."""
+        try:
+            ignored = response.json().get("ignored_columns")
+        except (ValueError, AttributeError):
+            return
+        if ignored and isinstance(ignored, list):
+            warnings.warn(f"Trapper does not read these columns of the file: {', '.join(map(str, ignored))}",
+                          err.IgnoredColumnsWarning, stacklevel=err.user_stacklevel())

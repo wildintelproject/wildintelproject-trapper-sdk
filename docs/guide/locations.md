@@ -28,7 +28,7 @@ To write, see [Creating, changing and deleting](#creating-changing-and-deleting-
     error**, and the list comes back unfiltered. The SDK knows the filters of each Trapper version and, when
     you pass another one, emits an `UnknownFilterWarning` that names it (the request is still sent). Besides
     those in the table, the list applies `pk`, `location_id`, `is_public`, `ignore_DST`, `coordinate_uncertainty`,
-    `date_created`, `managers` and `research_projects_member` on both versions, and `country`, `state`, `county`
+    `date_created` and `managers` on both versions, `research_projects_member` on v1 only (the new API dropped it), and `country`, `state`, `county`
     and `city` on v1 only (`locations_map` also on v1 only). `in_bbox` is applied by v2 only; `radius` and
     `ordering` by neither. To silence it: `warnings.simplefilter("ignore", err.UnknownFilterWarning)`.
 
