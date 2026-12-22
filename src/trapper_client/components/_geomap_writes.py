@@ -102,11 +102,10 @@ class GeomapWritesMixin:
         content_type: str,
         raise_on_error: bool,
         retrying: Retrying,
-        accepted: list | None = None,
     ) -> bool:
         """POST one file to ``<endpoint>import/``; ``True`` when the server queued the import (``202``).
 
-        ``accepted``, if given, gets the response of an accepted import (it has the task id).
+        Warns (:class:`~trapper_client.err.IgnoredColumnsWarning`) of the columns the server does not read.
         """
         # A multipart field is text: booleans as "true"/"false", and no field at all for None.
         form = {
@@ -128,8 +127,6 @@ class GeomapWritesMixin:
         ok = 200 <= response.status_code < 300
         if ok:
             self._warn_ignored_columns(response)
-        if ok and accepted is not None:
-            accepted.append(response)
         return ok
 
     @staticmethod
@@ -139,6 +136,8 @@ class GeomapWritesMixin:
             ignored = response.json().get("ignored_columns")
         except (ValueError, AttributeError):
             return
+        if isinstance(ignored, str):
+            ignored = [ignored]
         if ignored and isinstance(ignored, list):
             warnings.warn(f"Trapper does not read these columns of the file: {', '.join(map(str, ignored))}",
                           err.IgnoredColumnsWarning, stacklevel=err.user_stacklevel())

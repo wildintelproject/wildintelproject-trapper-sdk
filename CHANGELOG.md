@@ -17,8 +17,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Ninja `1b98443e`: imports and locations
 - The import of locations and of deployments reports the columns of the file that Trapper does not read: an `err.IgnoredColumnsWarning` names them (#366).
-- **Breaking:** `import_deployments(apply_capture_method=True)` is ignored (with a `DeprecationWarning`): Trapper reads the `captureMethod` column itself now, so the SDK no longer waits for the task and updates each deployment. `err.CaptureMethodError` is gone, and `import_timeout` has no effect.
-- `research_projects_member`, the filter of locations and the field of a location, is gone from the new API; it stays on v1 only.
+- `import_deployments(apply_capture_method=True)` is deprecated and ignored (it emits a `DeprecationWarning`): Trapper reads the `captureMethod` column itself now, so the SDK no longer waits for the task and updates each deployment, and `import_timeout` has no effect. **Breaking:** `err.CaptureMethodError` is gone, and a call that relied on the `ValueError` for a bad `captureMethod` cell or a row that would be renamed is no longer checked by the SDK (Trapper rejects the row).
+- `research_projects_member`, the filter of locations and the field of a location, is gone from the new API (a `Location` from it has `[]`); it stays on v1 only.
+- Trapper answers a `deployment_id` that another deployment of the project has with a `400` keyed `deployment_id` (it was `deployment_code`), and refuses `count_new` above `count`.
 - `deployments.update()` keeps `deployment_id` unless it is sent (`None` builds it again); the docstring said it was rebuilt on every change.
 
 ### Ninja `eb2e8d53`: sets of annotations

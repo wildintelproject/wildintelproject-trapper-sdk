@@ -6,8 +6,8 @@
 from __future__ import annotations
 
 import math
-import warnings
 import time
+import warnings
 from contextlib import ExitStack
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -302,8 +302,8 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
 
         ``deployment_id`` is kept, whatever the field, unless the change sends ``deployment_id`` itself (``None`` builds
         it again as ``<deployment_code>-<location_id>``), or, on a citizen-science project, a new ``deployment_code``
-        or location changes what it is built from. One that another deployment of the research project has is a
-        ``400`` keyed ``deployment_id``.
+        or location changes what it is built from. An identifier that another deployment of the research project
+        already has is a ``400`` keyed ``deployment_id``.
 
         Args:
             pk: Deployment, as its pk or the object.
@@ -579,7 +579,7 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
             apply_capture_method: **Deprecated, and ignored.** Trapper reads the ``captureMethod`` column itself since the
                 image of ``55f0eca3`` (``activityDetection`` or ``timeLapse``; an empty cell keeps the stored value with
                 ``update``), so the SDK sets nothing. Passing ``True`` emits a ``DeprecationWarning``.
-            import_timeout: Deprecated, and ignored with ``apply_capture_method``.
+            import_timeout: Ignored: the SDK no longer waits for the import (see ``apply_capture_method``).
 
         Returns:
             ``True`` on success (the server responds with a redirect, as the

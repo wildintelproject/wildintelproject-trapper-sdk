@@ -242,7 +242,7 @@ client.deployments.wait_for_import(["DON01-2024A", "DON01-2024B"], timeout=60)  
 
 Pass `raise_on_timeout=False` to get `False` back instead. It works the same on v1.
 
-### Capture method (new API)
+### Capture method
 
 Trapper reads the `captureMethod` column of the CSV itself (`activityDetection` or `timeLapse`; with `update=True` an
 empty cell keeps the stored value), so the SDK sets nothing. `apply_capture_method=True` is deprecated and ignored: it only

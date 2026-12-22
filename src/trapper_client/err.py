@@ -242,7 +242,7 @@ class SkippedAnnotationsWarning(UserWarning):
 
 
 class IgnoredColumnsWarning(UserWarning):
-    """An import of locations or deployments was queued, but Trapper does not read some columns of the file."""
+    """An import of locations or deployments went through, but Trapper does not read some columns of the file."""
 
 
 class AnnotationValueWarning(UserWarning):
