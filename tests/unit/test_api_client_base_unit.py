@@ -1008,6 +1008,24 @@ def test_session_post_multipart_returns_raw_response(basic_auth_client):
 
     assert result is mock_resp
 
+# ── the cached count of the old API ───────────────────────────────────────────
+
+@pytest.mark.parametrize("version, method, query, sent", [
+    ("v1", "GET", {"page": 2, "page_size": 50}, {"page": 2, "page_size": 50, "clear_cache": 1}),
+    ("v1", "GET", {"approved_only": True}, {"approved_only": True}),      # not a list read by pages
+    ("v1", "GET", None, None),
+    ("v1", "POST", {"page_size": 50}, {"page_size": 50}),
+    ("v2", "GET", {"page_size": 50}, {"page_size": 50}),                  # the new API does not cut the rows
+])
+def test_only_the_paginated_reads_of_the_old_api_drop_the_cached_count(version, method, query, sent):
+    client = APIClientBase(base_url="http://trapper.test", access_token="tok", trapper_version=version)
+    client._send_request = MagicMock(return_value=make_response(status_code=200))
+
+    client.make_request("some/list", method=method, query=query)
+
+    assert client._send_request.call_args.kwargs["query"] == sent
+
+
 # ── server version detection ──────────────────────────────────────────────────
 
 class TestServerVersion:

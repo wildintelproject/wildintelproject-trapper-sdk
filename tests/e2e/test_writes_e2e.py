@@ -279,6 +279,26 @@ class TestLocationAndDeploymentImportE2E:
         session_writer.deployments.wait_for_import([dep_id], timeout=90)
 
     @pytest.mark.e2e
+    def test_a_list_read_before_an_import_is_not_cut_short_after_it(self, session_writer, research_project, tmp_path):
+        """v1 keeps the total of a list for an hour and cuts the rows to it, unless the SDK drops it (#369)."""
+        client = session_writer
+        tag = uuid.uuid4().hex[:8]
+        before = {d.pk for d in client.deployments.where(research_project=research_project, page_size=500)}
+        table = tmp_path / "deployments.csv"
+        table.write_text(
+            "deploymentID,locationID,longitude,latitude,deploymentStart,deploymentEnd\n"
+            f"e2e-cache-{tag},e2e-cacheloc-{tag},-6.44,37.05,2024-03-01T00:00:00,2024-04-01T00:00:00\n",
+            encoding="utf-8",
+        )
+        assert _retry_once_on_500(lambda: client.deployments.import_deployments(
+            file=table, research_project=research_project, timezone=TIMEZONE, create_locations=True,
+        )) is True
+        client.deployments.wait_for_import([f"e2e-cache-{tag}"], timeout=90)
+
+        after = {d.pk for d in client.deployments.where(research_project=research_project, page_size=500)}
+        assert before < after
+
+    @pytest.mark.e2e
     def test_update_deployments_by_exporting_editing_and_importing(self, session_writer, research_project, tmp_path):
         """Export raw, edit a value, import with ``update=True`` and wait for it: the documented round trip."""
         import csv

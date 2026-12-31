@@ -40,6 +40,16 @@ En la API nueva:
 - Los errores llevan lo que dice el servidor (`status`, `code`, `errors`: ver `APIError`), y los filtros que no conoce son un `400`.
 - `deployment` y `collection` de las listas de clasificaciones funcionan sin `project`.
 
+## Listas en v1: el recuento en caché
+
+La API antigua guarda el total de una lista durante una hora y **recorta las filas con él**: una lista pedida de nuevo
+después de añadir algo llega con las mismas filas que antes, y nada avisa de que faltan. El SDK envía `clear_cache=1`
+en cada lectura paginada de la API antigua, así que `get()`, `where()`, `get_all()` y `count()` dan las filas que hay.
+
+!!! warning "Con `sort_by` no"
+    Trapper guarda aparte el total de una lista ordenada y `clear_cache` no llega a él: con `sort_by`, una lista de v1
+    puede seguir recortada hasta una hora. Para ver lo recién añadido, pídela sin `sort_by` y ordena tú las filas.
+
 ## Qué cambia
 
 | Funcionalidad | v1 | v2 |

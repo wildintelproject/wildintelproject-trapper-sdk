@@ -423,6 +423,11 @@ class APIClientBase:
             Raw ``httpx.Response`` object.
         """
         self._validate_method(method)
+        if method == "GET" and query and "page_size" in query and self.api_flavor == "legacy":
+            # The old API keeps the count of a list for an hour and cuts the rows to it: rows added since would be
+            # missing with no sign of it. ``clear_cache`` drops that count. It does not reach the one of a list
+            # ordered with ``sort_by``, which Trapper keeps under another key.
+            query = {**query, "clear_cache": 1}
         r = self._send_request(endpoint=endpoint, method=method, query=query, body=body)
 
         if 200 <= r.status_code < 300:
