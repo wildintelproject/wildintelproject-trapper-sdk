@@ -84,7 +84,7 @@ class ResearchProjectsComponent(TrapperComponent[ResearchProject]):
     supports_find_many = True
     known_filters = {
         "v1": _RP_FILTERS,
-        "ninja": frozenset({"id", "name", "acronym", "status", "keywords", "search", "is_mine"}),
+        "ninja": frozenset({"id", "name", "acronym", "status", "keywords", "search", "is_mine", "owners"}),
     }
 
     def _normalize_query(self, query: Dict[str, Any]) -> Dict[str, Any]:

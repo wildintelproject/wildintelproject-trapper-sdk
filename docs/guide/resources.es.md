@@ -26,10 +26,10 @@
 | `collections` | lista de PK | Filtra por una o más PK de colección (cualquiera de ellas) |
 | `deployments` | lista de PK | Filtra por PK de despliegue (cualquiera de ellas) |
 | `tags` | lista de PK | Filtra por PK de etiqueta |
-| `observation_type` | cadena | Búsqueda de texto completo de `observation_type:<valor>` |
-| `species` | lista de PK | Búsqueda de texto completo de `species_id:<valor>` |
+| `observation_type` | cadena | Búsqueda de texto completo de `observation_type:<valor>` (v1, v2) |
+| `species` | lista de PK | Búsqueda de texto completo de `species_id:<valor>` (v1, v2) |
 | `timestamp_error` | booleano | `true` = recursos fuera del rango de fechas del despliegue |
-| `search` | cadena | Búsqueda de texto completo en el nombre y los vectores de datos |
+| `search` | cadena | Búsqueda de texto completo en el nombre y los vectores de datos (v1, v2) |
 
 Las listas (`pk`, `locations_map`, `collections`, `deployments`, `tags`, `species`) se pueden dar como lista o como
 cadena separada por comas: `collections=[2, 3]` y `collections="2,3"` son lo mismo. Trapper lee cada una de forma
@@ -45,6 +45,25 @@ SDK envía cada una como Trapper la lee.
     ignora v2, y `ordering` e `in_bbox` las dos. `deployment__isnull`, que una versión anterior de esta guía
     listaba, hace que Trapper conteste **`500`** en v1 y v2, valga lo que valga: el SDK avisa y no hay filtro para
     los recursos sin despliegue. Para silenciar el aviso: `warnings.simplefilter("ignore", err.UnknownFilterWarning)`.
+
+### En la API nueva
+
+La API nueva (Trapper `2.0.0a6`) ya no copia los resultados de clasificación en el recurso: `observation_type`,
+`species` y `search` responden `400` (el SDK avisa), y `resource.observation_type` y `resource.species` vienen vacíos.
+Los resultados se leen con `client.classification_results`. Añade los filtros `owners` (PK de usuarios) y
+`has_original_backup`, y los filtros de fecha y hora leen el día y el reloj de la cámara en vez de UTC
+(`rtime_from="22:00", rtime_to="04:00"` se queda con la noche).
+
+## Cambiar un recurso
+
+`client.resources.update()` (solo API nueva; superusuario, propietario o gestor) cambia los campos que recibe:
+
+```python
+client.resources.update(29, description="Lince en la charca", tags=["lince"], status="Public")
+```
+
+Admite `name`, `description`, `status`, `tags`, `managers`, `owner`, `temperature`, `file_width`, `file_height`,
+`file_duration`, `file_fps`, `mime_type` y `resource_type`. `tags` y `managers` sustituyen la lista actual.
 
 ## Los seis patrones de acceso
 

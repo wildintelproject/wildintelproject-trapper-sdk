@@ -13,7 +13,7 @@ from trapper_client.api_client_base import with_pk
 from trapper_client.components._annotations import (
     Observations, check_species_of, observation_rows, project_of, require_new_api, warn_values,
 )
-from trapper_client.components._classification_filters import RequireProjectMixin, camtrapdp_param
+from trapper_client.components._classification_filters import NINJA_REMOVED_FILTERS, RequireProjectMixin, camtrapdp_param
 from trapper_client.components.base import TrapperComponent, csv_row, is_ninja, versioned
 from trapper_client.components.user_classifications import _LIST_COMMON
 from trapper_client.schemas import AIClassification, AIClassificationRecordExport, AIProvider, Classification
@@ -37,7 +37,7 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
       (``export``). ``camtrapdp=False`` gives Trapper's format (with ``_id`` and ``bboxes``).
 
     The confidence of an observation (``classification_confidence``) is a fraction (``"0.93"``) on both versions,
-    the scale of the ``confidence`` filter.
+    the scale of the confidence filters.
 
     **Filters** of the list and the table (Trapper ignores any other without an error; the SDK emits an
     ``UnknownFilterWarning``):
@@ -48,14 +48,18 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
     | deployment | list of PKs | both | Deployment PKs of the project |
     | collection | list of PKs | both | PK of the **link** between the project and the collection |
     | ai_provider | list of PKs | both | AI provider (model) PKs |
-    | confidence | number 0-1 | both | Some observation has at least this confidence |
+    | confidence | number 0-1 | v1, v2 | Some observation has at least this confidence |
+    | detection_confidence_min / max | number 0-1 | new API | Score of an object the AI detected (not blanks) |
+    | species_confidence_min / max | number 0-1 | new API | Score of the species verdict |
+    | species_exact | boolean | new API | ``species`` without the taxa below it |
+    | species_unresolved | boolean | new API | Animals not identified to species |
     | approved | boolean | both | It became the final classification. **v2: the table answers 500** (warning) |
     | bboxes | boolean | both | Has bounding boxes |
     | ftype | choice | both | Resource type (I, V, ...) |
     | species | list of PKs | both | Species PKs |
     | observation_type | choice | both | Observation type |
     | search | text | both | Species (Latin or English name), resource name or attribute (list only) |
-    | owner, user, feedback | | v2 | As in the user list |
+    | owner, user, feedback | | v2 | As in the user list (new API: ``user`` is sent as ``owners``) |
     | locations_map, rdate_from/rdate_to, rtime_from/rtime_to | | v2 | Location, date and time of the resource |
     | sex, age, classified, classified_ai | | v2 | As in the user list |
 
@@ -76,6 +80,9 @@ class AIClassificationsComponent(RequireProjectMixin, TrapperComponent[AIClassif
     unstable_order = True
     export_schema = AIClassificationRecordExport
     known_filters = AI_CLASSIFICATION_FILTERS
+    ninja_broken_filters = NINJA_REMOVED_FILTERS
+    #: The new API names ``user`` after the rows' ``owner``.
+    _NINJA_RENAMES = {**TrapperComponent._NINJA_RENAMES, "user": ("owners", False)}
     unknown_filter_hint = "; or the name of an attribute of the project's classificator (v1, with project)"
     project_hint = "or use export(<project pk>) (the project is in its URL)"
 

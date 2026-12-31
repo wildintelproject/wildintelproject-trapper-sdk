@@ -918,8 +918,8 @@ class DeploymentsComponent(GeomapWritesMixin, WebFormsMixin, TrapperComponent[De
             manifest: ``True`` (``<folder>/.trapper-download.jsonl``) or a path: keep a record of the run, to continue
                 it if it is interrupted (see :meth:`ResourcesComponent.download_many`).
             **filters: Any filter of the resource list: ``resource_type``, ``status``, ``rdate_from``/``rdate_to``,
-                ``rtime_from``/``rtime_to``, ``tags``, ``species``, ``observation_type``, ``timestamp_error``,
-                ``search``, ... (see ``client.resources``).
+                ``rtime_from``/``rtime_to``, ``tags``, ``timestamp_error``, ... and, on v1 and v2 only,
+                ``species``, ``observation_type`` and ``search`` (see ``client.resources``).
 
         Returns:
             A :class:`~trapper_client.components._downloads.DownloadReport`.
