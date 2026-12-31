@@ -416,3 +416,36 @@ class TestTriggerCollection:
         result = component.trigger_collection({})
 
         assert result == "response"
+
+# ── wait_for_collection ───────────────────────────────────────────────────────
+
+def _waiting_component(*answers):
+    """A component whose ``where()`` gives one of ``answers`` per call."""
+    component = CollectionsComponent(MagicMock())
+    component.where = MagicMock(side_effect=[[Collection(**row) for row in rows] for rows in answers])
+    return component
+
+
+def test_wait_for_collection_polls_until_the_exact_name_appears(monkeypatch):
+    sleep = MagicMock()
+    monkeypatch.setattr("trapper_client.components.collections.time.sleep", sleep)
+    component = _waiting_component([{"pk": 1, "name": "INOS_24-R0001 bis"}], [{"pk": 2, "name": "INOS_24-R0001"}])
+
+    assert component.wait_for_collection("INOS_24-R0001", interval=7).pk == 2
+    component.where.assert_called_with(search="INOS_24-R0001", owner=True)
+    sleep.assert_called_once_with(7)
+
+
+def test_wait_for_collection_in_a_research_project_returns_the_oldest_duplicate():
+    component = _waiting_component([{"pk": 9, "name": "A"}, {"pk": 4, "name": "A"}])
+
+    assert component.wait_for_collection("A", research_project=3).pk == 4
+    component.where.assert_called_once_with(search="A", owner=True, research_projects=3)
+
+
+def test_wait_for_collection_times_out():
+    component = _waiting_component([], [])
+
+    with pytest.raises(TimeoutError, match="'A' did not appear"):
+        component.wait_for_collection("A", timeout=0)
+    assert component.wait_for_collection("A", timeout=0, raise_on_timeout=False) is None

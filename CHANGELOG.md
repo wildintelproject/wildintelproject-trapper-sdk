@@ -15,6 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Duplicate collections from packages processed at once
+- New `client.collections.wait_for_collection(name, research_project=None)` waits until the collection a package creates is there (#368).
+- **Do not send a second package for a new collection before the first one has created it.** Trapper creates the collection by name with nothing that stops two tasks from doing it at once, so it ends up duplicated and every later package that names it fails. This is a problem of Trapper (v1, v2 and the new API); the SDK can only keep your own packages apart.
+
 ### Ninja `53cdccfc` (Trapper `2.0.0a6`)
 - New `client.resources.update(pk, ...)` changes a resource (name, description, status, tags, managers, owner, MIME and resource type, file measures) (#370).
 - Resources on the new API: **breaking:** the filters `species`, `observation_type` and `search` are gone (Trapper answers `400`; the SDK warns) and `Resource.species` / `observation_type` are empty, because Trapper no longer copies classification results on a resource. New filters `owners` and `has_original_backup`, and field `has_original_backup`.

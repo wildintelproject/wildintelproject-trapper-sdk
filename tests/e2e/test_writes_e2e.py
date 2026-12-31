@@ -20,7 +20,9 @@ from __future__ import annotations
 
 import base64
 import os
+import time
 import uuid
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -140,6 +142,82 @@ _JPEG = base64.b64decode(
 )
 
 
+def _package_project(client: TrapperClient, research_project: int) -> int:
+    """A classification project of ``research_project`` for a package, or skip where the account cannot upload."""
+    if client.server_version == "v2":
+        try:
+            client.upload_auth()
+        except err.ForbiddenError:
+            pytest.skip("this account has no HTTP uploader access (see docs/guide/versions.md)")
+        project = _env("WILDINTEL_CLASSIFICATION_PROJECT_PK")
+        if not project:
+            pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK (a project of the research project)")
+        project = int(project)
+    else:
+        classificator = _env("WILDINTEL_CLASSIFICATOR_PK")
+        if not classificator:
+            pytest.skip("Set WILDINTEL_CLASSIFICATOR_PK to create a classification project")
+        project = client.classification_projects.create(ClassificationProjectCreate(
+            name=f"e2e cproject {uuid.uuid4().hex[:6]}", research_project=research_project,
+            classificator=int(classificator),
+        )).pk
+    return project
+
+
+def _upload_package(client: TrapperClient, research_project: int, project: int, collection: str, tmp_path: Path):
+    """Upload a package of two images of a new deployment into ``collection``; the body to trigger it and the names."""
+    tag = uuid.uuid4().hex[:8]
+    # a deployment of its own, to put the resources in
+    deployment, location = f"e2e-pkg-{tag}", f"e2e-pkgloc-{tag}"
+    table = tmp_path / "deployments.csv"
+    table.write_text(
+        "deploymentID,locationID,longitude,latitude,deploymentStart,deploymentEnd\n"
+        f"{deployment},{location},-6.44,37.05,2024-03-01T00:00:00,2024-04-01T00:00:00\n",
+        encoding="utf-8",
+    )
+    assert _retry_once_on_500(lambda: client.deployments.import_deployments(
+        file=table, research_project=research_project, timezone=TIMEZONE, create_locations=True,
+    )) is True
+    client.deployments.wait_for_import([deployment], timeout=90)
+
+    # the package: resources_dir/<deployment_id>/<file> in the ZIP, and the YAML that describes it
+    names = [f"{deployment}_{i}.jpg" for i in range(2)]
+    archive = tmp_path / f"{tag}.zip"
+    with zipfile.ZipFile(archive, "w") as z:
+        for i, name in enumerate(names):
+            z.writestr(f"res/{deployment}/{name}", _JPEG + b"\x00" * i)
+    resources = "".join(
+        f"          - name: {n[:-4]}\n            file: {n}\n            date_recorded: '2024-03-0{i + 1}T10:00:00+01:00'\n"
+        "            mime_type: image/jpeg\n"
+        for i, n in enumerate(names)
+    )
+    definition = tmp_path / f"{tag}.yaml"
+    definition.write_text(
+        "collections:\n"
+        f"  - name: {collection}\n    resources_dir: res\n    project_id: {project}\n"
+        f"    timezone: {TIMEZONE}\n    timezone_ignore_dst: false\n"
+        f"    deployments:\n      - deployment_id: {deployment}\n        resources:\n{resources}",
+        encoding="utf-8",
+    )
+
+    uploader = client.get_uploader()
+    uploader.upload(definition, f"collections/{definition.name}")
+    uploader.upload(archive, f"collections/{archive.name}")
+    body = {"yaml_file": definition.name, "zip_file": archive.name, "trigger_ai_pipeline": False}
+    return body, names
+
+
+def _trigger(client: TrapperClient, body: dict):
+    """``trigger_collection()``, trying again while the upload is not in place yet (tusd, on v2)."""
+    for attempt in range(10):
+        try:
+            return _retry_once_on_500(lambda: client.collections.trigger_collection(body))
+        except err.NotFoundError:
+            if attempt == 9:
+                raise
+            time.sleep(2)
+
+
 class TestCollectionFromPackageE2E:
     """Upload a YAML and a ZIP, ``trigger_collection()`` them, and wait for the collection to show up.
 
@@ -150,78 +228,12 @@ class TestCollectionFromPackageE2E:
 
     @pytest.mark.e2e
     def test_upload_trigger_and_find_the_collection(self, session_writer, research_project, tmp_path):
-        import time
-        import zipfile
 
         client = session_writer
-        if client.server_version == "v2":
-            try:
-                client.upload_auth()
-            except err.ForbiddenError:
-                pytest.skip("this account has no HTTP uploader access (see docs/guide/versions.md)")
-            project = _env("WILDINTEL_CLASSIFICATION_PROJECT_PK")
-            if not project:
-                pytest.skip("Set WILDINTEL_CLASSIFICATION_PROJECT_PK (a project of the research project)")
-            project = int(project)
-        else:
-            classificator = _env("WILDINTEL_CLASSIFICATOR_PK")
-            if not classificator:
-                pytest.skip("Set WILDINTEL_CLASSIFICATOR_PK to create a classification project")
-            project = client.classification_projects.create(ClassificationProjectCreate(
-                name=f"e2e cproject {uuid.uuid4().hex[:6]}", research_project=research_project,
-                classificator=int(classificator),
-            )).pk
-
-        # a deployment of its own, to put the resources in
-        tag = uuid.uuid4().hex[:8]
-        deployment, location, collection = f"e2e-pkg-{tag}", f"e2e-pkgloc-{tag}", f"e2e package {tag}"
-        table = tmp_path / "deployments.csv"
-        table.write_text(
-            "deploymentID,locationID,longitude,latitude,deploymentStart,deploymentEnd\n"
-            f"{deployment},{location},-6.44,37.05,2024-03-01T00:00:00,2024-04-01T00:00:00\n",
-            encoding="utf-8",
-        )
-        assert _retry_once_on_500(lambda: client.deployments.import_deployments(
-            file=table, research_project=research_project, timezone=TIMEZONE, create_locations=True,
-        )) is True
-        client.deployments.wait_for_import([deployment], timeout=90)
-
-        # the package: resources_dir/<deployment_id>/<file> in the ZIP, and the YAML that describes it
-        names = [f"{deployment}_{i}.jpg" for i in range(2)]
-        archive = tmp_path / f"{tag}.zip"
-        with zipfile.ZipFile(archive, "w") as z:
-            for i, name in enumerate(names):
-                z.writestr(f"res/{deployment}/{name}", _JPEG + b"\x00" * i)
-        resources = "".join(
-            f"          - name: {n[:-4]}\n            file: {n}\n            date_recorded: '2024-03-0{i + 1}T10:00:00+01:00'\n"
-            "            mime_type: image/jpeg\n"
-            for i, n in enumerate(names)
-        )
-        definition = tmp_path / f"{tag}.yaml"
-        definition.write_text(
-            "collections:\n"
-            f"  - name: {collection}\n    resources_dir: res\n    project_id: {project}\n"
-            f"    timezone: {TIMEZONE}\n    timezone_ignore_dst: false\n"
-            f"    deployments:\n      - deployment_id: {deployment}\n        resources:\n{resources}",
-            encoding="utf-8",
-        )
-
-        uploader = client.get_uploader()
-        uploader.upload(definition, f"collections/{definition.name}")
-        uploader.upload(archive, f"collections/{archive.name}")
-
-        # On v2 the files are moved into place a moment after the upload ends (tusd), so the first trigger can
-        # still answer 404 "not found in your upload directory": try again for a few seconds.
-        for attempt in range(10):
-            try:
-                response = _retry_once_on_500(lambda: client.collections.trigger_collection({
-                    "yaml_file": definition.name, "zip_file": archive.name, "trigger_ai_pipeline": False,
-                }))
-                break
-            except err.NotFoundError:
-                if attempt == 9:
-                    raise
-                time.sleep(2)
+        project = _package_project(client, research_project)
+        collection = f"e2e package {uuid.uuid4().hex[:8]}"
+        body, names = _upload_package(client, research_project, project, collection, tmp_path)
+        response = _trigger(client, body)
         assert response.status_code == 200           # the task was started (task_id is None only without celery)
         if client.api_flavor == "ninja":
             task = client.tasks.wait(response, timeout=120)
@@ -236,6 +248,35 @@ class TestCollectionFromPackageE2E:
             time.sleep(3)
         assert found, "the collection did not appear"
         assert client.resources.get_by_collection(found[0].pk, page_size=5).pagination.count == len(names)
+
+    @pytest.mark.e2e
+    def test_a_second_package_sent_after_waiting_reuses_the_collection(
+        self, session_writer, research_project, tmp_path
+    ):
+        """Two packages of a new collection, one after the other: waiting is what keeps it a single one (#368)."""
+        client = session_writer
+        project = _package_project(client, research_project)
+        collection = f"e2e package {uuid.uuid4().hex[:8]}"
+        first, _ = _upload_package(client, research_project, project, collection, tmp_path)
+        second, second_names = _upload_package(client, research_project, project, collection, tmp_path)
+
+        # asked before there is anything, so that a list the server cached empty would be noticed
+        assert client.collections.wait_for_collection(collection, timeout=0, raise_on_timeout=False) is None
+        _trigger(client, first)
+        found = client.collections.wait_for_collection(collection, timeout=120, interval=2)
+        _trigger(client, second)
+
+        # a resource of the second package by its name, which Trapper keeps without the extension. v1 keeps the total
+        # of a list for an hour and cuts the rows to it, so the resources of the collection cannot be counted again,
+        # but it does not keep a total of zero
+        name = second_names[1].removesuffix(".jpg")
+        by_name = {"name": name} if client.api_flavor == "ninja" else {"search": name}
+        deadline = time.monotonic() + 120
+        while not list(client.resources.where(**by_name)):
+            assert time.monotonic() < deadline, "the second package did not reach the collection"
+            time.sleep(3)
+        assert [c.pk for c in client.collections.where(search=collection)] == [found.pk]
+        assert [r.name for r in client.resources.where_by_collection(found.pk, **by_name)] == [name]
 
     @pytest.mark.e2e
     def test_a_package_that_is_not_on_the_server_is_not_found(self, writer):
