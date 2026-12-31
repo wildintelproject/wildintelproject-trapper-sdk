@@ -128,18 +128,31 @@ uploader.upload(Path("package.zip"), "collections/package.zip")
 response = client.collections.trigger_collection({"yaml_file": "package.yaml", "zip_file": "package.zip"})
 print(response.json()["data"]["task_id"])              # the task has started: the collection is not there yet
 
-# wait for it: the collection and its resources appear a few seconds later
-import time
-while not (found := list(client.collections.where(search="My collection"))):
-    time.sleep(3)
+# wait for it: the collection appears a few seconds later
+collection = client.collections.wait_for_collection("My collection")
 ```
+
+!!! warning "One package at a time for a new collection"
+    Do not send a second package for a collection that does not exist yet until the first one has created it. Trapper
+    looks the collection up by name and creates it if it is missing, and nothing stops two tasks from doing it at once:
+    the collection is duplicated, and every later package that names it fails (`MultipleObjectsReturned`) until the
+    duplicates are removed or renamed. Call `wait_for_collection()` between the two:
+
+    ```python
+    client.collections.trigger_collection({"yaml_file": "first.yaml", "zip_file": "first.zip"})
+    client.collections.wait_for_collection("My collection", research_project=1)
+    client.collections.trigger_collection({"yaml_file": "second.yaml", "zip_file": "second.zip"})
+    ```
+
+    It only keeps **your own** packages apart: two computers or two accounts that send packages at once are not
+    covered. Once the collection exists, packages can be sent without waiting for it.
 
 The YAML (Trapper validates it against `collection_schema.yaml`; a problem is a `BadRequestError` with the details in
 `data.errors`):
 
 ```yaml
 collections:
-  - name: My collection              # reused if the account already has one with this name (in Trapper's code)
+  - name: My collection              # reused if the account already has one with this name (see the warning above)
     resources_dir: res               # the folder of the ZIP that holds one folder per deployment
     project_id: 3                    # a CLASSIFICATION project (the research project comes from it)
     timezone: Europe/Madrid          # must be the one of the deployments' locations

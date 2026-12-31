@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import Any, Dict, Callable, Literal
 
@@ -15,7 +16,7 @@ from trapper_client import err
 from trapper_client.components.base import TrapperComponent, is_ninja, versioned
 from trapper_client.components._downloads import DownloadReport, safe_filename
 from trapper_client.enums import CollectionStatus
-from trapper_client.schemas import Collection, PaginatedResult
+from trapper_client.schemas import Collection, PaginatedResult, ResearchProject
 from trapper_client._pk import takes_pk
 
 
@@ -621,6 +622,14 @@ class CollectionsComponent(TrapperComponent[Collection]):
         failed.
 
         Warning:
+            **Do not send a second package for a collection that does not exist yet until the first one has created
+            it.** The task looks the collection up by name and creates it if it is missing, and nothing in Trapper
+            stops two tasks from doing it at once: the collection ends up duplicated, and every later package that
+            names it fails (``MultipleObjectsReturned``) until the duplicates are removed or renamed. Wait with
+            :meth:`wait_for_collection` (or ``client.tasks.wait(response)`` on the new API) between the two. This
+            only covers your own packages: it cannot stop another computer from sending one at the same time.
+
+        Warning:
             Put **one collection per package**: Trapper links every collection of a package to the classification
             project of the last one (``project_id`` of the others is checked but not used; v1 and v2).
 
@@ -658,3 +667,56 @@ class CollectionsComponent(TrapperComponent[Collection]):
             body=payload,
             raise_on_error=raise_on_error,
         )
+
+    @takes_pk(research_project=ResearchProject)
+    def wait_for_collection(
+            self,
+            name: str,
+            research_project: int | ResearchProject | None = None,
+            timeout: float = 300.0,
+            interval: float = 3.0,
+            raise_on_timeout: bool = True,
+    ) -> Collection | None:
+        """Wait until the collection called ``name`` exists, and return it.
+
+        For a package sent with :meth:`trigger_collection`: once the collection is there, another package that names
+        it reuses it, so it is safe to send one. It does **not** mean that the resources of the first package are
+        all in (on the new API ``client.tasks.wait(response)`` waits for the whole task), and a collection that
+        already existed is returned at once.
+
+        Only collections the account owns or manages are looked at, and the name must be exactly ``name``.
+
+        Args:
+            name: The ``name`` of the collection in the YAML of the package.
+            research_project: Look only in this research project (its primary key or the object). The new API lets
+                two research projects have a collection with the same name.
+            timeout: Seconds to wait in total.
+            interval: Seconds between polls.
+            raise_on_timeout: Raise ``TimeoutError`` instead of returning ``None``.
+
+        Returns:
+            The collection; if there are several with that name already, the oldest one (lowest ``pk``). ``None`` on
+            timeout when ``raise_on_timeout=False``.
+
+        Raises:
+            TimeoutError: The collection did not appear after ``timeout`` seconds (the task may have failed).
+
+        Example::
+
+            client.collections.trigger_collection({"yaml_file": "first.yaml", "zip_file": "first.zip"})
+            client.collections.wait_for_collection("INOS_24-R0001", research_project=1)
+            client.collections.trigger_collection({"yaml_file": "second.yaml", "zip_file": "second.zip"})
+        """
+        filters: Dict[str, Any] = {"search": name, "owner": True}
+        if research_project is not None:
+            filters["research_projects"] = research_project
+        deadline = time.monotonic() + timeout
+        while True:
+            found = [c for c in self.where(**filters) if c.name == name]
+            if found:
+                return min(found, key=lambda c: c.pk)
+            if time.monotonic() >= deadline:
+                if raise_on_timeout:
+                    raise TimeoutError(f"the collection {name!r} did not appear after {timeout:g}s")
+                return None
+            time.sleep(interval)

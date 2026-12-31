@@ -343,6 +343,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 89 | Describe the error answers and the CSV answers in the API schema | cross-cutting | yes | no | no |
 | 94 | Apply `approved` to the resources of a project's collection | media_classification | yes | yes | no |
 | 97 | Read the capture method in the deployment import | geomap | yes | partly | no |
+| 98 | Do not create two collections with the same name from packages processed at once | storage | yes | partly | partly |
 
 #### 1. Add an endpoint to create research projects
 
@@ -3198,6 +3199,7 @@ on the new API; **worse**; **?**, not checked. *SDK can*: whether the SDK can ma
 | 95 | Give a project collection's resources with their sequence, and a `404` for a link that does not exist | media_classification | yes | partly | partly |
 | 96 | Give the predictions of a final classification too | media_classification | yes | partly | no |
 | 97 | Give the same deployment by the CSV import and by the API | geomap | yes | yes | yes |
+| 98 | Do not create two collections with the same name from packages processed at once | storage | yes | partly | partly |
 
 #### 1. ~~Add an endpoint to create research projects~~ (dropped)
 
@@ -6993,6 +6995,35 @@ importer does not touch the stored value (by its source).
 rename. Off by default.
 Until then, a `deploymentID` of the form `<code>-<locationID>` gives the same ID by both ways. On v1 and v2 it raises `UnsupportedVersionError`.
 
+#### 98. Do not create two collections with the same name from packages processed at once
+
+**Labels:** bug, concurrency  
+**Fixed by the SDK:** partly (it can only keep one client's own packages apart)  
+**On the new API:** **Open** (read in the code on 31 Dec 2026)
+
+**Problem.** The task of `collections/process/` looks the collection up by name and creates it when it is missing
+(`storage/collection_upload.py`, `get_or_create`). `Collection` has no unique constraint on what is looked up and nothing
+locks it, so two tasks that run at once for a new name can each create it. From then on the lookup finds several rows and
+every later package of that name fails:
+
+```text
+Collection.MultipleObjectsReturned: get() returned more than one Collection -- it returned 3!
+```
+
+It takes removing or renaming the duplicates by hand before anything can be added again. It happened in a real upload
+with WildINTEL Uploader: three collections `INOS_24-R0001`, with 1,401, 775 and 748 images.
+
+| Version | Looked up by |
+|---|---|
+| v1 | `name`, `owner` |
+| new API | `name`, `owner`, research project (a join, which a unique constraint cannot express) |
+
+**Proposal.** Serialise the creation: take a lock on the row of the research project (`select_for_update`) or a
+PostgreSQL advisory lock on (owner, research project, name) inside the transaction that does the `get_or_create`.
+
+**In the SDK.** `collections.wait_for_collection()` waits for the collection before the next package is sent, and the
+docstring of `trigger_collection()` and the guide warn about it. Two computers or accounts are not covered (#368).
+
 ## Summary
 
 The columns **v1** and **v2 (ninja)** say whether that version has the problem: *yes*, *no*, *partly*, or *?* when it
@@ -7099,6 +7130,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 95 | Give a project collection's resources with their sequence, and a `404` for a link that does not exist | media_classification | no | yes | partly | partly |
 | 96 | Give the predictions of a final classification too | media_classification | no | yes | partly | no |
 | 97 | Give the same deployment by the CSV import and by the API | geomap | yes | yes | yes | yes |
+| 98 | Do not create two collections with the same name from packages processed at once | storage | yes | yes | partly | partly |
 
 ---
 
@@ -7234,9 +7266,10 @@ For each entry, what the SDK does about it today (the columns *SDK can* and *SDK
 | 95 | the resources are built from the classifications and the sequences |
 | 96 | nothing: its documentation says which ids it takes |
 | 97 | `import_deployments(apply_capture_method=True)` sets it after the import |
+| 98 | `wait_for_collection()` between one's own packages, and a warning in the docs |
 
-In numbers, of 96 entries: the SDK **can** make up for 47 fully and 44 partly (5 only Trapper can fix), and **does** it
-fully for 34 and partly for 37 (25 not done: 20 of them could be).
+In numbers, of 97 entries: the SDK **can** make up for 47 fully and 45 partly (5 only Trapper can fix), and **does** it
+fully for 34 and partly for 38 (25 not done: 20 of them could be).
 
 ---
 
