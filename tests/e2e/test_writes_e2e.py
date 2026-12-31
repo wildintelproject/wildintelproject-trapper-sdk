@@ -279,6 +279,28 @@ class TestLocationAndDeploymentImportE2E:
         session_writer.deployments.wait_for_import([dep_id], timeout=90)
 
     @pytest.mark.e2e
+    def test_a_list_read_again_has_what_was_added(self, session_writer, research_project, tmp_path):
+        """v1 cuts a list to the count it kept, unless it is told to count again (#369)."""
+
+        def read() -> set[str]:
+            rows = session_writer.locations.where(research_project=research_project)
+            return {row.location_id for row in rows}
+
+        before = read()  # leaves a count in the server's cache
+        loc_id = _new_id()
+        csv_file = tmp_path / "locations.csv"
+        csv_file.write_text(
+            f"locationID,locationName,longitude,latitude\n{loc_id},E2E location,-6.44,37.05\n", encoding="utf-8"
+        )
+        assert _retry_once_on_500(lambda: session_writer.locations.import_locations(
+            file=csv_file, research_project=research_project, timezone=TIMEZONE, check_table=True,
+        )) is True
+        session_writer.locations.wait_for_import([loc_id], timeout=90)
+
+        after = read()
+        assert loc_id in after and before < after
+
+    @pytest.mark.e2e
     def test_update_deployments_by_exporting_editing_and_importing(self, session_writer, research_project, tmp_path):
         """Export raw, edit a value, import with ``update=True`` and wait for it: the documented round trip."""
         import csv

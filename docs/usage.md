@@ -283,6 +283,11 @@ for a while (on v2 the SDK asks to rebuild it, which does not reach every cached
 and counts the rows, as `count()` with a `filter_fn` does. `chunk()` reads page by page: do not delete or change what
 the filters look at while reading, or some rows are skipped.
 
+**Trapper v1 cuts its lists** to the total it keeps for an hour, so a list read again after rows were added comes back
+short, with no sign of it. The SDK asks v1 to count again on every read (`clear_cache`), which fixes this for lists in
+their default order. It does **not** for a list asked with `order_by()` or `sort_by`: that one can stay short for up to
+an hour. To read everything, leave the order out and sort the rows yourself.
+
 ### `order_by()`, `latest()` and `oldest()`
 
 The server orders the list. They work on a component, with filters, and on a query:

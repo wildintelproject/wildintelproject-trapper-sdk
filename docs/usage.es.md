@@ -287,6 +287,12 @@ retrasado un rato (en v2 el SDK pide reconstruirlo, lo que no alcanza a todos lo
 `count(exact=True)` lee y cuenta las filas, como hace `count()` con un `filter_fn`. `chunk()` lee página a página: no borres ni
 cambies lo que miran los filtros mientras lees, o se saltarán filas.
 
+**Trapper v1 recorta sus listas** al total que guarda durante una hora, así que una lista leída otra vez después de
+añadir filas vuelve incompleta, sin ningún aviso. El SDK le pide a v1 que vuelva a contar en cada lectura
+(`clear_cache`), lo que lo arregla para las listas en su orden por defecto. **No** lo arregla para una lista pedida con
+`order_by()` o `sort_by`: esa puede seguir incompleta hasta una hora. Para leerlo todo, no pidas orden y ordena tú las
+filas.
+
 ### `order_by()`, `latest()` y `oldest()`
 
 Ordena el servidor. Funcionan en un componente, con filtros, y sobre una consulta:

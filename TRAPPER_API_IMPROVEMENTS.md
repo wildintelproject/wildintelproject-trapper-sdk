@@ -2422,7 +2422,7 @@ POST /storage/api/collection/process/
 #### 74. Do not drop rows from a list when its cached count is stale (v1)
 
 **Labels:** bug, cache  
-**Fixed by the SDK:** partly (no more can be done on the client)  
+**Fixed by the SDK:** partly  
 **On v1:** **Open**
 
 **Problem (v1).** A classification project created through the web form (`media_classification/project/create/`) can be
@@ -2443,8 +2443,11 @@ GET /media_classification/api/projects   (18 projects in the database, count cac
 **Proposal.** Slice the page with the real queryset, not the cached count, and bump the cache version when a row is
 created (as the collection upload does). See #78.
 
-**In the SDK.** `classification_projects.create()` returns the project it created; the docs say not to look it up in the
-list right after. A project already cut from the list cannot be read through it until the cache expires.
+**In the SDK.** **Partly** ([#369](https://github.com/wildintelproject/wildintelproject-trapper-sdk/issues/369), checked live on v1.7.4 on 31 Dec 2026). Every read of a list asks with
+`clear_cache`, so Trapper counts again and the rows just added are there. **A list asked with `sort_by` is still cut**:
+`clear_cache` drops the count of the query without its order, and the sorted one is kept under another key (3 rows
+given of 6 in the database). `classification_projects.create()` returns the project it created.
+
 
 #### 75. Check the shape of `bboxes` on import, so that it cannot break every export of the project (v2)
 
@@ -2525,7 +2528,7 @@ asked for cannot be honoured, and the e2e tests skip the paging check on them.
 #### 78. Refresh the cached count of a list when rows are added
 
 **Labels:** bug, cache, cross-cutting  
-**Fixed by the SDK:** partly (no more can be done on the client)  
+**Fixed by the SDK:** partly  
 **On v1:** **Open**
 
 **Problem (v1).** The paginator of the lists (`TrapperPaginator`, `common/views_api.py`) caches the `count` of each
@@ -2547,12 +2550,22 @@ GET /geomap/api/locations   (21 locations in the database, count cached at 20 be
 Today (cache expired): GET /geomap/api/locations → count 23, rows read 23.
 ```
 
-**Proposal.** Bump a version per model (or per list) when a row is created or deleted, as the project version does, or
+**Proposal.** Meanwhile, make `clear_cache` drop the count of the ordered query too (the new API did that in `f2f6b02a`). Then bump a version per model (or per list) when a row is created or deleted, as the project version does, or
 do not cache counts this small; and slice the page with the real queryset, not the cached count (as v2 does).
 
-**In the SDK.** Nothing can bring the cut rows back: a longer page or a page past `pages` gives the same rows or a `404`
-(the count is cached for the query, whatever `page_size`). The SDK keeps reading while the last page is full (#78 on
-v2), which does not help on v1. After creating a row, use what the create call returns, not the list.
+**In the SDK.** **Partly** ([#369](https://github.com/wildintelproject/wildintelproject-trapper-sdk/issues/369), checked live on v1.7.4 on 31 Dec 2026). Every read of a list asks with
+`clear_cache` (`get()`, `where()`, `get_all()`, `count()` and the exports), except the data packages, where that
+parameter rebuilds the package:
+
+```text
+GET /geomap/api/locations  (3 locations; 3 more added behind the cache)   → count 3, 3 rows
+GET /geomap/api/locations?sort_by=pk&clear_cache=1                        → count 3, 3 rows
+GET /geomap/api/locations?clear_cache=1                                   → count 6, 6 rows
+```
+
+**What the SDK cannot fix:** a list ordered with `sort_by` (`order_by()`) stays cut until the kept count expires. And
+each request now makes the server count, which is what the cache was there to avoid. Both need Trapper.
+
 
 #### 79. Page large lists with a cursor
 
@@ -7209,11 +7222,11 @@ For each entry, what the SDK does about it today (the columns *SDK can* and *SDK
 | 70 | warned; client-side lookup in the docs |
 | 71 | pages of 500 without repeats: complete up to 500 rows, rows a page skips are lost past that |
 | 73 | the docs say one collection per package (the seeds do it) |
-| 74 | `create()` returns the new project; rows already cut from a list cannot be read until the cache expires |
+| 74 | `create()` returns the new project; v1 lists are asked with `clear_cache` (SDK #369), which does not reach a sorted list |
 | 75 | the boxes are checked before sending |
 | 76 | the error says only an admin may import |
 | 77 | the plain list read as one page |
-| 78 | `count()` asks with `clear_cache`; full reads do not depend on the count (new API: by `after`; v2: past a stale `pages`); v1: the cut rows cannot be read |
+| 78 | `count()` asks with `clear_cache`; full reads do not depend on the count (new API: by `after`; v2: past a stale `pages`); v1: every list read sends `clear_cache` (SDK #369); a sorted list stays cut |
 | 79 | v1: pages of 500, repeated rows dropped and warned; new API: reads by `after` |
 | 80 | version detected at run time; one table of routes per version |
 | 81 | an explanation added for the known cases (#66-#68) |

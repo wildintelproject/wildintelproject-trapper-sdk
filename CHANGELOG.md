@@ -15,6 +15,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Lists cut short on Trapper v1
+- Trapper v1 keeps the count of a list for an hour and cuts its rows to it, so `where()`, `get()`, `get_all()` and the exports could silently miss what had just been added. Every read of a list on v1 now asks to count again (`clear_cache`), at the price of a count on the server for each request (#369).
+- **Partial fix:** a list asked with `order_by()` or `sort_by` can still be cut until Trapper's count expires. Only Trapper can fix that.
+- The new API is unchanged: it never cuts rows, and data packages are left alone.
+
 ### Ninja `53cdccfc` (Trapper `2.0.0a6`)
 - New `client.resources.update(pk, ...)` changes a resource (name, description, status, tags, managers, owner, MIME and resource type, file measures) (#370).
 - Resources on the new API: **breaking:** the filters `species`, `observation_type` and `search` are gone (Trapper answers `400`; the SDK warns) and `Resource.species` / `observation_type` are empty, because Trapper no longer copies classification results on a resource. New filters `owners` and `has_original_backup`, and field `has_original_backup`.

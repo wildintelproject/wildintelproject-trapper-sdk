@@ -449,7 +449,7 @@ class APIClientBase:
             Normalized response as dictionary with pagination/results envelope.
             ``None`` when the server answers an error and ``raise_on_error`` is ``False``.
         """
-        query = self._merge_query_params(query, kwargs)
+        query = _fresh_count(endpoint, self._merge_query_params(query, kwargs))
         response = self.make_request(endpoint, method="GET", query=query, raise_on_error=raise_on_error)
         if _unraised_error(response, raise_on_error):
             return None
@@ -526,7 +526,7 @@ class APIClientBase:
             otherwise ``Path`` to the generated CSV file.
             ``None`` when the server answers an error and ``raise_on_error`` is ``False``.
         """
-        query = self._merge_query_params(query, kwargs)
+        query = _fresh_count(endpoint, self._merge_query_params(query, kwargs))
         response = self.make_request(endpoint, method="GET", query=query, raise_on_error=raise_on_error)
         if _unraised_error(response, raise_on_error):
             return None
@@ -736,6 +736,7 @@ class APIClientBase:
         """
         query = {} if query is None else query.copy()
         query.pop("page", None)  # every page is read, as get_all_pages() does
+        query = _fresh_count(endpoint, query) or {}
         response = self._first_of_all(
             endpoint, query, raise_on_error,
             lambda q: self.make_request(endpoint, method="GET", query=q or None, raise_on_error=raise_on_error),
@@ -1364,6 +1365,23 @@ class APIClientBase:
         merged = dict(query or {})
         merged.update(extra)
         return merged or None
+
+
+def _fresh_count(endpoint: str, query: Dict[str, Any] | None) -> Dict[str, Any] | None:
+    """Ask a list of Trapper v1 to count its rows again (``clear_cache``).
+
+    Trapper keeps the count of a query for an hour and v1 **cuts the rows** to it, so a list asked again after items
+    were added comes back short, with nothing saying so. It is only a partial fix: v1 drops the count of the query
+    without its order, so a list asked with ``sort_by`` stays cut until the kept count expires. Not on the new API,
+    which never cuts rows, nor on the data packages, where the parameter rebuilds the package.
+
+    Returns:
+        ``query`` with ``clear_cache``, unless it has one already or the route is one of those.
+    """
+    path = endpoint.split("://", 1)[-1]
+    if NINJA_PREFIX in path or "/package" in path or (query and "clear_cache" in query):
+        return query
+    return {**(query or {}), "clear_cache": 1}
 
 
 def _unraised_error(response: httpx.Response, raise_on_error: bool) -> bool:
