@@ -128,18 +128,31 @@ uploader.upload(Path("package.zip"), "collections/package.zip")
 response = client.collections.trigger_collection({"yaml_file": "package.yaml", "zip_file": "package.zip"})
 print(response.json()["data"]["task_id"])              # la tarea ha empezado: la colección aún no está
 
-# espera: la colección y sus resources aparecen unos segundos después
-import time
-while not (found := list(client.collections.where(search="Mi colección"))):
-    time.sleep(3)
+# espera: la colección aparece unos segundos después
+collection = client.collections.wait_for_collection("Mi colección")
 ```
+
+!!! warning "Un paquete cada vez para una colección nueva"
+    No envíes un segundo paquete de una colección que todavía no existe hasta que el primero la haya creado. Trapper
+    busca la colección por su nombre y la crea si falta, y nada impide que dos tareas lo hagan a la vez: la colección
+    queda duplicada, y todos los paquetes posteriores que la nombren fallan (`MultipleObjectsReturned`) hasta que se
+    borren o renombren las duplicadas. Llama a `wait_for_collection()` entre uno y otro:
+
+    ```python
+    client.collections.trigger_collection({"yaml_file": "first.yaml", "zip_file": "first.zip"})
+    client.collections.wait_for_collection("Mi colección", research_project=1)
+    client.collections.trigger_collection({"yaml_file": "second.yaml", "zip_file": "second.zip"})
+    ```
+
+    Solo separa **tus propios** paquetes: dos ordenadores o dos cuentas que envíen paquetes a la vez no quedan
+    cubiertos. Cuando la colección ya existe, se pueden enviar paquetes sin esperar.
 
 El YAML (Trapper lo valida con `collection_schema.yaml`; un problema es un `BadRequestError` con el detalle en
 `data.errors`):
 
 ```yaml
 collections:
-  - name: Mi colección               # se reutiliza si la cuenta ya tiene una con este nombre (en el código de Trapper)
+  - name: Mi colección               # se reutiliza si la cuenta ya tiene una con este nombre (véase el aviso de arriba)
     resources_dir: res               # la carpeta del ZIP con una carpeta por deployment
     project_id: 3                    # un proyecto de CLASIFICACIÓN (el proyecto de investigación sale de él)
     timezone: Europe/Madrid          # debe ser la de las locations de los deployments
