@@ -2444,8 +2444,8 @@ GET /media_classification/api/projects   (18 projects in the database, count cac
 **Proposal.** Slice the page with the real queryset, not the cached count, and bump the cache version when a row is
 created (as the collection upload does). See #78.
 
-**In the SDK.** `classification_projects.create()` returns the project it created; the docs say not to look it up in the
-list right after. A project already cut from the list cannot be read through it until the cache expires.
+**In the SDK.** `classification_projects.create()` returns the project it created. Since #369 every paginated read sends
+`clear_cache=1`, which brings the cut rows back; a list ordered with `sort_by` can still be cut (#78).
 
 #### 75. Check the shape of `bboxes` on import, so that it cannot break every export of the project (v2)
 
@@ -2551,9 +2551,10 @@ Today (cache expired): GET /geomap/api/locations → count 23, rows read 23.
 **Proposal.** Bump a version per model (or per list) when a row is created or deleted, as the project version does, or
 do not cache counts this small; and slice the page with the real queryset, not the cached count (as v2 does).
 
-**In the SDK.** Nothing can bring the cut rows back: a longer page or a page past `pages` gives the same rows or a `404`
-(the count is cached for the query, whatever `page_size`). The SDK keeps reading while the last page is full (#78 on
-v2), which does not help on v1. After creating a row, use what the create call returns, not the list.
+**In the SDK.** The lists of v1 take `?clear_cache=1`, which drops the cached count of the query before paging: the SDK
+sends it with every paginated read (#369). It is built from the query **before** `sort_by` is applied
+(`PaginatedReadOnlyModelViewSet.list`), and the paginator's key from the query after it, so for an ordered list it drops
+nothing and the rows stay cut (checked on 31 Dec 2026). Fixing that order in Trapper would be enough for the SDK.
 
 #### 79. Page large lists with a cursor
 
@@ -7245,7 +7246,7 @@ For each entry, what the SDK does about it today (the columns *SDK can* and *SDK
 | 75 | the boxes are checked before sending |
 | 76 | the error says only an admin may import |
 | 77 | the plain list read as one page |
-| 78 | `count()` asks with `clear_cache`; full reads do not depend on the count (new API: by `after`; v2: past a stale `pages`); v1: the cut rows cannot be read |
+| 78 | `count()` asks with `clear_cache`; full reads do not depend on the count (new API: by `after`; v2: past a stale `pages`); v1: every paginated read sends `clear_cache`, which does not reach a list with `sort_by` |
 | 79 | v1: pages of 500, repeated rows dropped and warned; new API: reads by `after` |
 | 80 | version detected at run time; one table of routes per version |
 | 81 | an explanation added for the known cases (#66-#68) |

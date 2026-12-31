@@ -40,6 +40,16 @@ On the new API:
 - The errors carry what the server says (`status`, `code`, `errors`: see `APIError`), and the filters it does not know are a `400`.
 - `deployment` and `collection` of the classification lists work without `project`.
 
+## Lists on v1: the cached count
+
+The old API keeps the total of a list for an hour and **cuts the rows to it**: a list asked again after something was
+added comes back with as many rows as before, and nothing says that some are missing. The SDK sends `clear_cache=1`
+with every paginated read of the old API, so `get()`, `where()`, `get_all()` and `count()` give the rows there are.
+
+!!! warning "Not with `sort_by`"
+    Trapper keeps the total of an ordered list apart, and `clear_cache` does not reach it: with `sort_by`, a list of v1
+    can still be cut for up to an hour. To see what was just added, ask without `sort_by` and sort the rows yourself.
+
 ## What differs
 
 | Feature | v1 | v2 |

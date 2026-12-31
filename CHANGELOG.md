@@ -15,6 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Lists cut short on v1
+- On the old API, a list asked again after items were added came back with as many rows as before, with no sign that some were missing: Trapper keeps the total of a list for an hour and cuts the rows to it. Every paginated read of the old API now drops that total (`clear_cache=1`) (#369).
+- A list asked with `sort_by` can still be cut: Trapper keeps its total apart and offers no way to drop it.
+
 ### Duplicate collections from packages processed at once
 - New `client.collections.wait_for_collection(name, research_project=None)` waits until the collection a package creates is there (#368).
 - **Do not send a second package for a new collection before the first one has created it.** Trapper creates the collection by name with nothing that stops two tasks from doing it at once, so it ends up duplicated and every later package that names it fails. This is a problem of Trapper (v1, v2 and the new API); the SDK can only keep your own packages apart.

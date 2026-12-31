@@ -485,8 +485,8 @@ class APIQuery(Generic[TModel], Iterator[TModel | dict]):
         """How many items the query gives. It leaves the query as it was.
 
         Without a ``filter_fn`` it is the total that the server states, asked for with a single row. Trapper keeps
-        that total in a cache, which may be behind its data: the new API is asked to rebuild it (``clear_cache``),
-        but that does not reach every cached total. With ``exact=True``, with a ``filter_fn``, on queries over a
+        that total in a cache, which may be behind its data: it is asked to rebuild it (``clear_cache``), but that does
+        not reach every cached total. With ``exact=True``, with a ``filter_fn``, on queries over a
         whole file and on lists without a stable order, every row is read and counted.
 
         Args:
