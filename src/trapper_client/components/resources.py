@@ -22,8 +22,11 @@ from trapper_client._stream import check_not_proxied, save_stream
 from trapper_client.retry_utils import retrying_for_download
 from trapper_client.schemas import PaginatedResult, Resource
 from trapper_client.api_query import APIQuery, LazyRows
-from trapper_client._pk import takes_pk
-from trapper_client.schemas import ClassifiedResource, Collection, Location
+from trapper_client._pk import as_pk, takes_pk
+from trapper_client.api_client_base import with_pk
+from trapper_client.components._annotations import require_new_api
+from trapper_client.components._geomap_writes import write_body
+from trapper_client.schemas import ClassifiedResource, Collection, Location, User
 
 
 class ResourcesComponent(TrapperComponent[Resource]):
@@ -67,19 +70,24 @@ class ResourcesComponent(TrapperComponent[Resource]):
     +----------------------------+-----------------------------+--------------------------------------------------------------+
     | ``tags``                   | list of PKs (new API: names)| Filter by tag; on the new API a comma is part of the name    |
     +----------------------------+-----------------------------+--------------------------------------------------------------+
-    | ``observation_type``       | string                      | Full-text search for ``observation_type:<value>``            |
+    | ``observation_type``       | string                      | v1, v2: search for ``observation_type:<value>``              |
     +----------------------------+-----------------------------+--------------------------------------------------------------+
-    | ``species``                | repeatable                  | Full-text search for ``species_id:<value>``                  |
+    | ``species``                | repeatable                  | v1, v2: search for ``species_id:<value>``                    |
     +----------------------------+-----------------------------+--------------------------------------------------------------+
     | ``timestamp_error``        | boolean                     | ``true`` = resources outside deployment's date range         |
     +----------------------------+-----------------------------+--------------------------------------------------------------+
-    | ``search``                 | string                      | Full-text search across name and data vectors                |
+    | ``search``                 | string                      | v1, v2: search of name and data vectors                      |
     +----------------------------+-----------------------------+--------------------------------------------------------------+
 
     The lists (``pk``, ``locations_map``, ``collections``, ``deployments``, ``tags``, ``species``) can be a list
     or a comma-separated string; the SDK sends each one the way Trapper reads it. A parameter Trapper does not
     apply is ignored by the server, and the SDK warns (:class:`~trapper_client.err.UnknownFilterWarning`).
     ``deployment__isnull`` makes Trapper answer ``500``: it is not a usable filter.
+
+    On the new API ``observation_type``, ``species`` and ``search`` are gone (the resources no longer carry
+    classification results; read them with ``client.classification_results``), ``owners`` and
+    ``has_original_backup`` are added, and the date and time filters read the camera's own day and clock.
+    :meth:`update` changes a resource.
 
     **Examples:**
 
@@ -135,16 +143,21 @@ class ResourcesComponent(TrapperComponent[Resource]):
         # the new API answers 400 to any other parameter, and has dropped ``token``, ``file_size``, ``temperature``,
         # ``pressure`` and ``file_width`` (model fields that were filters)
         "ninja": frozenset({
-            "id", "name", "search", "is_mine", "managers", "resource_type", "status", "mime_type", "extra_mime_type",
+            "id", "name", "is_mine", "managers", "resource_type", "status", "mime_type", "extra_mime_type",
             "file_checksum_hash", "is_blurred", "deployment", "deployments", "has_deployment", "collections",
-            "tags", "species", "observation_type", "is_within_deployment", "rdate_from", "rdate_to", "udate_from",
-            "udate_to", "rtime_from", "rtime_to",
+            "tags", "is_within_deployment", "rdate_from", "rdate_to", "udate_from",
+            "udate_to", "rtime_from", "rtime_to", "owners", "has_original_backup",
         }),
     }
     broken_filters = {"deployment__isnull": "answers 500 (a server error) whatever the value"}
+    #: The new API dropped the copy of the classification results that resources carried, and the filters on it.
+    ninja_broken_filters = {
+        name: "answers 400: read the results with client.classification_results (filter name= for the file name)"
+        for name in ("species", "observation_type", "search")
+    }
 
     #: Filters that Trapper reads from repeated parameters (``collections=2&collections=3``) ...
-    _REPEATED_FILTERS = frozenset({"collections", "deployments", "tags", "species"})
+    _REPEATED_FILTERS = frozenset({"collections", "deployments", "tags", "species", "owners"})
     #: ... and the ones it reads from one comma-separated string (``pk=1,2,3``).
     _COMMA_FILTERS = frozenset({"pk", "locations_map"})
 
@@ -161,6 +174,41 @@ class ResourcesComponent(TrapperComponent[Resource]):
             if isinstance(query["tags"], (tuple, set, frozenset)):
                 query = {**query, "tags": list(query["tags"])}
         return self._normalize_lists(query, repeated=repeated, comma=self._COMMA_FILTERS)
+
+    @takes_pk(pk=(Resource, ClassifiedResource,))
+    def update(self, pk: int | Resource | ClassifiedResource, validate: bool = True, **fields: Any) -> Resource:
+        """Change the given fields of a resource (**new API only**).
+
+        Only a superuser and the resource's owner and managers may do it.
+
+        Args:
+            pk: Resource, as its pk or the object.
+            validate: Whether to give the answer as a :class:`Resource`.
+            **fields: ``name``, ``description``, ``status`` (``"Private"``, ``"Public"`` or ``"Archived"``), ``tags``
+                (names; the list replaces the current ones), ``managers`` (the same), ``owner`` (only a superuser or
+                the owner), ``temperature``, ``file_width``, ``file_height``, ``file_duration``, ``file_fps``,
+                ``mime_type`` and ``resource_type`` (``"I"``, ``"V"`` or ``"A"``; it must match ``mime_type``, so
+                a correction sends both). ``None`` clears ``description``, ``temperature`` and the ``file_*``
+                measures. The file itself, the deployment and the recording time cannot be changed.
+
+        Returns:
+            The resource as it is now.
+
+        Raises:
+            err.UnsupportedVersionError: On Trapper v1, or a server of the new API without this route.
+            ValueError: No field is given.
+
+        Example::
+
+            client.resources.update(29, description="Lynx at the pond", tags=["lynx"], status="Public")
+        """
+        require_new_api(self.client, "update")
+        if not fields:
+            raise ValueError("update(): give at least one field to change")
+        if fields.get("owner") is not None:
+            fields["owner"] = as_pk(fields["owner"], User, "owner")
+        response = self.client.patch(f"{self.endpoint}{pk}/", body=write_body(fields))
+        return self._to_model(with_pk(response.json()), validate)
 
     #: The view that serves the files of a resource. v1 needs a web session; the new API takes the API credentials.
     media_endpoint = "storage/resource/media/{pk}/{field}/"

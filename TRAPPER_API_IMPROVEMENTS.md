@@ -817,6 +817,9 @@ endpoint; and answer `400` for a query parameter the endpoint does not know, as 
 
 **In the SDK.** `search=` and a comparison of the name in the client.
 
+**Image of 31 Dec 2026** (`53cdccfc`, Trapper `2.0.0a6`): `owners` is there (checked live), with every listing whose rows
+carry an owner. Nothing is left open. The SDK sends it on the new API.
+
 #### 19. Expose the valid values of the research project choice fields
 
 **Labels:** enhancement, api  
@@ -1014,6 +1017,9 @@ and v2.
 
 **In the SDK.** `Location.coordinates` is the raw string; the caller splits it. The GeoJSON endpoint is wrapped by
 `client.locations_geojson` (Trapper v1 only).
+
+**Image of 31 Dec 2026** (`53cdccfc`, Trapper `2.0.0a6`): the string `coordinates` is gone and the row and the export give
+`longitude` and `latitude` with six decimals. The SDK builds `Location.coordinates` from them.
 
 #### 25. Filter the list of locations by area
 
@@ -1320,6 +1326,9 @@ DELETE /storage/api/resources/1
 views already check. Delete on `DELETE`, not on a `GET` (see #13).
 
 **In the SDK.** None: resources can be read and downloaded, not changed.
+
+**Image of 31 Dec 2026** (`53cdccfc`, Trapper `2.0.0a6`): `PATCH /api/v2/resources/{id}/` exists (checked live), and the
+SDK has `client.resources.update()`. There is still no `POST` or `DELETE`.
 
 #### 35. Return every field of a resource, and its related objects as keys
 
@@ -7010,13 +7019,13 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 15 | Return the species and standard attributes of a classificator | media_classification | yes | **solved** | partly | no |
 | 16 | Reject unknown species when saving a classificator | media_classification | yes | solved | yes | no |
 | 17 | Approve or reject a pending research project through the API | research | yes | **dropped** | partly | no, by decision |
-| 18 | Filter research projects by name, status and keyword, and reject unknown filters | research | yes | partly | yes | partly |
+| 18 | Filter research projects by name, status and keyword, and reject unknown filters | research | yes | **solved** | yes | partly |
 | 19 | Expose the valid values of the research project choice fields | research | yes | partly | yes | yes |
 | 20 | Return the primary keys of the owner and the members of a research project | research | yes | solved | partly | partly |
 | 21 | Use one URL convention, and answer API paths with JSON | cross-cutting | yes | partly | yes | yes |
 | 22 | Create, update and delete locations through the API | geomap | yes | partly | partly | partly |
 | 23 | Return every field of a location, and its related objects as keys | geomap | yes | **solved** | yes | no |
-| 24 | Return the coordinates of a location as numbers | geomap | yes | partly | yes | yes |
+| 24 | Return the coordinates of a location as numbers | geomap | yes | **solved** | yes | yes |
 | 25 | Filter the list of locations by area | geomap | yes | solved | yes | yes |
 | 26 | Reject the filters and the ordering the list does not apply | cross-cutting | yes | **solved** | partly | partly |
 | 27 | Create, update and delete deployments through the API | geomap | yes | partly | partly | partly |
@@ -7026,7 +7035,7 @@ of it; a note in the docs is *no*). How it does it is in *What the SDK does, ent
 | 31 | Answer an empty export with an empty CSV, not a `400` | cross-cutting | yes | solved | partly | partly |
 | 32 | Filter the list of deployments by collection | geomap | yes | partly | yes | yes |
 | 33 | Filter the list of deployments by area in every version | geomap | yes | solved | yes | yes |
-| 34 | Create, update and delete resources through the API | storage | yes | yes | partly | no |
+| 34 | Create, update and delete resources through the API | storage | yes | partly | partly | partly |
 | 35 | Return every field of a resource, and its related objects as keys | storage | yes | solved | partly | partly |
 | 36 | Serve the files of a resource with the API token | storage | yes | **solved** | yes | yes |
 | 37 | Do not answer `deployment__isnull` with a `500` | storage | yes | solved | yes | yes |

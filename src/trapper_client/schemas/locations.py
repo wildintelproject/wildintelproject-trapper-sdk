@@ -6,7 +6,7 @@ import re
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .base import TrapperSchema, renamed_keys
 
@@ -76,6 +76,17 @@ class Location(TrapperSchema):
 
     update_data: str | None = None
     delete_data: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _coordinates_text(cls, data):
+        """``coordinates`` (``"lon, lat"``) from the two numbers: the new API no longer sends the text."""
+        if not isinstance(data, dict) or data.get("coordinates") is not None:
+            return data
+        point = (data.get("longitude"), data.get("latitude"))
+        if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in point):
+            return data
+        return {**data, "coordinates": "{}, {}".format(round(point[0], 5), round(point[1], 5))}
 
     def _exact(self, axis: str, parsed: float | None) -> float | None:
         """The number the row itself gives (new API), when it agrees with ``coordinates`` up to its five decimals.

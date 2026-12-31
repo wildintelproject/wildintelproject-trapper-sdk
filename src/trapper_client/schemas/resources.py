@@ -33,10 +33,12 @@ class Resource(TrapperSchema):
     file_size: int | None = None  # new API only
     file_checksum_hash: str | None = None  # new API only
     humans_blurred: bool | None = None  # new API only
+    has_original_backup: bool | None = None  # new API only
     date_recorded: datetime | str | None = None
 
-    observation_type: list[str | int] = Field(default_factory=list)  # the new API gives the codes
-    species: list[Species | str] = Field(default_factory=list)  # names on v1, ``Species`` objects on the new API
+    # v1 and v2 only: the new API no longer copies classification results on a resource, so both are empty there
+    observation_type: list[str | int] = Field(default_factory=list)
+    species: list[Species | str] = Field(default_factory=list)
     tags: list[str] = Field(default_factory=list)
 
     url: str | None = None

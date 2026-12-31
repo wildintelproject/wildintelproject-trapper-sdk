@@ -57,6 +57,11 @@ as text, as v1 sends them. The confidence is a fraction (`"0.93"`) on both versi
 next to the value, and the SDK converts it —, the same scale as the `confidence` filter (`confidence=0.9`).
 A missing species, which Trapper writes as the text `"None"`, is `None`.
 
+On the new API, `user` is sent as `owners`. `confidence` is gone (`400`): use `detection_confidence_min` / `max` (an
+object the AI detected, blanks excluded) and `species_confidence_min` / `max` (the species verdict), from 0 to 1.
+`species` also matches the taxa below it (`species_exact=True` turns that off), `species_unresolved=True` keeps
+animals not identified to species, and the date and time filters read the camera's own day and clock.
+
 ## Export, scoped to a project
 
 Unlike every other component, `export()` here has a **different signature**: it requires a

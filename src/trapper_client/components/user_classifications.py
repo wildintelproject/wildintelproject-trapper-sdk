@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from trapper_client.components._classification_filters import RequireProjectMixin
+from trapper_client.components._classification_filters import NINJA_REMOVED_FILTERS, RequireProjectMixin
 from trapper_client.components.base import TrapperComponent, versioned
 from trapper_client.schemas import UserClassification
 
@@ -56,6 +56,11 @@ class UserClassificationsComponent(RequireProjectMixin, TrapperComponent[UserCla
 
     v2 also applies the fields of its model (``is_blank``, ``has_animals``, ``classification_type``, ...) and one
     filter per custom attribute of the project's classificator.
+
+    On the new API ``user`` is sent as ``owners``, and there are also ``species_exact``, ``species_unresolved``,
+    ``detection_confidence_min`` / ``max`` and ``species_confidence_min`` / ``max`` (0 to 1, bounding the score of one
+    observation). A ``species`` also matches the taxa below it unless ``species_exact=True``, and the date and time
+    filters read the camera's own day and clock (``rtime_from`` later than ``rtime_to`` wraps past midnight).
     """
 
     endpoint = versioned("/media_classification/api/user-classifications", ninja="api/v2/user-classifications/")
@@ -64,4 +69,7 @@ class UserClassificationsComponent(RequireProjectMixin, TrapperComponent[UserCla
     #: Not ordered on the old routes (v1 and v2): pages repeat and skip rows (issue #136).
     unstable_order = True
     known_filters = USER_CLASSIFICATION_FILTERS
+    ninja_broken_filters = NINJA_REMOVED_FILTERS
+    #: The new API names ``user`` after the rows' ``owner``.
+    _NINJA_RENAMES = {**TrapperComponent._NINJA_RENAMES, "user": ("owners", False)}
     unknown_filter_hint = "; or the name of an attribute of the project's classificator (v2)"

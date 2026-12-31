@@ -36,6 +36,11 @@ Trapper ignores a filter it does not apply, without an error, and returns every 
 v2 also applies the fields of its model (`is_blank`, `has_animals`, `classification_type`, ...) and one filter per
 custom attribute of the project's classificator.
 
+On the new API, `user` is sent as `owners`. `confidence` is gone (`400`): use `detection_confidence_min` / `max` (an
+object the AI detected, blanks excluded) and `species_confidence_min` / `max` (the species verdict), from 0 to 1.
+`species` also matches the taxa below it (`species_exact=True` turns that off), `species_unresolved=True` keeps
+animals not identified to species, and the date and time filters read the camera's own day and clock.
+
 ## What a row has
 
 The resource, the observations (`dynamic_attrs`: `observation_type`, `species` and `count`, as text; a missing

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any, Callable, Dict, Mapping
+from typing import Any, Callable, Dict, Mapping, Iterable
 
 from urllib.parse import urlparse
 
@@ -279,7 +279,7 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
     @takes_pk(project_id=ClassificationProject)
     def list_packages(
         self, project_id: int | ClassificationProject, is_released: bool | None = None, is_mine: bool | None = None,
-        page_size: int = 50,
+        page_size: int = 50, owners: int | Iterable[int] | None = None,
     ) -> APIQuery[DataPackage]:
         """The results data packages of a project that the account may download (**new API only**).
 
@@ -291,6 +291,7 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
             is_released: ``True``: only the released ones; ``False``: only the others.
             is_mine: ``True``: only the account's own; ``False``: only those other users built.
             page_size: Rows per request.
+            owners: Only the packages built by these users (PKs). Trapper ``2.0.0a6`` or later.
 
         Returns:
             A lazy query of :class:`~trapper_client.schemas.DataPackage`.
@@ -305,6 +306,8 @@ class ClassificationPackageComponent(TrapperComponent[ResultsDataPackageResponse
         """
         self._require_ninja("list_packages")
         query = {k: v for k, v in (("is_released", is_released), ("is_mine", is_mine)) if v is not None}
+        if owners is not None:
+            query["owners"] = self._as_list(owners)
         endpoint = self.endpoint.replace("{project_id}", str(int(project_id)))
         return APIQuery(self.client, endpoint, query, DataPackage, page_size=page_size)
 

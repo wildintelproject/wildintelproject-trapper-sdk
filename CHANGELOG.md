@@ -15,6 +15,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Ninja `53cdccfc` (Trapper `2.0.0a6`)
+- New `client.resources.update(pk, ...)` changes a resource (name, description, status, tags, managers, owner, MIME and resource type, file measures) (#370).
+- Resources on the new API: **breaking:** the filters `species`, `observation_type` and `search` are gone (Trapper answers `400`; the SDK warns) and `Resource.species` / `observation_type` are empty, because Trapper no longer copies classification results on a resource. New filters `owners` and `has_original_backup`, and field `has_original_backup`.
+- Classification lists: **breaking:** `confidence` (and `avg_confidence_min` / `max`) are gone; use `detection_confidence_min` / `max` and `species_confidence_min` / `max`. `user` is sent as `owners`. New `species_exact` and `species_unresolved`; `species` now matches the taxa below the ones named.
+- `classification_package.list_packages()` takes `owners`.
+- Trapper no longer sends a location's `coordinates` text or a species' `__str__`: the SDK builds `Location.coordinates` and `Species.display_name` from the numbers and names.
+- On the server side: camera times are written in whole seconds with their offset, coordinates have six decimals, and the date and time filters read the camera's own day and clock (`rtime_from` later than `rtime_to` wraps past midnight).
+- v1 is unchanged.
+
 ### Ninja `1b98443e`: imports and locations
 - The import of locations and of deployments reports the columns of the file that Trapper does not read: an `err.IgnoredColumnsWarning` names them (#366).
 - `import_deployments(apply_capture_method=True)` is deprecated and ignored (it emits a `DeprecationWarning`): Trapper reads the `captureMethod` column itself now, so the SDK no longer waits for the task and updates each deployment, and `import_timeout` has no effect. **Breaking:** `err.CaptureMethodError` is gone, and a call that relied on the `ValueError` for a bad `captureMethod` cell or a row that would be renamed is no longer checked by the SDK (Trapper rejects the row).

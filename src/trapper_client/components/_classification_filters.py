@@ -25,6 +25,13 @@ CLASSIFICATION_FILTERS = {
 }
 
 
+#: What the new API stopped taking in the classification lists (it answers 400).
+NINJA_REMOVED_FILTERS = {
+    name: "answers 400: give detection_confidence_min/max or species_confidence_min/max instead"
+    for name in ("confidence", "avg_confidence_min", "avg_confidence_max")
+}
+
+
 def true_false(name: str, value: Any) -> str:
     """A boolean parameter as Trapper reads it: it compares it with the text ``"True"``.
 
@@ -71,6 +78,8 @@ class ClassificationFiltersMixin:
 
     ``extra`` parameters of an endpoint (``camtrapdp``, ``private_human``, ...) are added by each component.
     """
+
+    ninja_broken_filters = NINJA_REMOVED_FILTERS
 
     #: Parameters of the endpoint that are not filters.
     extra_params: frozenset = frozenset()

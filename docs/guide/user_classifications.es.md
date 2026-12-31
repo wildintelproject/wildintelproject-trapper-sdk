@@ -36,6 +36,12 @@ Trapper ignora sin error un filtro que no aplica y devuelve todas las filas: el 
 v2 aplica además los campos de su modelo (`is_blank`, `has_animals`, `classification_type`, ...) y un filtro por
 cada atributo propio del clasificador del proyecto.
 
+En la API nueva, `user` se envía como `owners`. `confidence` ya no existe (`400`): usa `detection_confidence_min` /
+`max` (un objeto detectado por la IA, sin los blancos) y `species_confidence_min` / `max` (el veredicto de especie),
+de 0 a 1. `species` incluye los taxones inferiores (`species_exact=True` lo desactiva), `species_unresolved=True`
+se queda con los animales sin identificar hasta especie, y los filtros de fecha y hora leen el día y el reloj de la
+cámara.
+
 ## Qué trae una fila
 
 El recurso, las observaciones (`dynamic_attrs`: `observation_type`, `species` y `count`, como texto; una especie

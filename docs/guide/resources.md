@@ -26,10 +26,10 @@
 | `collections` | list of PKs | Filter by one or more collection PKs (any of them) |
 | `deployments` | list of PKs | Filter by deployment PKs (any of them) |
 | `tags` | list of PKs | Filter by tag PKs |
-| `observation_type` | string | Full-text search for `observation_type:<value>` |
-| `species` | list of PKs | Full-text search for `species_id:<value>` |
+| `observation_type` | string | Full-text search for `observation_type:<value>` (v1, v2) |
+| `species` | list of PKs | Full-text search for `species_id:<value>` (v1, v2) |
 | `timestamp_error` | boolean | `true` = resources outside the deployment's date range |
-| `search` | string | Full-text search across name and data vectors |
+| `search` | string | Full-text search across name and data vectors (v1, v2) |
 
 Lists (`pk`, `locations_map`, `collections`, `deployments`, `tags`, `species`) can be given as a list or as a
 comma-separated string: `collections=[2, 3]` and `collections="2,3"` are the same. Trapper reads each one in a
@@ -46,6 +46,25 @@ The SDK sends each one the way Trapper reads it.
     version of this guide listed, makes Trapper answer **`500`** on v1 and v2, whatever the value: the SDK warns about
     it and there is no filter for the resources without a deployment. To silence the warning:
     `warnings.simplefilter("ignore", err.UnknownFilterWarning)`.
+
+### On the new API
+
+The new API (Trapper `2.0.0a6`) no longer copies classification results on a resource, so `observation_type`,
+`species` and `search` answer `400` (the SDK warns), and `resource.observation_type` and `resource.species` are empty.
+Read the results with `client.classification_results`. It adds the filters `owners` (user PKs) and
+`has_original_backup`, and the date and time filters read the camera's own day and clock instead of UTC
+(`rtime_from="22:00", rtime_to="04:00"` keeps the night).
+
+## Changing a resource
+
+`client.resources.update()` (new API only; superuser, owner or manager) changes the fields it is given:
+
+```python
+client.resources.update(29, description="Lynx at the pond", tags=["lynx"], status="Public")
+```
+
+It takes `name`, `description`, `status`, `tags`, `managers`, `owner`, `temperature`, `file_width`, `file_height`,
+`file_duration`, `file_fps`, `mime_type` and `resource_type`. `tags` and `managers` replace the current lists.
 
 ## The six access patterns
 
